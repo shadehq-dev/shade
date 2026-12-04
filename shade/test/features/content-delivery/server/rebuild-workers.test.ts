@@ -7,13 +7,13 @@ import { memoryCoordination, type MemoryCoordination } from '../../../../kernel/
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { RebuildTrigger } from '../../../../kernel/ports.ts'
 import { REBUILD_LEASE, releaseRebuildLease } from '../../../../kernel/rebuild-lease.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { consumedQueues, relayOutbox, settleJob } from '../../../../kernel/queue/queue.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadEntryProbe, NOTES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
@@ -25,7 +25,7 @@ import { testContext } from '../../../testing/context.ts'
 const builds: string[][] = []
 /** While set, a build waits for it: a build that is running. */
 let building: Promise<void> | null = null
-const counter = definePlugin({
+const counter = defineModule({
   name: 'builds-probe',
   version: '0.1.0',
   description: 'Test only: counts the builds',

@@ -1,17 +1,17 @@
-// The capability check the API runs (a plugin without `channels` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
+// The capability check the API runs (a module without `channels` is refused), as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
-import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
@@ -31,19 +31,19 @@ import {
 } from '../../../../features/channels/server/channels.ts'
 
 /*
- * Channels (decision 0013): admins add the team's chats and pick the kinds of message each takes; a plugin sends its
+ * Channels (decision 0013): admins add the team's chats and pick the kinds of message each takes; a module sends its
  * message with its change; SHADE draws it for each chat (Slack, Discord, Matrix, a signed webhook), tries six times,
  * logs every delivery, and an admin sends one that did not get through again.
  */
 
-const desk = definePlugin({
+const desk = defineModule({
   name: 'desk',
   version: '1.0.0',
   description: 'Test only',
   capabilities: { channels: { kinds: { ticket: 'A ticket came in', closed: 'A ticket was closed' } } }
 })
 /** Without the capability: it may send nothing. */
-const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+const quiet = defineModule({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 
 const SLACK = 'https://hooks.slack.example/services/T0/B0/secret-part'
 const received: { url: string, method: string, headers: Record<string, string>, body: string }[] = []
@@ -53,7 +53,7 @@ describe('channels (decision 0013)', () => {
   let test: TestDatabase
   const vault = createVault('channels-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {
-    await loadPlugins([desk, quiet], { db: undefined as never, migrate: false })
+    await loadModules([desk, quiet], { db: undefined as never, migrate: false })
     test = await createTestDatabase()
     setChannelSeams({
       resolve: async host => (host === 'inside.example' ? ['10.0.0.5'] : ['8.8.8.8']),
@@ -65,8 +65,8 @@ describe('channels (decision 0013)', () => {
   })
   afterAll(async () => {
     setChannelSeams({})
-    await loadPlugins([], { db: undefined as never, migrate: false })
-    setPluginSwitch([], [])
+    await loadModules([], { db: undefined as never, migrate: false })
+    setInstalledModuleSwitch([], [])
     resetPermissions()
     await test.drop()
   })
@@ -74,14 +74,14 @@ describe('channels (decision 0013)', () => {
     received.length = 0
     answer = 200
     useBreakers(null)
-    setPluginSwitch(['desk', 'quiet'], ['desk', 'quiet'])
+    setInstalledModuleSwitch(['desk', 'quiet'], ['desk', 'quiet'])
     for (const table of [tables.channels, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.owner.delete(table)
   })
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
   const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, adminUrl: 'https://admin.example' } as ServiceContext)
-  const deskCtx = () => asPlugin(ctx(null), 'desk')
+  const deskCtx = () => asModule(ctx(null), 'desk')
   /** Sends a message as the desk would, in its change's transaction, and runs the queue as the worker would. */
   const send = async (kind: string, message: Parameters<typeof sendChannelMessage>[2]) => {
     const sent = await inTransaction(deskCtx(), txCtx => sendChannelMessage(txCtx, kind, message))
@@ -95,9 +95,9 @@ describe('channels (decision 0013)', () => {
       { key: 'desk.closed', plugin: 'desk', description: 'A ticket was closed' },
       { key: 'desk.ticket', plugin: 'desk', description: 'A ticket came in' }
     ])
-    setPluginSwitch(['desk', 'quiet'], ['quiet'])
+    setInstalledModuleSwitch(['desk', 'quiet'], ['quiet'])
     expect(await listChannelKinds(ctx())).toEqual([])
-    setPluginSwitch(['desk', 'quiet'], ['desk', 'quiet'])
+    setInstalledModuleSwitch(['desk', 'quiet'], ['desk', 'quiet'])
     for (const run of [() => listChannels(ctx(editor)), () => listChannelKinds(ctx(editor)), () => createChannel(ctx(editor), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.ticket'] })]) {
       await expect(run()).rejects.toMatchObject({ code: 'FORBIDDEN' })
     }
@@ -107,7 +107,7 @@ describe('channels (decision 0013)', () => {
 
   it('edits a channel whose kind comes from a plugin that is switched off, and lets that kind be dropped', async () => {
     const { channel } = await createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.closed', 'desk.ticket'] })
-    setPluginSwitch(['desk', 'quiet'], ['quiet'])
+    setInstalledModuleSwitch(['desk', 'quiet'], ['quiet'])
     const edit = (kinds: string[]) => updateChannel(ctx(), channel.id, { transport: 'slack', name: 'Steun', kinds })
     expect(await edit(['desk.closed', 'desk.ticket'])).toMatchObject({ name: 'Steun', kinds: ['desk.closed', 'desk.ticket'] })
     expect(await edit(['desk.ticket'])).toMatchObject({ kinds: ['desk.ticket'] })
@@ -145,9 +145,9 @@ describe('channels (decision 0013)', () => {
     await updateChannel(ctx(), off.channel.id, { transport: 'slack', name: 'Off', kinds: ['desk.ticket'], enabled: false })
     await createChannel(ctx(), { transport: 'slack', name: 'Closed only', url: 'https://hooks.slack.example/closed', kinds: ['desk.closed'] })
 
-    // Only from a plugin's own context with the capability, for a kind it declares.
+    // Only from a module's own context with the capability, for a kind it declares.
     await expect(sendChannelMessage(ctx(), 'ticket', TICKET)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(sendChannelMessage(asPlugin(ctx(null), 'quiet'), 'ticket', TICKET)).rejects.toThrow()
+    await expect(sendChannelMessage(asModule(ctx(null), 'quiet'), 'ticket', TICKET)).rejects.toThrow()
     await expect(send('lost', TICKET)).rejects.toMatchObject({ code: 'VALIDATION' })
     // Not sent when the change rolls back.
     await expect(inTransaction(deskCtx(), async (txCtx) => {

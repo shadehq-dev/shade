@@ -1,5 +1,5 @@
 /*
- * The channels part's front door (decision 0003): the team's chats (decision 0013), the kinds of message plugins send
+ * The channels part's front door (decision 0003): the team's chats (decision 0013), the kinds of message modules send
  * there, and the delivery log.
  */
 export * from './channels.ts'

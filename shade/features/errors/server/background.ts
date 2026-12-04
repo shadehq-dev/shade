@@ -5,7 +5,7 @@ import type { BackgroundWorkStatus } from '../shared/errors.ts'
 import { recordError } from './errors.ts'
 
 /*
- * The worker's heartbeat (decision 0004 point 3, decision 0018; plugin platform design §4.1): each worker container
+ * The worker's heartbeat (decision 0004 point 3, decision 0018; module platform design §4.1): each worker container
  * writes it every 10 seconds, and the admin shows a clear error on every screen when none came in for two minutes, so
  * a missing worker is never silent. There is no fallback: the `admin` container role never runs schedules itself.
  * The error log gets an entry for it once an hour, from one admin container (`reportMissingWorker`).

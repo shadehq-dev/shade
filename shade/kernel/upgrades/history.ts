@@ -24,7 +24,7 @@ const sameVersions = (a: Readonly<Record<string, string>>, b: Readonly<Record<st
 
 /**
  * Writes a row of the upgrade history when anything changed since the last one: a migration applied, SHADE's version,
- * or a plugin installed, updated or removed. Returns the row, or null when nothing changed (a plain restart). Two
+ * or a module installed, updated or removed. Returns the row, or null when nothing changed (a plain restart). Two
  * containers migrating at once write one row: the comparison runs under a lock.
  */
 export async function recordUpgrade(db: Database, report: UpgradeReport): Promise<UpgradeRecord | null> {
@@ -33,7 +33,7 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
     await advisoryLock(tx, 'upgrades.history')
     const [last] = await tx.select().from(upgradeHistory).orderBy(desc(upgradeHistory.ranAt)).limit(1)
     const applied = report.migrations.core.length > 0 || Object.values(report.migrations.plugins).some(tags => tags.length > 0)
-    if (last && !applied && last.shadeTo === report.shadeVersion && sameVersions(last.pluginsTo, report.plugins)) return null
+    if (last && !applied && last.shadeTo === report.shadeVersion && sameVersions(last.modulesTo, report.plugins)) return null
     const migrations: AppliedMigrations = {
       core: report.migrations.core,
       plugins: Object.fromEntries(Object.entries(report.migrations.plugins).filter(([, tags]) => tags.length > 0))
@@ -41,8 +41,8 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
     const [row] = await tx.insert(upgradeHistory).values({
       shadeFrom: last?.shadeTo ?? null,
       shadeTo: report.shadeVersion,
-      pluginsFrom: last?.pluginsTo ?? {},
-      pluginsTo: { ...report.plugins },
+      modulesFrom: last?.modulesTo ?? {},
+      modulesTo: { ...report.plugins },
       migrations,
       ranBy: report.ranBy,
       backupId: report.backupId ?? null
@@ -53,7 +53,7 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
 
 /**
  * Why a site rebuilds after this upgrade, or null when it needn't (decision 0004 point 5): SHADE's version or a
- * plugin's changed (installed, updated or removed), so what frontends read or render may have changed. Not on the first
+ * module's changed (installed, updated or removed), so what frontends read or render may have changed. Not on the first
  * start (nothing was built from an earlier version) and not when only migrations ran. One line of at most 200
  * characters, as a rebuild keeps its reasons: "update: SHADE 0.1.0 to 0.2.0, shop 1.0.0 to 1.1.0".
  */
@@ -61,13 +61,13 @@ export function updateRebuildReason(row: UpgradeRecord): string | null {
   if (row.shadeFrom === null) return null
   const changes: string[] = []
   if (row.shadeFrom !== row.shadeTo) changes.push(`SHADE ${row.shadeFrom} to ${row.shadeTo}`)
-  for (const [name, to] of Object.entries(row.pluginsTo)) {
-    const from = row.pluginsFrom[name]
+  for (const [name, to] of Object.entries(row.modulesTo)) {
+    const from = row.modulesFrom[name]
     if (from === undefined) changes.push(`${name} ${to} installed`)
     else if (from !== to) changes.push(`${name} ${from} to ${to}`)
   }
-  for (const [name, from] of Object.entries(row.pluginsFrom)) {
-    if (!(name in row.pluginsTo)) changes.push(`${name} ${from} removed`)
+  for (const [name, from] of Object.entries(row.modulesFrom)) {
+    if (!(name in row.modulesTo)) changes.push(`${name} ${from} removed`)
   }
   return changes.length ? `update: ${changes.join(', ')}`.slice(0, 200) : null
 }

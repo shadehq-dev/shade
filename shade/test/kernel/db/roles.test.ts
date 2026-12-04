@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runMigrations } from '../../../kernel/db/migrate.ts'
 import { assertRunningRole, DATABASE_ROLES, databaseRolesSql, defaultPrivilegesSql, runningRoleProblems } from '../../../kernel/db/roles.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
-import { pluginMigrationsTable } from '../../../kernel/upgrades/migrations.ts'
+import { moduleMigrationsTable } from '../../../kernel/upgrades/migrations.ts'
 import type { DbOrTx } from '../../../kernel/db/client.ts'
 
-const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/plugins/loader-test/migrations', import.meta.url))
+const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/modules/loader-test/migrations', import.meta.url))
 
 /* The three database roles (decision 0007 point 9): the running role owns nothing, the start refuses one that would skip row-level security. */
 describe('the database roles', () => {
@@ -106,13 +106,13 @@ describe('the database roles', () => {
   })
 
   it('gives the running role a new migration\'s tables and sequences, and the backup role read only', async () => {
-    // A plugin's first migration, as the owner: its table did not exist when the default privileges were set.
-    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    // A module's first migration, as the owner: its table did not exist when the default privileges were set.
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: moduleMigrationsTable('loader-test') })
     await test.db.execute(sql`insert into loader_test_items (name) values ('one')`)
     await test.db.execute(sql`update loader_test_items set id = id`)
     expect(await test.db.execute(sql`select count(*)::int as count from loader_test_items`)).toEqual([{ count: 1 }])
     // The migration history: read, for the containers that wait for the migrations.
-    expect(await test.db.execute(sql`select count(*)::int as count from drizzle.${sql.identifier(pluginMigrationsTable('loader-test'))}`)).toEqual([{ count: 1 }])
+    expect(await test.db.execute(sql`select count(*)::int as count from drizzle.${sql.identifier(moduleMigrationsTable('loader-test'))}`)).toEqual([{ count: 1 }])
     await test.db.execute(sql`delete from loader_test_items`)
     // Never the schema: the running role makes no table and changes none.
     await expect(test.db.execute(sql`create table not_mine (id int)`)).rejects.toThrow()

@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { readTarHeader, TAR_BLOCK } from '@shadestack/core/plugins'
+import { readTarHeader, TAR_BLOCK } from '@shadestack/core/installed'
 import type { BackupTarget, ContentImportSource } from '@shadestack/core/services'
 
 /*

@@ -1,8 +1,8 @@
 import { defineCollection } from '../../../features/entries/shared/define.ts'
 
 /**
- * A collection whose entries hold personal data no plugin or program may reach (decision 0010 point 4): its actions
- * carry the class `never-plugin`. Core has no built-in collection of its own, so the tests that check what stays with
+ * A collection whose entries hold personal data no module or program may reach (decision 0010 point 4): its actions
+ * carry the class `never-module`. Core has no built-in collection of its own, so the tests that check what stays with
  * admins register this one.
  */
 export const privateCollection = defineCollection({

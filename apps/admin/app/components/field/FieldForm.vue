@@ -3,8 +3,8 @@ import { fieldShown, type FieldDescriptor, type ValidationIssue } from '@shadest
 
 /**
  * A form from a list of field descriptors, every field through FieldRenderer: what an entry is edited with
- * (EntryForm), and one of the admin host's components for plugins' screens (ADMIN_HOST_COMPONENTS, decision 0012), so
- * a plugin's page or settings section builds its forms from SHADE's field editors instead of copying them.
+ * (EntryForm), and one of the admin host's components for modules' screens (ADMIN_HOST_COMPONENTS, decision 0012), so
+ * a module's page or settings section builds its forms from SHADE's field editors instead of copying them.
  * Stateless: receives the values, emits new ones. The server's VALIDATION issues appear next to their fields
  * (`issuePrefix` is stripped from their paths: `data` for an entry's); a field with `showIf` shows only while its
  * sibling has that value. Wrap it in a `UForm` (or a `form`) for submitting. `access`: the team member's field rules

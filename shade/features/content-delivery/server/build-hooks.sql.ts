@@ -6,14 +6,14 @@ import { frontends } from './frontends.sql.ts'
 
 /**
  * The one delivery log of every build hook (decision 0016): one row per call of a frontend's build hook, or of the build
- * hook of a plugin that keeps a site (the website plugin's, decision 0012), with what its builder reported back. Its
+ * hook of a module that keeps a site (the website module's, decision 0012), with what its builder reported back. Its
  * `status` goes `pending` → `sent` / `failed` (`BUILD_HOOK_TRANSITIONS`), settled by the kernel's delivery machine.
  */
 export const buildHookDeliveries = pgTable('build_hook_deliveries', {
   id: id(),
-  /** The frontend whose build hook was called; null for a plugin's. The log goes with the frontend. */
+  /** The frontend whose build hook was called; null for a module's. The log goes with the frontend. */
   frontendId: uuid('frontend_id').references(() => frontends.id, { onDelete: 'cascade' }),
-  /** The plugin whose build hook was called (`website`); null for a frontend's. */
+  /** The module whose build hook was called (`website`); null for a frontend's. */
   plugin: text('plugin'),
   /** `pending`, `sent` or `failed`. */
   status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),

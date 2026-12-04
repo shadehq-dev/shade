@@ -11,7 +11,7 @@ const SEPARATOR_ESCAPE = '%(0[9ad]|2[0289cf]|3[abcdef]|5[bd])'
 const JSON_ESCAPED = /["\\\p{Cc}]/u
 
 /**
- * Rows whose jsonb column names `email` anywhere in it (review foundation 10): a webhook delivery's message, a plugin's
+ * Rows whose jsonb column names `email` anywhere in it (review foundation 10): a webhook delivery's message, a module's
  * backup. The address counts only where it stands as a whole address, in a string value or in an object key: the
  * character before it must not be one a local part can contain (letters, digits, `_`, `.`, `%`, `+`, `-` and the other
  * characters RFC 5322 allows in an unquoted local part: see `LOCAL_PART`), except a `%XX` escape that decodes to a separator, as URL-encoded text puts there (`%20ann@shop.nl`,

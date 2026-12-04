@@ -6,8 +6,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, canOnEntry, type EntryLimit } from '../../../kernel/permissions.ts'
 import { entryLimitOf } from '../shared/permissions.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { existingGroupIds, groupIdsOf } from '../../team/server/index.ts'
 import { EntryGroupsInput, type Entry } from '../shared/entries.ts'
@@ -41,7 +41,7 @@ async function groupsOfEntries(db: DbOrTx, slug: string, ids: readonly string[])
 /**
  * Gives a new entry its creator's groups, in the create's transaction (decision 0010 point 19). The creator is the team
  * member behind the actor: a person, or the owner of the token that made it (any kind: each acts as its owner). Core's
- * own work, a plugin acting as itself and a service have no team member, so their entries start in no group.
+ * own work, a module acting as itself and a service have no team member, so their entries start in no group.
  */
 export async function copyCreatorGroups(tx: DbOrTx, ctx: ServiceContext, model: Model, key: Key): Promise<void> {
   const creator = accountIdOf(ctx)
@@ -95,7 +95,7 @@ export async function markLimited(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx
 
 /**
  * FORBIDDEN as `assertWithinLimit`, for one entry another part acts on, after its own
- * permission check. NOT_FOUND for an entry that does not exist; UNAUTHORIZED without an actor (a plugin calls it for a
+ * permission check. NOT_FOUND for an entry that does not exist; UNAUTHORIZED without an actor (a module calls it for a
  * team member, through the SDK).
  */
 export async function assertMayChangeEntry(ctx: ServiceContext, slug: string, id: string, verb: Verb): Promise<void> {
@@ -165,11 +165,11 @@ export async function forgetEntryGroups(tx: DbOrTx, slug: string, key: Key): Pro
   await tx.delete(entryGroups).where(and(eq(entryGroups.collection, slug), eq(entryGroups.entryId, String(key))))
 }
 
-/** The slugs of a plugin's collections. */
-const collectionsOf = (plugin: string) => installedPlugins().find(candidate => candidate.name === plugin)?.collections?.map(collection => collection.slug) ?? []
+/** The slugs of a module's collections. */
+const collectionsOf = (plugin: string) => installedModules().find(candidate => candidate.name === plugin)?.collections?.map(collection => collection.slug) ?? []
 
-// A plugin's entries' groups are backed up and forgotten with its collections when it is uninstalled.
-registerPluginOwnedData({
+// A module's entries' groups are backed up and forgotten with its collections when it is uninstalled.
+registerModuleOwnedData({
   key: 'entry-groups',
   backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const slugs = collectionsOf(plugin)

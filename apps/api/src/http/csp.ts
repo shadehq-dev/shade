@@ -29,11 +29,11 @@ export interface AdminPolicyOptions {
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
   /**
-   * The origins plugins' admin screens frame (`admin.frames`, decision 0012: the website plugin's Preview address, whose
+   * The origins modules' admin screens frame (`admin.frames`, decision 0012: the website module's Preview address, whose
    * /preview its editors frame); none without one.
    */
   frameOrigins: readonly string[]
-  /** Outside hosts plugins' admin screens load from (`allowedSources.admin` in their manifests). */
+  /** Outside hosts modules' admin screens load from (`allowedSources.admin` in their manifests). */
   sources?: ContentSources
 }
 
@@ -42,11 +42,11 @@ export interface AdminPolicyOptions {
  * - Scripts: same origin and the page's own inline scripts (by hash).
  * - Styles: same origin and inline. Nuxt UI writes its theme colors into a `<style>` at runtime; CSS cannot run
  *   code, so allowing inline styles is the usual trade-off.
- * - Frames: the origins plugins' screens frame (a setting such as the website plugin's Preview address, read per
- *   request, so a change needs no restart), and the hosts plugins declare. Never every `https:` page: the admin
+ * - Frames: the origins modules' screens frame (a setting such as the website module's Preview address, read per
+ *   request, so a change needs no restart), and the hosts modules declare. Never every `https:` page: the admin
  *   frames nothing else.
- * - Nothing may frame the admin, forms only post here, and `<base>` and plugins (`<object>`) are off.
- * - Plus the outside hosts the catalog's plugins declare for their admin screens.
+ * - Nothing may frame the admin, forms only post here, and `<base>` and modules (`<object>`) are off.
+ * - Plus the outside hosts the catalog's modules declare for their admin screens.
  */
 export function adminPolicy(options: AdminPolicyOptions): string {
   const media = new URL(options.mediaBaseUrl, 'http://localhost').origin

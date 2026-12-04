@@ -7,7 +7,7 @@ describe('the rotate-secrets command', () => {
   const none = { resealed: 0, unreadable: 0, skipped: 0 }
   const done: RotateSecretsResult = {
     keyId: 'a1b2c3d4',
-    stores: { pluginSettings: { ...none, resealed: 3 }, providers: { ...none, resealed: 1 }, webhooks: none, channels: none, twoFactor: { ...none, resealed: 2 }, oauthTokens: none },
+    stores: { moduleSettings: { ...none, resealed: 3 }, providers: { ...none, resealed: 1 }, webhooks: none, channels: none, twoFactor: { ...none, resealed: 2 }, oauthTokens: none },
     plugins: [{ plugin: 'fleet', resealed: 4, error: null }],
     complete: true
   }
@@ -31,12 +31,12 @@ describe('the rotate-secrets command', () => {
     expect(run.sizes).toEqual([100])
     expect(run.out).toEqual([
       'Current key: a1b2c3d4.',
-      'Plugins\' secret settings: 3 sealed again.',
+      'Modules\' secret settings: 3 sealed again.',
       'Providers\' secrets (email, accounts…): 1 sealed again.',
       'Webhook signing secrets: 0 sealed again.',
       'Channels\' addresses and tokens: 0 sealed again.',
       'Team members\' two-factor secrets: 2 sealed again.',
-      'Plugins\' OAuth2 tokens: 0 sealed again.',
+      'Modules\' OAuth2 tokens: 0 sealed again.',
       'The fleet plugin: 4 sealed again.',
       'Everything is sealed with APP_SECRET. Remove APP_SECRET_PREVIOUS from every container\'s environment and restart them; keep the old secret with the backups made before today.'
     ])

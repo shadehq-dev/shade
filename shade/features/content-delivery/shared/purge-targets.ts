@@ -26,7 +26,7 @@ export type PurgeFront = typeof PURGE_FRONTS[number]
 export const PURGE_DRIVERS = ['cloudflare', 'fastly', 'netlify', 'webhook'] as const
 export type PurgeDriverName = typeof PURGE_DRIVERS[number]
 
-/** The tag SHADE puts on every cacheable plugin answer (`Cache-Tag` and `Surrogate-Key`), purged for an `api` target. */
+/** The tag SHADE puts on every cacheable module answer (`Cache-Tag` and `Surrogate-Key`), purged for an `api` target. */
 export const ROUTES_CACHE_TAG = 'shade-routes'
 /** The tag "Send test purge" purges: nothing carries it, so a test clears nothing. */
 export const TEST_CACHE_TAG = 'shade-purge-test'
@@ -133,7 +133,7 @@ export const PurgeTargetInput = z.object({
 }).transform(value => (isCdnDriver(value.driver) && CDN_IDS[value.driver].lower && value.cdnId ? { ...value, cdnId: value.cdnId.toLowerCase() } : value))
 export type PurgeTargetInput = z.infer<typeof PurgeTargetInput>
 
-/** A builder's report on a core frontend's build (decision 0016 point 11.2), as the website plugin's builder sends it. */
+/** A builder's report on a core frontend's build (decision 0016 point 11.2), as the website module's builder sends it. */
 export const ReportFrontendBuildInput = z.object({
   ok: z.boolean(),
   error: z.string().max(2000).optional()

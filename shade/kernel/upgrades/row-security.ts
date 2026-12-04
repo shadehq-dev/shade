@@ -16,9 +16,9 @@ import { rowSecurityApplied } from './row-security.sql.ts'
 /*
  * Row-level security (decision 0019 point 8.2): every table of the schema is its owner's alone, and Postgres refuses a
  * statement run as anyone else. The owner of a table is the module whose part declares it (`kernel` for the kernel's
- * own, `plugin:<name>` for a plugin's); a part opens a table to another owner only by declaring it (`policies` in its
- * `feature.ts`, the kernel for plugins' tables). The step below is run by the database's owner after core's and
- * plugins' migrations, regenerated every time from the declarations and never written into a migration, so the
+ * own, `plugin:<name>` for a module's); a part opens a table to another owner only by declaring it (`policies` in its
+ * `feature.ts`, the kernel for modules' tables). The step below is run by the database's owner after core's and
+ * modules' migrations, regenerated every time from the declarations and never written into a migration, so the
  * history carries no policy. A table it does not know gets row-level security and no policy: nothing for the running
  * role. The running role is checked at every start (`assertRunningRole`, `db/roles.ts`) and so is this step's work
  * (`assertRowSecurity`).
@@ -120,10 +120,10 @@ const APPLIED = 'policies'
 /**
  * The row-security step, as the database's owner, in one transaction: every table of the schema gets row-level
  * security, every table in `tables` its policies anew from the declarations, and drizzle's migration history a policy
- * that lets the running role read it and write nothing. A table that is in the schema and not in `tables` (a plugin
+ * that lets the running role read it and write nothing. A table that is in the schema and not in `tables` (a module
  * not loaded, a table made by hand) keeps whatever policies it had, or none: nothing for the running role. The narrow
  * views (`narrow-views.ts`) are made anew too, each showing rows only to the readers `viewReaders` names for it
- * (`pluginViewReaders`), none to any other owner. Idempotent.
+ * (`moduleViewReaders`), none to any other owner. Idempotent.
  *
  * Its statements take ACCESS EXCLUSIVE on every table, so it runs only when needed: when the statements it would write
  * and the policies and views it finds hash to what it last left (`row_security_applied`), it writes nothing. A policy

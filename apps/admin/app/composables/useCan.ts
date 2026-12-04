@@ -5,17 +5,17 @@ import type { Action } from '@shadestack/core/schema'
 let registered = ''
 
 /**
- * Permission check for the UI, using the same declarations as the server (`plugin-permissions.ts`). An editor with a custom role
+ * Permission check for the UI, using the same declarations as the server (`module-permissions.ts`). An editor with a custom role
  * (decision 0010) is checked against that role's grants (decision 0010), which `/api/auth/me` sends with the team member.
- * Actions of plugins that are off are refused (usePluginSwitch). UI hiding is a convenience only — the server
+ * Actions of modules that are off are refused (useModuleSwitch). UI hiding is a convenience only — the server
  * enforces every action.
  *
  * @example const can = useCan(); v-if="can('team.read')"
  */
 export function useCan() {
   const { teamMember } = useSession()
-  // Read so that checks re-run when plugins are switched on or off (usePluginSwitch).
-  const plugins = useState<string[] | null>(STATE_KEYS.pluginSwitch, () => null)
+  // Read so that checks re-run when modules are switched on or off (useModuleSwitch).
+  const plugins = useState<string[] | null>(STATE_KEYS.installedModuleSwitch, () => null)
   return (action: Action): boolean => {
     void plugins.value
     const current = teamMember.value

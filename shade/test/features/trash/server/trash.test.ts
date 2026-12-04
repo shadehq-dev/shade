@@ -19,7 +19,7 @@ import { createLocalFiles } from '../../../../features/media/server/files/index.
 import { getMediaUsage, listMedia, uploadMedia } from '../../../../features/media/server/media.ts'
 import { deleteMedia, purgeExpiredMedia, purgeMedia, restoreMedia } from '../../../../features/media/server/trash.ts'
 import { purgeExpired, updateRetention } from '../../../../features/retention/server/retention.ts'
-import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 

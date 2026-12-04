@@ -3,31 +3,31 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { CONTENT_SOURCE_KINDS } from '../../../kernel/content-sources.ts'
-import { pluginCatalogue, readLocales, textsIn } from '../../../kernel/messages.ts'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { moduleCatalogue, readLocales, textsIn } from '../../../kernel/messages.ts'
+import { derivedLinesOf, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { pluginKey } from '../../../kernel/plugins/names.ts'
-import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
+import type { ShadeModule } from '../../../kernel/modules/define.ts'
+import { moduleKey } from '../../../kernel/modules/names.ts'
+import { registerModuleValues } from '../../../kernel/modules/manifest-parts.ts'
 import { ConsentCategory, ConsentExemption } from '../shared/consent.ts'
 import { sortedKeys } from './sorted.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * What the plugin's site parts need the visitor's consent for (decisions 0017 point 6, 0002 point 9.3): an embedded
+     * What the module's site parts need the visitor's consent for (decisions 0017 point 6, 0002 point 9.3): an embedded
      * map, a video, a tracking pixel. Each category says why (`purpose`), which outside hosts it loads from (each one
      * of its site `allowedSources`), which cookies it sets and for how long, where the outside party's privacy statement
      * is, and whether a choice needs a receipt (`needsProof`). Its texts (`label`, `description`, `purpose`) are keys
-     * into the plugin's locale files (`locales/<language>.json`), each in `en.json` at least. While a plugin with
-     * categories is on, the site shows its consent banner; the plugin's scripts check
-     * `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading anything.
-     * A plugin whose site parts need no consent (a head part that sets no cookie and sends nothing elsewhere) says
-     * why instead: `exempt: { reason }`. A plugin with site `allowedSources` or a site head part declares one or the
-     * other; `shade-plugin build` and the API refuse it otherwise. A plugin with categories and a site head part names
+     * into the module's locale files (`locales/<language>.json`), each in `en.json` at least. While a module with
+     * categories is on, the site shows its consent banner; the module's scripts check
+     * `window.shadeConsent.has('<module>.<key>')` and listen for the `shade:consent` event before loading anything.
+     * A module whose site parts need no consent (a head part that sets no cookie and sends nothing elsewhere) says
+     * why instead: `exempt: { reason }`. A module with site `allowedSources` or a site head part declares one or the
+     * other; `shade-module build` and the API refuse it otherwise. A module with categories and a site head part names
      * the category that gates the head part (`head: '<key>'`): the site renders it inert until the visitor allows that
-     * category (decision 0017 point 6). A plugin whose owner may choose to ask (analytics) declares both its exemption
+     * category (decision 0017 point 6). A module whose owner may choose to ask (analytics) declares both its exemption
      * and its categories with `askWhen(ctx)`, which reads its own settings: while it answers true the categories apply
      * (and gate the head part), otherwise the exemption does.
      */
@@ -35,39 +35,39 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-/** A category with its defaults filled in, as kept per plugin. */
+/** A category with its defaults filled in, as kept per module. */
 type DeclaredConsentCategory = z.output<typeof ConsentCategory>
 
-/** A category as kept per plugin: its key as `<plugin>.<key>`, and whether it gates the plugin's site head part. */
+/** A category as kept per module: its key as `<module>.<key>`, and whether it gates the module's site head part. */
 export type RegisteredConsentCategory = DeclaredConsentCategory & { head: boolean }
 
-/** A plugin's consent as kept: its categories (keys `<plugin>.<key>`), and when they apply if the plugin decides. */
+/** A module's consent as kept: its categories (keys `<module>.<key>`), and when they apply if the module decides. */
 interface RegisteredConsent {
   categories: readonly RegisteredConsentCategory[]
   askWhen?: (ctx: ServiceContext) => boolean | Promise<boolean>
 }
 
-/** Each plugin's consent categories (`activeConsentCategories` keeps those of plugins that are on and ask). */
-export function pluginConsentCategories(): ReadonlyMap<string, RegisteredConsent> {
+/** Each module's consent categories (`activeConsentCategories` keeps those of modules that are on and ask). */
+export function moduleConsentCategories(): ReadonlyMap<string, RegisteredConsent> {
   return new Map(categories.entries())
 }
 
-/** A category with its texts in every language of its plugin's locale files, by language: what its version hashes. */
+/** A category with its texts in every language of its module's locale files, by language: what its version hashes. */
 export type ResolvedConsentCategory = Omit<DeclaredConsentCategory, 'label' | 'description' | 'purpose'> & Record<'label' | 'description' | 'purpose', Record<string, string>>
 
 /**
  * A category's texts in every language of `plugin`'s locale files (each as `messagesFrom` finds it there, so a file
- * without a key gets English's); none for a plugin without files.
+ * without a key gets English's); none for a module without files.
  */
 export function resolveConsentTexts(category: DeclaredConsentCategory, plugin: string): ResolvedConsentCategory {
-  const catalogue = pluginCatalogue(plugin)
+  const catalogue = moduleCatalogue(plugin)
   const languages = Object.keys(catalogue)
   const texts = (key: string) => textsIn(catalogue, key, languages, 'en', plugin)
   return { ...category, label: texts(category.label), description: texts(category.description), purpose: texts(category.purpose) }
 }
 
 /**
- * A category's version: a hash of everything it declares, its texts in every language of its plugin's files, so the
+ * A category's version: a hash of everything it declares, its texts in every language of its module's files, so the
  * site asks the visitor again whenever any of it changes, a new language file too (decision 0002 point 9.3). Keys are
  * sorted, so the order a manifest or a file writes them in does not count.
  */
@@ -75,13 +75,13 @@ export function consentCategoryVersion(category: ResolvedConsentCategory): strin
   return createHash('sha256').update(JSON.stringify(sortedKeys(category))).digest('hex').slice(0, 16)
 }
 
-/** The hosts of a plugin's site `allowedSources`, of every kind, without duplicates. */
-function siteSourceHosts(plugin: Pick<ShadePlugin, 'allowedSources'>): string[] {
+/** The hosts of a module's site `allowedSources`, of every kind, without duplicates. */
+function siteSourceHosts(plugin: Pick<ShadeModule, 'allowedSources'>): string[] {
   const site = plugin.allowedSources?.site ?? {}
   return [...new Set(CONTENT_SOURCE_KINDS.flatMap(kind => site[kind] ?? []))]
 }
 
-/** Whether a plugin folder's site part has a head part: `site/index.ts` exporting `head` (decision 0012). */
+/** Whether a module folder's site part has a head part: `site/index.ts` exporting `head` (decision 0012). */
 export function hasSiteHead(dir: string): boolean {
   const index = join(dir, 'site', 'index.ts')
   if (!existsSync(index)) return false
@@ -89,7 +89,7 @@ export function hasSiteHead(dir: string): boolean {
 }
 
 /** The parsed categories, or none when the part is malformed (validate says why). */
-function parsedCategories(plugin: ShadePlugin): DeclaredConsentCategory[] {
+function parsedCategories(plugin: ShadeModule): DeclaredConsentCategory[] {
   return (plugin.consent?.categories ?? []).flatMap((category) => {
     const parsed = ConsentCategory.safeParse(category)
     return parsed.success ? [parsed.data] : []
@@ -100,9 +100,9 @@ const durationText = (duration: DeclaredConsentCategory['cookies'][number]['dura
 
 /**
  * The consent entry's lines (decision 0011): each category's hosts, cookies and proof, or the exemption's reason, so
- * the consent screen, the Plugins page and the approval show them, and a change asks the admin again.
+ * the consent screen, the Modules page and the approval show them, and a change asks the admin again.
  */
-function consentLines(plugin: ShadePlugin): string[] {
+function consentLines(plugin: ShadeModule): string[] {
   const exempt = ConsentExemption.safeParse(plugin.consent?.exempt)
   const asking = typeof plugin.consent?.askWhen === 'function'
   if (plugin.consent?.exempt !== undefined && exempt.success && !asking) return [`exempt: ${exempt.data.reason}`]
@@ -114,7 +114,7 @@ function consentLines(plugin: ShadePlugin): string[] {
   ])]
 }
 
-const categories = registerPluginValues<RegisteredConsent>({
+const categories = registerModuleValues<RegisteredConsent>({
   key: 'consent',
   validate: (plugin, problems) => {
     const consent = plugin.consent
@@ -185,14 +185,14 @@ const categories = registerPluginValues<RegisteredConsent>({
     if (!declared.length) return undefined
     const askWhen = plugin.consent?.askWhen
     return {
-      categories: declared.map(category => ({ ...category, key: pluginKey(plugin.name, category.key), head: plugin.consent?.head === category.key })),
+      categories: declared.map(category => ({ ...category, key: moduleKey(plugin.name, category.key), head: plugin.consent?.head === category.key })),
       ...typeof askWhen === 'function' ? { askWhen } : {}
     }
   }
 })
 
-// The consent entry (decision 0011 point 11): its categories or its exemption, as lines. Trusted plugins only, never
-// optional: the site parts it covers come with the plugin.
+// The consent entry (decision 0011 point 11): its categories or its exemption, as lines. Trusted modules only, never
+// optional: the site parts it covers come with the module.
 registerCapability<Record<string, never>>({
   name: 'consent',
   untrusted: false,

@@ -16,7 +16,7 @@ export const contentPermissions = defineModulePermissions('content', {
   actions: {
     /**
      * Read the site's published content and its shared parts: settings, languages, data sources, and what
-     * plugins add to the read API (read tokens, editors, the ai role).
+     * modules add to the read API (read tokens, editors, the ai role).
      */
     'content.read': []
   },
@@ -43,7 +43,7 @@ const VERB_CLASSES: Readonly<Partial<Record<(typeof VERBS)[number], readonly Act
 
 /**
  * Where the AI deletes an `aiDeletes` collection's entries (decision 0010 point 4 as amended on 27 November 2026): over
- * its MCP token, where entries' `can()` then asks for a context core made for the plugin that owns the collection. On
+ * its MCP token, where entries' `can()` then asks for a context core made for the module that owns the collection. On
  * every other route (a data token, the admin's API) `never-ai` holds. Publishing's always does.
  */
 const AI_DELETES_LIFT = { class: 'never-ai', surface: 'mcp' } as const
@@ -88,7 +88,7 @@ const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
  * the `fields` condition of their role's grants on the collection (`conditionOf`); a field not listed follows the
  * collection's own permission. Only an editor with a custom role has any, and every token of theirs (read, data,
  * automation) the same, since a token acts within its owner's role. Admins, editors with the defaults, AI team members,
- * plugins, services and core's own work have none. The first verb's rules stand for all: a role's conditions are the
+ * modules, services and core's own work have none. The first verb's rules stand for all: a role's conditions are the
  * same on each of the collection's grants (the role service's `checkGrants` refuses others).
  */
 export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): Readonly<Record<string, FieldRule>> {
@@ -103,7 +103,7 @@ export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | 
  * How far the actor's changes to the entries of `collection` reach (decision 0010 point 19): the `entries` condition of
  * their role's update, delete or publish grant on it (`conditionOf`), `group`, `own`, or null for every entry. Only an
  * editor with a custom role has a limit, and every token of theirs the same, since a token acts within its owner's
- * role. Admins, editors with the defaults, AI team members, plugins, services and core's own work have none. The first
+ * role. Admins, editors with the defaults, AI team members, modules, services and core's own work have none. The first
  * limited verb's limit stands for all: a role's conditions are the same on each of the collection's grants (the role
  * service's `checkGrants` refuses others).
  */
@@ -170,7 +170,7 @@ export function dataTokenActions(grants: Readonly<Record<string, 'read' | 'write
  * Registers `collections.<slug>.<verb>` for every collection with its default grants (API at startup, admin SPA at
  * load), as content's actions (`registerModuleActions`): each with its verb's classes and those its definition adds;
  * the delete of a collection that says `aiDeletes` with its `never-ai` lifted over MCP; reading held by core's own
- * work; and owned by the plugin that declares the collection (`plugin`), or by content. Admins get everything; a collection without `access` grants editors every verb; AI team members get nothing
+ * work; and owned by the module that declares the collection (`plugin`), or by content. Admins get everything; a collection without `access` grants editors every verb; AI team members get nothing
  * here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(

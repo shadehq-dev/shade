@@ -5,7 +5,7 @@ import { body, param, query } from '../input.ts'
 
 /** The team, API tokens and the audit log (routes/api.ts: /api/team, /api/tokens, /api/audit). */
 export const index = async (c: Ctx) => c.json(await listTeamMembers(c.var.ctx, query(c, TeamListQuery)))
-/** The custom roles the caller may give on the Team screen (plugin roles: a plugin role's holder only those it manages). */
+/** The custom roles the caller may give on the Team screen (module roles: a module role's holder only those it manages). */
 /** The identity providers set in the environment, read-only (decision 0009 point 10). */
 export const signInProviders = async (c: Ctx) => c.json(describeTeamOidc(c.var.ctx, c.var.runtime.config.oidc, (await c.var.runtime.auth).address))
 export const givableRoles = async (c: Ctx) => c.json(await listGivableRoles(c.var.ctx))

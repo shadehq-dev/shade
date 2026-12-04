@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * The queue's jobs (decision 0013 point 15, decision 0007 point 8; plugin platform design §4.6): a job written in the
+ * The queue's jobs (decision 0013 point 15, decision 0007 point 8; module platform design §4.6): a job written in the
  * transaction of the change that asks for it, so a job exists exactly when its change committed. It waits here until
  * its `run_at`; then the worker's relay adds it to the queue (Redis) and marks it sent. One sent but not done after an
  * hour is added again: Redis lost it. The queue's jobs in flight are in Redis, never only here. A job done (or given

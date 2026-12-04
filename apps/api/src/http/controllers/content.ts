@@ -1,4 +1,4 @@
-import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, searchPublished, matchPluginRead, notFound, readContentPreview, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
+import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, searchPublished, matchModuleRead, notFound, readContentPreview, readModuleModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
 import { ContentPreviewQuery, Id, PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
@@ -59,19 +59,19 @@ export const preview = async (c: Ctx) => {
 }
 
 /**
- * A plugin's read model (decision 0012): the route a plugin that is on registered for this path under its prefix
- * (`/api/v1/content/<plugin>/…`), run as the plugin's
- * reader in a read-only transaction once the token holds `content.read` (`readPluginModel`). JSON, or the plugin's own
+ * A module's read model (decision 0012): the route a module that is on registered for this path under its prefix
+ * (`/api/v1/content/<module>/…`), run as the module's
+ * reader in a read-only transaction once the token holds `content.read` (`readModuleModel`). JSON, or the module's own
  * answer of an allowed type, never kept by a cache and never sniffed, with only the headers set here. Its own status
- * passes when it is a 2xx or a 4xx (its "not found"); a redirect or any other status is the plugin's bug, a 500, never
+ * passes when it is a 2xx or a 4xx (its "not found"); a redirect or any other status is the module's bug, a 500, never
  * sent on. 404 for a path nothing serves.
  */
-export async function pluginRead(c: Ctx) {
+export async function moduleRead(c: Ctx) {
   const path = c.req.path.slice('/api/v1/content'.length) || '/'
-  const match = matchPluginRead(path)
+  const match = matchModuleRead(path)
   if (!match) throw notFound({ key: 'api.errors.unknownReadRoute' }, 'Unknown read route')
   const queryValues = Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values]))
-  const answer = await readPluginModel(c.var.ctx, path, queryValues)
+  const answer = await readModuleModel(c.var.ctx, path, queryValues)
   if (!(answer instanceof Response)) return c.json(answer ?? null)
   const named = `The ${match.plugin} plugin's read model ${match.route.path}`
   const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()

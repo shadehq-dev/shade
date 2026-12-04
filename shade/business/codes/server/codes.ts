@@ -3,7 +3,7 @@ import { and, eq, gt, lt, lte, or, sql } from 'drizzle-orm'
 import { isUniqueViolation } from '../../../kernel/service-helpers.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { pluginOfContext } from '../../../kernel/context.ts'
+import { moduleOfContext } from '../../../kernel/context.ts'
 import { conflict, parseInput } from '../../../kernel/errors.ts'
 import { confirmContact } from '../../../features/contacts/server/index.ts'
 import { derivedKey, storedDerivedKey } from '../../../kernel/providers/index.ts'
@@ -16,7 +16,7 @@ import { codes } from './codes.sql.ts'
 import { db, own } from './data.ts'
 
 /*
- * Codes and signed links (decision 0002 point 21.8). An owner (a plugin, or core's own parts) issues a secret for one
+ * Codes and signed links (decision 0002 point 21.8). An owner (a module, or core's own parts) issues a secret for one
  * purpose and one subject, with an expiry and a use limit. Redeeming is one conditional update, so two redeems at once
  * never pass the limit. A refusal never says why: wrong, expired, used up and another owner's are all the same `null`.
  * - A link carries a token of 256 random bits (`issueLink`), in base64url.
@@ -52,8 +52,8 @@ const keyToWrite = (ctx: ServiceContext) => derivedKey(ctx, CODES_ROW, CODES_PUR
 
 const keyedHash = (key: Buffer, secret: string) => createHmac('sha256', key).update(secret).digest('hex')
 
-/** Who issues and redeems: the plugin of the context, or core. */
-const ownerOf = (ctx: ServiceContext) => pluginOfContext(ctx) ?? 'core'
+/** Who issues and redeems: the module of the context, or core. */
+const ownerOf = (ctx: ServiceContext) => moduleOfContext(ctx) ?? 'core'
 
 async function store(ctx: ServiceContext, input: ReturnType<typeof IssueCodeInput.parse>, secret: string, now: Date): Promise<void> {
   const key = await keyToWrite(ctx)

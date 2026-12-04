@@ -1,7 +1,7 @@
 import { expect, test } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
 
-// The site settings (decision 0008). The theme, the build hook and the Preview address are the website plugin's
+// The site settings (decision 0008). The theme, the build hook and the Preview address are the website module's
 // (decision 0012): its own browser tests have them.
 
 test('saves the site name, and keeps editors to the public settings', async ({ page, browser, request }) => {
@@ -27,7 +27,7 @@ test('saves the site name, and keeps editors to the public settings', async ({ p
   await context.close()
 })
 
-test('sets the site time zone that calendars and plugins use', async ({ page }) => {
+test('sets the site time zone that calendars and modules use', async ({ page }) => {
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Time zone' }).click()
   await page.getByPlaceholder(/Search/).fill('London')

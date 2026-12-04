@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
 import type { LimitName } from '@shadestack/core/schema'
 import { fileURLToPath } from 'node:url'
-import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedPluginKey } from '@shadestack/core/services'
-import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
+import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedModuleKey } from '@shadestack/core/services'
+import { devModuleFolders, devModulesRefusal } from '@shadestack/core/installed'
 import * as z from 'zod'
 import { withoutBackupSettings } from './backup-target.ts'
 import { withoutDatabaseRolesOthersHold } from './instance-secrets.ts'
@@ -100,7 +100,7 @@ const Env = z.object({
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations').describe('Core\'s migrations: the image puts them in /app/migrations. Only needed when running the built API outside the image.'),
   OPERATOR_STEPS_FILE: z.string().default('../../docs/releases/operator-steps.json').describe('The operator steps of every release, for this image\'s release file (`update-preview`, decision 0004 point 6): the image puts it in /app/releases.'),
   LOCALES_DIR: z.string().default('../../shade/locales').describe('Core\'s texts for visitors, one `<language>.json` per language: the image puts them in /app/locales.'),
-  /** Untrusted plugins (decision 0011): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
+  /** Untrusted modules (decision 0011): the V8 heap per module process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128).describe('Untrusted plugins (decision 0011): the V8 heap of each plugin\'s sandbox process, in MB.'),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50).describe('Untrusted plugins (decision 0011): the CPU an untrusted plugin may use, in percent of one core, averaged over a minute (Linux only).'),
   SHADE_WORKERD_PATH: z.string().trim().default('').describe('The workerd binary the sandbox starts, at the version SHADE pins (decision 0005 point 5: the native install\'s, patched for the Nix store). Empty: the binary of the installed `workerd` package, as in the image.'),
@@ -133,7 +133,7 @@ const Env = z.object({
   /*
    * Error reporting (decision 0018 point 11.5), off until SHADE_ERROR_REPORTING_DSN is set: each stored error also goes,
    * scrubbed, to a Sentry-compatible endpoint (a self-hosted GlitchTip or Sentry) the operator chose, in the EU or the
-   * client's own and known to the client (decision 0017 point 3). A forwarding plugin, when on, is tried first.
+   * client's own and known to the client (decision 0017 point 3). A forwarding module, when on, is tried first.
    */
   SHADE_ERROR_REPORTING_DSN: z.string().default('').describe('The endpoint\'s DSN, `https://<key>@<host>/<project>`. Empty: nothing is sent by core.'),
   SHADE_ERROR_REPORTING_SITE: bool.default(false).describe('Also send errors browsers wrote (sites, plugins\' admin parts). Default: server errors only.'),
@@ -150,7 +150,7 @@ const Env = z.object({
   REDIS_PREFIX: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,62}:$/, 'REDIS_PREFIX is letters, digits, _, . and -, ending in ":" (shade:)').default('shade:').describe('What every Redis key and channel of this instance starts with. An instance has a Redis of its own (decision 0007), so this stays `shade:`; the test servers that share one Redis give each server its own, so their schedules\' leases and messages never meet.'),
 
   /*
-   * The plugin platform (decisions 0011, 0013).
+   * The module platform (decisions 0011, 0013).
    */
   SHADE_PLUGIN_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
   SHADE_PLUGIN_CATALOGUE: z.string().default('').describe('The plugin catalogue (decision 0011 point 10): a folder in the image with plugin packages and `purposes.json`, from which a new instance\'s first-run step asks what the site is for. Empty: no such step.'),
@@ -395,7 +395,7 @@ export interface Config extends Env {
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   /**
-   * Whether this process runs background work: schedules, queued jobs and plugins' processes, and writes the worker's
+   * Whether this process runs background work: schedules, queued jobs and modules' processes, and writes the worker's
    * heartbeat. The `worker` and `all` container roles (decision 0004 point 3); never `admin` or
    * `public`, with no fallback.
    */
@@ -407,9 +407,9 @@ export interface Config extends Env {
    * from the database, so an admin session can't switch it on. Off: no `/api/plugins/approvals` routes, and approved
    * packages are left out at start (reason `approval`).
    */
-  pluginApprovals: boolean
-  /** `SHADE_PLUGIN_CATALOGUE`: the plugin catalogue's folder (decision 0011 point 10), or null when it isn't set. */
-  pluginCatalogue: string | null
+  moduleApprovals: boolean
+  /** `SHADE_PLUGIN_CATALOGUE`: the module catalogue's folder (decision 0011 point 10), or null when it isn't set. */
+  moduleCatalogue: string | null
   /** `SHADE_UPDATE_FEED_URL`: the update notice's feed, or null when the operator chose none (the default). */
   updateFeedUrl: string | null
   /** Where visitors reach `/api/v1/account`, without trailing slash: SHADE_ACCOUNT_URL, else SHADE_API_URL. */
@@ -421,11 +421,11 @@ export interface Config extends Env {
   /** `SHADE_ADMIN_URL`, else `SHADE_API_URL`, without trailing slash. */
   adminUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0011). */
-  trustedPluginKeys: TrustedPluginKey[]
-  /** `SHADE_PROVIDER_URLS`, parsed: a plugin's provider at another address, by `<plugin>.<provider>`. */
+  trustedModuleKeys: TrustedModuleKey[]
+  /** `SHADE_PROVIDER_URLS`, parsed: a module's provider at another address, by `<module>.<provider>`. */
   providerUrls: Record<string, string>
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
-  devPlugins: string[]
+  devModules: string[]
   /**
    * Whether a restart an admin asks for (server packages, decision 0011) stops this process, for the
    * container's host to start it again: in production, where it is restarted. In development `pnpm dev` would not.
@@ -486,7 +486,7 @@ export function parseSentryDsn(text: string): SentryDsn | null {
 }
 
 /**
- * `SHADE_PROVIDER_URLS` (`<plugin>.<provider>=<url>,…`) by key, or null when a pair is not that: a plugin's name and a
+ * `SHADE_PROVIDER_URLS` (`<module>.<provider>=<url>,…`) by key, or null when a pair is not that: a module's name and a
  * provider's (lowercase words joined by hyphens) and an http or https address without a user or password.
  */
 export function providerUrls(text: string): Record<string, string> | null {
@@ -759,8 +759,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
   const parsed = Env.safeParse(unsetEmpty(withoutDatabaseRolesOthersHold(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env)))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
-  const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
-  const refusal = devPluginsRefusal(env.NODE_ENV, devPlugins)
+  const devModules = devModuleFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
+  const refusal = devModulesRefusal(env.NODE_ENV, devModules)
   if (refusal) return { problems: [refusal] }
   // The env file (env-file.ts) never where SHADE serves files from.
   const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.PLUGIN_PACKAGES_DIR]
@@ -785,8 +785,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     servePublic: value.SHADE_API_ROLE === 'public' || value.SHADE_API_ROLE === 'all',
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
-    pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
-    pluginCatalogue: value.SHADE_PLUGIN_CATALOGUE || null,
+    moduleApprovals: value.SHADE_PLUGIN_APPROVAL,
+    moduleCatalogue: value.SHADE_PLUGIN_CATALOGUE || null,
     updateFeedUrl: value.SHADE_UPDATE_FEED_URL || null,
     limits: Object.fromEntries(Object.entries({
       'storage': value.SHADE_LIMIT_STORAGE_MB,
@@ -802,9 +802,9 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     accountCookieDomain: value.SHADE_ACCOUNT_COOKIE_DOMAIN || undefined,
     apiUrl,
     adminUrl,
-    trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
+    trustedModuleKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     providerUrls: providerUrls(value.SHADE_PROVIDER_URLS) ?? {},
-    devPlugins,
+    devModules,
     restartOnRequest: env.NODE_ENV === 'production',
     stopGraceMs: value.SHADE_STOP_GRACE_MS ?? (env.NODE_ENV === 'production' && (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all') ? 120_000 : 30_000),
     healthPort: value.SHADE_HEALTH_PORT ? Number(value.SHADE_HEALTH_PORT) : null,

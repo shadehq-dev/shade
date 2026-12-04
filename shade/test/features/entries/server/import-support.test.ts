@@ -7,10 +7,10 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createEntry, deleteEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from '../../../../features/entries/server/import-support.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
-// What the import plugin needs of the entry engine (decision 0008 point 15; batch E5).
+// What the import module needs of the entry engine (decision 0008 point 15; batch E5).
 
 describe('a cell\'s text and back (decision 0008 point 15.1)', () => {
   const cases: [FieldDescriptor, unknown, string][] = [

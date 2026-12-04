@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 The business layer's places, countries and addresses (decision 0002 point 21.3, batch EB2): the
-[Locations](https://docs.shadehq.dev/guide/services/locations) screen in the docs, and the plugin SDK's countries,
+[Locations](https://docs.shadehq.dev/guide/services/locations) screen in the docs, and the module SDK's countries,
 postal addresses and `mainLocation`.
 
 ## Code
@@ -22,21 +22,21 @@ postal addresses and `mainLocation`.
 - Service: `server/locations.ts`: `listLocations` (`settings.read`), `createLocation`, `updateLocation`,
   `deleteLocation` (`settings.update`, audited as `locations.*`, under an advisory lock so there is always exactly one
   main location while there are any: the first one, the one chosen, or the oldest left when the main one goes), and
-  `mainLocation(ctx)` for plugins (no permission: the business's own address).
+  `mainLocation(ctx)` for modules (no permission: the business's own address).
 - API: `GET /api/locations`, `POST /api/locations`, `PUT /api/locations/:id` (with `baseUpdatedAt`), `DELETE
   /api/locations/:id` (`apps/api/src/http/controllers/locations.ts`).
 - Admin: `admin/pages/locations.vue` (Settings → Locations).
-- SDK (experimental): the shared names above in `@shadestack/plugin-sdk/shared`, and `mainLocation` in `/server`.
+- SDK (experimental): the shared names above in `@shadestack/module-sdk/shared`, and `mainLocation` in `/server`.
 - IP addresses: `server/ip-countries.ts`: `countryOfIp(ip)` (the two-letter code, or null; the address is never kept),
   looked up on the instance in DB-IP's IP to Country Lite (CC BY 4.0, credited in `NOTICE`), shipped as
   `server/ip-countries.data.ts`; `ipCountriesMonth()` is the month to credit where countries are shown. `pnpm
   data:countries` (`scripts/ip-countries.ts`) writes the data from DB-IP's file: run it before every release and at
-  least monthly. Moved from the analytics plugin (AN5) in batch EB4; analytics counts countries with it, and a sale of
+  least monthly. Moved from the analytics module (AN5) in batch EB4; analytics counts countries with it, and a sale of
   digital services can take it as a piece of evidence of where the customer is (decision 0002 point 21.6).
 - Evidence of where a customer is: `shared/evidence.ts`: `customerCountry(evidence)`, settled when two pieces of
   different kinds (`EVIDENCE_KINDS`: billing address, IP address, bank, SIM card, landline, other) point to one
   country and no other country has two (Implementing Regulation 282/2011, article 24b, for digital services);
-  `contradicted` says a piece points elsewhere. Experimental: its first plugin user is the first digital sale.
+  `contradicted` says a piece points elsewhere. Experimental: its first module user is the first digital sale.
 - First user: commerce: its countries, its checkout's postcode check, and its invoices' seller (the main location).
 
 ## Tests

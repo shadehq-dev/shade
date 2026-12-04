@@ -23,7 +23,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   50,000 characters and a document at 400,000; the `published` rows take only `publicApi.fields` (top-level names), the
   title and slug too. `server/language.ts`: the first part of a language's code picks a Postgres configuration (`nl` →
   `dutch`, `en` → `english`, `de` → `german`, `fr` → `french` and the others Postgres ships), `simple` without one or
-  when the database lacks it (`pg_ts_config`). `server/search-text.ts` and `server/manifest.ts`: a trusted plugin's
+  when the database lacks it (`pg_ts_config`). `server/search-text.ts` and `server/manifest.ts`: a trusted module's
   `searchText` for json fields (`{ <field check name>: (value, { language }) => string }`, each name one of its own
   `fieldChecks`; type `SearchText` in the SDK contract; a json field weighs `C` or its own `search`), run as the thread
   task `searchText:<name>` with 5 seconds and 128 MB per field and language; a failure leaves the field out with a
@@ -51,7 +51,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   `EntrySearchQuery`: `q` 2 to 200 characters) over the `working` rows in the default language of every collection the
   team member may read (`content.read`, then each `collections.<slug>.read`), best first, at most five, each
   `{ id, title, detail, to }` opening the entry in its editor with its collection's name beside it; nothing while the
-  feature is off. The admin asks it beside contacts and the plugins' search sources (decision 0012 point 12).
+  feature is off. The admin asks it beside contacts and the modules' search sources (decision 0012 point 12).
 - The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `features/entries/server/searching.ts`).
 - Route: `GET /api/v1/content/search?q=&lang=&collections=&limit=&cursor=` (`apps/api/src/routes/content.ts`, in the
   OpenAPI document), behind `moduleOn('search')`, rate limit `content.search` (120 a minute per token), which a
@@ -76,11 +76,11 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 - `test/features/search/server/search.test.ts` (Postgres): stems, ranking (only the newest matches, one word being typed newest first) and highlights; quotes, `or` and `-word`;
   accents; drafts and the published version; a field the public API hides; collections the caller may read; limits and
   the cursor; the job per entry and the rebuild, also through the queue's jobs, a page at a time; the feature off.
-- `test/features/search/server/search-text.test.ts`: a json field's text from its plugin's `searchText`, none from a
-  plugin that is off or a check without one, and a failing one left out and logged.
+- `test/features/search/server/search-text.test.ts`: a json field's text from its module's `searchText`, none from a
+  module that is off or a check without one, and a failing one left out and logged.
 - `test/features/search/server/text.test.ts`: weights, groups and repeaters, public fields, json text, control
   characters, the language configurations and the highlights' ranges.
-- `test/kernel/plugins/search-text-task.test.ts`: a plugin's `searchText` in the manifest and as a thread task.
+- `test/kernel/modules/search-text-task.test.ts`: a module's `searchText` in the manifest and as a thread task.
 - `test/features/search/server/rebuild.test.ts` (Postgres): a build of every collection from Settings, its count until
   it is done, a second ask beside the chains under way, the audit entry, admins only.
 - `e2e/tests/search.spec.ts`: the admin's list search and the site's search with a read token; the Settings card's

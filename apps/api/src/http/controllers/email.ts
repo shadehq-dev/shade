@@ -17,7 +17,7 @@ export async function unblock(c: Ctx) {
   await unblockEmailAddress(c.var.ctx, param(c, 'id'))
   return c.body(null, 204)
 }
-/** Plugins' mailing lists (decision 0013 point 24.8): the lists with their counts and sends, and one list's subscribers; `private.read`. */
+/** Modules' mailing lists (decision 0013 point 24.8): the lists with their counts and sends, and one list's subscribers; `private.read`. */
 export const lists = async (c: Ctx) => c.json(await listBulkLists(c.var.ctx))
 export const subscribers = async (c: Ctx) => c.json(await listBulkSubscribers(c.var.ctx, param(c, 'plugin'), param(c, 'list'), query(c, BulkSubscribersQuery)))
 

@@ -31,7 +31,7 @@ const KEEP = 3
 
 /**
  * The environment variables a build reads besides its files: Nuxt's, Nitro's and Vite's own (`NUXT_*`, `NITRO_*`,
- * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_PLUGINS` (the admin's plugins module).
+ * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_PLUGINS` (the admin's modules module).
  */
 const BUILD_ENV = /^(NUXT_|NITRO_|VITE_)|^(NODE_ENV|SHADE_DEV_PLUGINS)$/
 

@@ -13,7 +13,7 @@ import { batches, postPurge, type PurgeDriver, type PurgeResult } from './send.t
  *   (an expired token answers 401).
  *
  * A site is purged by `purge_all` on its service (Fastly has no purge by host: a service with more domains is cleared
- * whole), the API by the surrogate key `shade-routes` (SHADE sets `Surrogate-Key` on every cacheable plugin answer),
+ * whole), the API by the surrogate key `shade-routes` (SHADE sets `Surrogate-Key` on every cacheable module answer),
  * a deleted file by its URL, one URL a call. Every purge is hard, never `Fastly-Soft-Purge`: a soft purge only marks
  * an object stale, and a stale copy may still be served (`stale-while-revalidate`, `stale-if-error`), which erasure
  * (point 11.3) and Cloudflare's purge do not allow. A purge-all clears the tags and URLs too, so nothing else is sent

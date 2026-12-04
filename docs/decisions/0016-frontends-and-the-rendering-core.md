@@ -42,7 +42,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
    there starts beside SHADE. Core names no frontend and holds no `.astro` file (only test fixtures do); SHADE's own
    `pnpm dev` and tests start no site. `@shadestack/e2e` exports a test instance (a seeded database and the built API on
    a port) for the site's and the plugins' site tests. The plugin SDK's site helpers re-export the Astro components from
-   `@shadestack/astro` (`shade/plugin-sdk/site.ts`; old 0047 point 3). The site renders the header and footer trees the
+   `@shadestack/astro` (`shade/module-sdk/site.ts`; old 0047 point 3). The site renders the header and footer trees the
    website plugin gives it around the page (`PublishedPage.header`, `.footer`), or the defaults on its own pages.
 3. **Packages per framework, released with SHADE** (old 0042 section 2, old 0047 point 3), in the frontend kit (point 12):
    - **`@shadestack/client`**, framework-free and knowing no plugin. Its root entry needs none of the editor's packages:
@@ -415,7 +415,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
        `interactions`, `render` and `a11y` into the API's process, a path the website plugin guards (see *Threat model*).
     3. **One version line for the kit**, starting at 0.1.0; the three adapters keep their own lines inside it.
        `SHADE_VERSION` covers core, the plugin SDK and `svg` only, as does the equal-versions test
-       (`shade/test/kernel/plugins/compat.test.ts`); the line is in `shade-frontend`'s root `package.json`.
+       (`shade/test/kernel/modules/compat.test.ts`); the line is in `shade-frontend`'s root `package.json`.
     4. **The kit names the SHADE versions it works with**: `client` and `astro` depend on `@shadestack/core` within one
        range (`^0.1.0` to start; `workspace:^0.1.0` in the workspace, packed as `^0.1.0`), reading only `/api/v1/*`
        ([0003](0003-the-code-and-the-api.md)), so a kit release works with every SHADE release in its range; its

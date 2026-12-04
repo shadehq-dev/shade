@@ -2,7 +2,7 @@ import * as z from 'zod'
 
 /*
  * Spam checks for public routes (decision 0002, batch C7; experimental in decision 0012): what an anonymous visitor's
- * form posts carries, and how a route tells a person from a bot. Plugins' public routes (the forms plugin's, appointments'
+ * form posts carries, and how a route tells a person from a bot. Modules' public routes (the forms module's, appointments'
  * bookings) share it, so the site's islands send the same two fields to each (`@shadestack/render/island`).
  * Browser-safe: a zod shape, a pure check and the rate limit a route declares.
  *

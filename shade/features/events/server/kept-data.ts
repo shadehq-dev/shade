@@ -8,10 +8,10 @@ import { db, own } from './data.ts'
 
 /*
  * What the bus keeps of an event (decision 0014): the event, for 7 days by default, then purged, as the queue keeps a
- * finished job; never while one of its deliveries still waits or runs (a switched-off feature's or plugin's).
+ * finished job; never while one of its deliveries still waits or runs (a switched-off feature's or module's).
  * Registered by the events feature itself, so retention never reads its table.
  */
-// A plugin's event may carry a person's address in its data (a shop's customer; decision 0017): a person's export lists
+// A module's event may carry a person's address in its data (a shop's customer; decision 0017): a person's export lists
 // the events that name it, and erasing them deletes those events, so their deliveries that still wait send nothing.
 const naming = (email: string) => mentionsAddress(events.data, email)
 

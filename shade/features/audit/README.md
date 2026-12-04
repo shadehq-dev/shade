@@ -37,7 +37,7 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
     entry, the email (`alerts.audit-exported`) and the copy's result before the first byte, the body's hash checked at
     its end).
     Action `audit.export`: the admin role only; classes `admin`, `in-person` and `reauth`, so no
-    custom role, plugin, token or AI holds it.
+    custom role, module, token or AI holds it.
   - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`: the format, the
     days and the warning in the admin app's `TakeDataModal` (kind `audit`, `show-result`), which posts a form so the browser
     saves the file as it streams, then shows its count and SHA-256 from `POST /api/instance/data/audit/result`
@@ -54,11 +54,11 @@ put
   ids and before/after values in `meta`, never secrets. The rule "every service records an audit entry" is in
   AGENTS.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
-  (`api` or `mcp`), `baseContext(runtime, 'api')` for core's account API routes (no actor), the plugin's own actor
-  (`pluginActor`, name `plugin:<name>`, decision 0011) for plugins' public and user routes, their schedules, their
-  payment handlers and the events they hear (`asPlugin`), and `cli` for scripts
-  and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorPlugin` from a plugin
-  actor's role; the screen shows *Plugin {name}* (`audit.plugin`) only from it,
+  (`api` or `mcp`), `baseContext(runtime, 'api')` for core's account API routes (no actor), the module's own actor
+  (`moduleActor`, name `plugin:<name>`, decision 0011) for modules' public and user routes, their schedules, their
+  payment handlers and the events they hear (`asModule`), and `cli` for scripts
+  and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorModule` from a module
+  actor's role; the screen shows *Module {name}* (`audit.plugin`) only from it,
   never from `actorName`, and `TeamMemberName` refuses names starting with `plugin:`. Better Auth's database hooks in
   `shade/features/team/server/auth.ts` write `team.login` and passkey entries.
 
@@ -70,7 +70,7 @@ Postgres integration tests, and one Playwright test:
 - `shade/test/features/audit/server/refusals.test.ts` — 1,000 refusals of one subject in a window make one entry, the next
   window and another subject an entry each; every refusal without a window, with its reason; never a throw when it
   cannot record.
-- the website plugin's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
+- the website module's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
   target; the publish note.
 - `shade-plugin-commerce` `test/server/service.test.ts` — an expired order recorded by the schedule.
 - `e2e/tests/audit.spec.ts` — the screen's person, action and day filters.
@@ -85,14 +85,14 @@ Postgres integration tests, and one Playwright test:
   on `listAudit`; filters (`via: 'cli'`, search), system actor stored as `actorId: null, actorName: 'CLI'`,
   newest/oldest order.
 - `shade/test/features/team/server/team.two-factor.test.ts` — `Turned on two-factor` recorded as `team.security`.
-- `shade/plugin-sdk/test/server.content.test.ts` and `apps/api/test/http/controllers/plugins.actor.test.ts` — a plugin's writes through the
-  content services, from its routes, its job and another plugin's subscriptions, recorded with no actor id, the name
-  `plugin:<name>` and `actorPlugin`.
+- `shade/module-sdk/test/server.content.test.ts` and `apps/api/test/http/controllers/modules.actor.test.ts` — a module's writes through the
+  content services, from its routes, its job and another module's subscriptions, recorded with no actor id, the name
+  `plugin:<name>` and `actorModule`.
 - `shade/test/features/team/server/team.test.ts` — no account can be named `plugin:…`, and an actor merely named so is
-  recorded with `actorPlugin` null.
+  recorded with `actorModule` null.
 - `shade/test/features/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
   `via: 'mcp'`.
-- `shade/test/features/plugin-manager/server/plugins.test.ts` — `plugins.enable` / `plugins.disable` entries in order.
+- `shade/test/features/packages/server/modules.test.ts` — `plugins.enable` / `plugins.disable` entries in order.
 - `shade-plugin-appointments` `test/server/turn-off.test.ts` — `plugins.export`, `plugins.uninstall`,
   `plugins.backup.download` and `plugins.backup.delete` are recorded.
 
@@ -104,8 +104,8 @@ Facts the guide used to give, kept here for developers.
 
 - The `audit_log` table (`server/audit.sql.ts`): `id` (uuid); `actor_id` (null for visitors, the system actor, and
   after the team member row is deleted, `ON DELETE SET NULL`); `actor_name` (the name at the time; `plugin:<name>` for
-  a plugin acting as itself); `actor_plugin` (set from the actor's role, never from a name; null for people, tokens and
-  the system; the screen shows *Plugin {name}* only from it); `action` (`<area>.<verb>` or longer, lowercase with
+  a module acting as itself); `actor_plugin` (set from the actor's role, never from a name; null for people, tokens and
+  the system; the screen shows *Module {name}* only from it); `action` (`<area>.<verb>` or longer, lowercase with
   dashes, `AuditAction`, checked by `recordAudit`, which throws on anything else; not a fixed list: events such as
   `team.login` are not permissions); `target_type` (`pages`, `media`, `user`, `api_token`, `plugin`, …); `target_id`
   (text, so slugs and SKUs fit); `summary`; `meta` (extra JSON: version ids, changed fields, before/after; "Never
@@ -121,15 +121,15 @@ Facts the guide used to give, kept here for developers.
   passkeys, sign-out, an account's address confirmed with the link), an email that went (an invitation, a password,
   confirmation or address link), a change outside Postgres (a breaker reset, a program stopped on its host, a token a
   provider would not revoke), reads and exports whose entry is the only write (personal data looked up or downloaded,
-  a plugin's data or backup, a content export from its read-only snapshot, an update preview, data taken), refusals,
+  a module's data or backup, a content export from its read-only snapshot, an update preview, data taken), refusals,
   and the summary of work done in transactions of their own on purpose (a personal data erase, kind by kind; cache
   purges, target by target). A crash between such an event and the insert loses the entry, by design. A sign-in,
   SHADE's half of an account's confirmation by a new password and of an account deleting itself are written with their
-  entry in one transaction. Plugins have no `recordAuditAlone`: a read that only records an entry opens one with
+  entry in one transaction. Modules have no `recordAuditAlone`: a read that only records an entry opens one with
   `inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, entry))`.
 - The system actor: `SYSTEM_ACTOR_ID` (`00000000-0000-0000-0000-000000000000`) is the actor id for code that runs with
   no user; it is not a row in `team_members`, so `recordAudit` stores `actor_id` null and keeps the name. Core's own
-  work acts as the `system` role named `system: <work>` (via `cli`); a plugin's schedules, routes for visitors and
+  work acts as the `system` role named `system: <work>` (via `cli`); a module's schedules, routes for visitors and
   anyone, payment handlers and the events it hears use the same id with role `plugin`, name
   `plugin:<name>` and `actor_plugin` set. Other services use the same check when filling `updated_by` / `created_by`
   columns.
@@ -143,14 +143,14 @@ Facts the guide used to give, kept here for developers.
 - Target types and meta per action: content `collections.<slug>.*` target `<slug>` (meta `versionId`; a language save
   also `locale`; restore `restoredFrom`; publish the `note`; delete `title`); media target `media` (upload meta mime, size, width, height; update changed fields and
   alt text before/after per language; delete filename); redirects `redirects.manage` target `redirect` (moved:
-  `target_id` the redirect, `meta.pageId` or `meta.itemId`; a plugin being turned off: no `target_id`, `meta.plugin`
+  `target_id` the redirect, `meta.pageId` or `meta.itemId`; a module being turned off: no `target_id`, `meta.plugin`
   and `meta.redirectIds`); `website.theme.update` target `theme`, `settings.update` target `settings`, both
   `meta.changed` = changed setting paths; `rebuild.trigger` and `build.report` target `rebuild` (build meta `ok`,
   `startedAt`, `rebuilds`); team actions target `user` (`team.login` meta `ipHash`, `method`; `team.login-failed` meta
   `email` lowercase or null for a code, `ipHash`, `method` `password`/`two-factor`/`backup-code`); `tokens.manage`
   target `api_token`; accounts on/off `settings.update` target `service`, `accounts.*` target `user`; email and
   payments settings `settings.update` target `service` (`email`); `payments.refund` target `payment`;
-  `calendars.hours.update` target `calendar`; plugins target `plugin` with `target_id` the plugin name
+  `calendars.hours.update` target `calendar`; modules target `plugin` with `target_id` the module name
   (`plugins.uninstall` meta backup id, rows, `formConnections`, `failedDeliveries`); appointments target `appointment`;
   commerce `commerce-order` (checkout meta total), `commerce.stock.manage` target `commerce-stock` (`target_id` = SKU);
   `commerce.orders.expire` via `cli`, system actor; refund reason in `meta.reason`; `errors.resolve`/`errors.reopen`

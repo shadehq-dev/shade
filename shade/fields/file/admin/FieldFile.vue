@@ -6,7 +6,7 @@ import type { Media } from '../../../features/media/shared'
 /**
  * A file from the media library, a document (PDF) unless `accept` says otherwise: choose or upload one in the picker,
  * see which is chosen, remove it. The value is stored like an image's (`{ mediaId }`). The picker shows the one type
- * or family `accept` names (`font/woff2` for a plugin's theme screen, decision 0012; `video/*`, `audio/*` or `text/vtt`
+ * or family `accept` names (`font/woff2` for a module's theme screen, decision 0012; `video/*`, `audio/*` or `text/vtt`
  * for the website's media), images when it takes only images, fonts when only fonts; otherwise documents. The server
  * checks `accept` on save.
  */

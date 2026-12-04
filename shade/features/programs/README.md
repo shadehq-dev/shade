@@ -18,7 +18,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/programs.ts` (module `programs`, `shade/exports/modules.ts`):
   - `listPrograms` (`programs.read`).
   - `registerProgram` (`programs.manage`): VALIDATION for a declaration that doesn't parse (one issue per problem), a
-    port listed twice (`programs.errors.portTwice`) or a use a plugin may never hold (`mayHold('plugin', …)`,
+    port listed twice (`programs.errors.portTwice`) or a use a module may never hold (`mayHold('plugin', …)`,
     `programs.errors.useForbidden`) or SHADE doesn't know (`programs.errors.useUnknown`); CONFLICT for an approved
     program (`programs.errors.approvedAlready`). A pending or revoked one is replaced and waits. Audited
     `programs.register`.
@@ -52,15 +52,15 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   UNAVAILABLE `programs.errors.hostUnreachable`, NOT_FOUND → CONFLICT `notOnHost`, CONFLICT and VALIDATION →
   `hostRefused` with the host's words, TIMEOUT and BAD_GATEWAY → UNAVAILABLE `programTimeout`, `programFailed`),
   `hostOf` (CONFLICT `programs.errors.noHost` without one), `approvedProgram`.
-- `shade/features/programs/server/calls.ts`: `callProgram(ctx, name, request)` for core and trusted plugins (the
-  plugin SDK's server entry). A plugin's context (`pluginOfContext`) needs the `programs` capability
+- `shade/features/programs/server/calls.ts`: `callProgram(ctx, name, request)` for core and trusted modules (the
+  module SDK's server entry). A module's context (`moduleOfContext`) needs the `programs` capability
   (`requireCapability`) naming the program, else `permissionRefused('capability.programs', …)`, counted for the
-  plugin. `ProgramRequest` (`shared/programs.ts`): `method` (GET by default), `path`, `port`, `headers` (lower-cased,
+  module. `ProgramRequest` (`shared/programs.ts`): `method` (GET by default), `path`, `port`, `headers` (lower-cased,
   `PROGRAM_CALL_HEADERS` only), `body` (string or bytes, 1 MB, `programs.errors.bodyTooLarge`), `timeoutMs` (100 to
   60 000, 10 000 by default). Answers a `Response` (no body for 204, 205, 304 and HEAD).
 - `shade/features/programs/server/manifest.ts`: the `programs` capability (`ProgramsParamsSchema`, `{ names }`,
-  trusted only, a line per name, optional allowed), listed in `shade/exports/manifest-parts.ts`; `PluginCapabilities`
-  and `CAPABILITY_NAMES` in `kernel/plugins/capabilities/types.ts`.
+  trusted only, a line per name, optional allowed), listed in `shade/exports/manifest-parts.ts`; `ModuleCapabilities`
+  and `CAPABILITY_NAMES` in `kernel/modules/capabilities/types.ts`.
 - `shade/features/programs/server/kept-data.ts`: the personal data source `programs` (label
   `privacy.kinds.programs`): every approved program with `personalData`, asked through `ctx.programHost.personalData` with
   `{ email }` (`kept: person`) or `{ accountIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
@@ -74,7 +74,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   `programs.erase-accounts` in the same transaction (`programAccountErasures`: 8 tries, a minute's backoff, the error
   log when it gives up, and planned again a day later, until it works).
 - `shade/features/programs/server/memory-host.ts`: `memoryProgramHost()`, a host in memory for tests (with the
-  tokens starts brought, log lines and samples). The plugin SDK's testing entry builds `fakeProgramHost(db, answers)`
+  tokens starts brought, log lines and samples). The module SDK's testing entry builds `fakeProgramHost(db, answers)`
   on it: each named program approved in the test database and running, answering what the test's function returns.
 - What shade-programs (the host, its own repository) does for these, as decided in 0006 point 2:
   - A declaration pins its image by digest, `<image>@sha256:…`; the host pulls that digest, checks Docker holds exactly
@@ -110,7 +110,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - The actor, in the kernel: `Role` gains `program`; `programActor` (`kernel/actor.ts`, id `SYSTEM_ACTOR_ID`, name
   `program:<name>`, with `program` and `uses`); `can()` gives it exactly its `uses`, registered and never
   above `CEILINGS.program`; `assertSignedIn` refuses it. `programs.read` and `programs.manage` are core actions
-  in the `admin` and `in-person` classes, so no plugin, program, token or AI holds them. A person's name
+  in the `admin` and `in-person` classes, so no module, program, token or AI holds them. A person's name
   may not start with `program:`. The API does not count a program's refusals as an account's.
 - The admin screen: `shade/features/programs/admin/pages/programs.vue` and
   `components/ProgramApprovalModal.vue` (the passkey through `usePasskeyAssertion`), texts under `programs.*`; its
@@ -130,8 +130,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 ## Tests
 
 - `shade/test/features/programs/server/programs.test.ts` (Postgres): the actions stay with admins (refused for an editor,
-  a custom role, an AI account, a plugin's, the system's and a program's own actor; never assignable, never a
-  plugin's, never MCP's); a declaration's shape, ports and uses checked, each problem by itself; registering as
+  a custom role, an AI account, a module's, the system's and a program's own actor; never assignable, never a
+  module's, never MCP's); a declaration's shape, ports and uses checked, each problem by itself; registering as
   pending, audited, no token; approving only with the name typed and the password with a second factor, five tries;
   the token on the content and data APIs (not MCP) as `programActor` with exactly its uses, its work audited as
   `program:model`, the `programs` alert raised, listed with the tokens but not revoked there; revoking with the token,
@@ -142,14 +142,14 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   called; started (registered first) and stopped, audited, admins only, a host that doesn't answer a state on the
   screen and UNAVAILABLE for a change; revoked and taken off later when the host was down; personal data without a
   port refused; calls through the host as a `Response`, with the rules on path, headers, body and time and the host's
-  errors in SHADE's words, only to approved programs, and a plugin only to the programs its capability names; a
+  errors in SHADE's words, only to approved programs, and a module only to the programs its capability names; a
   program's personal data found, exported and erased by address and by the accounts' ids (read before the account
   goes), a lookup failing rather than leaving a program out, and an account's deletion erasing through the job. Step
   H6: a new token at every start, handed to the host, the old one refused, a refused start keeping the program's
   token, revoking ending it, audited by prefix only; a start refused when the approving admin is gone, and no token
   kept for a program revoked while it starts; logs and metrics for admins, with the host's errors; an erase asking
   the program first, stopping before SHADE deletes anything when it fails, and finishing when asked again.
-- `shade/plugin-sdk/test/testing.programs.test.ts`: `fakeProgramHost` answering a plugin's calls as the test chose, its
+- `shade/module-sdk/test/testing.programs.test.ts`: `fakeProgramHost` answering a module's calls as the test chose, its
   capability still in charge, and an echo by default.
 - `apps/api/test/orchestrators/host.test.ts`: the adapter's requests with the token (the program's token in the
   start's body only), logs and metrics, and its errors.
@@ -157,7 +157,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `apps/api/test/sweep/access-table.ts`: the eleven routes, admins only.
 - `shade/test/contract/service-access.ts`: each program checks its permission first.
 - `shade/test/features/errors/server/alerts.test.ts`: the `programs` rule, throttled like the others.
-- `shade/test/kernel/plugins/loader.test.ts`: `programs.*` is never a plugin's.
+- `shade/test/kernel/modules/loader.test.ts`: `programs.*` is never a module's.
 - `e2e/tests/programs.spec.ts`: a declaration that is not JSON and one with a forbidden use refused with the reason;
   a pasted declaration waiting; the dialog asking for a passkey first; approved with the password, a passkey and the
   name; no token shown, since the instance has a host; on the host (a stand-in, `e2e/fake-host.ts`, which every

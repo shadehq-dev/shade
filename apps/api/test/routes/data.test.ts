@@ -1,5 +1,5 @@
 // Collections with tables beside core's (core has no built-in collections since decision 0002 point 3): the entry-probe fixture's.
-import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -21,7 +21,7 @@ describe('the data API', () => {
     test = await createTestDatabase()
     await loadEntryProbe(test)
     const runtime = testRuntime()
-    // No plugins: the document adds the public and user routes of those that are on (plugin-account-routes.test.ts).
+    // No modules: the document adds the public and user routes of those that are on (module-account-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     api = createApp(runtime)
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext

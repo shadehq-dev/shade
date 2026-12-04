@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, lt, lte, ne, notInArray, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery, sweepDeliveries } from '../../../kernel/deliveries.ts'
 import { ListQuery, type Paginated } from '../../../kernel/common.ts'
@@ -16,8 +16,8 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * The one build-hook path (decision 0016): every call of a build hook, a frontend's (`rebuildFrontends`) or a plugin's
- * that keeps a site (the website plugin's, through `callBuildHook`), is a row in one delivery log, on the kernel's
+ * The one build-hook path (decision 0016): every call of a build hook, a frontend's (`rebuildFrontends`) or a module's
+ * that keeps a site (the website module's, through `callBuildHook`), is a row in one delivery log, on the kernel's
  * delivery machine (`settleDelivery`, `sweepDeliveries`): `pending` while the call is under way, then `sent` or
  * `failed`, written only while the row is still `pending`, so a late answer never overwrites the sweep's `failed`. The
  * builder's report (`build.report`) is kept on the calls made before its build started.
@@ -43,7 +43,7 @@ const REPORTABLE: readonly BuildHookStatus[] = ['pending', 'sent']
 const INTERRUPTED_AFTER_MS = 60_000
 export const INTERRUPTED_ERROR = 'Interrupted: SHADE stopped during the webhook call'
 
-/** Whose build hook: a frontend's, or a plugin's. */
+/** Whose build hook: a frontend's, or a module's. */
 type BuildHookOwner = { frontendId: string } | { plugin: string }
 
 /** How a call of a build hook went: the answer's status only, never the other side's text. */
@@ -66,7 +66,7 @@ function ownedBy(owner: BuildHookOwner): SQL {
 
 /**
  * Calls a build hook through `call` (which never throws: the caller's way out, `postWebhook` for a frontend or
- * `pluginFetch` for a plugin) and keeps the call in the log: a `pending` row with the burst's reasons first, then `sent`
+ * `moduleFetch` for a module) and keeps the call in the log: a `pending` row with the burst's reasons first, then `sent`
  * with the answer's status or `failed` with SHADE's own words, only while the row is still `pending`.
  */
 export async function deliverBuildHook(ctx: DataContext, owner: BuildHookOwner, burst: BuildHookBurst, call: () => Promise<BuildHookResult>): Promise<BuildHookResult> {
@@ -135,19 +135,19 @@ export async function lastFrontendDeliveries(db: DbOrTx, frontendIds: readonly s
   return new Map(rows.map(row => [row.frontendId!, deliveryOf(row)]))
 }
 
-/** The plugin `ctx` was made for; a build hook's log is kept per plugin. */
-export function pluginOwner(ctx: ServiceContext): { plugin: string } {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'contentDelivery.errors.buildHookNeedsPlugin' }, 'A plugin\'s build hook is called with the context SHADE gave the plugin')
+/** The module `ctx` was made for; a build hook's log is kept per module. */
+export function moduleOwner(ctx: ServiceContext): { plugin: string } {
+  const plugin = moduleOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'contentDelivery.errors.buildHookNeedsModule' }, 'A plugin\'s build hook is called with the context SHADE gave the plugin')
   return { plugin }
 }
 
 /**
- * The plugin's own build-hook calls, newest first (the website plugin's builds). The plugin checks its own permission
+ * The module's own build-hook calls, newest first (the website module's builds). The module checks its own permission
  * to read them first.
  */
 export async function listBuildHooks(ctx: ServiceContext, query: z.input<typeof ListQuery>): Promise<Paginated<BuildHookDelivery>> {
-  const owner = ownedBy(pluginOwner(ctx))
+  const owner = ownedBy(moduleOwner(ctx))
   const parsed = parseInput(ListQuery, query)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
@@ -158,14 +158,14 @@ export async function listBuildHooks(ctx: ServiceContext, query: z.input<typeof 
 }
 
 /**
- * The plugin's builder reports how a build went: every call of the plugin's build hook made before the build started,
+ * The module's builder reports how a build went: every call of the module's build hook made before the build started,
  * not yet reported, gets the outcome (`pending` too: a fast builder reports before the call's answer is written).
  * - Permission `build.report`, which only a build token gets: not a read token, not a signed-in user.
  * - Audit `build.report` with the outcome and how many calls it settled.
  */
 export async function reportBuildHooks(ctx: ServiceContext, input: z.input<typeof ReportBuildHookInput>): Promise<{ builds: number }> {
   assertCan(ctx.actor, 'build.report')
-  const owner = pluginOwner(ctx)
+  const owner = moduleOwner(ctx)
   const { ok, error, startedAt } = parseInput(ReportBuildHookInput, input)
   const buildError = ok ? null : (error ?? 'The build failed')
   return inTransaction(ctx, async (inTx) => {

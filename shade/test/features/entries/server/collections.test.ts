@@ -6,8 +6,8 @@ import type { ErrorCode } from '../../../../kernel/common.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { CARDS, loadEntryProbe, MENU, NOTES, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { CARDS, loadEntryProbe, MENU, NOTES, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { entryProbePages } from '../../../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import {
   compareEntryVersions,
@@ -54,7 +54,7 @@ function withoutIds(value: unknown): unknown {
 describe('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
+  /** The events the changes wrote (decision 0014): what the modules hear in `on`. */
   const eventNames = async () => (await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
@@ -107,7 +107,7 @@ describe('collection service', () => {
       const page = await createPage('Over', 'over')
       const published = await publishEntry(admin(), PAGES, page.id, {})
       expect(published.meta.status).toBe('published')
-      // The subscribers after the failing one still ran, and the plugins hear the event it wrote.
+      // The subscribers after the failing one still ran, and the modules hear the event it wrote.
       expect(heard).toEqual(['published'])
       expect(await eventNames()).toContain('entries.entry.published')
     } finally {
@@ -151,7 +151,7 @@ describe('collection service', () => {
     expect(page.data.content).toEqual(tree(heading('h1', 'Hi')))
     const again = await save(page, { content: tree(heading('h1', 'Hi again')) })
     expect(headingOf(again.data.content)).toBe('Hi again')
-    // The fixture's check (`entry-probe:content`) takes any object; what a tree may hold is the website plugin's.
+    // The fixture's check (`entry-probe:content`) takes any object; what a tree may hold is the website module's.
     const error = await expectCode(createPage('Bad', 'bad', 'not content'), 'VALIDATION')
     expect(error.issues).toEqual([{ path: 'data.content', message: 'Content is an object' }])
     expect((await createEntry(admin(), PAGES, { data: { title: 'Empty', slug: 'empty' } })).data.content).toEqual(tree())
@@ -244,7 +244,7 @@ describe('collection service', () => {
     expect(await titles({ search: 'team', sort: 'title' })).toEqual(['Over ons'])
     expect(await titles({ where: { slug: { in: ['alpha', 'gamma'] } }, sort: 'title' })).toEqual(['Alpha', 'Gamma 50%'])
     expect(await titles({ where: { 'seo.noindex': { eq: false }, 'title': { contains: 'ET' } } })).toEqual(['Beta'])
-    // Only the entries named (a plugin's column filter, E4 point 3), with the other filters; an id of nothing matches nothing.
+    // Only the entries named (a module's column filter, E4 point 3), with the other filters; an id of nothing matches nothing.
     expect(await titles({ ids: [a.id, 'not-an-id'], sort: 'title' })).toEqual(['Alpha'])
     expect(await titles({ ids: [a.id.toUpperCase()], status: 'draft' })).toEqual([])
     expect(await titles({ ids: ['not-an-id'] })).toEqual([])
@@ -390,7 +390,7 @@ describe('collection service', () => {
     const inSeo = await expectCode(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
     expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image', key: 'entries.errors.notAnImage' }])
     // Core takes a file of any type inside a json field (only its check knows what each place takes: the website
-    // plugin's refuses a PDF as an image), as long as it exists.
+    // module's refuses a PDF as an image), as long as it exists.
     await createPage('A', 'a', tree(picture('p', pdf!.id)))
     await createPage('D', 'd', tree(picture('p', photo!.id)))
   })

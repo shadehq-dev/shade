@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { pgTable, uuid } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { applyPluginRowSecurity, type AnyPlugin } from '@shadestack/core/plugins'
+import { applyModuleRowSecurity, type AnyModule } from '@shadestack/core/installed'
 import { listUpgrades, recordUpgrade, updateRebuildReason, type PendingMigrations } from '@shadestack/core/upgrades'
 import { SHADE_VERSION } from '@shadestack/core/services'
 import { migrateAsOwner, recordCoreMigrations, runMigrate, type MigrateDeps } from '../../src/console/migrate.ts'
@@ -82,14 +82,14 @@ describe('the upgrade history row of the migrate command', () => {
     await recordUpgrade(test.db, { shadeVersion: '0.0.9', plugins: { shop: '1.0.0' }, migrations: { core: ['0000_base'], plugins: {} }, ranBy: 'admin@a' })
     await recordCoreMigrations(test.db, ['0001_a'], 'backup-1', 'console@here')
     const [row] = await listUpgrades(test.db, { limit: 1 })
-    expect(row).toMatchObject({ shadeFrom: '0.0.9', shadeTo: '0.0.9', pluginsFrom: { shop: '1.0.0' }, pluginsTo: { shop: '1.0.0' }, migrations: { core: ['0001_a'], plugins: {} }, ranBy: 'console@here', backupId: 'backup-1' })
+    expect(row).toMatchObject({ shadeFrom: '0.0.9', shadeTo: '0.0.9', modulesFrom: { shop: '1.0.0' }, modulesTo: { shop: '1.0.0' }, migrations: { core: ['0001_a'], plugins: {} }, ranBy: 'console@here', backupId: 'backup-1' })
     expect(updateRebuildReason(row!)).toBeNull()
   })
 
   it('names this SHADE and no plugins on a new database', async () => {
     await recordCoreMigrations(test.db, ['0000_base'], null, 'console@here')
     const [row] = await listUpgrades(test.db, { limit: 1 })
-    expect(row).toMatchObject({ shadeFrom: null, shadeTo: SHADE_VERSION, pluginsTo: {}, backupId: null })
+    expect(row).toMatchObject({ shadeFrom: null, shadeTo: SHADE_VERSION, modulesTo: {}, backupId: null })
   })
 })
 
@@ -100,15 +100,15 @@ describe('the row-security step of the migrate command', () => {
   })
   afterEach(() => test.drop())
 
-  // Core's tables the plugin's columns point at, by name: what decides its openings.
+  // Core's tables the module's columns point at, by name: what decides its openings.
   const contacts = pgTable('contacts', { id: uuid('id').primaryKey() })
   const accounts = pgTable('accounts', { id: uuid('id').primaryKey() })
   const referring = {
     name: 'console-referring',
     db: { tables: { notes: pgTable('console_referring_notes', { id: uuid('id').primaryKey(), contactId: uuid('contact_id').references(() => contacts.id), accountId: uuid('account_id').references(() => accounts.id) }) } }
-  } as unknown as AnyPlugin
+  } as unknown as AnyModule
 
-  /** Which places name the plugin: the policies on contacts and the narrow views' definitions. */
+  /** Which places name the module: the policies on contacts and the narrow views' definitions. */
   async function openings(): Promise<string[]> {
     const rows = await test.owner.execute<{ place: string }>(sql`
       select 'contacts' as place from pg_policy p
@@ -121,7 +121,7 @@ describe('the row-security step of the migrate command', () => {
   }
 
   it('writes the installed plugins\' openings and view readers as the admin\'s start does', async () => {
-    await applyPluginRowSecurity(test.owner, [referring])
+    await applyModuleRowSecurity(test.owner, [referring])
     const atStart = await openings()
     expect(atStart).toEqual(['accounts_for_plugins', 'contacts', 'organisation_members_for_plugins'])
     await migrateAsOwner(test.owner, fileURLToPath(new URL('../../../../shade/kernel/db/migrations', import.meta.url)), async () => [referring])

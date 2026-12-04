@@ -3,7 +3,7 @@ import { readCapped, ProgramHostError, type HostedProgram, type PersonalDataSubj
 /*
  * The adapter `host` (decision 0006 points 1 and 2; programs host plan step H5): SHADE's side of shade-programs'
  * API, on `SHADE_PROGRAMS_URL` with `SHADE_PROGRAMS_TOKEN` (config.ts). Every request carries the token; the host is
- * the operator's own, on the instance's network, so this is a plain `fetch`, never `pluginFetch`. A host that cannot be
+ * the operator's own, on the instance's network, so this is a plain `fetch`, never `moduleFetch`. A host that cannot be
  * reached, refuses the token or answers something else than its API is UNREACHABLE; its own refusals keep their code
  * and words.
  */

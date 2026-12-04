@@ -21,14 +21,14 @@ published. Please give us a reasonable time to fix the issue before you disclose
 
 ## Scope
 
-In scope: SHADE's own code in this repository (the API, the admin app, `@shadestack/core` with the plugin SDK, and
+In scope: SHADE's own code in this repository (the API, the admin app, `@shadestack/core` with the module SDK, and
 the framework packages in `packages/`).
 
 Out of scope:
 - vulnerabilities in third-party dependencies that SHADE does not make worse (please report those upstream; tell us
   too if SHADE is affected in a way that needs a change here);
 - the configuration of a particular server or deployment that runs SHADE;
-- SHADE's other repositories (the documentation, the website, the plugins): report those in their own repository;
+- SHADE's other repositories (the documentation, the website, the modules): report those in their own repository;
 - denial of service by sheer volume, social engineering and physical attacks.
 
 Only test against an instance you run yourself, or one whose owner has given you written permission.

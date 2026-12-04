@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { pluginActor, programActor, SYSTEM_ACTOR_ID, type Actor } from '../../kernel/actor.ts'
-import { actingAs, asPlugin, bindPrincipal, closeStep, forPlugin, inStep, inTransaction, openStep, pluginReaderContext, principalOf, rootContext, stepCache, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { moduleActor, programActor, SYSTEM_ACTOR_ID, type Actor } from '../../kernel/actor.ts'
+import { actingAs, asModule, bindPrincipal, closeStep, forModule, inStep, inTransaction, openStep, moduleReaderContext, principalOf, rootContext, stepCache, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { testContext } from '../testing/context.ts'
 
@@ -30,7 +30,7 @@ describe('the principal of a context', () => {
     expect(() => {
       request.actor = admin
     }).toThrow(TypeError)
-    const shop = forPlugin(request, 'shop')
+    const shop = forModule(request, 'shop')
     expect(() => {
       shop.actor = admin
     }).toThrow(TypeError)
@@ -44,7 +44,7 @@ describe('the principal of a context', () => {
 
   it('is not what a context made by hand says: a property over it is ignored, a copy has none', () => {
     const request = bindPrincipal(openStep(base()), editor)
-    const shop = forPlugin(request, 'shop')
+    const shop = forModule(request, 'shop')
     const forged = Object.create(shop, { actor: { value: admin } }) as ServiceContext
     expect(forged.actor).toBe(admin)
     expect(principalOf(forged)!.actor).toMatchObject({ id: editor.id, role: 'editor' })
@@ -62,18 +62,18 @@ describe('the principal of a context', () => {
 
   it('follows the kernel\'s own contexts: the plugin\'s, the system\'s, a reader\'s, a transaction\'s and an acting member\'s', () => {
     const request = bindPrincipal(openStep(base()), editor)
-    expect(principalOf(forPlugin(request, 'shop'))!.actor).toMatchObject({ id: editor.id })
-    expect(principalOf(forPlugin(asPlugin(request, 'other'), 'shop'))!.actor).toMatchObject({ role: 'plugin', plugin: 'shop' })
-    expect(principalOf(asPlugin(request, 'shop'))).toMatchObject({ actor: { role: 'plugin', plugin: 'shop' }, holders: ['plugin'] })
-    expect(principalOf(pluginReaderContext(request, 'shop'))!.actor).toMatchObject({ role: 'plugin', readOnly: true })
+    expect(principalOf(forModule(request, 'shop'))!.actor).toMatchObject({ id: editor.id })
+    expect(principalOf(forModule(asModule(request, 'other'), 'shop'))!.actor).toMatchObject({ role: 'plugin', plugin: 'shop' })
+    expect(principalOf(asModule(request, 'shop'))).toMatchObject({ actor: { role: 'plugin', plugin: 'shop' }, holders: ['plugin'] })
+    expect(principalOf(moduleReaderContext(request, 'shop'))!.actor).toMatchObject({ role: 'plugin', readOnly: true })
     expect(principalOf(systemContext(request, 'retention'))).toMatchObject({ actor: { role: 'system', name: 'system: retention' }, holders: ['system'] })
     expect(principalOf(rootContext({} as never, 'trigger'))!.actor).toMatchObject({ role: 'system', id: SYSTEM_ACTOR_ID })
-    expect(principalOf(withDb(asPlugin(request, 'shop'), {} as never))!.actor).toMatchObject({ role: 'plugin' })
-    const member = actingAs(asPlugin(request, 'shop'), admin, 'admin')
+    expect(principalOf(withDb(asModule(request, 'shop'), {} as never))!.actor).toMatchObject({ role: 'plugin' })
+    const member = actingAs(asModule(request, 'shop'), admin, 'admin')
     expect(principalOf(member)).toMatchObject({ actor: { id: admin.id, role: 'admin' }, holders: ['admin'] })
     expect(member.via).toBe('admin')
     expect(principalOf(bindPrincipal(openStep(base()), programActor('crm', ['media.read'])))).toMatchObject({ holders: ['program'], actor: { uses: ['media.read'] } })
-    expect(principalOf(bindPrincipal(openStep(base()), pluginActor('shop')))!.holders).toEqual(['plugin'])
+    expect(principalOf(bindPrincipal(openStep(base()), moduleActor('shop')))!.holders).toEqual(['plugin'])
   })
 })
 
@@ -96,7 +96,7 @@ describe('what a request or a job step keeps (stepCache)', () => {
     const { load, reads } = counted()
     const step = openStep(testContext(test.db))
     expect(await cache.read(step, 'shop', load)).toBe(1)
-    expect(await cache.read(asPlugin(step, 'shop'), 'shop', load)).toBe(1)
+    expect(await cache.read(asModule(step, 'shop'), 'shop', load)).toBe(1)
     expect(await cache.read(withDb(step, test.db), 'shop', load)).toBe(1)
     expect(await cache.read(step, 'other', load)).toBe(2)
     expect(await cache.read(openStep(testContext(test.db)), 'shop', load)).toBe(3)
@@ -118,7 +118,7 @@ describe('what a request or a job step keeps (stepCache)', () => {
     const step = openStep(testContext(test.db))
     await cache.read(step, 'shop', load)
     await cache.read(step, 'other', load)
-    cache.forget(asPlugin(step, 'shop'), 'shop')
+    cache.forget(asModule(step, 'shop'), 'shop')
     expect(await cache.read(step, 'shop', load)).toBe(3)
     expect(await cache.read(step, 'other', load)).toBe(2)
     cache.forget(step)
@@ -140,7 +140,7 @@ describe('what a request or a job step keeps (stepCache)', () => {
     const cache = stepCache<number>()
     const { load, reads } = counted()
     const step = openStep(testContext(test.db))
-    const plugin = asPlugin(step, 'shop')
+    const plugin = asModule(step, 'shop')
     await cache.read(step, 'shop', load)
     expect(await cache.read(plugin, 'shop', load)).toBe(1)
     closeStep(step)

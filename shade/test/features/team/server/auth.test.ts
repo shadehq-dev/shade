@@ -12,32 +12,32 @@ import { accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
  * they may do, and SHADE uses only the parts of it that were reviewed: its core (email and password, sessions),
  * two-factor and passkeys. These tests fail when that changes without a review:
  * - the Better Auth plugins each instance loads are listed here exactly;
- * - the OIDC provider, MCP and device authorisation plugins are never loaded nor imported;
+ * - the OIDC provider, MCP and device authorisation modules are never loaded nor imported;
  * - only the team and team members parts' auth files import Better Auth, and only what is listed below;
  * - Better Auth is pinned to one exact version everywhere, the version its advisories were last checked against;
  * - the core options the advisory check relied on stay as they were (no social sign-in, cookie cache, secondary
  *   storage or account linking; rate-limit records never in the database; sign-up off for editors; visitors confirm
  *   their address with the link and the password, a reset ends every session, and Better Auth's reset redirect, which
  *   would put the token in a query string, is refused);
- * - decision 0009 names every plugin, import and option listed here, and the reviewed version, so none of them changes
+ * - decision 0009 names every module, import and option listed here, and the reviewed version, so none of them changes
  *   without the record.
  *
  * Changing any list here means updating decision 0009 (docs/decisions) in the same change, with the review: what the
- * plugin or import adds, and which of Better Auth's security advisories touch it.
+ * module or import adds, and which of Better Auth's security advisories touch it.
  */
 
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url))
 const DECISION = 'docs/decisions/0009-signing-in.md'
 const CHECKS = 'shade/features/team/README.md'
 
-/** The plugins the editors' instance loads (shade/features/team/server/auth.ts), in order. */
+/** The modules the editors' instance loads (shade/features/team/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'generic-oauth', 'shade-sign-in']
-/** The plugins the visitors' instance loads (shade/features/accounts/server/auth.ts): none, only Better Auth's core. */
+/** The modules the visitors' instance loads (shade/features/accounts/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
  * Never loaded (decision 0009): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
  * defaults, device approval by anyone). An identity provider for a client's own apps would use the OAuth 2.1 provider
- * plugin, with its own decision first.
+ * module, with its own decision first.
  */
 const NEVER = ['oidc-provider', 'mcp', 'device-authorization']
 
@@ -188,9 +188,9 @@ const sorted = (imports: Record<string, Record<string, string[]>>) => Object.fro
   .map(([file, modules]) => [file, Object.fromEntries(Object.entries(modules).sort().map(([module, names]) => [module, [...names].sort()]))]))
 
 // The team members' instance loads none, so its options type has no `plugins` at all.
-const pluginIds = (auth: { options: object }) => ((auth.options as { plugins?: { id: string }[] }).plugins ?? []).map(plugin => plugin.id)
+const moduleIds = (auth: { options: object }) => ((auth.options as { plugins?: { id: string }[] }).plugins ?? []).map(plugin => plugin.id)
 
-/** The passkey plugin's options the advisory check relied on (GHSA-gv75-j3v8-3crm). */
+/** The passkey module's options the advisory check relied on (GHSA-gv75-j3v8-3crm). */
 interface PasskeyOptions {
   origin?: string | null
   rpID?: string
@@ -212,12 +212,12 @@ describe('Better Auth kept within bounds (decision 0009)', () => {
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
     const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0009 (docs/decisions/0009-signing-in.md) in the same change.'
-    expect(pluginIds(editors), update).toEqual(EDITOR_PLUGINS)
-    expect(pluginIds(visitors), update).toEqual(VISITOR_PLUGINS)
+    expect(moduleIds(editors), update).toEqual(EDITOR_PLUGINS)
+    expect(moduleIds(visitors), update).toEqual(VISITOR_PLUGINS)
   })
 
   it('never loads the OIDC provider, MCP or device authorisation plugins', () => {
-    for (const id of [...pluginIds(editors), ...pluginIds(visitors), ...EDITOR_PLUGINS, ...VISITOR_PLUGINS]) {
+    for (const id of [...moduleIds(editors), ...moduleIds(visitors), ...EDITOR_PLUGINS, ...VISITOR_PLUGINS]) {
       expect(NEVER, `${id} is never used (decision 0009)`).not.toContain(id)
     }
   })

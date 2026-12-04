@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { pluginFiles } from '../../../../features/files/server/index.ts'
-import { testInstance, type TestInstance } from '../../../../plugin-sdk/testing.ts'
-import probe, { invoicesOf, keepInvoice } from '../../../testing/fixtures/plugins/files-probe/plugin.ts'
+import { moduleFiles } from '../../../../features/files/server/index.ts'
+import { testInstance, type TestInstance } from '../../../../module-sdk/testing.ts'
+import probe, { invoicesOf, keepInvoice } from '../../../testing/fixtures/modules/files-probe/module.ts'
 
-/* The `files-probe` fixture (decision 0002 point 2): a plugin's private files through the public SDK. */
+/* The `files-probe` fixture (decision 0002 point 2): a module's private files through the public SDK. */
 
 describe('files-probe: files a plugin keeps', () => {
   let instance: TestInstance
@@ -19,7 +19,7 @@ describe('files-probe: files a plugin keeps', () => {
     await keepInvoice(instance.ctx(), '2026', '2026-0001', pdf)
     expect(await invoicesOf(instance.ctx(), '2026')).toEqual(['invoices/2026/2026-0001.pdf'])
     expect(await invoicesOf(instance.ctx(), '2025')).toEqual([])
-    const file = await pluginFiles(instance.ctx()).get('invoices/2026/2026-0001.pdf')
+    const file = await moduleFiles(instance.ctx()).get('invoices/2026/2026-0001.pdf')
     expect(file?.contentType).toBe('application/pdf')
     expect(new TextDecoder().decode(file?.body)).toBe('%PDF-1.7 factuur 2026-0001')
   })

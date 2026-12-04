@@ -7,8 +7,8 @@ import { ListQuery } from '../../../kernel/common.ts'
  */
 
 /**
- * Where an error happened: the API (a 500, an unhandled rejection), a plugin's hook, a background job, a plugin that
- * could not load (`plugin:<name>`), an untrusted plugin's sandbox, or a site's browser.
+ * Where an error happened: the API (a 500, an unhandled rejection), a module's hook, a background job, a module that
+ * could not load (`plugin:<name>`), an untrusted module's sandbox, or a site's browser.
  */
 export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
 
@@ -18,7 +18,7 @@ export type ErrorAuthor = 'server' | 'browser'
 /**
  * How bad it is (decision 0018 point 2): `error`, something failed (the default, and every group before levels); or
  * `warning`, something went wrong that the work around it survived (a courtesy message that could not go out). A
- * warning is listed and counted like an error, never fires the `new-error` alert and never makes a plugin unhealthy.
+ * warning is listed and counted like an error, never fires the `new-error` alert and never makes a module unhealthy.
  */
 export const ERROR_LEVELS = ['error', 'warning'] as const
 export const ErrorLevel = z.enum(ERROR_LEVELS)
@@ -30,12 +30,12 @@ export interface ErrorGroup {
   source: ErrorSource
   /** `error` or `warning` (decision 0018 point 2). */
   level: ErrorLevel
-  /** The plugin whose code failed (a subscription, a job, a sandbox), when it was one. */
+  /** The module whose code failed (a subscription, a job, a sandbox), when it was one. */
   plugin: string | null
   /** The job or task it came from (`retention.purge`). */
   scope: string | null
   /**
-   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a plugin's admin part in
+   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a module's admin part in
    * an editor's browser (decision 0018). A browser's name, message and stack are its text, or an attacker's: a
    * forwarder of `errors.error.reported` sends them on as such, and nothing quotes them in an alert or an email (0018).
    */
@@ -68,7 +68,7 @@ export type ErrorStatus = z.infer<typeof ErrorStatus>
 
 export const ErrorListQuery = ListQuery.extend({
   status: ErrorStatus.default('open'),
-  /** `api`, `hook`, `job`, `sandbox`, `site`, or a plugin's `plugin:<name>`. */
+  /** `api`, `hook`, `job`, `sandbox`, `site`, or a module's `plugin:<name>`. */
   source: z.string().regex(/^(api|hook|job|sandbox|site|plugin:[a-z][a-z0-9-]*)$/).optional(),
   /** Only errors or only warnings; both when left out. */
   level: ErrorLevel.optional()
@@ -100,16 +100,16 @@ export const SiteErrorInput = z.object({
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
-/** The places of the admin a plugin's screen parts fill (decision 0012), each in an error boundary of its own. */
+/** The places of the admin a module's screen parts fill (decision 0012), each in an error boundary of its own. */
 export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const
 export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
- * What the admin reports when a plugin's dashboard widget, entry panel or settings section fails in an editor's
- * browser (`POST /api/errors/plugin-parts`, decision 0018): which part of which plugin, the error, and the admin's
+ * What the admin reports when a module's dashboard widget, entry panel or settings section fails in an editor's
+ * browser (`POST /api/errors/plugin-parts`, decision 0018): which part of which module, the error, and the admin's
  * path. Small, and never the screen's data, a cookie or who was signed in.
  */
-export const PluginPartErrorInput = z.object({
+export const ModulePartErrorInput = z.object({
   plugin: z.string().max(100).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
   part: z.enum(ADMIN_PART_KINDS),
   id: z.string().max(60).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
@@ -119,7 +119,7 @@ export const PluginPartErrorInput = z.object({
   /** The admin's path; its query string and hash are dropped. */
   path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
 })
-export type PluginPartErrorInput = z.infer<typeof PluginPartErrorInput>
+export type ModulePartErrorInput = z.infer<typeof ModulePartErrorInput>
 
 /** The site error endpoint takes at most this many bytes. */
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024

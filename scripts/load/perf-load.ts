@@ -13,8 +13,8 @@ import { randomBytes } from 'node:crypto'
 import { createDb } from '../../shade/exports/db.ts'
 import { createApiToken, createLocalFiles, createPreviewTokens, createTeamMember, createVault, log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '../../shade/exports/core.ts'
 import { resetPermissions } from '../../shade/exports/testing.ts'
-import { loadDevPlugins } from '../../shade/exports/plugins.ts'
-import { registerE2ePlugins, type E2ePlugin } from '../../e2e/plugins.ts'
+import { loadDevModules } from '../../shade/exports/installed.ts'
+import { registerE2eModules, type E2eModule } from '../../e2e/modules.ts'
 import { FIXTURE_PLUGINS, PLUGIN_FOLDERS, instanceName, sqlOn, startApi, type InstanceInfo } from './seed.ts'
 
 const OUT = process.env.OUT ?? '/out'
@@ -99,7 +99,7 @@ result.roles = roles
 const readDb = createDb(info.databaseUrl, { max: 1 })
 const [owner] = await sqlOn(readDb)(`select id from team_members where email = '${info.admin.email}'`)
 resetPermissions()
-await registerE2ePlugins((await loadDevPlugins([...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS])).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2ePlugin))
+await registerE2eModules((await loadDevModules([...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS])).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2eModule))
 const readCtx: ServiceContext = { db: readDb, actor: { id: owner!.id!, role: 'admin', name: 'Perf' }, via: 'cli', files: createLocalFiles({ root: '/work/uploads', publicBaseUrl: `${info.apiUrl}/uploads` }), rebuild: { request: () => {}, flush: async () => {} }, log, trace, vault: createVault(info.appSecret, 'shade:plugin-settings'), previews: createPreviewTokens(info.appSecret) }
 const readToken = (await createApiToken(readCtx, { name: 'Perf read', kind: 'read' })).raw
 // Posts the content API and the read model can answer for: published ones that kept their slug (the timed address follows renamed some, and every tenth post is a draft: seed.ts).

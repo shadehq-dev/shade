@@ -4,7 +4,7 @@ import { addDays, localParts, weekdayOf, zonedInstant } from '../../../kernel/ti
 /*
  * Time rules (decision 0002 point 21.4): when something is open, as rules in the site's time zone. A week of opening
  * periods, and exceptions that close a day or open it at other times, once or recurring (every week, every month on a
- * day, every month on the nth weekday, every year). Browser-safe: the admin's opening-hours field and plugins' screens
+ * day, every month on the nth weekday, every year). Browser-safe: the admin's opening-hours field and modules' screens
  * use the same rules the server does. Moments come out right across clock changes: each period is a local time on a
  * local date, turned into an instant in the time zone (`zonedInstant`).
  */

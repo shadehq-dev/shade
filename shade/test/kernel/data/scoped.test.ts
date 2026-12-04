@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { PgTransaction, pgTable, text } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, forPlugin, inReadOnlyTransaction, inTransaction, pluginCallback, rootContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, forModule, inReadOnlyTransaction, inTransaction, moduleCallback, rootContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopeCheckSql, scopedDb, scopeOf } from '../../../kernel/data/scoped.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
 import type { Database, DbOrTx, Tx } from '../../../kernel/db/client.ts'
@@ -78,7 +78,7 @@ describe('the scoped database handle', () => {
     await as(KERNEL_OWNER).transaction(async (tx) => {
       expect(await owner(tx)).toBe('kernel')
       await expect(tx.transaction(async (inner) => {
-        // The plugin's owner is set inside the savepoint, and its rollback undoes it: the transaction is the kernel's again.
+        // The module's owner is set inside the savepoint, and its rollback undoes it: the transaction is the kernel's again.
         expect(await owner(as('plugin:shop', inner))).toBe('plugin:shop')
         throw new Error('no')
       })).rejects.toThrow('no')
@@ -113,19 +113,19 @@ describe('the scoped database handle', () => {
     expect(await notes()).toEqual(['kept'])
   })
 
-  it('carries the scope through inTransaction, a nested one, forPlugin and withDb', async () => {
+  it('carries the scope through inTransaction, a nested one, forModule and withDb', async () => {
     const ctx = rootContext(test.db, 'test')
     expect(scopeOf(ctx.db)).toEqual({ owner: 'kernel', tenant: 'main' })
     await inTransaction(ctx, async (txCtx) => {
       expect(await owner(txCtx.db)).toBe('kernel')
-      await inTransaction(forPlugin(txCtx, 'shop'), async (inner) => {
+      await inTransaction(forModule(txCtx, 'shop'), async (inner) => {
         expect(await owner(inner.db)).toBe('plugin:shop')
         expect(await owner(withDb(inner, txCtx.db).db)).toBe('plugin:shop')
       })
       expect(await owner(txCtx.db)).toBe('kernel')
     })
     // withDb on a transaction opened elsewhere (the raw handle's): the context's scope with every statement.
-    const plugin = forPlugin(ctx, 'shop')
+    const plugin = forModule(ctx, 'shop')
     await test.db.transaction(async (tx) => {
       const onTx = withDb(plugin, tx)
       expect(await owner(onTx.db)).toBe('plugin:shop')
@@ -139,7 +139,7 @@ describe('the scoped database handle', () => {
   })
 
   it('leaves afterCommit as it was: steps run once the scoped transaction committed, and never when it rolled back', async () => {
-    const ctx = forPlugin(rootContext(test.db, 'test'), 'shop')
+    const ctx = forModule(rootContext(test.db, 'test'), 'shop')
     const told: string[][] = []
     await inTransaction(ctx, async (txCtx) => {
       await txCtx.db.execute(sql`insert into notes values ('order')`)
@@ -168,7 +168,7 @@ describe('the scoped database handle', () => {
     await inReadOnlyTransaction(request, async (ctx) => {
       expect(isReadOnlyTransaction(ctx.db)).toBe(true)
       expect(await owner(ctx.db)).toBe('kernel')
-      const reader = forPlugin(ctx, 'shop')
+      const reader = forModule(ctx, 'shop')
       expect(isReadOnlyTransaction(reader.db)).toBe(true)
       expect(await owner(reader.db)).toBe('plugin:shop')
       expect(await failure(reader.db.execute(sql`insert into notes values ('no')`))).toMatch(/read-only transaction/)
@@ -301,7 +301,7 @@ describe('the scoped database handle', () => {
   it('runs a callback a module registers as that module, and one a plugin registers as the plugin, whoever calls it', async () => {
     const seen: string[] = []
     const fromContent = moduleData('content').own(async (db: DbOrTx) => void seen.push(String(await owner(db))))
-    const fromShop = pluginCallback('shop', async (db: DbOrTx) => void seen.push(String(await owner(db))))
+    const fromShop = moduleCallback('shop', async (db: DbOrTx) => void seen.push(String(await owner(db))))
     const privacy = moduleData('privacy')
     const ctx = rootContext(test.db, 'test')
     await fromContent(privacy.db(ctx))

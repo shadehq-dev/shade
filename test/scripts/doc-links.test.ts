@@ -24,7 +24,7 @@ describe('the links in SHADE\'s Markdown', () => {
   it('finds a relative link or a docs link to a file that is not there', () => {
     const text = [
       '[Setup](guides/setup.md) and [old setup](guides/install.md#start).',
-      `[Plugins](${docsUrl}/4.developers/3.plugins/index.md), [the folder](https://github.com/shadehq-dev/shade-docs/tree/main/content/4.developers/3.plugins/)`,
+      `[Modules](${docsUrl}/4.developers/3.plugins/index.md), [the folder](https://github.com/shadehq-dev/shade-docs/tree/main/content/4.developers/3.plugins/)`,
       `[Known issues](${docsUrl}/4.project/2.known-issues.md)`,
       '[Outside](../elsewhere.md), [Site](https://example.org/x.md), [Mail](mailto:a@example.org), [Here](#setup)'
     ].join('\n')

@@ -52,7 +52,7 @@
         "invitation": "Uitnodiging",
         "password-reset": "Wachtwoordherstel",
         "email-change": "E-mailwijziging",
-        "plugins": "Plug-ins",
+        "plugins": "Modules",
         "accounts": "Accounts"
       },
       "suppressed": "Geblokkeerd",
@@ -63,12 +63,12 @@
     "secretUnreadable": "Vul het geheim opnieuw in",
     "errors": {
       "mailServerUnreachable": "Kan geen verbinding maken met de mailserver",
-      "sourceNotAllowed": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin",
-      "linkNotAllowed": "Linkmail is voor de inlog- en herstellinks die SHADE zelf stuurt, nooit voor een plugin",
+      "sourceNotAllowed": "De e-mail van een module is van de module zelf: laat de bron weg, SHADE noemt de module",
+      "linkNotAllowed": "Linkmail is voor de inlog- en herstellinks die SHADE zelf stuurt, nooit voor een module",
       "notSetUp": "E-mail is niet ingesteld",
       "noBrevoKey": "E-mail is niet ingesteld: de Brevo-API-sleutel ontbreekt",
-      "neededByPlugin": "E-mail is nog nodig voor een plug-in die e-mail stuurt: zet die eerst uit",
-      "neededByAccountsAndPlugin": "E-mail is nog nodig voor accounts en een plug-in die e-mail stuurt: zet die eerst uit",
+      "neededByModule": "E-mail is nog nodig voor een module die e-mail stuurt: zet die eerst uit",
+      "neededByAccountsAndModule": "E-mail is nog nodig voor accounts en een module die e-mail stuurt: zet die eerst uit",
       "neededByAccounts": "E-mail is nog nodig voor accounts: zet die eerst uit",
       "noSuppression": "Dat adres is niet geblokkeerd",
       "webhookBrevoOnly": "Alleen Brevo meldt bounces aan een webhook",
@@ -77,7 +77,7 @@
       "placeholderUnknown": "Deze e-mail heeft geen invulplek {placeholder}.",
       "templateNotFound": "Deze e-mail bestaat niet",
       "noOwnAddress": "Alleen een teamlid dat met een eigen adres is ingelogd kan zichzelf een test sturen.",
-      "bulkPluginsOnly": "Mailinglijsten horen bij een plugin"
+      "bulkModulesOnly": "Mailinglijsten horen bij een module"
     },
     "webhook": {
       "title": "Bounces en klachten",
@@ -129,7 +129,7 @@
         "team": "Team",
         "accounts": "Accounts",
         "alerts": "Meldingen",
-        "plugins": "Plugins"
+        "plugins": "Modules"
       },
       "templates": {
         "team": {
@@ -186,8 +186,8 @@
             "description": "Naar de beheerders als iemand de auditlog exporteert."
           },
           "plugin-switched-off": {
-            "title": "Plug-in uitgezet",
-            "description": "Naar de andere beheerders als een plug-in wordt uitgezet."
+            "title": "Module uitgezet",
+            "description": "Naar de andere beheerders als een module wordt uitgezet."
           }
         }
       },
@@ -224,7 +224,7 @@
         "from": "De eerste dag",
         "to": "De laatste dag",
         "sha256": "De SHA-256 van het bestand",
-        "plugin": "De naam van de plug-in",
+        "plugin": "De naam van de module",
         "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is",
         "organisation": "De naam van de organisatie",
         "membership": "Het Lidmaatschap dat het geeft (eigenaar, beheerder of lid)"

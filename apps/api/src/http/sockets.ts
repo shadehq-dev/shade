@@ -3,11 +3,11 @@ import { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type RawData, type WebSocket } from 'ws'
 import type { Hono } from 'hono'
-import { bindPrincipal, bindRequestAccount, closeStep, openStep, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
-import { installedPlugins, isModuleOn, isPluginOn, type PluginAccount } from '@shadestack/core/plugins'
+import { bindPrincipal, bindRequestAccount, closeStep, openStep, capabilityActive, forModule, isShadeError, isAccountsOn, log, metrics, moduleActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
+import { installedModules, isModuleOn, isInstalledModuleOn, type ModuleAccount } from '@shadestack/core/installed'
 import type { Runtime } from '../bootstrap/runtime.ts'
 import { baseContext } from './context.ts'
-import { requireAccountAbility } from './controllers/plugins.ts'
+import { requireAccountAbility } from './controllers/modules.ts'
 import { admissionOf, expectUpgrade, type SocketAdmission } from './controllers/sockets.ts'
 import type { AppEnv } from './env.ts'
 
@@ -20,14 +20,14 @@ import type { AppEnv } from './env.ts'
  *
  * A connection ends (and says why, in the close code, `SOCKET_CLOSE`): after 30 minutes or when this container stops
  * (1001: the page opens a new one through the checks again), when the visitor signs out or loses the ability (4403),
- * when the plugin, its realtime capability or the realtime feature is switched off (4404), on an invalid message or a flood
+ * when the module, its realtime capability or the realtime feature is switched off (4404), on an invalid message or a flood
  * (1003, 1007, 1008), a handler that failed (1011) or a connection that cannot keep up (1013). Every 15 seconds an open
  * connection asks again whether it may stay open.
  */
 
 /** A connection whose unsent messages are over this many bytes cannot keep up. */
 const MAX_BUFFERED_BYTES = 1_048_576
-/** Messages waiting for the plugin's handler, which runs them one after the other. */
+/** Messages waiting for the module's handler, which runs them one after the other. */
 const MAX_PENDING = 50
 const PING_MS = 25_000
 const HANDSHAKE_MS = 10_000
@@ -96,7 +96,7 @@ export interface SocketTiming {
 }
 
 /**
- * Lets `server` accept WebSocket upgrades for the app's plugin sockets (the public and `all` container roles). Every
+ * Lets `server` accept WebSocket upgrades for the app's module sockets (the public and `all` container roles). Every
  * upgrade runs through the app first.
  */
 export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtime, timing: SocketTiming = SOCKET_LIMITS): void {
@@ -147,7 +147,7 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
   /** Runs an accepted connection; returns how a message for it is delivered. */
   function open(ws: WebSocket, socket: Duplex, admission: SocketAdmission, cleanup: () => void): (text: string) => void {
     const { plugin, socket: definition, params } = admission
-    let account: PluginAccount | undefined = admission.account
+    let account: ModuleAccount | undefined = admission.account
     let closedWith: number | null = null
     let alive = true
     let pending = 0
@@ -201,8 +201,8 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
     /** Whether the visitor, the ability and the switches still allow it (decision 0014 point 15.5). */
     async function recheck(): Promise<void> {
       if (closedWith !== null) return
-      const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities
-      if (!isPluginOn(plugin) || !isModuleOn('realtime')) return end(SOCKET_CLOSE.off)
+      const declared = installedModules().find(candidate => candidate.name === plugin)?.capabilities
+      if (!isInstalledModuleOn(plugin) || !isModuleOn('realtime')) return end(SOCKET_CLOSE.off)
       if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
       if (!account) return
       if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
@@ -230,12 +230,12 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       if (!schema) return end(SOCKET_CLOSE.violation)
       const parsed = schema.safeParse(envelope.data)
       if (!parsed.success) return end(SOCKET_CLOSE.invalid)
-      // As for a route call: the plugin's own actor on this request's context, with the visitor as `message.account`.
+      // As for a route call: the module's own actor on this request's context, with the visitor as `message.account`.
       // A step of its own per message, closed once it is handled (decision 0019 point 8.3).
-      const ctx = bindPrincipal(openStep(baseContext(runtime, 'api')), pluginActor(plugin))
+      const ctx = bindPrincipal(openStep(baseContext(runtime, 'api')), moduleActor(plugin))
       if (account) bindRequestAccount(ctx, account.id, plugin)
       try {
-        await definition.message(forPlugin(ctx, plugin), { type: envelope.type, data: parsed.data, params, ...(account ? { account } : {}) }, connection)
+        await definition.message(forModule(ctx, plugin), { type: envelope.type, data: parsed.data, params, ...(account ? { account } : {}) }, connection)
       } catch (error) {
         if (isShadeError(error)) return connection.send('error', { code: error.code, message: error.message })
         void runtime.reportError({ source: 'api', plugin, scope: 'socket', error })

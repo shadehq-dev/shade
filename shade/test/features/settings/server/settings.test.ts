@@ -11,8 +11,8 @@ import { getPublicSettings, getSettings, readLanguages, readSiteSettings, update
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The site settings (decision 0008). The theme and the build hook are the website plugin's (decision 0012): its
- * own table, and a secret setting of the plugin.
+ * The site settings (decision 0008). The theme and the build hook are the website module's (decision 0012): its
+ * own table, and a secret setting of the module.
  */
 describe('site settings', () => {
   let test: TestDatabase

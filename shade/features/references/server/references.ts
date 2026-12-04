@@ -6,7 +6,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 /*
  * "Who uses this?" (decision 0003). A part low on the map sometimes has to know what refers to its data: media, which
  * entries use an image; settings, whether there is any content before the default language may change. The parts that
- * hold those references (entries, for every collection, plugins' own included) sit above them, so they answer here:
+ * hold those references (entries, for every collection, modules' own included) sit above them, so they answer here:
  * each registers its answer when it loads, and the asking part reads them all without importing the answering one.
  * Registering a name again replaces its answer (a module evaluated again in development).
  */

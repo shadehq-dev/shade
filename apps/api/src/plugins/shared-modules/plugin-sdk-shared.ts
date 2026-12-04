@@ -1,2 +1,0 @@
-// Shared with server packages (plugin-modules.ts): their imports of '@shadestack/plugin-sdk/shared' resolve here.
-export * from '@shadestack/plugin-sdk/shared'

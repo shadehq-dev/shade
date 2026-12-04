@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { nodeThreadFactory, processResourceLimits } from '../../src/threads/thread-factory.ts'
 
 /*
- * The supervisor's worker threads on `node:worker_threads` (decision 0013 point 12; plugin platform design §4.4): each
+ * The supervisor's worker threads on `node:worker_threads` (decision 0013 point 12; module platform design §4.4): each
  * process in a thread of its own with its heap limit and no environment, its heartbeats carried over its port, a
  * graceful stop and a terminate that stops even a busy loop. The threads here are small scripts of their own (data
  * URLs) that speak the process thread's messages; the API's own entry (`process-thread.ts`) has its own test.

@@ -1,6 +1,6 @@
 /**
  * `pnpm db:collections` — regenerates shade/features/entries/server/collections.generated.sql.ts from the built-in
- * collections; a plugin's collections get their tables in the plugin (`shade-plugin collections`, decision 0011).
+ * collections; a module's collections get their tables in the module (`shade-module collections`, decision 0011).
  * Then run `pnpm db:generate` and review the SQL migration drizzle-kit writes (renames are asked interactively;
  * destructive changes are visible in review).
  */

@@ -529,7 +529,7 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
 
 /**
  * Lists team members.
- * - Permission: `team.read`; or a plugin role that manages others (plugin roles), which lists only the editors whose
+ * - Permission: `team.read`; or a module role that manages others (module roles), which lists only the editors whose
  *   role it manages.
  * - `search` matches name or email (ILIKE, wildcards escaped); `role` keeps one role. Order: name asc. Paginated.
  * - Never selects `password_hash`.
@@ -565,8 +565,8 @@ export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof
  *   password who is not an AI team member (VALIDATION); CONFLICT before anything is created when email is not set up. The
  *   member is created either way: an invitation that could not be sent answers `invitationSent: false` (review F2), to
  *   be sent again from the team list, never an error for a member that exists.
- * - A plugin role that manages others (plugin roles) creates only editors with a role it manages, without a password
- *   (they choose it through the invitation); FORBIDDEN otherwise. Audited with the plugin's name.
+ * - A module role that manages others (module roles) creates only editors with a role it manages, without a password
+ *   (they choose it through the invitation); FORBIDDEN otherwise. Audited with the module's name.
  */
 export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMemberInput): Promise<TeamMember & { invitationSent?: false }> {
   const scope = teamScopeOf(ctx.actor)
@@ -632,7 +632,7 @@ type MemberDiff = Record<string, { from: unknown, to: unknown }>
 
 /**
  * Locks the active admins first (stable order), then the target, so concurrent demotions serialise; the admins only
- * when the change touches a role or the active flag. Then the caller's scope and the form's version: a plugin role
+ * when the change touches a role or the active flag. Then the caller's scope and the form's version: a module role
  * changes only the role, within its list, and whether the member is active.
  */
 async function loadMemberForUpdate(tx: DbOrTx, scope: ReturnType<typeof teamScopeOf>, memberId: string, changes: UpdateTeamMemberInput): Promise<{ activeAdmins: { id: string }[], before: TeamMemberRow }> {
@@ -656,7 +656,7 @@ async function loadMemberForUpdate(tx: DbOrTx, scope: ReturnType<typeof teamScop
 
 /**
  * The member as the change leaves them, and whether they still need a role. Checks a newly given custom role, refuses
- * reactivating a member whose plugin role went without a role chosen, and makes room for one more active member.
+ * reactivating a member whose module role went without a role chosen, and makes room for one more active member.
  */
 async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTeamMemberInput): Promise<{ after: MemberFields, needsRole: boolean }> {
   const role = changes.role ?? before.role
@@ -669,7 +669,7 @@ async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTe
     active: changes.active ?? before.active
   }
   if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
-  // Plugin roles: never back to the editor defaults by fallback.
+  // Module roles: never back to the editor defaults by fallback.
   const roleChosen = changes.customRole !== undefined || (changes.role !== undefined && changes.role !== 'editor')
   if (before.needsRole && after.active && !before.active && !roleChosen) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their plugin role is gone', key: 'team.errors.needsRole' }])
@@ -741,7 +741,7 @@ async function writeMember(
     summary: `Updated teamMember ${updated!.email}`,
     meta: { changes: diff, ...scopeMeta(scope) }
   })
-  // A plugin's own records follow the address (decision 0013 point 25).
+  // A module's own records follow the address (decision 0013 point 25).
   if (diff.email) await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: memberId }, { from: before.email.toLowerCase(), to: after.email.toLowerCase() })
   return toTeamMember(updated!, (await withTwoFactor(tx, [memberId])).has(memberId))
 }
@@ -758,12 +758,12 @@ async function writeMember(
  * - Audits `team.manage` with before/after of changed fields in meta. No change → no write, no audit.
  * - With `baseUpdatedAt` (the member as the form read it): CONFLICT `common.errors.changedMeanwhile` when someone else changed them since
  *   (concurrency pass CP1). Signing in does not count as a change (`lastLoginAt` keeps `updatedAt`).
- * - A member deactivated because their plugin's role went (`needsRole`) is reactivated only with a role chosen in the
+ * - A member deactivated because their module's role went (`needsRole`) is reactivated only with a role chosen in the
  *   same request: `customRole` (null, the editor defaults, chosen on purpose) or another role than editor; VALIDATION
  *   otherwise. Choosing a role clears the mark.
- * - A plugin role that manages others (plugin roles) changes only a member whose role it manages: their role, to
+ * - A module role that manages others (module roles) changes only a member whose role it manages: their role, to
  *   another it manages, and whether they are active; FORBIDDEN for anyone else, any other role and any other field.
- *   Audited with the plugin's name.
+ *   Audited with the module's name.
  */
 export async function updateTeamMember(ctx: ServiceContext, id: string, input: UpdateTeamMemberInput): Promise<TeamMember> {
   const scope = teamScopeOf(ctx.actor)
@@ -801,8 +801,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
  *   they made stays: content, media and audit entries keep their work but point at no one (on delete set null);
  *   audit entries keep the name they had then, as the record of who did what.
  * - Audits `team.manage` without their name or address (the account is gone; its personal data should be too).
- * - A plugin role that manages others (plugin roles) deletes only a member whose role it manages (FORBIDDEN
- *   otherwise, an unknown member too). Audited with the plugin's name.
+ * - A module role that manages others (module roles) deletes only a member whose role it manages (FORBIDDEN
+ *   otherwise, an unknown member too). Audited with the module's name.
  */
 export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise<void> {
   const scope = teamScopeOf(ctx.actor)
@@ -970,7 +970,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
 
 /** What `actor` may give an automation token: every action it may do now, except those that stay with people. */
 function automationActionsOf(actor: Actor): string[] {
-  // Only a team member who signed in: not the CLI's system actor, a plugin, a service or another token.
+  // Only a team member who signed in: not the CLI's system actor, a module, a service or another token.
   if (actor.role !== 'admin' && actor.role !== 'editor') return []
   if (actor.token) return []
   return listActions().filter(action => mayHold('token', action) && can(actor, action as Action))

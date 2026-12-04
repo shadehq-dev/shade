@@ -1,5 +1,5 @@
 /*
- * Local dates and times in a time zone (the kernel's: scheduling, publishing, retention and plugins use them), with the platform's Intl only (no date library). Opening hours are
+ * Local dates and times in a time zone (the kernel's: scheduling, publishing, retention and modules use them), with the platform's Intl only (no date library). Opening hours are
  * local ("09:00 in Amsterdam"); bookings are stored as instants. Daylight saving changes are handled: a local
  * time that does not exist (02:30 on the spring change) moves forward, one that exists twice takes the first.
  */

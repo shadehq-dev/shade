@@ -3,9 +3,9 @@ import type { OutsideService } from '../../shared/health'
 
 /**
  * The outside services SHADE has stopped calling for a while (decision 0018 point 13.10), beside the modules' health on
- * the Plugins page: each breaker that is not closed, with who calls it, the host, since when, the next try and the last
+ * the Modules page: each breaker that is not closed, with who calls it, the host, since when, the next try and the last
  * failure. A breaker closes by itself; "Try now" (`modules.manage`) lets the next call through at once. Nothing here
- * makes a module or a plugin unhealthy. Shows nothing while every service answers. Its data comes from the Plugins page
+ * makes a module or a module unhealthy. Shows nothing while every service answers. Its data comes from the Modules page
  * (`GET /api/outside-services`, refreshed with the health).
  */
 const props = defineProps<{ services: OutsideService[] }>()
@@ -16,7 +16,7 @@ const can = useCan()
 const toast = useToast()
 const busy = ref<string | null>(null)
 
-/** Core's callers by their admin name; a plugin by its name. */
+/** Core's callers by their admin name; a module by its name. */
 const ownerOf = (service: OutsideService) => service.owner.startsWith('plugin:')
   ? t('health.outsideServices.plugin', { name: service.owner.slice('plugin:'.length) })
   : te(`health.outsideServices.owners.${service.owner}`) ? t(`health.outsideServices.owners.${service.owner}`) : service.owner

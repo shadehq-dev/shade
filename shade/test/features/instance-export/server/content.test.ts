@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { read, untar } from '../../../testing/instance-export.ts'
-import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -21,12 +21,12 @@ import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import { createApiToken, createTeamMember } from '../../../../features/team/server/team.ts'
 import type { InstanceExportManifest } from '../../../../features/instance-export/shared/instance-export.ts'
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'
-import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
  * A content export (decision 0007 point 11.12): the console's `export --content`. Content and settings in the export's
- * format, and no person or secret: the team, accounts, tokens, passwords, provider and plugin secrets
+ * format, and no person or secret: the team, accounts, tokens, passwords, provider and module secrets
  * are seeded and searched for byte for byte.
  */
 
@@ -56,8 +56,8 @@ describe('a content export (decision 0007 point 11.12)', () => {
   })
   const cli = () => context('cli')
 
-  // A plugin with an ordinary and a secret setting, beside the entry-probe fixture whose collections hold the content.
-  const shop: ShadePlugin = {
+  // A module with an ordinary and a secret setting, beside the entry-probe fixture whose collections hold the content.
+  const shop: ShadeModule = {
     name: 'shop',
     version: '1.2.0',
     description: 'Sells things',

@@ -1,7 +1,7 @@
 {
   "channels": {
     "title": "Channels",
-    "info": "Plugins can tell your team when something happens, such as a form that was sent. Add a chat (a Slack or Discord channel, a Matrix room, or a webhook) and pick which messages it takes. The plugin decides what a message says; a message that does not get through is tried again for about half an hour.",
+    "info": "Modules can tell your team when something happens, such as a form that was sent. Add a chat (a Slack or Discord channel, a Matrix room, or a webhook) and pick which messages it takes. The module decides what a message says; a message that does not get through is tried again for about half an hour.",
     "add": "Add channel",
     "addTitle": "Add a channel",
     "editTitle": "Change the channel",
@@ -11,8 +11,8 @@
     "saved": "Channel saved",
     "saveFailed": "The channel could not be saved",
     "empty": "No channels yet.",
-    "staleKind": "Sent by a plugin that is off now. Clear it to stop sending these.",
-    "noKinds": "None of the plugins that are on send messages to channels.",
+    "staleKind": "Sent by a module that is off now. Clear it to stop sending these.",
+    "noKinds": "None of the modules that are on send messages to channels.",
     "noneYet": "Nothing sent yet",
     "off": "Off",
     "test": "Send a test",
@@ -84,10 +84,10 @@
     "errors": {
       "channelNotFound": "Channel not found",
       "deliveryNotFound": "Delivery not found",
-      "noPluginSends": "No plugin that is on sends these messages",
+      "noModuleSends": "No module that is on sends these messages",
       "transportStays": "A channel keeps its kind of chat: add a new channel instead",
-      "kindNotDeclared": "The plugin does not declare this kind of message",
-      "pluginsOwn": "Channel messages are a plugin's own: use the context SHADE gave the plugin's code"
+      "kindNotDeclared": "The module does not declare this kind of message",
+      "modulesOwn": "Channel messages are a module's own: use the context SHADE gave the module's code"
     }
   }
 }

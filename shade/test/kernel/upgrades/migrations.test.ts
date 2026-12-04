@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { runMigrations } from '../../../kernel/db/migrate.ts'
-import { appliedStamps, countPending, firstPending, pendingMigrations, pluginHasMigrated, pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/migrations.ts'
+import { appliedStamps, countPending, firstPending, pendingMigrations, moduleHasMigrated, moduleMigrationsTable, readJournal } from '../../../kernel/upgrades/migrations.ts'
 
 const CORE = fileURLToPath(new URL('../../../kernel/db/migrations', import.meta.url))
-const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/plugins/loader-test/migrations', import.meta.url))
+const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/modules/loader-test/migrations', import.meta.url))
 
 describe('readJournal', () => {
   it('lists the migrations a folder carries, in order, from drizzle\'s journal', async () => {
@@ -28,7 +28,7 @@ describe('the counts of pending migrations', () => {
   })
 
   it('name a plugin\'s history table after it, dashes as underscores', () => {
-    expect(pluginMigrationsTable('event-tickets')).toBe('__drizzle_migrations_event_tickets')
+    expect(moduleMigrationsTable('event-tickets')).toBe('__drizzle_migrations_event_tickets')
   })
 })
 
@@ -54,7 +54,7 @@ describe('pendingMigrations', () => {
   })
 
   it('is empty when the database holds every migration of core and the plugins', async () => {
-    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: moduleMigrationsTable('loader-test') })
     expect(await pendingMigrations(test.db, { core: CORE, plugins: [{ name: 'loader-test', folder: PLUGIN }] })).toEqual({ core: [], plugins: {} })
   })
 
@@ -75,18 +75,18 @@ describe('pendingMigrations', () => {
     const tags = (await readJournal(PLUGIN)).map(entry => entry.tag)
     const sources = { plugins: [{ name: 'loader-test', folder: PLUGIN }] }
     expect(await pendingMigrations(test.db, sources)).toEqual({ core: [], plugins: { 'loader-test': tags } })
-    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: moduleMigrationsTable('loader-test') })
     expect(await pendingMigrations(test.db, sources)).toEqual({ core: [], plugins: {} })
-    // Each plugin has its own history: another plugin's name finds none of them applied.
+    // Each module has its own history: another module's name finds none of them applied.
     expect((await pendingMigrations(test.db, { plugins: [{ name: 'other', folder: PLUGIN }] })).plugins).toEqual({ other: tags })
   })
 
   it('says whether any of a plugin\'s migrations ran, inside a transaction too (a first install has none)', async () => {
-    expect(await pluginHasMigrated(test.db, 'loader-test')).toBe(false)
+    expect(await moduleHasMigrated(test.db, 'loader-test')).toBe(false)
     // The history table is looked up first: a transaction is never broken by a table that is not there.
-    expect(await test.db.transaction(async tx => [await pluginHasMigrated(tx, 'loader-test'), await pluginHasMigrated(tx, 'loader-test')])).toEqual([false, false])
-    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
-    expect(await pluginHasMigrated(test.db, 'loader-test')).toBe(true)
+    expect(await test.db.transaction(async tx => [await moduleHasMigrated(tx, 'loader-test'), await moduleHasMigrated(tx, 'loader-test')])).toEqual([false, false])
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: moduleMigrationsTable('loader-test') })
+    expect(await moduleHasMigrated(test.db, 'loader-test')).toBe(true)
   })
 
   it('misses all of core\'s on a database that never migrated', async () => {

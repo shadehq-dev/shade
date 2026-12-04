@@ -1,7 +1,7 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { pathToFileURL } from 'node:url'
 import {
-  asPlugin,
+  asModule,
   createRebuildTrigger,
   createPreviewTokens,
   createVault,
@@ -9,7 +9,7 @@ import {
   sharedConnectionLimiter,
   withProcessConnections,
   refreshModuleSwitch,
-  refreshPluginSwitch,
+  refreshInstalledModuleSwitch,
   rootContext,
   type ConnectionStatus,
   type Follower,
@@ -17,29 +17,29 @@ import {
   type RebuildTrigger,
   type ServiceContext, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { loadPlugins, requiredPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { loadModules, requiredModules, type ShadeModule } from '@shadestack/core/installed'
 import type { Config } from '../config.ts'
-import { registerPluginModules } from '../plugins/plugin-modules.ts'
+import { registerPackageImports } from '../installed/package-imports.ts'
 import { connectWebSocket } from './websocket-client.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
-import type { PluginEntry } from '../bootstrap/runtime.ts'
+import type { ModuleEntry } from '../bootstrap/runtime.ts'
 import { createFilesFor } from '../bootstrap/files.ts'
 import { configureCoreLocales, configureLog, log, newRequestId, runWithRequestId } from '@shadestack/core/services'
 
 /*
- * The worker thread entry of a plugin's process (decision 0013 point 12; plugin platform design §4.4), built next to
+ * The worker thread entry of a module's process (decision 0013 point 12; module platform design §4.4), built next to
  * `task-thread.mjs` (scripts/build.mjs). The supervisor's thread factory (threads/thread-factory.ts) starts one per
  * process, on the worker container role only. `config.ts` stays the only reader of the environment: the thread gets
  * its config values in `workerData`, and no environment at all.
  *
- * It registers the plugin module hooks, imports the process's plugin and the plugins it requires from those the worker
- * loaded at start, and loads them as the worker did (actions, the plugin actor's `uses`, collections, hooks; no
- * migrations), finds the process, and runs it with a context of its own: the plugin's own actor (`asPlugin`),
- * its own small database pool (2 connections), and Redis: its messages keep the plugin and module switches current,
+ * It registers the module module hooks, imports the process's module and the modules it requires from those the worker
+ * loaded at start, and loads them as the worker did (actions, the module actor's `uses`, collections, hooks; no
+ * migrations), finds the process, and runs it with a context of its own: the module's own actor (`asModule`),
+ * its own small database pool (2 connections), and Redis: its messages keep the module and module switches current,
  * and its ports connect when first used. It posts 'ready', then a heartbeat every 5 seconds while the process runs;
  * 'stop' from the supervisor aborts the process's signal. A process that throws, or returns before it was stopped,
- * ends the thread with code 1 and its error; one that returns after the stop, with code 0. Hooks fired by what a process does reach the plugins loaded in
- * its thread; untrusted plugins' sandbox stays in the worker's main thread, so their hooks don't hear it.
+ * ends the thread with code 1 and its error; one that returns after the stop, with code 0. Hooks fired by what a process does reach the modules loaded in
+ * its thread; untrusted modules' sandbox stays in the worker's main thread, so their hooks don't hear it.
  */
 
 /** What the supervisor's thread factory passes a thread (`workerData`). */
@@ -50,11 +50,11 @@ export interface ProcessThreadData {
   leaseToken: number | null
   /** The worker's config, with the thread's own database pool (`DATABASE_POOL_MAX` 2). */
   config: Config
-  /** The trusted plugins the worker loaded at start, in its order: each thread loads the same. */
-  plugins: readonly PluginEntry[]
+  /** The trusted modules the worker loaded at start, in its order: each thread loads the same. */
+  plugins: readonly ModuleEntry[]
   /** Where server packages are unpacked: the module hooks give them the API's own SDK, zod and drizzle. */
   packageRoots: readonly string[]
-  /** The plugin's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0014 point 13.3); null in tests. */
+  /** The module's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0014 point 13.3); null in tests. */
   connectionSlots: { buffer: SharedArrayBuffer, slot: number } | null
 }
 
@@ -94,7 +94,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
     return redis.ports
   }
-  // A plugin's calls out from its process share the instance's breakers (decision 0018 point 13), connecting when first used.
+  // A module's calls out from its process share the instance's breakers (decision 0018 point 13), connecting when first used.
   useBreakers({
     admit: (key, probeMs) => redisPorts().breakers.admit(key, probeMs),
     record: (key, outcome) => redisPorts().breakers.record(key, outcome),
@@ -108,36 +108,36 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     keys: prefix => redisPorts().counters.keys(prefix)
   })
   try {
-    // The plugin and the plugins it requires, as the worker loaded them: its actor gets exactly its `uses`, the
+    // The module and the modules it requires, as the worker loaded them: its actor gets exactly its `uses`, the
     // collections it may use are there, and their subscriptions hear what it does. Not the whole catalog: each thread
     // keeps to its own heap limit (SHADE's server code alone takes about 30 MB of it).
-    if (data.packageRoots.length) registerPluginModules(data.packageRoots)
+    if (data.packageRoots.length) registerPackageImports(data.packageRoots)
     const entries = new Map(data.plugins.map(entry => [entry.name, entry]))
-    const plugins: ShadePlugin[] = []
+    const plugins: ShadeModule[] = []
     for (const queue = [data.plugin]; queue.length;) {
       const name = queue.shift()!
       if (plugins.some(plugin => plugin.name === name)) continue
       const entry = entries.get(name)
       if (!entry) throw new Error(`The ${name} plugin is not among the plugins this worker loaded`)
-      const plugin = ((await import(pathToFileURL(entry.entry).href)) as { default?: ShadePlugin }).default
+      const plugin = ((await import(pathToFileURL(entry.entry).href)) as { default?: ShadeModule }).default
       if (!plugin || plugin.name !== name) throw new Error(`${entry.entry} is not the ${name} plugin`)
       plugins.push(plugin)
-      queue.push(...Object.keys(requiredPlugins(plugin)))
+      queue.push(...Object.keys(requiredModules(plugin)))
     }
-    const loaded = await loadPlugins(plugins, {
+    const loaded = await loadModules(plugins, {
       db,
       migrate: false,
-      pluginDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir]))
+      moduleDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir]))
     })
-    await refreshPluginSwitch({ db })
+    await refreshInstalledModuleSwitch({ db })
     await refreshModuleSwitch(db)
     // A process runs for days: the switches follow the admin's changes as the worker's do (the `plugins` and
-    // `modules` messages, and the 60-second safety re-read), so hooks fired here stop reaching a plugin switched off.
+    // `modules` messages, and the 60-second safety re-read), so hooks fired here stop reaching a module switched off.
     switches = follow({
       messages: given.messages ?? redisPorts().messages,
       channels: ['plugins', 'modules'],
       reread: async () => {
-        await refreshPluginSwitch({ db })
+        await refreshInstalledModuleSwitch({ db })
         await refreshModuleSwitch(db)
       },
       onError: error => log.warn('could not re-read which plugins and modules are on', { error })
@@ -165,7 +165,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       providerUrls: config.providerUrls,
       internalSmtp: config.SHADE_SMTP_ALLOW_INTERNAL,
       teamOidcRequired: config.oidc?.required ?? false,
-      trustedPluginKeys: config.trustedPluginKeys,
+      trustedModuleKeys: config.trustedModuleKeys,
       previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS),
       get leases() {
         return redisPorts().leases
@@ -184,9 +184,9 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       },
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
     })
-    // The plugin's own actor: what its `uses` lists, nothing more (decision 0011).
-    // Only this context has connections (decision 0014 point 13): they are the plugin's own, never inherited by other plugins' subscriptions.
-    const withConnections = withProcessConnections(asPlugin(system, data.plugin), {
+    // The module's own actor: what its `uses` lists, nothing more (decision 0011).
+    // Only this context has connections (decision 0014 point 13): they are the module's own, never inherited by other modules' subscriptions.
+    const withConnections = withProcessConnections(asModule(system, data.plugin), {
       ...(data.connectionSlots ? { limiter: sharedConnectionLimiter(new Int32Array(data.connectionSlots.buffer), data.connectionSlots.slot) } : {}),
       webSocket: connectWebSocket,
       onChange: connections => post({ type: 'connections', connections })

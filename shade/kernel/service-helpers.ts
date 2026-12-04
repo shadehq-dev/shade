@@ -1,8 +1,8 @@
 import { validation } from './errors.ts'
 
 /**
- * Helpers shared by the services: pagination, timestamps, id checks and Postgres error checks. Plugins get
- * `likePattern`, `normalizeUuid`, `pageOf`, `toIso` and `toIsoOrNull` too (`plugin-sdk/server.ts`, in the SDK contract).
+ * Helpers shared by the services: pagination, timestamps, id checks and Postgres error checks. Modules get
+ * `likePattern`, `normalizeUuid`, `pageOf`, `toIso` and `toIsoOrNull` too (`module-sdk/server.ts`, in the SDK contract).
  */
 
 /** Limit and offset for a parsed `ListQuery` (defaults already applied by Zod). */
@@ -35,11 +35,11 @@ export function startsWithPattern(prefix: string): string {
   return `${prefix.replace(/[\\%_]/g, '\\$&')}%`
 }
 
-/** The most keys one page of a plugin's kv or files gives. */
+/** The most keys one page of a module's kv or files gives. */
 export const KEY_PAGE_MAX = 1000
 
 /**
- * A page of a plugin's keys, checked the same for kv and files (review foundation 11): `prefix` a text of at most
+ * A page of a module's keys, checked the same for kv and files (review foundation 11): `prefix` a text of at most
  * `maxKeyLength`, `limit` a whole number from 1 to 1000 (default 100; outside it VALIDATION, never quietly changed), and
  * `cursor` the text a list gave. Both list in byte order (`collate "C"`), so a cursor means the same in each.
  */

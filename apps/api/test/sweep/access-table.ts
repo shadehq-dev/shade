@@ -1,6 +1,6 @@
 /**
  * What every route answers each kind of actor (decision 0018), checked by `access.test.ts`. One line per
- * route the app serves (both roles, with core's fixture plugins, the test's own plugin and an untrusted one), A–Z; a
+ * route the app serves (both roles, with core's fixture modules, the test's own module and an untrusted one), A–Z; a
  * new route needs a line before its tests pass. A line `METHOD /path#variant` is the route called again in another way
  * (`variantsOf` in `access.test.ts`): `#pages` on the pages, a collection the custom role and the data tokens were not
  * given; `#own` and `#other` on a note of the sweep's
@@ -11,15 +11,15 @@
  * `data` (the posts, write) and `data-read` (the posts, read) tokens of an admin, `data-custom` (the posts, write, of
  * the custom editor, who may only read them), `mcp` (an ai user's token), `mcp-admin` (an MCP token whose owner was
  * made an admin since), `automation` (an admin's automation token, decision 0010 point 14, that may read and upload
- * media, read and edit the posts, and read the settings and the plugins; 401 where a route takes a session only),
- * `admin` (an admin's session). Plugins act as themselves on their public and user routes
- * (decision 0011), with what their manifests' `uses` list: those lines are the plugin actor's.
+ * media, read and edit the posts, and read the settings and the modules; 401 where a route takes a session only),
+ * `admin` (an admin's session). Modules act as themselves on their public and user routes
+ * (decision 0011), with what their manifests' `uses` list: those lines are the module actor's.
  *
  * Each call sends input that passes the route's schema (`INPUT` in `access.test.ts`) with made-up ids, wrong passwords
  * and nobody's addresses, so an allowed call often answers 404 (no such row) or 422 (refused by the service after its
  * check): what matters is 401 and 403 where they belong. 401: nobody the route accepts is signed in; 403:
  * signed in, not allowed; 404 on a whole column: the route does not exist for that actor (a user route on the
- * editors' mount, a plugin route that needs a session).
+ * editors' mount, a module route that needs a session).
  */
 
 export const ACTORS = ['anonymous', 'account', 'editor', 'custom', 'read', 'build', 'data', 'data-read', 'data-custom', 'mcp', 'mcp-admin', 'automation', 'admin'] as const

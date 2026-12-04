@@ -11,26 +11,26 @@ import * as health from '../http/controllers/health.ts'
 import * as systemStatus from '../http/controllers/status.ts'
 import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
-import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
-import * as pluginSetup from '../http/controllers/plugin-setup.ts'
-import { pluginBodyLimit, pluginDispatcher } from '../http/controllers/plugins.ts'
+import * as moduleCatalog from '../http/controllers/module-catalog.ts'
+import * as moduleSetup from '../http/controllers/module-setup.ts'
+import { moduleBodyLimit, moduleDispatcher } from '../http/controllers/modules.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as contacts from '../http/controllers/contacts.ts'
 import * as locations from '../http/controllers/locations.ts'
 import * as tax from '../http/controllers/tax.ts'
-import * as pluginPackages from '../http/controllers/plugin-packages.ts'
-import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
+import * as modulePackages from '../http/controllers/module-packages.ts'
+import * as moduleApprovals from '../http/controllers/module-approvals.ts'
 import * as outboundCalls from '../http/controllers/outbound-calls.ts'
-import * as pluginOAuth from '../http/controllers/plugin-oauth.ts'
-import * as untrustedPlugins from '../http/controllers/untrusted-plugins.ts'
-import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
-import * as pluginTrust from '../http/controllers/plugin-trust.ts'
-import * as pluginHealth from '../http/controllers/plugin-health.ts'
+import * as moduleOAuth from '../http/controllers/module-oauth.ts'
+import * as untrustedModules from '../http/controllers/untrusted-modules.ts'
+import * as moduleCapabilities from '../http/controllers/module-capabilities.ts'
+import * as moduleTrust from '../http/controllers/module-trust.ts'
+import * as installedModuleHealth from '../http/controllers/installed-module-health.ts'
 import * as moduleHealth from '../http/controllers/module-health.ts'
 import * as outsideServices from '../http/controllers/outside-services.ts'
-import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
+import * as moduleProcesses from '../http/controllers/module-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
 import * as upgrades from '../http/controllers/upgrades.ts'
 import * as channels from '../http/controllers/channels.ts'
@@ -67,8 +67,8 @@ import { routes } from '../http/router.ts'
  * Two kinds of group (decision 0010 point 14): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
  * signing in and a person's own account, the team, roles and tokens, accounts' accounts, the client's programs,
- * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data:
- * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
+ * module packages and approvals (code that runs trusted), bulk exports (a module's data:
+ * no bulk export for a token), removing a module, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
  * core feature (webhooks) starts with `moduleOn`: its routes answer 404 while the feature is off (decision 0003 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
@@ -135,7 +135,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.post('/collections/:slug/:id/preview', previews.entry)
     .delete('/previews/shares/:id', previews.revoke)
 
-  // Roles (decision 0010, decision 0010): custom and plugin roles, the built-in ones read only, and "why can't they".
+  // Roles (decision 0010, decision 0010): custom and module roles, the built-in ones read only, and "why can't they".
   personal.get('/roles', roles.index)
     .get('/roles/actions', roles.actions)
     .get('/roles/built-in', roles.builtIn)
@@ -145,7 +145,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/roles/:key', roles.destroy)
 
   // Settings, languages, data sources. (A website's theme, layout previews, builds, pages and redirects
-  // are the website plugin's routes since decision 0012.)
+  // are the website module's routes since decision 0012.)
   api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
@@ -214,22 +214,22 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Sandbox packages (up to 1 MB) to check and install: the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/untrusted', middleware: [browser, withSession()] })
-    .post('/check', untrustedPlugins.fileLimit, untrustedPlugins.check)
-    .post('', untrustedPlugins.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedPlugins.install)
+    .post('/check', untrustedModules.fileLimit, untrustedModules.check)
+    .post('', untrustedModules.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedModules.install)
 
   // Server packages (up to 10 MB; decision 0011): the same checks, with their own size limit.
   routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
-    .post('/check', pluginPackages.fileLimit, pluginPackages.check)
-    .post('', pluginPackages.fileLimit, pluginPackages.install)
+    .post('/check', modulePackages.fileLimit, modulePackages.check)
+    .post('', modulePackages.fileLimit, modulePackages.install)
     // Several at once, under one consent and one restart (batch UP2).
-    .post('/batch/check', pluginPackages.filesLimit, pluginPackages.checkMany)
-    .post('/batch', pluginPackages.filesLimit, pluginPackages.installMany)
+    .post('/batch/check', modulePackages.filesLimit, modulePackages.checkMany)
+    .post('/batch', modulePackages.filesLimit, modulePackages.installMany)
 
   // Server packages for an admin to approve (decision 0011 point 6), only while the operator switched approvals on
   // (SHADE_PLUGIN_APPROVAL): otherwise none of /api/plugins/approvals exists. Uploads have the server packages' limit.
-  if (config.pluginApprovals) {
+  if (config.moduleApprovals) {
     routes(app, { prefix: '/api/plugins/approvals', middleware: [browser, withSession()] })
-      .post('', pluginPackages.fileLimit, pluginApprovals.store)
+      .post('', modulePackages.fileLimit, moduleApprovals.store)
   }
 
   // The uploads: the same checks, with their own larger size limits instead of the default one.
@@ -267,76 +267,76 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/media/:id/restore', trash.restoreMediaAction)
     .delete('/media/:id', trash.purgeMediaAction))
 
-  // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take
-  // (`reservedNames`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
-  // Untrusted plugins (decision 0011), under the area's name `untrusted`.
+  // Managing modules (cleanup step 7b): the areas under `/api/plugins`, whose names no module may take
+  // (`reservedNames`), so they never meet a module's own routes (`/api/plugins/<name>/*`, below).
+  // Untrusted modules (decision 0011), under the area's name `untrusted`.
   api.group({ prefix: '/plugins/untrusted' }, group => group
-    .get('/settings', untrustedPlugins.settings)
-    .put('/settings', untrustedPlugins.updateSettings)
-    .get('/pages', untrustedPlugins.pages)
-    .get('/:name/pages/:slug', untrustedPlugins.page)
-    .put('/:name/pages/:slug', untrustedPlugins.savePage))
+    .get('/settings', untrustedModules.settings)
+    .put('/settings', untrustedModules.updateSettings)
+    .get('/pages', untrustedModules.pages)
+    .get('/:name/pages/:slug', untrustedModules.page)
+    .put('/:name/pages/:slug', untrustedModules.savePage))
   // Removing one and exporting its data: session only, never a token (decision 0010 point 14).
   personal.group({ prefix: '/plugins/untrusted' }, group => group
-    .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
-    .get('/:name/export', untrustedPlugins.exportData))
+    .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedModules.remove)
+    .get('/:name/export', untrustedModules.exportData))
 
-  // Plugins' OAuth2 connections (decision 0002 point 9.9, batch C2): session only, never a token, since a connection
+  // Modules' OAuth2 connections (decision 0002 point 9.9, batch C2): session only, never a token, since a connection
   // is bound to the session that started it. The callback is the instance's one redirect address.
   personal.group({ prefix: '/plugins/oauth' }, group => group
-    .get('/callback', pluginOAuth.callback)
-    .get('/:plugin', pluginOAuth.index)
-    .post('/:plugin/:provider/start', pluginOAuth.start)
-    .delete('/:plugin/:provider/:account', pluginOAuth.disconnect))
+    .get('/callback', moduleOAuth.callback)
+    .get('/:plugin', moduleOAuth.index)
+    .post('/:plugin/:provider/start', moduleOAuth.start)
+    .delete('/:plugin/:provider/:account', moduleOAuth.disconnect))
 
   // Server packages (decision 0011), the restart they need and their compiled admin files (roadmap 15.3).
   personal.group({ prefix: '/plugins/packages' }, group => group
-    .get('', pluginPackages.index)
-    .get('/admin', pluginPackages.admin)
-    .post('/restart', pluginPackages.restart)
-    .delete('/:name', pluginPackages.destroy)
+    .get('', modulePackages.index)
+    .get('/admin', modulePackages.admin)
+    .post('/restart', modulePackages.restart)
+    .delete('/:name', modulePackages.destroy)
     // The version kept to switch back (or forward) to (batch UP2), before the admin files' route.
-    .get('/:name/kept', pluginPackages.kept)
-    .post('/:name/kept', pluginPackages.switchKept)
-    .get('/:name/:version/*', pluginPackages.file))
+    .get('/:name/kept', modulePackages.kept)
+    .post('/:name/kept', modulePackages.switchKept)
+    .get('/:name/:version/*', modulePackages.file))
 
-  // The first-run plugin step from the operator's catalogue (decision 0011 point 10): its purposes and packages, a
+  // The first-run module step from the operator's catalogue (decision 0011 point 10): its purposes and packages, a
   // package's file for the usual install routes, and ending the step.
   personal.group({ prefix: '/plugins/setup' }, group => group
-    .get('', pluginSetup.show)
-    .get('/packages/:name', pluginSetup.file)
-    .post('/finish', pluginSetup.finish))
+    .get('', moduleSetup.show)
+    .get('/packages/:name', moduleSetup.file)
+    .post('/finish', moduleSetup.finish))
 
-  // Each plugin's capabilities (decision 0011): their states, and an admin's switch of an optional one.
+  // Each module's capabilities (decision 0011): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/plugins/capabilities' }, group => group
-    .get('/:name', pluginCapabilities.show)
-    .put('/:name/:capability', pluginCapabilities.update))
+    .get('/:name', moduleCapabilities.show)
+    .put('/:name/:capability', moduleCapabilities.update))
 
   // The approval flow (decision 0011 point 6): pending packages and their checks, signing in again, approving,
   // discarding and revoking. Only while the operator switched approvals on.
-  if (config.pluginApprovals) {
+  if (config.moduleApprovals) {
     personal.group({ prefix: '/plugins/approvals' }, group => group
-      .get('', pluginApprovals.index)
-      .post('/reauthenticate/options', pluginApprovals.passkeyOptions)
-      .post('/reauthenticate', pluginApprovals.reauthenticate)
-      .get('/:name', pluginApprovals.show)
-      .post('/:name/approve', pluginApprovals.approve)
-      .post('/:name/discard', pluginApprovals.discard)
-      .delete('/:id', pluginApprovals.revoke))
+      .get('', moduleApprovals.index)
+      .post('/reauthenticate/options', moduleApprovals.passkeyOptions)
+      .post('/reauthenticate', moduleApprovals.reauthenticate)
+      .get('/:name', moduleApprovals.show)
+      .post('/:name/approve', moduleApprovals.approve)
+      .post('/:name/discard', moduleApprovals.discard)
+      .delete('/:id', moduleApprovals.revoke))
   }
 
-  // The instance's trust (decision 0011): its trusted keys, approvals, untrusted plugins allowed, and counts.
-  api.get('/plugins/trust', pluginTrust.show)
+  // The instance's trust (decision 0011): its trusted keys, approvals, untrusted modules allowed, and counts.
+  api.get('/plugins/trust', moduleTrust.show)
 
-  // Plugins' processes (decision 0013 point 12): their state on every worker, and an admin's Restart.
+  // Modules' processes (decision 0013 point 12): their state on every worker, and an admin's Restart.
   api.group({ prefix: '/plugins/processes' }, group => group
-    .get('', pluginProcesses.index)
-    .post('/:name/:process/restart', pluginProcesses.restart))
+    .get('', moduleProcesses.index)
+    .post('/:name/:process/restart', moduleProcesses.restart))
 
-  // Plugins' health (decision 0013 point 19): what SHADE measured beside each plugin's own check.
-  api.get('/plugins/health', pluginHealth.index)
+  // Modules' health (decision 0013 point 19): what SHADE measured beside each module's own check.
+  api.get('/plugins/health', installedModuleHealth.index)
 
-  // Plugins' calls out and the limits on them (decision 0011 point 13): the use beside the breakers, and an admin's tighter limit.
+  // Modules' calls out and the limits on them (decision 0011 point 13): the use beside the breakers, and an admin's tighter limit.
   api.group({ prefix: '/plugins/outbound' }, group => group
     .get('', outboundCalls.index)
     .put('', outboundCalls.update))
@@ -368,21 +368,21 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:name/logs', programs.logs)
     .get('/:name/metrics', programs.metrics))
 
-  // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0011).
+  // The Modules page: every module, its switch and settings, turning off and backups (decision 0011).
   api.group({ prefix: '/plugins/catalog' }, group => group
-    .get('', pluginCatalog.index)
-    .get('/switches', pluginCatalog.switches)
-    .get('/backups', pluginCatalog.backups)
-    .get('/backups/:id', pluginCatalog.backup)
-    .delete('/backups/:id', pluginCatalog.destroyBackup)
-    .put('/:name/enabled', reloadsSandbox(c => `switching ${c.req.param('name')}`), pluginCatalog.setEnabled)
-    .put('/:name/settings', pluginCatalog.updateSettings)
-    .get('/:name/impact', pluginCatalog.impact)
-    .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), pluginCatalog.turnOff))
-  // Exporting a plugin's data and uninstalling it: session only, never a token (decision 0010 point 14).
+    .get('', moduleCatalog.index)
+    .get('/switches', moduleCatalog.switches)
+    .get('/backups', moduleCatalog.backups)
+    .get('/backups/:id', moduleCatalog.backup)
+    .delete('/backups/:id', moduleCatalog.destroyBackup)
+    .put('/:name/enabled', reloadsSandbox(c => `switching ${c.req.param('name')}`), moduleCatalog.setEnabled)
+    .put('/:name/settings', moduleCatalog.updateSettings)
+    .get('/:name/impact', moduleCatalog.impact)
+    .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), moduleCatalog.turnOff))
+  // Exporting a module's data and uninstalling it: session only, never a token (decision 0010 point 14).
   personal.group({ prefix: '/plugins/catalog' }, group => group
-    .get('/:name/export', pluginCatalog.exportData)
-    .post('/:name/uninstall', pluginCatalog.uninstall))
+    .get('/:name/export', moduleCatalog.exportData)
+    .post('/:name/uninstall', moduleCatalog.uninstall))
 
   // Changing the email settings decides where password links go: session only, never a token (decision 0010 point 14).
   personal.put('/email/settings', email.updateSettings)
@@ -444,7 +444,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/deliveries', webhooks.deliveries)
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
-  // Channels (decision 0013): the team's chats plugins' messages go to, a test message, each one's delivery log.
+  // Channels (decision 0013): the team's chats modules' messages go to, a test message, each one's delivery log.
   api.group({ prefix: '/channels' }, group => group
     .get('/kinds', channels.kinds)
     .get('', channels.index)
@@ -476,7 +476,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The banner configurations the site has had (admins).
   api.get('/consent/configurations', consent.configurations)
 
-  // The error log and security alerts (decision 0018). Plugins' admin parts that failed in an editor's browser
+  // The error log and security alerts (decision 0018). Modules' admin parts that failed in an editor's browser
   // (decision 0018): any signed-in editor, 16 KB, 30 per account in ten minutes.
   api.post('/errors/plugin-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   api.get('/errors', errors.index)
@@ -519,8 +519,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The About screen: SHADE's version, licence and NOTICE (decision 0005).
   api.get('/about', about.show)
 
-  // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
+  // The modules' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
   // so only the same-origin check runs here.
-  routes(app, { prefix: '/api/plugins', middleware: [pluginBodyLimit(config), browser] })
-    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
+  routes(app, { prefix: '/api/plugins', middleware: [moduleBodyLimit(config), browser] })
+    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', moduleDispatcher(['session', 'token'], '/api/plugins'))
 }

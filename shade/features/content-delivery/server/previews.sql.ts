@@ -16,7 +16,7 @@ export const previewShares = pgTable('preview_shares', {
   entryId: text('entry_id'),
   versionId: uuid('version_id'),
   /**
-   * A version set's share (E4 point 4): the plugin that gives the set (`core:<name>` for core's own) and its name for it.
+   * A version set's share (E4 point 4): the module that gives the set (`core:<name>` for core's own) and its name for it.
    * Null for an entry's. A set that is gone shows nothing (its owner answers null), so no foreign key.
    */
   plugin: text('plugin'),

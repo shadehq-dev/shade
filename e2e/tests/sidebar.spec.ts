@@ -8,7 +8,7 @@ test('the sidebar holds daily work in sections, and the settings area its own me
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
-  // Work: Home, the sections that hold something (the customers among them), the plugins' pages; no admin screens, no
+  // Work: Home, the sections that hold something (the customers among them), the modules' pages; no admin screens, no
   // "Extensions", and no section with nothing in it.
   const work = page.getByTestId('work-nav')
   await expect(work.getByRole('link', { name: 'Home' })).toBeVisible()
@@ -32,7 +32,7 @@ test('the sidebar holds daily work in sections, and the settings area its own me
   await foot.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings-home$/)
   const menu = page.getByTestId('settings-nav')
-  const groups = ['Your business', 'Team and access', 'Connections', 'Plugins', 'Records and safety']
+  const groups = ['Your business', 'Team and access', 'Connections', 'Modules', 'Records and safety']
   for (const group of groups) await expect(menu.getByText(group, { exact: true }).first()).toBeVisible()
   const home = page.getByTestId('settings-home')
   await expect(home.getByRole('heading', { level: 2 })).toHaveText(groups)
@@ -230,7 +230,7 @@ test('the bottom bar is for phones only', async ({ page }) => {
   await expect(page.getByTestId('bottom-bar')).toBeHidden()
 })
 
-// Content, Customers and a group (a collection's entries, a plugin's pages) are each one row with a chevron; choosing it
+// Content, Customers and a group (a collection's entries, a module's pages) are each one row with a chevron; choosing it
 // replaces the list with its own view: Back with its name, then its links, and a group inside Content opens a view of
 // its own in turn. The search and the foot stay where they are.
 test('Content and Customers open as views with the mouse and Back returns to the list', async ({ page }) => {
@@ -406,8 +406,8 @@ async function withSectionlessPackage(page: Page) {
   })
 }
 
-// Plugins' pages that name no section share one More row: a view with a heading per plugin over its links.
-test('the pages of plugins without a section share a More row, opened and left with the keyboard', async ({ page }) => {
+// Modules' pages that name no section share one More row: a view with a heading per module over its links.
+test('the pages of modules without a section share a More row, opened and left with the keyboard', async ({ page }) => {
   await withSectionlessPackage(page)
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
@@ -533,7 +533,7 @@ test('every screen\'s top bar says where it is, what waits and links to the site
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveText(/Records and safety/)
 
-  // What waits, in a dialog named by its heading, with the way to the Inbox (the forms plugin's tests check its list);
+  // What waits, in a dialog named by its heading, with the way to the Inbox (the forms module's tests check its list);
   // Escape gives the focus back to the bell.
   const bell = page.getByTestId('top-bar-waiting')
   await expect(bell).toHaveAccessibleName(/^What waits/)
@@ -628,7 +628,7 @@ test('in the rail the tooltip shows on hover too, and the search and account but
   await shows(sidebar.locator('[data-slot="footer"]').getByRole('button', { name: 'Test Admin' }), 'Test Admin')
 })
 
-// A group (a collection's entries, a plugin's pages) is one icon in the rail; its links open from it with the keyboard.
+// A group (a collection's entries, a module's pages) is one icon in the rail; its links open from it with the keyboard.
 test('in the rail a keyboard user opens a group and follows one of its links', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')

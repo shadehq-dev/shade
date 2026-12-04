@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { inArray, lt } from 'drizzle-orm'
-import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { validation } from '../../../kernel/errors.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../../features/privacy/server/index.ts'
@@ -10,7 +10,7 @@ import { termsAcceptances } from './terms.sql.ts'
 import { db, own } from './data.ts'
 
 /*
- * Terms acceptance (decision 0002 point 21.11): a plugin records that a person accepted one of its texts, in the
+ * Terms acceptance (decision 0002 point 21.11): a module records that a person accepted one of its texts, in the
  * transaction of what it was accepted for. The proof is kept as written: the text, its version, the contact, the
  * subject and the kind of sale for the right of withdrawal. Core's privacy counts it as kept (it proves a contract or
  * a consent), and retention deletes it after its period (seven years by default, the bookkeeping term).
@@ -22,9 +22,9 @@ export const termsVersion = (text: string): string => createHash('sha256').updat
 const NAME = /^[a-z][a-z0-9-]{0,39}$/
 
 export interface AcceptTermsInput {
-  /** Which of the plugin's terms (`checkout`, `booking`): small letters, digits and hyphens. */
+  /** Which of the module's terms (`checkout`, `booking`): small letters, digits and hyphens. */
   terms: string
-  /** The text as the person accepted it (one the plugin offers: check it with `acceptedText`). */
+  /** The text as the person accepted it (one the module offers: check it with `acceptedText`). */
   text: string
   /** The person, by their contact (decision 0002 point 24). */
   contactId: string
@@ -43,10 +43,10 @@ export interface TermsAcceptance {
 
 /**
  * Records that the contact accepted `text`, in the caller's transaction when there is one. Only for the context SHADE
- * made for a plugin: the acceptance is that plugin's. VALIDATION for a malformed name, text, contact or kind of sale.
+ * made for a module: the acceptance is that module's. VALIDATION for a malformed name, text, contact or kind of sale.
  */
 export async function acceptTerms(ctx: ServiceContext, input: AcceptTermsInput): Promise<TermsAcceptance> {
-  const owner = requirePluginOfContext(ctx, 'acceptTerms')
+  const owner = requireModuleOfContext(ctx, 'acceptTerms')
   const invalid = (path: string, message: string, key: string) => validation(undefined, [{ path, message, key }])
   if (typeof input.terms !== 'string' || !NAME.test(input.terms)) throw invalid('terms', 'The terms are named with small letters, digits and hyphens', 'terms.errors.name')
   const text = typeof input.text === 'string' ? input.text.trim() : ''

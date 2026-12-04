@@ -18,8 +18,8 @@ export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200),
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
 /**
- * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0011), and a person
- * could pass their work off as a plugin's in places that show the name.
+ * A person's name. Never `plugin:…`: that is how a module acting as itself is named (decision 0011), and a person
+ * could pass their work off as a module's in places that show the name.
  */
 export const TeamMemberName = z.string().trim().min(1).max(120)
   .refine(name => !/^plugin\s*:/i.test(name), 'A name cannot start with "plugin:"')
@@ -65,12 +65,12 @@ export const TeamMember = z.object({
       entries: z.enum(['own', 'group']).optional(),
       roles: z.array(CustomRoleKey).optional()
     })),
-    /** A plugin's role: the plugin that declares it. */
+    /** A module's role: the module that declares it. */
     plugin: z.string().optional()
   }).nullable(),
   active: z.boolean(),
   /**
-   * Plugin roles: deactivated because their plugin's role went; reactivating them needs a role in the same request.
+   * Module roles: deactivated because their module's role went; reactivating them needs a role in the same request.
    */
   needsRole: z.boolean(),
   /** Signs in with a code from an authenticator app after the password. */

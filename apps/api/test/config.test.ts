@@ -4,7 +4,7 @@ import { refusal } from './testing/config.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32) }
 
-// Scaffold (plugin platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
+// Scaffold (module platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
 // their assertions.
 describe('the plugin platform\'s settings (decisions 0007, 0011)', () => {
   it('refuses to start without REDIS_URL', () => {
@@ -29,9 +29,9 @@ describe('the plugin platform\'s settings (decisions 0007, 0011)', () => {
 
   it('reads SHADE_PLUGIN_APPROVAL as off by default', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
-    expect(loadConfig({ ...BASE, ...redis }).pluginApprovals).toBe(false)
-    expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: 'true' }).pluginApprovals).toBe(true)
-    for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
+    expect(loadConfig({ ...BASE, ...redis }).moduleApprovals).toBe(false)
+    expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: 'true' }).moduleApprovals).toBe(true)
+    for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).moduleApprovals, off).toBe(false)
   })
 
   it('reads SHADE_UPDATE_FEED_URL as no feed by default, and only an https address (batch UP3)', () => {

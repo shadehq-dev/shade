@@ -4,9 +4,9 @@ import { setUpEmail, onDatabase } from '../helpers.ts'
 /*
  * Account roles (decision 0009) on the built admin and API, with core's account-probe fixture installed as a package
  * (e2e/server.ts): an admin gives an account the helper role of one place on the account's screen, the account reads
- * that place's tasks through the plugin, and taking the role away refuses the same session at once.
+ * that place's tasks through the module, and taking the role away refuses the same session at once.
  */
-test('an admin gives and takes an account’s role on the account’s screen; the plugin’s route follows at once', async ({ page, playwright, baseURL }) => {
+test('an admin gives and takes an account’s role on the account’s screen; the module’s route follows at once', async ({ page, playwright, baseURL }) => {
   await setUpEmail(page.request)
   expect((await page.request.put('/api/accounts/settings', { data: { enabled: true } })).ok()).toBe(true)
   const site = new URL(((await (await page.request.get('/api/settings')).json()) as { siteUrl: string }).siteUrl).origin
@@ -23,7 +23,7 @@ test('an admin gives and takes an account’s role on the account’s screen; th
     expect((await visitor.post('/api/v1/account/sign-up', { data: { name: 'Hanna Helper', email, password } })).ok()).toBe(true)
     await onDatabase(sql => sql.unsafe('update account_logins set email_verified = true where email = $1', [email]))
     expect((await visitor.post('/api/v1/account/sign-in', { data: { email, password } })).ok()).toBe(true)
-    // No role yet: core refuses before the plugin's code runs.
+    // No role yet: core refuses before the module's code runs.
     expect((await visitor.get('/api/v1/account/account-probe/tasks')).status()).toBe(403)
 
     await page.goto('/accounts')
@@ -61,14 +61,14 @@ test('an admin gives and takes an account’s role on the account’s screen; th
     const audit = await (await page.request.get('/api/audit?action=accounts.roles')).json() as { items: { summary: string }[] }
     expect(audit.items.map(entry => entry.summary).slice(0, 2)).toEqual([expect.stringMatching(/^Took the account role account-probe:helper in places /), expect.stringMatching(/^Gave the account role account-probe:helper in places /)])
 
-    // A keeper membership from before the plugin gave keepers a place: it gives nothing, and the admin sees it marked.
+    // A keeper membership from before the module gave keepers a place: it gives nothing, and the admin sees it marked.
     await onDatabase(sql => sql.unsafe('insert into account_roles (account_id, role) select id, \'account-probe:keeper\' from accounts where email = $1', [email]))
     expect((await visitor.get('/api/v1/account/account-probe/tasks')).status()).toBe(403)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await row.getByRole('button', { name: 'Actions for Hanna Helper' }).click()
     await page.getByRole('menuitem', { name: 'Roles' }).click()
-    await expect(dialog.getByTestId('account-role-account-probe:keeper')).toContainText('The plugin changed this role: it gives nothing now')
+    await expect(dialog.getByTestId('account-role-account-probe:keeper')).toContainText('The module changed this role: it gives nothing now')
     await dialog.getByRole('button', { name: 'Take away Account probe: Keeper' }).click()
     await expect(dialog.getByText('No roles.')).toBeVisible()
   } finally {

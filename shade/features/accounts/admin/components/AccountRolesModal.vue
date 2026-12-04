@@ -3,7 +3,7 @@ import type { AccountRoleOption, AccountRoleGrant } from '../../shared/roles'
 import type { Account } from '../../shared/accounts'
 
 /**
- * An account's roles (decision 0009): the roles plugins declare, given and taken by admins (`accounts.roles`). A
+ * An account's roles (decision 0009): the roles modules declare, given and taken by admins (`accounts.roles`). A
  * role with a scope is given for one of its rows (a location, a team); a role whose members give roles themselves
  * says so, since giving it raises a security alert. Taking one away counts at once, on the account's next request.
  */
@@ -22,15 +22,15 @@ const chosen = computed(() => options.value.find(option => option.role === role.
 watch(role, () => {
   scope.value = undefined
 })
-// Roles and abilities by the names their plugin gives them, never by their ids (UI review 5c).
+// Roles and abilities by the names their module gives them, never by their ids (UI review 5c).
 const camelOf = (plugin: string) => plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())
 const textOr = (key: string, fallback: string) => (te(key) ? t(key) : fallback)
-/** "Appointments: Host": the plugin's title and its own name for the role (`<camelName>.accountRoles.<role>`), or words. */
+/** "Appointments: Host": the module's title and its own name for the role (`<camelName>.accountRoles.<role>`), or words. */
 function roleLabel(id: string): string {
   const [plugin = '', role = ''] = id.split(':')
   return `${textOr(`${camelOf(plugin)}.plugin.title`, actionWords(plugin))}: ${textOr(`${camelOf(plugin)}.accountRoles.${role}`, actionWords(role))}`
 }
-/** "View bookings": what a role lets its members do, in the plugin's own words (`<camelName>.abilities.<rest>`), or words. */
+/** "View bookings": what a role lets its members do, in the module's own words (`<camelName>.abilities.<rest>`), or words. */
 function abilityLabel(id: string): string {
   const [plugin = '', ...rest] = id.split('.')
   return textOr(`${camelOf(plugin)}.abilities.${rest.join('.')}`, actionWords(rest.join('.')))
@@ -156,7 +156,7 @@ const givenBy = (membership: AccountRoleGrant) => membership.givenBy
           </div>
         </form>
         <p v-else class="text-sm text-muted">
-          {{ t('accounts.roles.noPlugins') }}
+          {{ t('accounts.roles.noModules') }}
         </p>
       </div>
     </template>

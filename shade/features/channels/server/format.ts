@@ -1,7 +1,7 @@
 import type { ChannelMessage } from '../shared/channels.ts'
 
 /*
- * A plugin's message drawn in each chat's own syntax (decision 0013). The plugin gives plain text in parts; every part
+ * A module's message drawn in each chat's own syntax (decision 0013). The module gives plain text in parts; every part
  * is escaped here for the chat it goes to, so a visitor's words can never become markup, a mention or a link. Two
  * layouts: `compact` (the title and the link on one line) and `detailed` (the default: title, text, fields, sections
  * and link, with the status as a colour where the chat has one).
@@ -92,7 +92,7 @@ export function matrixBody(message: ChannelMessage): object {
   return { msgtype: 'm.notice', body: plain.join('\n'), format: 'org.matrix.custom.html', formatted_body: formatted }
 }
 
-/** A generic webhook's body: the message's structure as the plugin sent it, its kind and when (Standard Webhooks). */
+/** A generic webhook's body: the message's structure as the module sent it, its kind and when (Standard Webhooks). */
 export function webhookBody(kind: string, createdAt: Date, message: ChannelMessage): object {
   return { type: kind, timestamp: createdAt.toISOString(), data: message }
 }

@@ -7,9 +7,9 @@ import type { CustomRole } from '../../shared/roles'
  * Creates a team member (starting with `defaultRole`), or edits name, email and role of `team member` when given. A new team member without
  * a password can get the invitation at once (decision 16; on by default, shown when email is set up). On one's own
  * row (`self`) the role is locked: nobody changes their own role. Editors can get a custom role (decision 0010).
- * `managed`: an editor whose plugin role manages others (plugin roles) invites editors into the roles it manages and
+ * `managed`: an editor whose module role manages others (module roles) invites editors into the roles it manages and
  * moves them between those; a password, the email and the name stay with admins once a member exists.
- * `reactivate`: a member whose plugin role went (`needsRole`) comes back with the role chosen here, in one request.
+ * `reactivate`: a member whose module role went (`needsRole`) comes back with the role chosen here, in one request.
  * An edit sends only the fields changed here, against the member as the form read them: when someone else changed them
  * meanwhile, the form says so and offers to reload (`stale`: the page reads the member again and passes them back).
  */
@@ -63,7 +63,7 @@ watch(() => props.teamMember, () => {
 watch(open, async (isOpen) => {
   if (!isOpen) return
   fill()
-  // The roles the caller may give: every custom role for an admin, those it manages for a plugin role (plugin roles).
+  // The roles the caller may give: every custom role for an admin, those it manages for a module role (module roles).
   customRoles.value = await $fetch<CustomRole[]>('/api/team/roles').catch(() => [])
   if (props.managed && state.customRole === DEFAULTS) state.customRole = customRoles.value[0]?.key ?? DEFAULTS
   if (!editing.value && !emailReady.value && !props.managed) {
@@ -85,7 +85,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
     else delete body.invite
     // The role chosen here, with the editor defaults as a choice of their own, reactivates them.
     if (props.reactivate) body.active = true
-    // A plugin role changes a member's role only; it invites, never sets a password.
+    // A module role changes a member's role only; it invites, never sets a password.
     if (props.managed) {
       delete body.password
       if (editing.value) {

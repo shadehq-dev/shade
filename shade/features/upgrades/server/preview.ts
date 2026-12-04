@@ -1,11 +1,11 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { compareVersions, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
+import { compareVersions, satisfiesVersion } from '../../../kernel/modules/compat.ts'
 import { appliedStamps, CORE_MIGRATIONS_TABLE } from '../../../kernel/upgrades/migrations.ts'
 import { upgradePlan, type UpgradeState } from '../../../kernel/upgrades/plan.ts'
 import { recordAuditAlone } from '../../audit/server/index.ts'
 import { dataMigrationRecords } from '../../../kernel/upgrades/data-migration-runner.ts'
-import { installedPackagesForPlan, stagedPackagesForPlan } from '../../plugin-manager/server/index.ts'
+import { installedPackagesForPlan, stagedPackagesForPlan } from '../../packages/server/index.ts'
 import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
 import { readReleaseFile } from './release-file.ts'
 import { db } from './data.ts'
@@ -25,7 +25,7 @@ export async function upgradeState(ctx: DataContext): Promise<UpgradeState> {
   return { plugins, applied: { core: [...core], plugins: {} }, dataMigrations }
 }
 
-/** The operator steps of the releases after `from`, up to `to`, for every instance or one running a plugin they name, oldest first. */
+/** The operator steps of the releases after `from`, up to `to`, for every instance or one running a module they name, oldest first. */
 export function stepsBetween(file: ReleaseFile, from: string, to: string, installed: ReadonlySet<string>): UpdatePreview['steps'] {
   return file.steps
     .filter(release => compareVersions(release.version, from) > 0 && compareVersions(release.version, to) <= 0)

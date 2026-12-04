@@ -3,10 +3,10 @@ import { expectAccessible } from '../a11y.ts'
 
 /*
  * Background data migrations (decision 0004 point 6.1) on Settings: the backfill-probe fixture's tasks, queued when the worker
- * started, wait while the plugin is off (as it is installed) and run once this test switches it on. `count` is done with
+ * started, wait while the module is off (as it is installed) and run once this test switches it on. `count` is done with
  * its rows counted, `slow` runs while an admin pauses and resumes it, and `flaky` fails every try of its first round,
  * shows its error, and goes through once an admin retries it, which also takes it off the features that need attention.
- * The plugin is switched off again at the end, so the instance's other tests never see its tasks run. What the API
+ * The module is switched off again at the end, so the instance's other tests never see its tasks run. What the API
  * answers (a retry's new state, 409 on pausing a task that isn't running, the feature's health) is proven on Postgres
  * (`shade/test/kernel/upgrades/data-migration-runner.test.ts`).
  */

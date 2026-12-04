@@ -4,11 +4,11 @@ import ts from 'typescript'
 import { fileReader, SHADE_ROOT, type Graph } from './graph.ts'
 
 /*
- * No context is built by hand (decision 0010 point 16.2): a context that acts as the system, a plugin, a plugin's reader
- * or a program comes from the kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`),
+ * No context is built by hand (decision 0010 point 16.2): a context that acts as the system, a module, a module's reader
+ * or a program comes from the kernel (`systemContext`, `rootContext`, `forModule`, `asModule`, `moduleReaderContext`),
  * the one place that knows what such a context carries and how it is recorded. This finds, in code that is not a test:
- * - an object literal with `actor` set to an actor maker's answer (`systemActor(…)`, `pluginActor(…)`, `programActor(…)`,
- *   `pluginReader(…)`), directly, as a descriptor (`{ actor: { value: … } }` for `Object.create` or `defineProperties`) or
+ * - an object literal with `actor` set to an actor maker's answer (`systemActor(…)`, `moduleActor(…)`, `programActor(…)`,
+ *   `moduleReader(…)`), directly, as a descriptor (`{ actor: { value: … } }` for `Object.create` or `defineProperties`) or
  *   through a local variable the maker filled, shorthand included, whatever else the literal holds (`Object.assign`'s too);
  * - an assignment to `x.actor` of anything: a request's principal is bound by the kernel (`bindPrincipal`);
  * - a copy of a context (a spread of something named `ctx` or `context`) or an object with `db`, given any `actor` but
@@ -19,7 +19,7 @@ import { fileReader, SHADE_ROOT, type Graph } from './graph.ts'
  */
 
 /** The actor makers (`kernel/actor.ts`) a context may not be given by hand. */
-export const ACTOR_MAKERS: readonly string[] = ['systemActor', 'pluginActor', 'programActor', 'pluginReader']
+export const ACTOR_MAKERS: readonly string[] = ['systemActor', 'moduleActor', 'programActor', 'moduleReader']
 
 /** The one file that builds contexts, relative to `shade/`. */
 export const CONTEXT_BUILDER = 'kernel/context.ts'
@@ -154,4 +154,4 @@ export function contextFindings(graph: Graph): string[] {
 }
 
 /** Why a context may not be built by hand. */
-export const NO_HAND_BUILT_CONTEXTS = 'Contexts are built by the kernel (decision 0010 point 16.2): use `systemContext(ctx, name)` from a context, `rootContext(db, name, ports)` where there is none, `forPlugin`, `asPlugin` or `pluginReaderContext` for a plugin, `bindPrincipal` for a request’s principal and `actingAs` for a member or a link’s maker; never an object giving `actor` a `systemActor(…)`, `pluginActor(…)`, `programActor(…)` or `pluginReader(…)` by hand, a descriptor for `actor`, or an assignment to it.'
+export const NO_HAND_BUILT_CONTEXTS = 'Contexts are built by the kernel (decision 0010 point 16.2): use `systemContext(ctx, name)` from a context, `rootContext(db, name, ports)` where there is none, `forModule`, `asModule` or `moduleReaderContext` for a plugin, `bindPrincipal` for a request’s principal and `actingAs` for a member or a link’s maker; never an object giving `actor` a `systemActor(…)`, `moduleActor(…)`, `programActor(…)` or `moduleReader(…)` by hand, a descriptor for `actor`, or an assignment to it.'

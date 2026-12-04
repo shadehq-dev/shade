@@ -1,5 +1,5 @@
 import type { Database } from '@shadestack/core/db'
-import { setMaintenanceForced } from '@shadestack/core/plugins'
+import { setMaintenanceForced } from '@shadestack/core/installed'
 import { setMaintenance } from '@shadestack/core/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { createLifecycle, type Lifecycle } from '../../src/bootstrap/lifecycle.ts'

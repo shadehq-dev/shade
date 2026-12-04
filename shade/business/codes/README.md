@@ -3,9 +3,9 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-A part of the business layer (decision 0002 point 21.8, batch EB3): a secret bound to one owner (a plugin, or `core`),
+A part of the business layer (decision 0002 point 21.8, batch EB3): a secret bound to one owner (a module, or `core`),
 one purpose and one subject, expiring, redeemed atomically under a use limit; signed links served by SHADE from the
-owner's data. Experimental in the plugin SDK until a second, different plugin uses them. Always on.
+owner's data. Experimental in the module SDK until a second, different module uses them. Always on.
 
 ## Code
 
@@ -21,7 +21,7 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
   APP_SECRET through the vault (purpose `shade:codes`) and sealed in `provider_settings` row `codes`, which
   `rotate-secrets` reseals with the providers' secrets, so codes outlive a rotation. Retention `codes` (30 days) deletes
   expired and used-up codes.
-- `server/links.ts`: the owners' purposes (`registerLinkPurpose`; a plugin's through its manifest part `links`,
+- `server/links.ts`: the owners' purposes (`registerLinkPurpose`; a module's through its manifest part `links`,
   `server/manifest.ts`), each a `view` and a `redeem` that answer a `LinkView` (`shared/codes.ts`: `status` open,
   closed or invalid, `language`, `title`, `text`, an `action` with one button after an optional choice); `issueLink`
   (`{ token, url }`, only for a declared purpose); `linkUrl` (the frontend's links page through `registerLinkLanding`,
@@ -29,14 +29,14 @@ owner's data. Experimental in the plugin SDK until a second, different plugin us
   checked, the owner's view or redeem with `use`, which uses the link in the owner's transaction; anything that does
   not work answers the same `invalid` view in the site's language).
 - `server/landing.ts`: SHADE's own page for a `LinkView` (no script; one stylesheet on the site's theme variables, the
-  plugin's `links.theme`, allowed by its hash in the page's policy; a form that POSTs the link back in hidden fields;
+  module's `links.theme`, allowed by its hash in the page's policy; a form that POSTs the link back in hidden fields;
   no-store, noindex, no referrer).
 - API (`apps/api/src/routes/account.ts`, `http/controllers/links.ts`): `GET /api/v1/account/links?owner=&purpose=&token=`
   (the page), `POST /api/v1/account/links` (its form), `POST /api/v1/account/links/peek` and `/redeem` (JSON, for a
   frontend's own page); rate limits `links.view` and `links.use`. The page keeps its own policy over the API's
   (`pagePolicy`).
 - `@shadestack/client/links`: `linkFromAddress`, `peekLink`, `redeemLink` for a frontend's own page.
-- SDK (`shade/plugin-sdk/server.ts`): `issueLink`, `issueCode`, `peekCode`, `redeemCode`, `releaseCode`, the manifest part `links`
+- SDK (`shade/module-sdk/server.ts`): `issueLink`, `issueCode`, `peekCode`, `redeemCode`, `releaseCode`, the manifest part `links`
   and its types; the testing entry's `openLink` and `followLink` show and use a link as its page would.
 
 ## Tests

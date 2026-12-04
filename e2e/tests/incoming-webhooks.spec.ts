@@ -3,10 +3,10 @@ import { expect, test } from '../test.ts'
 
 /*
  * Incoming webhooks (decision 0002 point 9.9, batch C1), end to end on the browser tests' instance: an admin enters
- * the signing secrets of core's fixture plugin webhook-probe on its settings page (kept sealed, never shown again);
+ * the signing secrets of core's fixture module webhook-probe on its settings page (kept sealed, never shown again);
  * a provider's server then sends it a Stripe event and a Standard Webhooks delivery. Each is taken once, however
  * often it is delivered; a forged one is refused and shows in the audit log. The schemes, the replay window and the
- * rotation are tested in `apps/api/test/http/controllers/plugins.webhooks.test.ts`.
+ * rotation are tested in `apps/api/test/http/controllers/modules.webhooks.test.ts`.
  */
 
 const STRIPE = `whsec_e2e_${Date.now()}`

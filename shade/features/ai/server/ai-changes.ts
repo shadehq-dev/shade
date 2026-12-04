@@ -49,7 +49,7 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, filter: { entryId?
 
 /**
  * Entries changed through MCP, newest first: versions an AI account wrote (recorded when they were saved, whatever
- * role the author has now), in every versioned collection the reader may read (pages, posts, a plugin's; decision
+ * role the author has now), in every versioned collection the reader may read (pages, posts, a module's; decision
  * editorial:0001 point 10).
  * - Permission: `content.read`; each collection also needs its own read action.
  * - Filters: `collection`, `entryId`, `pendingOnly` (nobody published it yet: still the entry's latest version, and

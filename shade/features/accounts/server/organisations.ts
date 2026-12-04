@@ -27,7 +27,7 @@ import { accounts } from './accounts.sql.ts'
 import { isConfirmed } from './auth-store.ts'
 import { createInvite, sendInvite } from './organisation-invites.ts'
 import { leave, ownersOf, removeOrganisations } from './organisation-members.ts'
-import { keptByPlugins } from './organisation-tables.ts'
+import { keptByModules } from './organisation-tables.ts'
 import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
 import { db } from './data.ts'
 
@@ -325,7 +325,7 @@ export async function removeMember(ctx: ServiceContext, by: OrganisationActor, i
 }
 
 /**
- * What deleting an organisation takes with it, by kind: its members and invitations, and what each plugin keeps for it.
+ * What deleting an organisation takes with it, by kind: its members and invitations, and what each module keeps for it.
  * The team and owners only.
  * FORBIDDEN, NOT_FOUND.
  */
@@ -342,8 +342,8 @@ export async function organisationKept(ctx: ServiceContext, by: OrganisationActo
   return { kinds: [
     { key: 'members', label: 'accounts.organisations.kept.members', count: members?.value ?? 0 },
     { key: 'invites', label: 'accounts.organisations.kept.invites', count: invites?.value ?? 0 },
-    // What plugins keep for it (decision 0009 point 27): it goes with the organisation.
-    ...await keptByPlugins(db(ctx), row.id)
+    // What modules keep for it (decision 0009 point 27): it goes with the organisation.
+    ...await keptByModules(db(ctx), row.id)
   ] }
 }
 

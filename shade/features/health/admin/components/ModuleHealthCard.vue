@@ -3,10 +3,10 @@ import type { ModuleProblem } from '../../../../kernel/module-switch'
 import type { ModuleHealth } from '../../shared/health'
 
 /**
- * The modules that need attention, beside the plugins' health on the Plugins page (decision 0003 point 20.6): a
+ * The modules that need attention, beside the modules' health on the Modules page (decision 0003 point 20.6): a
  * switchable module SHADE paused after repeated failures (resumed under Settings, Modules), or one without a switch that
- * keeps failing and is only reported. Shows nothing while every module is fine. Its data comes from the Plugins page
- * (`GET /api/modules/health`, refreshed with the plugins' health).
+ * keeps failing and is only reported. Shows nothing while every module is fine. Its data comes from the Modules page
+ * (`GET /api/modules/health`, refreshed with the modules' health).
  */
 const props = defineProps<{ modules: ModuleHealth[] }>()
 
@@ -30,7 +30,7 @@ const reasonsOf = (module: ModuleHealth) => (module.state === 'paused' ? module.
           {{ t('health.moduleHealth.title') }}
         </h2>
         <UBadge
-          :label="t('pluginManager.health.unhealthy')"
+          :label="t('packages.health.unhealthy')"
           color="error"
           variant="subtle"
           size="sm"
@@ -48,7 +48,7 @@ const reasonsOf = (module: ModuleHealth) => (module.state === 'paused' ? module.
             {{ t('health.moduleHealth.seeDeliveries') }}
           </ULink>
           <ULink v-else to="/errors" class="underline">
-            {{ t('pluginManager.health.seeErrors') }}
+            {{ t('packages.health.seeErrors') }}
           </ULink>
         </li>
       </ul>

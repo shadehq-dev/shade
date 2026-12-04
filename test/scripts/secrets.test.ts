@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { createPluginRepository } from '../../shade/plugin-sdk/tools/template.ts'
+import { createModuleRepository } from '../../shade/module-sdk/tools/template.ts'
 
 /*
  * `.env` files hold the secrets in development; in production the platform passes them as variables. Either way they
@@ -29,7 +29,7 @@ describe('.env files', () => {
   it('are ignored by every new plugin repository', () => {
     const scratch = mkdtempSync(join(tmpdir(), 'shade-template-'))
     try {
-      createPluginRepository('greeter', join(scratch, 'greeter'))
+      createModuleRepository('greeter', join(scratch, 'greeter'))
       const gitignore = readFileSync(join(scratch, 'greeter', '.gitignore'), 'utf8').split(/\r?\n/)
       expect(gitignore).toEqual(expect.arrayContaining(['.env', '.env.*', '!.env.example']))
     } finally {

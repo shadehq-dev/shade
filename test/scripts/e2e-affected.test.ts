@@ -31,7 +31,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     for (const file of ['shade/kernel/permissions.ts', 'shade/kernel/db/migrations/0050_x.sql', 'shade/features/team/server/auth.ts',
       'shade/features/accounts/server/accounts.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/admin/app/layouts/default.vue',
       'e2e/servers.ts', 'scripts/test-database.mjs', 'scripts/locked.mjs', 'pnpm-lock.yaml', 'apps/api/package.json', 'deploy/compose.yml',
-      'docker-compose.yml', 'apps/api/Dockerfile', '.env.example', 'shade/plugin-sdk/contract.json', 'shade/features/media/feature.ts']) {
+      'docker-compose.yml', 'apps/api/Dockerfile', '.env.example', 'shade/module-sdk/contract.json', 'shade/features/media/feature.ts']) {
       const scope = e2eScope([file], SPECS)
       expect(scope.full, file).toBe(true)
       expect(scope.reasons[0], file).toContain(file)
@@ -81,11 +81,11 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   })
 
   it('runs the specs of a fixture plugin the e2e instance installs', () => {
-    expect(e2eScope(['shade/test/testing/fixtures/plugins/slot-probe/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: expect.arrayContaining(['plugin-roles', 'slots']) })
-    expect(e2eScope(['shade/test/testing/fixtures/plugins/test-consent/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: ['privacy'], site: true })
-    expect(e2eScope(['shade/test/testing/fixtures/plugins/entry-probe/plugin.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('fixture plugin most specs use')] })
+    expect(e2eScope(['shade/test/testing/fixtures/modules/slot-probe/module.ts'], SPECS)).toMatchObject({ full: false, specs: expect.arrayContaining(['module-roles', 'slots']) })
+    expect(e2eScope(['shade/test/testing/fixtures/modules/test-consent/module.ts'], SPECS)).toMatchObject({ full: false, specs: ['privacy'], site: true })
+    expect(e2eScope(['shade/test/testing/fixtures/modules/entry-probe/module.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('fixture plugin most specs use')] })
     // One only unit tests use: none.
-    expect(e2eScope(['shade/test/testing/fixtures/plugins/loader-test/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: [] })
+    expect(e2eScope(['shade/test/testing/fixtures/modules/loader-test/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: [] })
     // Every fixture the e2e instance installs is listed.
     const installed = ['e2e/server.ts', 'e2e/site-server.ts']
       .flatMap(file => [...readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), 'utf8').matchAll(/fixtures\/plugins\/([a-z-]+)/g)].map(match => match[1]!))

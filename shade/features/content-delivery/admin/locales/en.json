@@ -31,7 +31,7 @@
       "links": "Links on {path}"
     },
     "errors": {
-      "buildHookNeedsPlugin": "A plugin's build hook is called with the context SHADE gave the plugin",
+      "buildHookNeedsModule": "A module's build hook is called with the context SHADE gave the module",
       "frontendListed": "This frontend is listed already",
       "frontendNotFound": "Frontend not found",
       "buildHookHttps": "A build hook must start with https://",
@@ -47,7 +47,7 @@
       "noPreviewFrontend": "No frontend has a preview route: add one under Settings, Other frontends",
       "choosePreviewFrontend": "Choose a frontend with a preview route",
       "notPreviewable": "Only entries of a collection with a public API and drafts can be previewed",
-      "noPreviewSets": "This plugin gives no version sets to preview",
+      "noPreviewSets": "This module gives no version sets to preview",
       "previewSetGone": "There is nothing to preview: it is gone",
       "previewShareNotFound": "Share link not found",
       "previewExpired": "This preview link has expired. Open the preview again from the admin.",

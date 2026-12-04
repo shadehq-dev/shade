@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { nextNumber } from '../../../../business/numbering/server/numbering.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
@@ -18,7 +18,7 @@ describe('numbering (decision 0002 point 21.7)', () => {
     await test.owner.delete(tables.numberSeries)
   })
 
-  const ctx = (plugin = 'shop'): ServiceContext => forPlugin(testContext(test.db, { actor: testActor('admin', 'Admin') }), plugin)
+  const ctx = (plugin = 'shop'): ServiceContext => forModule(testContext(test.db, { actor: testActor('admin', 'Admin') }), plugin)
 
   const take = (series: string, options: Parameters<typeof nextNumber>[2] = {}, plugin = 'shop') =>
     inTransaction(ctx(plugin), tx => nextNumber(tx, series, options))

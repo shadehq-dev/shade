@@ -1,20 +1,20 @@
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginActor, type Actor, type Via } from '../../../kernel/actor.ts'
+import { moduleActor, type Actor, type Via } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { defineEvent, emitEvent, outsideEvents } from '../../events/server/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { notFound, parseInput, refusedAction, refusedPlugin, refusedReason } from '../../../kernel/errors.ts'
+import { notFound, parseInput, refusedAction, refusedModule, refusedReason } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
-import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
+import { ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
 // What this part keeps for how long (retention, privacy).
 import './kept-data.ts'
 import { reportOutside } from './forwarding.ts'
-import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './errors.sql.ts'
+import { errorLog, errorLogHours, permissionRefusals, moduleRefusals } from './errors.sql.ts'
 import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } from './fingerprint.ts'
 import { log } from '../../../kernel/log.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
@@ -22,7 +22,7 @@ import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * The error log (decision 0018). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
+ * The error log (decision 0018). The API, the hook runner, the jobs, the module loader and the sandbox report what
  * fails with `recordError`; sites report their browsers' errors through `reportSiteError`. Errors are grouped by
  * fingerprint, with a count per hour and one sample, and never hold a request's body, headers, cookies or IP address.
  * Admins read them on the Errors screen (`errors.read`) and resolve them (`errors.manage`); a resolved group opens
@@ -34,12 +34,12 @@ export interface ErrorReport {
   source: ErrorSource
   /**
    * `warning` for something that went wrong while the work around it went on (decision 0018 point 2): listed and
-   * counted, never the `new-error` alert, never a plugin's health. `error` when left out.
+   * counted, never the `new-error` alert, never a module's health. `error` when left out.
    */
   level?: ErrorLevel
   /** Whatever was thrown: an Error, or anything else. */
   error: unknown
-  /** The plugin whose code failed. */
+  /** The module whose code failed. */
   plugin?: string | null
   /** The switchable module whose schedule or queued job failed: counted for its health (decision 0003 point 20.6). */
   feature?: string | null
@@ -48,13 +48,13 @@ export interface ErrorReport {
   /** The request it happened in, if any: its id, method and path (the query string is dropped). */
   request?: { id?: string | null, method?: string | null, path?: string | null }
   /**
-   * `browser` when a browser wrote the error (`reportSiteError`, `reportPluginPartError`): its text is never quoted in
+   * `browser` when a browser wrote the error (`reportSiteError`, `reportModulePartError`): its text is never quoted in
    * an alert or an email. SHADE's own capture points leave it out (`server`).
    */
   reported?: ErrorAuthor
   /**
-   * Keeps the report in groups of its own: part of the fingerprint. A plugin's admin part reported from a browser
-   * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the plugin's server code made.
+   * Keeps the report in groups of its own: part of the fingerprint. A module's admin part reported from a browser
+   * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the module's server code made.
    */
   group?: string
   /** The site build a site's report came from (`SiteErrorInput.release`); not part of the fingerprint. */
@@ -102,17 +102,17 @@ function prepare(report: ErrorReport, now: Date) {
 
 /**
  * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
- * group opens again. With it, the event `errors.error.reported` (decision 0014), heard immediately only: a plugin's
+ * group opens again. With it, the event `errors.error.reported` (decision 0014), heard immediately only: a module's
  * `on` hears it after the commit, never waited for. No permission check: core's
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
- * A permission refusal of a plugin acting as itself (its job or subscription failed on it) is counted for that plugin too
+ * A permission refusal of a module acting as itself (its job or subscription failed on it) is counted for that module too
  * and audited once an hour (`recordPermissionRefusal`, decision 0011).
  */
 // An error was recorded (decision 0014 point 6): heard immediately only, so a subscriber that fails can't feed itself
 // through the error log. Its data is `{ group, occurrence }`: the group with its latest sample, already scrubbed, and
 // whether it is `new`, `reopened` (it was resolved) or a `repeat`; never sent to webhooks, never heard by untrusted
-// plugins. A group with `reported: 'browser'` holds the browser's text, or an attacker's: a forwarder sends it as such,
+// modules. A group with `reported: 'browser'` holds the browser's text, or an attacker's: a forwarder sends it as such,
 // and never quotes it in a message to people.
 declare module '../../events/shared' {
   interface EventPayloads {
@@ -129,7 +129,7 @@ defineEvent({
 })
 
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
-  const refused = refusedPlugin(report.error)
+  const refused = refusedModule(report.error)
   if (refused) await recordPermissionRefusal(ctx, { kind: 'plugin', plugin: refused, action: refusedAction(report.error) ?? '', reason: refusedReason(report.error), via: ctx.via }, now)
   let recorded: { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
   try {
@@ -159,7 +159,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
     return null
   }
   const { group } = recorded
-  // Then out of the instance, if the operator or a forwarding plugin says so (decision 0018 point 11.5); never waited for.
+  // Then out of the instance, if the operator or a forwarding module says so (decision 0018 point 11.5); never waited for.
   reportOutside(ctx, group, recorded.occurrence)
   return group
 }
@@ -187,30 +187,30 @@ export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof
   await recordError(ctx, site, now)
 }
 
-/** At most this many new groups of plugin parts' errors from the admin per hour; later different ones share one group. */
+/** At most this many new groups of module parts' errors from the admin per hour; later different ones share one group. */
 export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 
 /**
- * A plugin's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
+ * A module's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
  * (`POST /api/errors/plugin-parts`, decision 0018): the admin's error boundary caught it and the rest of the screen
- * went on. Stored as `source: 'plugin:<name>'`, with the plugin, the part as its scope (`widget notes`) and the
+ * went on. Stored as `source: 'plugin:<name>'`, with the module, the part as its scope (`widget notes`) and the
  * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
  * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0018), and in
- * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the plugin's
- * server code made. Any signed-in editor may report (the part was shown to them); a plugin acting as itself may not.
- * `knownPart` says whether an installed plugin that is on has that part: anything else is NOT_FOUND, so nobody fills
- * the log under made-up plugin names, or the parts of a plugin no admin shows. A report of a group the log already
+ * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the module's
+ * server code made. Any signed-in editor may report (the part was shown to them); a module acting as itself may not.
+ * `knownPart` says whether an installed module that is on has that part: anything else is NOT_FOUND, so nobody fills
+ * the log under made-up module names, or the parts of a module no admin shows. A report of a group the log already
  * has (the same part's) is always counted; past PLUGIN_PART_GROUPS_PER_HOUR new ones in an hour, the others are
  * counted in one overflow group, as site errors are. The route checks the origin, the size and the rate per account.
  */
-export async function reportPluginPartError(
+export async function reportModulePartError(
   ctx: ServiceContext,
-  input: z.input<typeof PluginPartErrorInput>,
+  input: z.input<typeof ModulePartErrorInput>,
   knownPart: (plugin: string, part: AdminPartKind, id: string) => boolean,
   now = new Date()
 ): Promise<void> {
   assertSignedIn(ctx.actor)
-  const report = parseInput(PluginPartErrorInput, input)
+  const report = parseInput(ModulePartErrorInput, input)
   if (!knownPart(report.plugin, report.part, report.id)) throw notFound({ key: 'errors.errors.noSuchPart' }, 'No such part of an installed plugin')
   const source = `plugin:${report.plugin}` as const
   const scope = `${report.part} ${report.id}`
@@ -229,7 +229,7 @@ export async function reportPluginPartError(
     const [recent] = await db(ctx).select({ value: count() }).from(errorLog)
       .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'plugin:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
-      const overflow = { name: 'PluginPartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
+      const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
       await recordError(ctx, { source: 'api', scope: 'plugin-parts overflow', error: overflow }, now)
       return
     }
@@ -238,11 +238,11 @@ export async function reportPluginPartError(
 }
 
 /**
- * One permission refusal to record (`recordPermissionRefusal`): an account's (`permission`), or a plugin's acting as
+ * One permission refusal to record (`recordPermissionRefusal`): an account's (`permission`), or a module's acting as
  * itself (`plugin`, decision 0011), with the action refused and why when known.
  */
 export type PermissionRefusal = {
-  /** The action refused: `settings.update`, `capability.network`, `plugin.off`. */
+  /** The action refused: `settings.update`, `capability.network`, `module.off`. */
   action: string
   /** `decide()`'s reason (`switched-off`, `ceiling`, `not-granted`, `condition`) or a capability check's words. */
   reason?: string | null
@@ -251,11 +251,11 @@ export type PermissionRefusal = {
 } & ({ kind: 'permission', actor: Actor } | { kind: 'plugin', plugin: string })
 
 /**
- * Records one permission refusal (plan F2, decision 0018 point 6): counted per account or plugin per hour for the
- * surge rules (`permission-refusals`, `plugin-refusals`), and the first of the hour also written to the audit log as
+ * Records one permission refusal (plan F2, decision 0018 point 6): counted per account or module per hour for the
+ * surge rules (`permission-refusals`, `module-refusals`), and the first of the hour also written to the audit log as
  * `refusal.permission` or `refusal.plugin`, with the action and reason in `meta`. The hour's count is the marker, so a
  * flood of refusals is one entry while the count keeps the exact number. Called where a refusal is answered (the API's
- * error handler, MCP) or made (the plugin manager's checks, the sandbox's bridge). Never throws and never changes the
+ * error handler, MCP) or made (the module manager's checks, the sandbox's bridge). Never throws and never changes the
  * answer: the refusal stands when it cannot be recorded, and the kernel's log says why.
  */
 export async function recordPermissionRefusal(ctx: DataContext, refusal: PermissionRefusal, now = new Date()): Promise<void> {
@@ -263,7 +263,7 @@ export async function recordPermissionRefusal(ctx: DataContext, refusal: Permiss
   const reason = refusal.reason ? refusal.reason.slice(0, 200) : undefined
   let first: boolean
   try {
-    first = refusal.kind === 'permission' ? await countForAccount(db(ctx), refusal.actor, action, now) : await countForPlugin(db(ctx), refusal.plugin, action, now)
+    first = refusal.kind === 'permission' ? await countForAccount(db(ctx), refusal.actor, action, now) : await countForModule(db(ctx), refusal.plugin, action, now)
   } catch (error) {
     log.error(`could not count a ${refusal.kind} refusal`, { error })
     return
@@ -272,7 +272,7 @@ export async function recordPermissionRefusal(ctx: DataContext, refusal: Permiss
   const why = reason ? `: ${reason}` : ''
   await recordRefusal({ db: db(ctx) }, refusal.kind === 'permission'
     ? { kind: 'permission', subject: refusal.actor.id, action: 'refusal.permission', targetType: 'action', targetId: action, summary: `Refused "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: refusal.actor, windowMs: null }
-    : { kind: 'plugin', subject: refusal.plugin, action: 'refusal.plugin', targetType: 'plugin', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: pluginActor(refusal.plugin), windowMs: null })
+    : { kind: 'plugin', subject: refusal.plugin, action: 'refusal.plugin', targetType: 'plugin', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: moduleActor(refusal.plugin), windowMs: null })
 }
 
 /** One more refusal of the account this hour; true for the hour's first. Nothing for an id that is no account. */
@@ -285,12 +285,12 @@ async function countForAccount(db: DbOrTx, actor: Pick<Actor, 'id'>, action: str
   return row?.count === 1
 }
 
-/** One more refusal of the plugin this hour; true for the hour's first. */
-async function countForPlugin(db: DbOrTx, plugin: string, action: string, now: Date): Promise<boolean> {
+/** One more refusal of the module this hour; true for the hour's first. */
+async function countForModule(db: DbOrTx, plugin: string, action: string, now: Date): Promise<boolean> {
   if (!plugin) return false
-  const [row] = await db.insert(pluginRefusals).values({ plugin: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
-    .onConflictDoUpdate({ target: [pluginRefusals.plugin, pluginRefusals.hour], set: { count: sql`${pluginRefusals.count} + 1`, lastAction: action, lastAt: now } })
-    .returning({ count: pluginRefusals.count })
+  const [row] = await db.insert(moduleRefusals).values({ plugin: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
+    .onConflictDoUpdate({ target: [moduleRefusals.plugin, moduleRefusals.hour], set: { count: sql`${moduleRefusals.count} + 1`, lastAction: action, lastAt: now } })
+    .returning({ count: moduleRefusals.count })
   return row?.count === 1
 }
 
@@ -309,23 +309,23 @@ export async function permissionRefusalSurges(ctx: DataContext, since: Date, now
 }
 
 /**
- * The plugins acting as themselves refused at least `atLeast` actions in the hour of `now`, as
- * `permissionRefusalSurges`: for the plugin manager's surge rule (`plugin-refusals`).
+ * The modules acting as themselves refused at least `atLeast` actions in the hour of `now`, as
+ * `permissionRefusalSurges`: for the module manager's surge rule (`module-refusals`).
  */
-export async function pluginRefusalSurges(ctx: DataContext, since: Date, now: Date, atLeast: number): Promise<{ plugin: string, count: number, lastAction: string }[]> {
-  return db(ctx).select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
-    .from(pluginRefusals)
-    .where(and(eq(pluginRefusals.hour, hourOf(now)), gte(pluginRefusals.count, atLeast), gt(pluginRefusals.lastAt, since)))
-    .orderBy(desc(pluginRefusals.count)).limit(MAX_SURGES)
+export async function moduleRefusalSurges(ctx: DataContext, since: Date, now: Date, atLeast: number): Promise<{ plugin: string, count: number, lastAction: string }[]> {
+  return db(ctx).select({ plugin: moduleRefusals.plugin, count: moduleRefusals.count, lastAction: moduleRefusals.lastAction })
+    .from(moduleRefusals)
+    .where(and(eq(moduleRefusals.hour, hourOf(now)), gte(moduleRefusals.count, atLeast), gt(moduleRefusals.lastAt, since)))
+    .orderBy(desc(moduleRefusals.count)).limit(MAX_SURGES)
 }
 
 /**
  * How many errors SHADE's own capture points recorded for `plugin` in this hour and the hour before (the error log
  * counts per hour): its routes, hooks, schedules, processes and sandbox. What browsers reported is left out, since
- * anyone can send it. For the plugin's measured health (decision 0013 point 19); every caller checks first. `level`
+ * anyone can send it. For the module's measured health (decision 0013 point 19); every caller checks first. `level`
  * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0018 point 2).
  */
-export async function pluginErrorCount(ctx: DataContext, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
+export async function moduleErrorCount(ctx: DataContext, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
   const [row] = await db(ctx).select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
     .from(errorLogHours)
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
@@ -336,8 +336,8 @@ export async function pluginErrorCount(ctx: DataContext, plugin: string, now = n
 /**
  * The errors SHADE recorded for core's schedules and queued jobs (`ErrorReport.feature`, the part they came from), per
  * part and hour, from the hour of `from` on (the log counts per hour): for the modules' measured health, the kernel's
- * fault boundary (decision 0003 point 20.6, through the port set in `module-health.ts`), as `pluginErrorCount` is a
- * plugin's. One query for every part; browsers' reports and warnings are left out.
+ * fault boundary (decision 0003 point 20.6, through the port set in `module-health.ts`), as `moduleErrorCount` is a
+ * module's. One query for every part; browsers' reports and warnings are left out.
  */
 export async function partErrorHours(db: DbOrTx, from: Date): Promise<{ part: string, hour: Date, count: number }[]> {
   const rows = await db.select({ feature: errorLog.feature, hour: errorLogHours.hour, count: sql<number>`sum(${errorLogHours.count})`.mapWith(Number) })

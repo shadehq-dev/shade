@@ -41,8 +41,8 @@ export function currentRequestId(): string | undefined {
 }
 
 /**
- * `ctx` for the request `requestId`: a context derived from it (the lazy parts stay lazy, and a plugin's context stays
- * the plugin's, like `withDb`).
+ * `ctx` for the request `requestId`: a context derived from it (the lazy parts stay lazy, and a module's context stays
+ * the module's, like `withDb`).
  */
 export function withRequestId<C extends ServiceContext>(ctx: C, requestId: string): C {
   return Object.create(ctx, { requestId: { value: requestId, enumerable: true } }) as C

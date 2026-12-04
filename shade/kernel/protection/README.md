@@ -11,15 +11,15 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   `startIdempotent`, `finishIdempotent`, `abandonIdempotent`, `clientKey`,
   `IDEMPOTENCY_TTL_MS`, `IDEMPOTENCY_STALE_MS`; `shade/kernel/protection/webhooks.ts` (incoming webhooks, decision 0002
   point 9.9, batch C1): `verifyWebhook`, `WebhookScheme`, `WEBHOOK_SCHEMES`, `WEBHOOK_TOLERANCE_MS`,
-  `verifyByFetchingBack`. Exported from `@shadestack/core/services`; the plugin SDK's server entry exports
-  `verifyByFetchingBack` and the types `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and
+  `verifyByFetchingBack`. Exported from `@shadestack/core/services`; the module SDK's server entry exports
+  `verifyByFetchingBack` and the types `ModuleRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and
   `FetchBackVerdict`, experimental (decision 0012 point 6). They take the counters port (`hitRateLimit`) or a
   database, not a `ServiceContext`: they are infrastructure, with no actor, permission check or audit entry.
 - **OAuth2** (decision 0002 point 9.9, batch C2): `shade/kernel/protection/oauth.ts`: `pkcePair`, `pkceChallenge`
   (`S256`), `oauthState`, `authorizationUrl` (SHADE's own parameters never replaced, `OAUTH_RESERVED_PARAMS`),
   `readTokenAnswer` and `OAuthTokenError` (`invalid_grant`, `refused`, `malformed`, `unavailable`; never a token in
   the message), `needsRefresh` (`OAUTH_REFRESH_MARGIN_MS`, a minute), `isLocalPath` (where the callback may lead),
-  `OAUTH_STATE_TTL_MS`. Pure; the client that keeps the tokens is the plugin manager's (`features/plugin-manager/server/oauth.ts`).
+  `OAUTH_STATE_TTL_MS`. Pure; the client that keeps the tokens is the module manager's (`features/packages/server/oauth.ts`).
 - **Counters** (decision 0007 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
   key, limit, windowMs)` counts on the counters port, in Redis, so every container of an instance shares each budget.
   A sliding window from two clock-aligned fixed windows: this window's counter is hit (`<key>:<window>`, kept two
@@ -29,10 +29,10 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   never lets a request through uncounted. Until 23 October 2026 the counts were in Postgres (`rate_limits`).
   Each attempt is one Lua script (INCR, then PEXPIRE on the first), so a burst at once never passes a limit. What
   counts there: sign-in and the team's auth steps, the account API's (`account.auth.*`, `account.*`, the data
-  route), error reports, the payment webhook, MCP, plugins' declared and default route limits, the approval step's
+  route), error reports, the payment webhook, MCP, modules' declared and default route limits, the approval step's
   re-authentication, the sandbox bridge's call limit, and the daily limits of copies of the instance's data. A refusal
   answers 429 with `Retry-After` and `RateLimit-*` and is audited. Once the connection is known to be down a count
-  fails at once, so a lost Redis answers quickly; the sandbox bridge then refuses an untrusted plugin's calls. The
+  fails at once, so a lost Redis answers quickly; the sandbox bridge then refuses an untrusted module's calls. The
   counters expire in Redis at most two windows after their first hit; the retention kind `request-protection` covers
   the idempotency keys only.
 - **Tables** (`shade/kernel/protection/protection.sql.ts`): `idempotency_keys` (key, route, request_hash, status
@@ -40,20 +40,20 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).
 - **HTTP**: `apps/api/src/http/middleware/protection.ts`: `applyRateLimit` / `rateLimit` (middleware),
   `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/account.ts` (signed links, errors),
-  `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the plugin dispatcher `controllers/plugins.ts`. It counts on
+  `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the module dispatcher `controllers/modules.ts`. It counts on
   the runtime's `redis.ports.counters`. The approval step's re-authentication (`plugins.approve:<team member>`, 5 a
   quarter hour) counts on `ctx.counters`; the sandbox bridge's call limit (`sandbox.calls:<plugin>`, 600 a minute,
-  `apps/api/src/sandbox/bridge.ts`) on the bridge context's counters, a fixed window from the plugin's first call.
-- **Plugin routes** (`shade/kernel/plugins/define.ts`, `PluginRoute`): `rateLimit: { limit, windowMs, key }`,
-  `idempotent: true`, `webhook: { scheme, secret, previousSecret? }` (`PluginRouteWebhook`, checked by the loader's
-  `webhookProblems` and the settings part), `rawBody: true`. The loader (`validatePlugin`,
+  `apps/api/src/sandbox/bridge.ts`) on the bridge context's counters, a fixed window from the module's first call.
+- **Module routes** (`shade/kernel/modules/define.ts`, `ModuleRoute`): `rateLimit: { limit, windowMs, key }`,
+  `idempotent: true`, `webhook: { scheme, secret, previousSecret? }` (`ModuleRouteWebhook`, checked by the loader's
+  `webhookProblems` and the settings part), `rawBody: true`. The loader (`validateModule`,
   `rateLimitProblems`) checks the limit (decision 0009): public routes must set one, counted per `ip`; user routes
   count per `ip` or `user`; session and token routes per `ip` or `token`; `limit` a whole number of at least 1 and
   `windowMs` of at least 1000. User routes get `DEFAULT_USER_RATE_LIMIT` (60 a minute per
   user), counted per user (`applyRateLimit`'s `{ user: id }` key) after the session is read, and always
   `ACCOUNT_ROUTE_IP_LIMIT` (300 a minute per IP, named `<plugin>:<METHOD> <path>:ip`) before it. An idempotent
   user route keeps its keys per user (`withIdempotency(c, body, run, owner)`). See
-  [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
+  [Writing a module](https://docs.shadehq.dev/developers/plugins).
 - **App setup** (`apps/api/src/bootstrap/app.ts` and the route groups in `apps/api/src/routes/`): request id, logger, secure headers, body limit, CORS for
   `/api/v1/account/*`, role-based mounting (the `worker` container role mounts `/health` only). Config in `apps/api/src/config.ts` (`SHADE_API_ROLE`,
   `SHADE_API_URL`, `SHADE_ADMIN_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0016). The `public` role's 404 for admin screens is
@@ -62,8 +62,8 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   its /64 and an IPv4-mapped IPv6 address (`::ffff:203.0.113.7`, `::ffff:cb00:7107`) as its IPv4 address, which is
   also how `clientIp` tells our own proxies apart. Behind a static host's proxy, `proxiedClientIp` (same file) takes
   `X-Shade-Client-Ip` only when `X-Shade-Proxy-Secret` matches `SHADE_PROXY_SECRET` (`sameSecret`: SHA-256 digests
-  compared with `timingSafeEqual`); a wrong secret falls back to `clientIp`, with one warning per process. The plugin
-  dispatcher (`apps/api/src/http/controllers/plugins.ts`) leaves the secret header out of a plugin's `request.headers`.
+  compared with `timingSafeEqual`); a wrong secret falls back to `clientIp`, with one warning per process. The module
+  dispatcher (`apps/api/src/http/controllers/modules.ts`) leaves the secret header out of a module's `request.headers`.
   Sign-in and sign-up are counted before Better Auth sees them
   (decision 0010); visitors' sign-in and email actions also per account (`ACCOUNT_LIMITS` in
   `apps/api/src/http/controllers/accounts.ts`, the body's `email` read from a copy of the request; sign-up and the
@@ -71,9 +71,9 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 - **Errors**: `RATE_LIMITED` maps to 429 in `apps/api/src/http/errors.ts`; Hono's own 413 passes through.
   `UNAVAILABLE` (a limit that cannot be counted) maps to 503 with `Retry-After: 5`, and the first of every five
   seconds goes to the error log.
-- **Payment webhook**: the payments plugin's (`shadehq-dev/shade-plugin-payments`, `server/service.ts`), verified by
+- **Payment webhook**: the payments module's (`shadehq-dev/shade-plugin-payments`, `server/service.ts`), verified by
   fetching back (`verifyByFetchingBack`) with Mollie's id (`MOLLIE_WEBHOOK_ID` in its `server/mollie.ts`).
-- **Spam checks**: `isSpam` (`shade/kernel/spam.ts`), used by the forms plugin's submit and by `book` in
+- **Spam checks**: `isSpam` (`shade/kernel/spam.ts`), used by the forms module's submit and by `book` in
   `plugins/appointments/server/service.ts`.
 
 ## Tests
@@ -84,11 +84,11 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
     `%2e%2e`, double-encoded, `....//`, `..;/`); an unexpected error answers a bare 500 without its message. Checked
     to fail when the admin's folder check is removed.
   - `test/scripts/secrets.test.ts`: git ignores `.env` and `.env.*` at every depth (not `.env.example`); `.dockerignore`
-    leaves them out at every depth; a plugin made by `shade-plugin init` ignores them.
+    leaves them out at every depth; a module made by `shade-module init` ignores them.
   - `shade-site`: `e2e/secrets.spec.ts`, the built site (pages and server bundle) holds neither the build token
     (`SITE_TOKEN_FILE` from `@shadestack/e2e/site-paths`) nor any `.env`, and answers none; `e2e/caddy.spec.ts` (with
     `SITE_IMAGES=1`), neither image carries a `.env` file (searched inside the container) or serves one.
-  - `apps/api/test/sandbox/host.test.ts`: an untrusted plugin sees no environment variables and no server files.
+  - `apps/api/test/sandbox/host.test.ts`: an untrusted module sees no environment variables and no server files.
 
 - `shade/test/kernel/protection/webhooks.test.ts` (unit): plain HMAC in hex, prefixed hex and base64, refusing wrong
   bodies, secrets, garbage, empty secrets and a delivery id that can't be a key; Stripe's `t=,v1=` (several `v1`, the
@@ -108,31 +108,31 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   `xn--`, Cyrillic and Greek) taken out whole, other words left alone, the length cut.
 - `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the account API
   (`account.auth.read`, `account.confirm`, `account.data`, `links.view`, `errors.report`, `payments.webhook`), a
-  token's (MCP) and a plugin route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
+  token's (MCP) and a module route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
   seconds until the aligned window ends, equal to `RateLimit-Reset`); keys under the instance's prefix, hashed, each
   expiring; another prefix has its own budgets; the refusal audited once. With Redis gone (the real driver at an
   address nothing listens on): signing in, for the team and accounts, gets 503 before Better Auth sees it, recorded in
   the error log, and every other limited route 503 at once.
-- `apps/api/test/sandbox/bridge.test.ts` (Valkey): an untrusted plugin's 600 calls a minute shared by two containers,
+- `apps/api/test/sandbox/bridge.test.ts` (Valkey): an untrusted module's 600 calls a minute shared by two containers,
   its egress in the same budget; 503 while the counters do not answer.
 - `apps/api/test/http/middleware/protection.test.ts` (Valkey): 429 with `RateLimit-*` and `Retry-After` headers and
   a separate budget per IP; replay with `Idempotent-Replayed`, 422 for another body, a missing or short key; retry
   after a 5xx; only correctly signed webhooks pass; a delivery runs once (its retry replayed, a failed one run again,
   each call without an id); a captured Standard Webhooks request is a duplicate inside the window and stale after it;
   the previous secret accepted; refusals audited once a minute per route with why, still 401 when the audit fails.
-- `apps/api/test/http/controllers/plugins.webhooks.test.ts` (Postgres, the real app): core's `webhook-probe` fixture,
-  written against the plugin SDK only, takes Stripe events and Standard Webhooks deliveries once each with its sealed
+- `apps/api/test/http/controllers/modules.webhooks.test.ts` (Postgres, the real app): core's `webhook-probe` fixture,
+  written against the module SDK only, takes Stripe events and Standard Webhooks deliveries once each with its sealed
   secret settings; forged, changed, stale and unsigned calls 401 and audited; the previous secret only while it is
   set; every call refused while no secret is. `e2e/tests/incoming-webhooks.spec.ts`: an admin enters the secrets on the
-  plugin's settings page, deliveries are taken once, a forged one shows in the audit log.
+  module's settings page, deliveries are taken once, a forged one shows in the audit log.
 - `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, shade-frontend's `packages/astro/test/integrations/content-security.test.ts`:
   inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and account API
   origins; on the site and the preview, `<style>` blocks and `style` attributes allowed by hash (the latter with
   `unsafe-hashes`, only on a page that has some) and no `unsafe-inline` styles; the site's policy goes right after
-  `<meta charset>`, once; the preview's header policy with `frame-ancestors`; plugins' outside
+  `<meta charset>`, once; the preview's header policy with `frame-ancestors`; modules' outside
   hosts added, on the site read only from the head.
-- `shade/test/kernel/content-sources.test.ts` and `shade/test/kernel/plugins/loader.test.ts`: only `https://` host names
-  are accepted; the site gets the hosts of plugins that are on, the admin those of every plugin.
+- `shade/test/kernel/content-sources.test.ts` and `shade/test/kernel/modules/loader.test.ts`: only `https://` host names
+  are accepted; the site gets the hosts of modules that are on, the admin those of every module.
 - `apps/api/test/routes/user.test.ts` (Valkey): visitor sign-ins limited per IP across two containers, the burst
   audited once without the address; a visitor's own data only with a session.
 - `apps/api/test/http/client-ip.test.ts`: the visitor's address read from the right past our proxies (also an internal
@@ -140,7 +140,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   zeros, an IPv4 tail, a zone index); IPv4-mapped addresses, dotted and hex, as their IPv4 address; NAT64 by its /64;
   a static host's proxy trusted only with the right secret (compared whole, whatever its length), one valid address
   only, spoofed headers ignored without the setting or with a wrong secret, the warning said once.
-- `apps/api/test/http/controllers/plugins.account-routes.test.ts`: a plugin never gets the proxy secret header, and the visitor it
+- `apps/api/test/http/controllers/modules.account-routes.test.ts`: a module never gets the proxy secret header, and the visitor it
   names counts only with that secret.
 - `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Valkey, decision 0010; its assertions unchanged since the counters
   moved from Postgres): SHADE's limits in front of Better Auth for
@@ -150,7 +150,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   without an address (see [Signing in](../../features/team/README.md)).
 - `apps/api/test/flows/account-confirm.test.ts` (Postgres): `POST /api/v1/account/confirm` limited to 10 a
   minute per address, the refusal audited.
-- The forms plugin's and `shade-plugin-appointments`' `test/server/service.test.ts`: a submission
+- The forms module's and `shade-plugin-appointments`' `test/server/service.test.ts`: a submission
   or booking without `elapsedMs` is dropped quietly; `shade/test/kernel/spam.test.ts`: the check itself and its limit.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
   not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
@@ -159,7 +159,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 - shade-plugin-payments `test/server/mollie.test.ts`: the webhook is verified by fetching back, asking Mollie only
   about a whole `tr_…` id.
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
-  editor, media, theme, settings, accounts, tokens, account, plugins, sign-in) without a single
+  editor, media, theme, settings, accounts, tokens, account, modules, sign-in) without a single
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that
   causes a violation (shop, search, accounts, preview). No Playwright test
   covers rate limits or the 429 messages on the site.
@@ -197,8 +197,8 @@ Facts the guide used to give, kept here for developers.
   Redis restart starts counts again.
 - Editor sign-in is counted after the input is parsed: malformed requests are refused (422) without counting. The MCP
   limit is applied after the token check, so requests with an invalid token get 401 and are not counted. Every other
-  route (the admin API, the content API for the site build, uploads) has no rate limit. Rate limits on plugin routes
-  run before authentication, so floods are refused cheaply. A plugin with a public route counted per token, or a limit
+  route (the admin API, the content API for the site build, uploads) has no rate limit. Rate limits on module routes
+  run before authentication, so floods are refused cheaply. A module with a public route counted per token, or a limit
   below one request or a window under a second, is refused by the loader (decision 0009).
 - Accounts use SHADE's limiter: Better Auth's own is off, because it keeps its counts in each process's memory and
   cannot see the visitor's address behind the proxy. SHADE counts sign-in and sign-up before Better Auth (decision
@@ -217,7 +217,7 @@ Facts the guide used to give, kept here for developers.
   and window, also while refusals go on into later windows: its marker is a fixed window of its own on the counters
   port (`refusal:rate-limit:<name>:<client>:<window>`), not the limit's sliding estimate. An audit that cannot be
   written is reported to the error log and the answer stays 429.
-- Idempotency rules: only plugin routes marked `idempotent` require a key (today only `POST
+- Idempotency rules: only module routes marked `idempotent` require a key (today only `POST
   /api/v1/account/commerce/cart/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
   belongs to one route (`<METHOD> <path>`), the same key on another route is a separate request; the body is
   fingerprinted (SHA-256) to spot reuse; successful and 4xx answers are stored and replayed with header
@@ -232,7 +232,7 @@ Facts the guide used to give, kept here for developers.
 - An idempotent request first deletes its own key when it is older than 24 hours; the hourly retention kind
   `request-protection` removes the other keys older than a day using the `created_at` index. A key's `created_at` is
   when its current claim was made. Rate-limit counts expire at most two windows after their first request.
-- Plugin webhooks (decision 0002 point 9.9, batch C1; experimental): a route declaring `webhook: { scheme, secret,
+- Module webhooks (decision 0002 point 9.9, batch C1; experimental): a route declaring `webhook: { scheme, secret,
   previousSecret? }` is checked before its handler, over the raw body as it arrived, in this order:
   1. The timestamp, for `stripe` (`t=` in `Stripe-Signature`) and `standard` (`webhook-timestamp`): within five
      minutes either way (`WEBHOOK_TOLERANCE_MS`), else refused before any signature is computed.
@@ -248,9 +248,9 @@ Facts the guide used to give, kept here for developers.
   Every refusal (`no-secret`, `no-signature`, `stale`, `bad-signature`, `bad-delivery-id`) is 401 UNAUTHORIZED
   "Invalid signature", never saying why. Why is audited as `protection.webhook-refused` (target type `route`, meta
   `reason`) by `recordRefusal`, once per route a minute on the counters port (`refusal:webhook:<name>:<window>`), so a
-  flood of forgeries is one entry; an audit that cannot be written goes to the error log and the answer stays 401. Webhook routes are trusted plugins' (a sandbox package's
+  flood of forgeries is one entry; an audit that cannot be written goes to the error log and the answer stays 401. Webhook routes are trusted modules' (a sandbox package's
   routes have no `webhook`), never user routes and never `idempotent`. Core's fixture `webhook-probe` receives Stripe
-  and Standard Webhooks; no catalog plugin receives webhooks yet. The `hmac` scheme signs no timestamp, so a replay
+  and Standard Webhooks; no catalog module receives webhooks yet. The `hmac` scheme signs no timestamp, so a replay
   is stopped only by its delivery id, for a day: prefer a provider's timestamped scheme where it has one.
 - Verifying by fetching back: a provider that signs nothing (Mollie) is verified with `verifyByFetchingBack(rawBody,
   { field, pattern, fetch })`. The body's form field or JSON key must hold an id that is the provider's `pattern`
@@ -272,7 +272,7 @@ Facts the guide used to give, kept here for developers.
   Admin routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
   CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_ADMIN_URL`, else `SHADE_API_URL`): host and
   origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's
-  session routes (sign-in and plugin routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"
+  session routes (sign-in and module routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"
   when `Origin` is not the admin's origin or `Sec-Fetch-Site: cross-site`; requests without those headers (scripts, CLI
   tools) pass; token routes (`/api/v1/content`, `/api/mcp`) and the account API have their own rules. Page-view hits are
   sent with `sendBeacon` as text, so no preflight.
@@ -281,11 +281,11 @@ Facts the guide used to give, kept here for developers.
   page's three inline scripts by hash (import map, color mode, runtime config), computed as the page is sent; inline
   styles allowed (Nuxt UI writes theme colors at runtime); images and media from the admin and the media storage;
   frames only from the Preview address (the page editor's preview; read per request, no restart needed) and the hosts
-  plugins declare, never any other `https:` page; the admin can't be framed (`frame-ancestors 'none'`,
+  modules declare, never any other `https:` page; the admin can't be framed (`frame-ancestors 'none'`,
   `X-Frame-Options: DENY`); plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Icons served by
   the API (`/_nuxt_icon`, installed Lucide set), never the Iconify API. Site
   (shade-frontend's `packages/astro/src/integrations/content-security.ts`): after the build every page gets a `<meta
-  http-equiv="content-security-policy">` with the hashes of its own inline scripts (plugins' head parts, small module
+  http-equiv="content-security-policy">` with the hashes of its own inline scripts (modules' head parts, small module
   scripts; structured data is not run), `wasm-unsafe-eval` for Pagefind, its `<style>` blocks by hash, calls to the site and SHADE's
   account API (`SHADE_ACCOUNT_URL`, else `SHADE_API_URL`), images also from SHADE's media origin, fonts from the site and the
   media origin (the build copies the theme's web fonts, the preview loads them from SHADE), everything else from the
@@ -297,16 +297,16 @@ Facts the guide used to give, kept here for developers.
   the renderer and the HTML sanitizer write none) are allowed by the hashes of their values with `unsafe-hashes`, only
   on a page that has some. The preview has the same styles policy: the editor's canvas writes the styles it changes
   into constructed style sheets (`document.adoptedStyleSheets`), which `style-src` doesn't restrict. The admin allows them by design: Nuxt UI writes theme
-  colors at runtime; CSS cannot run script, and escaping and the HTML sanitizer prevent injected CSS. Plugins' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
+  colors at runtime; CSS cannot run script, and escaping and the HTML sanitizer prevent injected CSS. Modules' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
   `frame`, `connect`, `script`, `style`, `font`), `https://` host names only (optionally a port, or `*.` for
   subdomains; the loader refuses anything else, `shade/kernel/content-sources.ts`); the admin adds every catalog
-  plugin's `admin` hosts (the admin is one app); the site adds the `site` hosts of plugins that are on, written by the
+  module's `admin` hosts (the admin is one app); the site adds the `site` hosts of modules that are on, written by the
   layout into `<meta name="shade-content-sources">` in `<head>` and read only from there, so content in the page body
   can never widen it.
 - Form spam: the honeypot field is named `website` (labelled "Website", hidden from screen readers, skipped by Tab);
   the site sends `elapsedMs`; minimum fill time `SPAM_MIN_FILL_MS` (3 seconds). One check for every public form,
   `kernel/spam.ts` (batch C7): the fields `SpamCheckFields`, the check `isSpam` and the route limit
-  `SPAM_CHECK_RATE_LIMIT` (5 per IP in 10 minutes), used, through the plugin SDK, by the forms plugin and by
+  `SPAM_CHECK_RATE_LIMIT` (5 per IP in 10 minutes), used, through the module SDK, by the forms module and by
   appointments; a request without `elapsedMs` counts as too fast since the site always sends it; the bot
-  answer is 200 `{ ok: true }`. The site's scripts show their own "too many" text on a 429. The forms plugin stores
+  answer is 200 `{ ok: true }`. The site's scripts show their own "too many" text on a 429. The forms module stores
   only a keyed hash of the IP.

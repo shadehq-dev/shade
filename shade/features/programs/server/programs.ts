@@ -23,12 +23,12 @@ import { db } from './data.ts'
  * The client's programs (decision 0006 point 2; programs host plan step H2): an admin registers a program's declaration
  * (`program.json`), approves it after signing in again, and may revoke it. Approving gives the program a token of its
  * own (`api_tokens`, kind `program`), which acts as the program with exactly the actions its declaration uses
- * (`programActor`, `can`), never one a plugin may not hold (`mayHold('program', …)`). Revoking deletes the token. With
+ * (`programActor`, `can`), never one a module may not hold (`mayHold('program', …)`). Revoking deletes the token. With
  * a host (`ctx.programHost`, step H5: host.ts), approving also registers the declaration there, to be started from the
  * Programs screen, and revoking takes it off the host; every start gives the program a new token through the host
  * (step H6), so the approval shows a token only on an instance without a host.
  *
- * Admins only: `programs.read` and `programs.manage` are never a custom role's, a plugin's, a program's, MCP's or the
+ * Admins only: `programs.read` and `programs.manage` are never a custom role's, a module's, a program's, MCP's or the
  * system's. Every change takes the `programs` lock, writes in one transaction and is audited: `programs.register`,
  * `programs.approve`, `programs.approve-failed` and `programs.revoke`; approving and revoking raise the `programs`
  * security alert to every admin (decision 0018).
@@ -84,7 +84,7 @@ export async function listPrograms(ctx: ServiceContext): Promise<ProgramView[]> 
 }
 
 /**
- * What is wrong with the actions a declaration uses: one a plugin may never hold (what stays with admins), or one SHADE
+ * What is wrong with the actions a declaration uses: one a module may never hold (what stays with admins), or one SHADE
  * doesn't know. A program's token holds exactly what remains (decision 0006 point 2.5).
  */
 function usesProblems(uses: readonly string[]): ValidationIssue[] {
@@ -182,7 +182,7 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
 
 /**
  * Approves a pending program (decision 0006 point 2.4): the admin types its name and signs in again with the password
- * and a two-factor code or a passkey, never the password alone (as approving a plugin, decision 0011 point 6).
+ * and a two-factor code or a passkey, never the password alone (as approving a module, decision 0011 point 6).
  * Permission: `programs.manage`, a signed-in team member.
  * - VALIDATION when `confirm` isn't the program's name.
  * - NOT_FOUND for no such program; CONFLICT unless it is pending.

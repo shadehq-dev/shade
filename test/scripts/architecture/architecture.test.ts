@@ -133,12 +133,12 @@ describe('SHADE’s architecture', () => {
     ])
   })
 
-  // Source files only: not the folders tests and builds write (`.data` holds the API's built plugin modules).
+  // Source files only: not the folders tests and builds write (`.data` holds the API's built module modules).
   const ownerScanned = (file: string) => /\.(ts|mts|mjs|vue)$/.test(file) && !/(^|\/)(node_modules|test|\.nuxt|\.output|\.data|dist)\//.test(file)
 
   it('leaves build output out of the owner-address scan', () => {
-    expect(ownerScanned('apps/api/.data/plugin-modules-dist-x/fake.js')).toBe(false)
-    expect(ownerScanned('apps/api/.data/plugin-modules-dist-x/server.mjs')).toBe(false)
+    expect(ownerScanned('apps/api/.data/package-imports-dist-x/fake.js')).toBe(false)
+    expect(ownerScanned('apps/api/.data/package-imports-dist-x/server.mjs')).toBe(false)
     expect(ownerScanned('apps/api/src/config.ts')).toBe(true)
   })
 
@@ -158,9 +158,9 @@ describe('SHADE’s architecture', () => {
   it('lists the places the kernel names a module\'s action that are allowed today, and no other', () => {
     const entries = Object.entries(KERNEL_NAMES_MODULE_ACTION).flatMap(([action, files]) => Object.keys(files).map(file => `${action} in ${file}`)).sort()
     expect(entries).toEqual([
-      'content.read in kernel/plugins/loader.ts',
-      'team.roles.give in kernel/permissions.ts',
-      'team.roles.give in kernel/plugins/team-roles.ts'
+      'content.read in kernel/modules/loader.ts',
+      'team.roles.give in kernel/modules/team-roles.ts',
+      'team.roles.give in kernel/permissions.ts'
     ])
   })
 
@@ -173,7 +173,7 @@ describe('SHADE’s architecture', () => {
     ])
   })
 
-  // Decision 0012: website editing is an official plugin; core keeps none of its parts and imports none.
+  // Decision 0012: website editing is an official module; core keeps none of its parts and imports none.
   it('has none of the website’s parts and imports none', () => {
     const found = movedParts(graph)
     expect(found, `The website's parts (${MOVED_PARTS.join(', ')}) are the website plugin's:\n${list(found)}`).toEqual([])
@@ -375,7 +375,7 @@ ${list(found)}`).toEqual([])
         'features/a/server/index.ts': 'export function one(ctx: DataContext, db: DbOrTx) {}\nexport type { Two } from \'./two.ts\'',
         'features/a/server/two.ts': 'export function two(db: DbOrTx) {}',
         'kernel/index.ts': 'export function three(db: DbOrTx) {}',
-        'plugin-sdk/index.ts': 'export function four(db: DbOrTx) {}'
+        'module-sdk/index.ts': 'export function four(db: DbOrTx) {}'
       })).toEqual([])
     })
 
@@ -386,7 +386,7 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'await ctx.db.select()').handles).toEqual(['features/a/server/x.ts:1'])
       expect(uses('features/a/server/x.ts', 'const { db } = ctx\nfunction f({ db: handle }: Ctx) {}').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
       expect(uses('features/a/server/x.ts', 'await db(ctx).select()\nawait f({ db: tx }, ctx)').handles).toEqual([])
-      expect(uses('features/a/server/x.ts', 'await check(pluginDb(context.db, plugin))').handles).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'await check(installedModuleDb(context.db, plugin))').handles).toEqual(['features/a/server/x.ts:1'])
       expect(uses('features/a/server/x.ts', 'const tables = Object.values(plugin.db?.tables ?? {})\nconst more = plugin.db.tables').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'if (!plugin.db?.collectionTables) return\nregister(plugin.db.collectionTables)').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'const rows = plugin.db.select()\nconst tables = plugin.db?.tablesOf').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
@@ -394,20 +394,20 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'await ctx[\'db\'].select()\nawait ctx[`db`].select()').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
     })
 
-    it('lets a handle through to pluginDb only when that is kernel/context.ts\'s', () => {
+    it('lets a handle through to installedModuleDb only when that is kernel/context.ts\'s', () => {
       const withContext = new Set([...files, 'kernel/context.ts'])
       const scoped = (file: string, text: string) => moduleDataUses(file, text, withContext, 'a').handles
-      const imported = 'import { pluginDb } from \'../../../kernel/context.ts\'\nawait check(pluginDb(ctx.db, plugin))'
+      const imported = 'import { installedModuleDb } from \'../../../kernel/context.ts\'\nawait check(installedModuleDb(ctx.db, plugin))'
       expect(scoped('features/entries/server/save-checks.ts', imported)).toEqual([])
-      expect(scoped('features/entries/server/save-checks.ts', 'import { pluginDb as scope } from \'../../../kernel/context.ts\'\nawait scope(ctx.db, plugin)')).toEqual([])
-      expect(scoped('features/entries/server/save-checks.ts', 'import * as context from \'../../../kernel/context.ts\'\nawait context.pluginDb(ctx.db, plugin)')).toEqual([])
+      expect(scoped('features/entries/server/save-checks.ts', 'import { installedModuleDb as scope } from \'../../../kernel/context.ts\'\nawait scope(ctx.db, plugin)')).toEqual([])
+      expect(scoped('features/entries/server/save-checks.ts', 'import * as context from \'../../../kernel/context.ts\'\nawait context.installedModuleDb(ctx.db, plugin)')).toEqual([])
       // A lookalike of the file's own reads the handle as it is.
-      const lookalike = 'const pluginDb = (db: DbOrTx, plugin: string) => db\nawait check(pluginDb(ctx.db, plugin))'
+      const lookalike = 'const installedModuleDb = (db: DbOrTx, plugin: string) => db\nawait check(installedModuleDb(ctx.db, plugin))'
       expect(scoped('features/a/server/x.ts', lookalike)).toEqual(['features/a/server/x.ts:2'])
-      expect(scoped('features/a/server/x.ts', `import { pluginDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
-      // A file that may scope to a plugin gets no exemption for a lookalike of its own either.
+      expect(scoped('features/a/server/x.ts', `import { installedModuleDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
+      // A file that may scope to a module gets no exemption for a lookalike of its own either.
       expect(scoped('features/entries/server/save-checks.ts', lookalike)).toEqual(['features/entries/server/save-checks.ts:2'])
-      expect(scoped('features/entries/server/save-checks.ts', 'function pluginDb(db: DbOrTx) { return db }\nawait check(pluginDb(ctx.db))')).toEqual(['features/entries/server/save-checks.ts:2'])
+      expect(scoped('features/entries/server/save-checks.ts', 'function installedModuleDb(db: DbOrTx) { return db }\nawait check(installedModuleDb(ctx.db))')).toEqual(['features/entries/server/save-checks.ts:2'])
     })
 
     it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
@@ -468,7 +468,7 @@ ${list(found)}`).toEqual([])
     })
 
     it('lets only the files that take a callback of a plugin scope a handle to the plugin', () => {
-      const scoping = (file: string) => moduleDataUses(file, 'import { pluginDb } from \'../../../kernel/context.ts\'', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      const scoping = (file: string) => moduleDataUses(file, 'import { installedModuleDb } from \'../../../kernel/context.ts\'', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
       expect(scoping('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
       expect(scoping('features/entries/server/save-checks.ts')).toEqual([])
     })
@@ -480,7 +480,7 @@ ${list(found)}`).toEqual([])
     })
 
     it('finds a literal dynamic import of kernel/context.ts outside the files that may scope to a plugin', () => {
-      const dynamic = (file: string) => moduleDataUses(file, 'const { pluginDb } = await import(\'../../../kernel/context.ts\')', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      const dynamic = (file: string) => moduleDataUses(file, 'const { installedModuleDb } = await import(\'../../../kernel/context.ts\')', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
       expect(dynamic('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
       expect(dynamic('features/entries/server/save-checks.ts')).toEqual([])
     })
@@ -594,9 +594,9 @@ describe('the architecture checks', () => {
   })
 
   it('holds the admin\'s auto-imports to the needs, not to the front doors', () => {
-    const files = ['features/settings/admin/components/A.vue', 'features/plugin-manager/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
+    const files = ['features/settings/admin/components/A.vue', 'features/packages/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
     const imports = [
-      { from: 'features/settings/admin/components/A.vue', to: 'features/plugin-manager/admin/composables/useB.ts', typeOnly: false, auto: true as const },
+      { from: 'features/settings/admin/components/A.vue', to: 'features/packages/admin/composables/useB.ts', typeOnly: false, auto: true as const },
       { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true as const }
     ]
     expect(check({ files, imports }).door).toEqual([])
@@ -604,9 +604,9 @@ describe('the architecture checks', () => {
       'features/settings/feature.ts': 'export default defineFeature({ needs: [], tables: [] })',
       'features/presence/feature.ts': 'export default defineFeature({ needs: [\'entries\'], tables: [] })'
     }
-    const parts = { 'settings': PARTS.settings!, 'plugin-manager': PARTS['plugin-manager']!, 'presence': PARTS.presence!, 'entries': PARTS.entries! }
+    const parts = { settings: PARTS.settings!, packages: PARTS['packages']!, presence: PARTS.presence!, entries: PARTS.entries! }
     expect(featureFindings({ files: [...files, ...Object.keys(sources)], imports }, file => sources[file] ?? '', parts)).toContain(
-      'features/settings/admin/components/A.vue -> features/plugin-manager/admin/composables/useB.ts: features/settings/feature.ts does not list "plugin-manager" in needs'
+      'features/settings/admin/components/A.vue -> features/packages/admin/composables/useB.ts: features/settings/feature.ts does not list "packages" in needs'
     )
   })
 
@@ -632,7 +632,7 @@ describe('the architecture checks', () => {
     expect(mayUse(PARTS, 'kernel', 'entries')).toBe(false)
     expect(mayUse(PARTS, 'kernel', 'exports')).toBe(false)
     expect(mayUse(PARTS, 'money', 'sdk')).toBe(false)
-    expect(mayUse(PARTS, 'plugin-sdk', 'exports')).toBe(true)
+    expect(mayUse(PARTS, 'module-sdk', 'exports')).toBe(true)
     expect(mayUse(PARTS, 'exports', 'entries')).toBe(true)
     expect(mayUse(PARTS, 'entries', 'nowhere')).toBe(false)
   })
@@ -642,7 +642,7 @@ describe('the architecture checks', () => {
     expect(boundaryFindings(graph([
       ['kernel/hooks.ts', 'features/search/server/index.ts'],
       ['kernel/types.ts', 'features/entries/shared/index.ts', true],
-      ['kernel/plugins/loader.ts', 'exports/modules.ts'],
+      ['kernel/modules/loader.ts', 'exports/modules.ts'],
       ['features/entries/server/model.ts', 'sdk/index.ts'],
       ['exports/core.ts', 'features/entries/server/index.ts'],
       ['kernel/log.ts', 'kernel/context.ts'],
@@ -654,7 +654,7 @@ describe('the architecture checks', () => {
       'features/entries/server/model.ts -> sdk/index.ts: a module imports no entry point',
       'kernel/hooks.ts -> features/search/server/index.ts: the kernel imports no module (nor an entry point)',
       'kernel/log.ts -> kernel/context.ts: the runtime library loads only the runtime library',
-      'kernel/plugins/loader.ts -> exports/modules.ts: the kernel imports no module (nor an entry point)',
+      'kernel/modules/loader.ts -> exports/modules.ts: the kernel imports no module (nor an entry point)',
       'kernel/scrub.ts -> kernel/context.ts: the runtime library loads only the runtime library',
       'kernel/types.ts -> features/entries/shared/index.ts: the kernel imports no module (nor an entry point)'
     ])
@@ -859,14 +859,14 @@ describe('the architecture checks', () => {
     expect(movedParts(graph([
       ['features/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
       ['features/content-delivery/server/public.ts', 'features/layout/server/index.ts', true],
-      ['features/plugin-manager/server/plugins.ts', 'features/redirects/server/index.ts'],
+      ['features/packages/server/modules.ts', 'features/redirects/server/index.ts'],
       ['features/entries/server/collections.ts', 'features/data/server/index.ts']
     ]))).toEqual([
       'features/ai/server/mcp/tools.ts -> features/pages/server/index.ts',
       'features/content-delivery/server/public.ts -> features/layout/server/index.ts',
       'features/layout/server/index.ts',
+      'features/packages/server/modules.ts -> features/redirects/server/index.ts',
       'features/pages/server/index.ts',
-      'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
       'features/redirects/server/index.ts'
     ])
   })
@@ -876,7 +876,7 @@ describe('the architecture checks', () => {
 
     it('finds a context made with each of the actor makers', () => {
       expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
-      expect(found('const a = { db, actor: pluginActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: moduleActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
       expect(found('const a = { db, actor: programActor(\'x\', []), via: \'api\' }')).toEqual(['x.ts:1'])
     })
 
@@ -887,17 +887,17 @@ describe('the architecture checks', () => {
     })
 
     it('finds the descriptor form of Object.create and defineProperties, and Object.assign', () => {
-      expect(found('Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: moduleReader(plugin), enumerable: true } })')).toEqual(['x.ts:1'])
       expect(found('Object.create(ctx, { actor: { value: systemActor(\'x\') }, via: { value: \'api\' } })')).toEqual(['x.ts:1'])
-      expect(found('Object.assign(ctx, { actor: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+      expect(found('Object.assign(ctx, { actor: moduleActor(\'x\') })')).toEqual(['x.ts:1'])
     })
 
-    it('finds pluginReader, an assignment, and a shorthand actor filled by a maker in the same function', () => {
-      expect(found('const a = { db, actor: pluginReader(\'x\'), via: \'api\' }')).toEqual(['x.ts:1'])
-      expect(found('ctx.actor = pluginActor(name)')).toEqual(['x.ts:1'])
+    it('finds moduleReader, an assignment, and a shorthand actor filled by a maker in the same function', () => {
+      expect(found('const a = { db, actor: moduleReader(\'x\'), via: \'api\' }')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = moduleActor(name)')).toEqual(['x.ts:1'])
       expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
       expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
-      expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
+      expect(found('function f() { const reader = moduleReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
       // An assignment is refused whatever it assigns.
       expect(found('ctx.actor = session.value')).toEqual(['x.ts:1'])
     })
@@ -914,7 +914,7 @@ describe('the architecture checks', () => {
 
     it('finds a maker imported under another name or called through a namespace', () => {
       expect(found('import { systemActor as sa } from \'./actor.ts\'\nconst a = { db, actor: sa(\'x\') }')).toEqual(['x.ts:2'])
-      expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.pluginActor(\'x\')')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.moduleActor(\'x\')')).toEqual(['x.ts:2'])
       expect(found('import * as kernel from \'./actor.ts\'\nconst a = { actor: kernel.systemActor(\'x\') }')).toEqual(['x.ts:2'])
     })
 
@@ -927,24 +927,24 @@ describe('the architecture checks', () => {
     })
 
     it('finds Object.defineProperty on actor and a computed-string assignment', () => {
-      expect(found('Object.defineProperty(ctx, \'actor\', { value: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperty(ctx, \'actor\', { value: moduleActor(\'x\') })')).toEqual(['x.ts:1'])
       expect(found('Object.defineProperty(ctx, \'via\', { value: \'api\' })')).toEqual([])
-      expect(found('ctx[\'actor\'] = pluginActor(\'x\')')).toEqual(['x.ts:1'])
+      expect(found('ctx[\'actor\'] = moduleActor(\'x\')')).toEqual(['x.ts:1'])
       expect(found('ctx[\'actor\'] = session.value')).toEqual(['x.ts:1'])
     })
 
     it('passes only an audit entry or exactly { actor, tokenId } as data', () => {
       expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\', tokenId: null }')).toEqual(['x.ts:1'])
       expect(found('const a = { db, actor: systemActor(\'x\'), action: \'a.b\' }')).toEqual(['x.ts:1'])
-      expect(found('audit({ action: \'a.b\', targetType: \'t\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\') })')).toEqual([])
+      expect(found('audit({ action: \'a.b\', targetType: \'t\', summary: \'s\', via: \'api\', actor: moduleActor(\'x\') })')).toEqual([])
       expect(found('return { actor: programActor(row.name, []), tokenId: row.id }')).toEqual([])
     })
 
     it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
-      expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
+      expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: moduleActor(\'x\'), windowMs: null })')).toEqual([])
       expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
       expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
-      expect(found('const a = bindPrincipal(requestContext(runtime, \'api\'), pluginActor(plugin)), b = actingAs(ctx, maker)')).toEqual([])
+      expect(found('const a = bindPrincipal(requestContext(runtime, \'api\'), moduleActor(plugin)), b = actingAs(ctx, maker)')).toEqual([])
     })
   })
 

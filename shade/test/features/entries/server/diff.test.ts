@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { diffEntryData } from '../../../../features/entries/server/diff.ts'
 import { registerFieldCheck, unregisterFieldChecks } from '../../../../features/entries/server/field-checks.ts'
 import type { FieldDescriptor } from '../../../../fields/index.ts'
-import { cardCheck } from '../../../testing/fixtures/plugins/entry-probe/server/cards.ts'
-import { contentCheck } from '../../../testing/fixtures/plugins/entry-probe/server/content.ts'
+import { cardCheck } from '../../../testing/fixtures/modules/entry-probe/server/cards.ts'
+import { contentCheck } from '../../../testing/fixtures/modules/entry-probe/server/content.ts'
 
 const fields: FieldDescriptor[] = [
   { kind: 'text', name: 'title', label: 'Title' },
@@ -32,7 +32,7 @@ describe('diffEntryData', () => {
   })
 })
 
-// A json field's changes are its check's plugin's to describe (decision 0008): core never reads the value's shape.
+// A json field's changes are its check's module's to describe (decision 0008): core never reads the value's shape.
 describe('diffEntryData on a json field', () => {
   const card: FieldDescriptor[] = [{ kind: 'json', name: 'card', label: 'Card', check: 'probe:card' }]
   const content: FieldDescriptor[] = [{ kind: 'json', name: 'content', label: 'Content', check: 'probe:content' }]
@@ -40,11 +40,11 @@ describe('diffEntryData on a json field', () => {
   beforeEach(() => {
     registerFieldCheck('probe', 'card', cardCheck)
     registerFieldCheck('probe', 'content', contentCheck)
-    setPluginSwitch(['probe'], ['probe'])
+    setInstalledModuleSwitch(['probe'], ['probe'])
   })
   afterEach(() => {
     unregisterFieldChecks(['probe:card', 'probe:content', 'probe:broken'])
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
   })
 
   it('lists the changes its check describes, with the words in the language asked for', () => {
@@ -68,7 +68,7 @@ describe('diffEntryData on a json field', () => {
     expect(diffEntryData(content, { content: { label: 'a' } }, { content: { label: 'b' } })).toEqual(whole(content, 'content'))
     const missing: FieldDescriptor[] = [{ kind: 'json', name: 'card', label: 'Card', check: 'gone:card' }]
     expect(diffEntryData(missing, { card: { label: 'a' } }, { card: { label: 'b' } })).toEqual(whole(missing, 'card'))
-    setPluginSwitch(['probe'], [])
+    setInstalledModuleSwitch(['probe'], [])
     expect(diffEntryData(card, { card: { label: 'a' } }, { card: { label: 'b' } })).toEqual(whole(card, 'card'))
   })
 

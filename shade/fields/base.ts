@@ -6,7 +6,7 @@ export interface BaseField<Name extends string = string> {
   /** Help text under the input. */
   help?: string
   /**
-   * Plugin settings: the heading this field is shown under (a translation key or plain text), in the order the
+   * Module settings: the heading this field is shown under (a translation key or plain text), in the order the
    * sections first appear; fields without one come first. Presentation only: the values stay flat (UI review 5e).
    */
   section?: string

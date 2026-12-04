@@ -134,7 +134,7 @@ test('lets the button labels give way before a long title between 576 and 896 px
 
   // Below 1024 px the sidebar is a drawer, so the editor is as wide as the window. Under 576 px the buttons show icons
   // only; at 860 px there is room for the labels and the title. (Labels giving way to the title between 576 and 896 px
-  // needs more buttons than core's own: the editorial plugin's entry actions add them.)
+  // needs more buttons than core's own: the editorial module's entry actions add them.)
   for (const { width, labels } of [{ width: 560, labels: false }, { width: 860, labels: true }]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(`/collections/entry-probe-posts/${post.id}`)
@@ -196,7 +196,7 @@ test('keeps what is typed while the save is on its way', async ({ page }) => {
     .toBe(`Daarna ${stamp}`)
 })
 
-test('opens a singleton and a collection of a plugin from the sidebar, in its group', async ({ page }) => {
+test('opens a singleton and a collection of a module from the sidebar, in its group', async ({ page }) => {
   await page.goto('/')
   const sidebar = page.getByRole('navigation').first()
   // A group opens as a view of its own, with Back and its links.

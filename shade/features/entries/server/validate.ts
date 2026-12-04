@@ -33,7 +33,7 @@ interface ValidateOptions {
 }
 
 /**
- * Validates entry data: the collection's Zod schema in `mode`, then every json field with its plugin's check
+ * Validates entry data: the collection's Zod schema in `mode`, then every json field with its module's check
  * (decision 0008): the value each gives back replaces the input. `ctx` is the caller's; `db` is where to read (a
  * publish's transaction). Throws VALIDATION with every issue.
  */
@@ -58,7 +58,7 @@ export async function validateData(ctx: ServiceContext, db: DbOrTx, model: Model
 const storedField = (stored: unknown, name: string): unknown => (stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>)[name] : undefined)
 
 /**
- * The entry's json fields, in groups and repeaters too: each value through its plugin's check (`field-checks.ts`), the
+ * The entry's json fields, in groups and repeaters too: each value through its module's check (`field-checks.ts`), the
  * value it gives back in its place. `stored` reads the stored value of the same place (`storedField`).
  */
 async function checkJsonFields(fields: readonly FieldDescriptor[], data: Data, base: string, context: Omit<FieldCheckContext, 'path'>, stored: () => Promise<unknown>): Promise<ValidationIssue[]> {

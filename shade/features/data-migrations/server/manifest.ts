@@ -1,24 +1,24 @@
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { shortKeyProblem } from '../../../kernel/plugins/names.ts'
-import { contractAfterShapeProblems, dataMigrationId, registerPluginDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
+import { shortKeyProblem } from '../../../kernel/modules/names.ts'
+import { contractAfterShapeProblems, dataMigrationId, registerModuleDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * The plugin's data migrations (decision 0004 point 6.1; decision 0002 point 9.2), by short name: work on its stored
-     * data done once on the worker, a batch at a time, such as filling a column its migration added. Trusted plugins
+     * The module's data migrations (decision 0004 point 6.1; decision 0002 point 9.2), by short name: work on its stored
+     * data done once on the worker, a batch at a time, such as filling a column its migration added. Trusted modules
      * only. The admin calls them background tasks.
      * `dataMigrations: { prices: { version: 1, run: async (ctx, { cursor, signal }) => ({ cursor, done, processed, total }) } }`;
      * a higher `version` runs the migration again from the beginning; `pauseMs` (0–60000, default 1000) waits between batches.
      */
     dataMigrations?: Readonly<Record<string, DataMigration>>
     /**
-     * The plugin's own data migrations that must be done before this version runs (decision 0004 point 6.1; decision
+     * The module's own data migrations that must be done before this version runs (decision 0004 point 6.1; decision
      * 0002 point 9.2), by short name → the version: `contractAfter: { prices: 2 }` in the release that removes what
      * `prices` copied. Installing the package is refused, and the API leaves it out at start, until that migration is
      * done at that version or a later one; a first install has nothing to wait for. Written into the signed package by
-     * `shade-plugin build`. Trusted plugins only.
+     * `shade-module build`. Trusted modules only.
      */
     contractAfter?: Readonly<Record<string, number>>
   }
@@ -27,12 +27,12 @@ declare module '../../../kernel/plugins/define' {
 /** The longest wait between batches a task may ask for. */
 const PAUSE_MAX_MS = 60_000
 
-/** The plugins' migrations registered by the last load, so a new load forgets them. */
+/** The modules' migrations registered by the last load, so a new load forgets them. */
 let registered: string[] = []
 
 registerManifestPart({
   key: 'dataMigrations',
-  // Each `<name>: { version, run, pauseMs? }`. An untrusted plugin with migrations is refused: the part needs no capability it may have.
+  // Each `<name>: { version, run, pauseMs? }`. An untrusted module with migrations is refused: the part needs no capability it may have.
   validate: (plugin, problems) => {
     const value = plugin.dataMigrations
     if (value === undefined) return
@@ -59,13 +59,13 @@ registerManifestPart({
   },
   register: (plugin) => {
     for (const [name, task] of Object.entries(plugin.dataMigrations ?? {})) {
-      registerPluginDataMigration(plugin.name, name, task)
+      registerModuleDataMigration(plugin.name, name, task)
       registered.push(dataMigrationId(plugin.name, name))
     }
   }
 })
 
-// What must be done before this version runs; an untrusted plugin has none (`untrustedPartProblems`).
+// What must be done before this version runs; an untrusted module has none (`untrustedPartProblems`).
 registerManifestPart({
   key: 'contractAfter',
   validate: (plugin, problems) => {

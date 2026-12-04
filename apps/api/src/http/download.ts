@@ -2,7 +2,7 @@ import type { Ctx } from './env.ts'
 
 /**
  * The headers of a file to save (review API 18): `attachment` with its name as RFC 6266 asks, a plain fallback of
- * letters, digits and `._-` (a quote, a line break or a semicolon in a plugin's name can't break the header) and the
+ * letters, digits and `._-` (a quote, a line break or a semicolon in a module's name can't break the header) and the
  * full name in `filename*`, and never cached, since a download may hold personal data.
  */
 export function attachmentHeaders(filename: string): Record<string, string> {

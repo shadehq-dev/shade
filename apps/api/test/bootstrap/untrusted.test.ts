@@ -16,16 +16,16 @@ const fake = vi.hoisted(() => ({
 
 vi.mock('@shadestack/core/services', async importOriginal => ({
   ...await importOriginal<typeof import('@shadestack/core/services')>(),
-  untrustedPluginsVersion: fake.version,
-  listUntrustedPluginRows: fake.rows,
-  untrustedPluginOf: (row: Row) => ({ name: row.name }),
-  refreshPluginSwitch: fake.refreshSwitch,
-  stopUntrustedPlugin: vi.fn()
+  untrustedModulesVersion: fake.version,
+  listUntrustedModuleRows: fake.rows,
+  untrustedModuleOf: (row: Row) => ({ name: row.name }),
+  refreshInstalledModuleSwitch: fake.refreshSwitch,
+  stopUntrustedModule: vi.fn()
 }))
-vi.mock('@shadestack/core/plugins', async importOriginal => ({
-  ...await importOriginal<typeof import('@shadestack/core/plugins')>(),
-  setUntrustedPlugins: fake.setUntrusted,
-  isPluginOn: fake.isOn
+vi.mock('@shadestack/core/installed', async importOriginal => ({
+  ...await importOriginal<typeof import('@shadestack/core/installed')>(),
+  setUntrustedModules: fake.setUntrusted,
+  isInstalledModuleOn: fake.isOn
 }))
 vi.mock('../../src/http/context.ts', () => ({ baseContext: () => ({}) }))
 vi.mock('../../src/sandbox/host.ts', async importOriginal => ({
@@ -42,7 +42,7 @@ describe('createUntrustedSync', () => {
   const reportError = vi.fn<(report: { source: string, plugin?: string }) => Promise<void>>()
   const runtime = { config: { SANDBOX_MEMORY_MB: 128, SANDBOX_CPU_PERCENT: 50 }, db: {}, reportError } as unknown as Runtime
   const create = () => createUntrustedSync(() => runtime, async () => {})
-  /** The plugins the last `setUntrustedPlugins` got. */
+  /** The modules the last `setUntrustedModules` got. */
   const lastSet = () => fake.setUntrusted.mock.lastCall![0].map(plugin => plugin.name)
 
   beforeEach(() => {
@@ -54,7 +54,7 @@ describe('createUntrustedSync', () => {
     fake.sync.mockResolvedValue({ queuedMs: 0, stopMs: 0, startMs: {} })
     fake.close.mockResolvedValue(undefined)
     reportError.mockResolvedValue(undefined)
-    // Like the real loader: a plugin whose name a trusted plugin has is refused.
+    // Like the real loader: a module whose name a trusted module has is refused.
     fake.setUntrusted.mockImplementation((plugins) => {
       const refused = plugins.find(plugin => plugin.name.startsWith('refused-'))
       if (refused) throw new Error(`Untrusted plugin "${refused.name}" has the name of a trusted plugin`)

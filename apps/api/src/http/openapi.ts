@@ -1,4 +1,4 @@
-import { isPluginOn, routeAuthKind, type ShadePlugin } from '@shadestack/core/plugins'
+import { isInstalledModuleOn, routeAuthKind, type ShadeModule } from '@shadestack/core/installed'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { Config } from '../config.ts'
@@ -11,7 +11,7 @@ import type { DescribedRoute } from './router.ts'
 /*
  * The OpenAPI document of the versioned API (decision 0003), built from the routes' own descriptions (`doc(...)` in
  * routes/content.ts and routes/account.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
- * export), plus the public and user routes of the plugins that are on (decision 0009), from their manifests. Responses are
+ * export), plus the public and user routes of the modules that are on (decision 0009), from their manifests. Responses are
  * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
 
@@ -65,20 +65,20 @@ function operationOf(route: DescribedRoute): JsonSchema {
 }
 
 /**
- * The public and user routes of the plugins loaded at start that are on (decision 0009), under
- * `/api/v1/account/<plugin>`: public routes open to anyone, user routes under the `accountSession` scheme. Untrusted plugins' routes stay out.
+ * The public and user routes of the modules loaded at start that are on (decision 0009), under
+ * `/api/v1/account/<module>`: public routes open to anyone, user routes under the `accountSession` scheme. Untrusted modules' routes stay out.
  */
-export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
+export function moduleRoutesDescribed(plugins: readonly ShadeModule[]): DescribedRoute[] {
   const described: DescribedRoute[] = []
   for (const plugin of plugins) {
-    if (plugin.sandbox || !isPluginOn(plugin.name)) continue
+    if (plugin.sandbox || !isInstalledModuleOn(plugin.name)) continue
     for (const route of plugin.server?.routes ?? []) {
       const auth = routeAuthKind(route)
       if (auth !== 'public' && auth !== 'account') continue
       described.push({
         method: route.method,
         path: `/api/v1/account/${plugin.name}${route.path}`,
-        tag: pluginTag(plugin.name),
+        tag: moduleTag(plugin.name),
         auth: auth === 'account' ? 'accountSession' : 'none',
         doc: { summary: `${route.method} ${route.path}`, ...route.doc, ...(route.answer ? { answer: route.answer } : {}) }
       })
@@ -87,10 +87,10 @@ export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): Describe
   return described
 }
 
-const pluginTag = (name: string) => `Plugin: ${name}`
+const moduleTag = (name: string) => `InstalledModule: ${name}`
 
 /** The document for these described routes; `plugins` give the tags of their routes. */
-export function buildOpenApi(described: readonly DescribedRoute[], plugins: readonly ShadePlugin[] = []): JsonSchema {
+export function buildOpenApi(described: readonly DescribedRoute[], plugins: readonly ShadeModule[] = []): JsonSchema {
   const paths: Record<string, Record<string, JsonSchema>> = {}
   for (const route of described) {
     const path = route.path.replace(/:(\w+)/g, '{$1}')
@@ -108,9 +108,9 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       { name: 'Content', description: 'Read published content. Needs a read token: `Authorization: Bearer <token>`.' },
       { name: 'Account', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
       { name: 'Data', description: 'Manage collections from other systems (decision 0016). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
-      // A plugin's routes, under its name: called by visitors' browsers like the User routes (decision 0009).
-      ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
-        name: pluginTag(plugin.name),
+      // A module's routes, under its name: called by visitors' browsers like the User routes (decision 0009).
+      ...plugins.filter(plugin => tagged.has(moduleTag(plugin.name))).map(plugin => ({
+        name: moduleTag(plugin.name),
         description: `${plugin.description} Routes under \`accountSession\` need a signed-in user; a request that changes something must come from the site's origin.`
       }))
     ],
@@ -149,15 +149,15 @@ export function withCollections(document: JsonSchema, collections: readonly { sl
 }
 
 let cached: DescribedRoute[] | null = null
-/** The last document, and what it was built for: the plugins loaded and which of them are described (on, not untrusted). */
-let lastDocument: { plugins: readonly ShadePlugin[], described: string, document: JsonSchema } | null = null
+/** The last document, and what it was built for: the modules loaded and which of them are described (on, not untrusted). */
+let lastDocument: { plugins: readonly ShadeModule[], described: string, document: JsonSchema } | null = null
 
 /**
  * The whole v1 document, whichever role this process serves: the route files are run once against a scratch app to
- * collect their descriptions. The plugins' routes are added to it, and the result is kept until the plugins or the
- * ones that are on change, so switching a plugin on or off shows and every other call is cheap.
+ * collect their descriptions. The modules' routes are added to it, and the result is kept until the modules or the
+ * ones that are on change, so switching a module on or off shows and every other call is cheap.
  */
-export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []): JsonSchema {
+export function apiDocument(config: Config, plugins: readonly ShadeModule[] = []): JsonSchema {
   if (!cached) {
     const described: DescribedRoute[] = []
     const scratch = new Hono<AppEnv>()
@@ -166,9 +166,9 @@ export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []
     dataRoutes(scratch, config, described)
     cached = described
   }
-  const described = plugins.filter(plugin => !plugin.sandbox && isPluginOn(plugin.name)).map(plugin => `${plugin.name}@${plugin.version}`).join(',')
+  const described = plugins.filter(plugin => !plugin.sandbox && isInstalledModuleOn(plugin.name)).map(plugin => `${plugin.name}@${plugin.version}`).join(',')
   if (lastDocument?.plugins !== plugins || lastDocument.described !== described) {
-    lastDocument = { plugins, described, document: buildOpenApi([...cached, ...pluginRoutesDescribed(plugins)], plugins) }
+    lastDocument = { plugins, described, document: buildOpenApi([...cached, ...moduleRoutesDescribed(plugins)], plugins) }
   }
   return lastDocument.document
 }

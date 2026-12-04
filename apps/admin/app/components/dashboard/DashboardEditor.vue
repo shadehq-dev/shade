@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DashboardCard, PluginWidgetSize } from '@shadestack/core/schema'
+import type { DashboardCard, ModuleWidgetSize } from '@shadestack/core/schema'
 import type { DashboardCardDefinition } from '~/composables/useDashboardCards'
 
 /**
@@ -13,7 +13,7 @@ const { t, te } = useI18n()
 const label = (text: string | undefined) => (text ? (te(text) ? t(text) : text) : '')
 const MAX = 24
 
-const sizeLabel = (size: PluginWidgetSize) => t(`app.dashboard.customize.sizes.${size}`)
+const sizeLabel = (size: ModuleWidgetSize) => t(`app.dashboard.customize.sizes.${size}`)
 const addable = computed(() => props.cards.filter(card => !draft.value.some(entry => entry.card === card.id)))
 const adding = ref(false)
 
@@ -33,7 +33,7 @@ function move(index: number, by: -1 | 1) {
   next.splice(to, 0, item!)
   draft.value = next
 }
-function resize(index: number, size: PluginWidgetSize) {
+function resize(index: number, size: ModuleWidgetSize) {
   draft.value = draft.value.map((entry, at) => (at === index ? { ...entry, size } : entry))
 }
 
@@ -90,7 +90,7 @@ function applySettings() {
           :items="byId.get(entry.card)!.sizes.map(size => ({ label: sizeLabel(size), value: size }))"
           :aria-label="t('app.dashboard.customize.size', { name: label(byId.get(entry.card)!.label) })"
           class="w-32"
-          @update:model-value="resize(index, $event as PluginWidgetSize)"
+          @update:model-value="resize(index, $event as ModuleWidgetSize)"
         />
         <UButton
           v-if="byId.get(entry.card)?.settings.length"

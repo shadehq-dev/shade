@@ -18,7 +18,7 @@ export type EmailTemplateGroup = (typeof EMAIL_TEMPLATE_GROUPS)[number]
 
 /**
  * One placeholder an email fills: `{name}` in its text. A required one must stay in the body: a sign-in or reset link, and
- * what a security notice is about (who did it, the new address, the plugin). Its sample (for the preview and the test
+ * what a security notice is about (who did it, the new address, the module). Its sample (for the preview and the test
  * email) is a text in the locale files.
  */
 export interface EmailPlaceholder {
@@ -147,10 +147,10 @@ export type SendEmailTemplateTestInput = z.input<typeof SendEmailTemplateTestInp
  * languages are the site's (the default first, then the others in order) and then those its locale files add, each once.
  */
 export interface EmailTemplateView {
-  /** Core's id (`team.invite`) or a plugin's (`<plugin>.<key>`, decision 0013 point 25). */
+  /** Core's id (`team.invite`) or a module's (`<module>.<key>`, decision 0013 point 25). */
   id: string
   group: EmailTemplateGroup
-  /** Only for a plugin's email: whose it is and what it is called in each language of its locale files (core's are named in the admin's texts). */
+  /** Only for a module's email: whose it is and what it is called in each language of its locale files (core's are named in the admin's texts). */
   plugin?: { name: string, title: Record<string, string>, description: Record<string, string> }
   placeholders: { name: string, required: boolean, sample: Record<string, string> }[]
   /** The languages it is kept in, in the order above. */

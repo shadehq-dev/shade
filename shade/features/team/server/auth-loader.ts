@@ -3,7 +3,7 @@ import type { TeamAuthKeys, TeamAuthOptions } from './auth-common.ts'
 
 /*
  * The team's sign-in (auth.ts, on Better Auth), loaded when an instance is first made: Better Auth and its passkey
- * plugin take about a second to import, and most of what imports core (a plugin's manifest, the admin's build,
+ * module take about a second to import, and most of what imports core (a module's manifest, the admin's build,
  * `nuxt typecheck`, a worker) never signs anyone in. Everything else reaches it through the functions here, with an
  * opaque handle (`TeamAuth`): no other code, and no published declaration, sees Better Auth's types or calls it
  * (decision 0009). A refusal is SHADE's `AuthRefusal` (auth-common.ts), with Better Auth's code.

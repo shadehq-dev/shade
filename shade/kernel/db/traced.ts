@@ -1,11 +1,11 @@
 import { isTracing, span } from '../trace.ts'
 
 /*
- * A plugin's database calls as spans (decision 0018 point 11.3, answers): every query a plugin's `ctx.db` runs is a span
+ * A module's database calls as spans (decision 0018 point 11.3, answers): every query a module's `ctx.db` runs is a span
  * `ctx.db <select|insert|update|delete|other>` with `plugin` set, never the SQL's text or values. Made at the narrowest
- * point drizzle gives: the session's `prepareQuery`, which every builder and `execute` goes through, so the plugin's db is
+ * point drizzle gives: the session's `prepareQuery`, which every builder and `execute` goes through, so the module's db is
  * the same object with another session on it (`Object.create`), still a `Database` or a transaction, and `instanceof`
- * still holds. Only made while an exporter is set (`isTracing`): otherwise the plugin gets the plain handle.
+ * still holds. Only made while an exporter is set (`isTracing`): otherwise the module gets the plain handle.
  */
 
 interface Prepared {
@@ -17,7 +17,7 @@ interface Session {
   prepareQuery: (query: { sql: string }, ...rest: unknown[]) => Prepared
 }
 
-/** The handles made here: what they wrap and for which plugin, so wrapping one twice (`forPlugin` on a plugin's context) is a no-op. */
+/** The handles made here: what they wrap and for which module, so wrapping one twice (`forModule` on a module's context) is a no-op. */
 const made = new WeakMap<object, { raw: object, plugin: string }>()
 
 const OPERATION = /^\s*\(?\s*(select|insert|update|delete|with)\b/i

@@ -1,0 +1,11 @@
+---
+import type { SiteHeadProps } from '@shadestack/module-sdk/site'
+
+type Props = SiteHeadProps
+
+// Rendered in every page's <head> while the module is on; says where it was rendered, for the site tests. It waits for
+// the visitor's consent (`consent.head`): the inline script says it ran, under the page's policy, once allowed.
+const { locale, preview } = Astro.props
+---
+<meta name="shade-test-head" content={`${locale}${preview ? ' preview' : ''}`} />
+<script is:inline>window.shadeTestHead = true</script>

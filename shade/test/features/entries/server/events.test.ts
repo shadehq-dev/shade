@@ -13,7 +13,7 @@ import { createEntry, deleteEntry, publishEntry, saveEntry, unpublishEntry } fro
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { eventInView, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 /*
  * The entry events of the bus (decision 0014, P2b part 1): `entries.entry.saved`, `.published`, `.unpublished` and

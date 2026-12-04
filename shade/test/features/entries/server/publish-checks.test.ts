@@ -1,11 +1,11 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { entryProbePages } from '../../../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import type { PublishCheck, PublishPrecheck } from '../../../../features/entries/server/publish-checks.ts'
@@ -13,7 +13,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin's publish prechecks (the `publishPrechecks` feature part, decision 0012): slow work a publish check needs (the
+ * A module's publish prechecks (the `publishPrechecks` feature part, decision 0012): slow work a publish check needs (the
  * website's accessibility check in a worker thread) runs before the publish's transaction, on the version being
  * published, so it holds no row lock and no pooled connection while it runs or waits; the check in the transaction
  * gets what it gave, and core refuses with CONFLICT when the entry was saved meanwhile.
@@ -22,9 +22,9 @@ import { testActor, testContext } from '../../../testing/context.ts'
 describe('the publishPrechecks slot (static)', () => {
   it('takes prechecks on the plugin\'s own collections only, as functions', () => {
     const precheck: PublishPrecheck = async () => null
-    const plugin = (publishPrechecks: unknown) => definePlugin({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only', publishPrechecks: publishPrechecks as never })
-    expect(() => validatePlugin(plugin({ forms: precheck }))).toThrow('publish precheck on "forms" must be on one of the plugin\'s own collections')
-    expect(() => validatePlugin({ ...plugin({}), collections: [{ slug: 'checker-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'checker-items': {} } } as never, publishPrechecks: { 'checker-items': 'no' } as never }))
+    const plugin = (publishPrechecks: unknown) => defineModule({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only', publishPrechecks: publishPrechecks as never })
+    expect(() => validateModule(plugin({ forms: precheck }))).toThrow('publish precheck on "forms" must be on one of the plugin\'s own collections')
+    expect(() => validateModule({ ...plugin({}), collections: [{ slug: 'checker-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'checker-items': {} } } as never, publishPrechecks: { 'checker-items': 'no' } as never }))
       .toThrow('publish precheck on "checker-items" must be a function (entry, ctx)')
   })
 })
@@ -53,7 +53,7 @@ describe('publish prechecks', () => {
       versionId: entry.versionId,
       title: entry.data.title,
       actor: ctx.actor?.name,
-      plugin: pluginOfContext(ctx),
+      plugin: moduleOfContext(ctx),
       pageFree: await free(tx => tx.select().from(entryProbePages).where(eq(entryProbePages.id, entry.id)).for('update', { noWait: true }))
     })
     return { checkedVersion: entry.versionId }
@@ -165,7 +165,7 @@ describe('publish prechecks', () => {
     const before = await rows()
     checked.length = 0
 
-    // Up to date and live: the check still runs (a plugin's check may do its work on a publish), and nothing changes.
+    // Up to date and live: the check still runs (a module's check may do its work on a publish), and nothing changes.
     const again = await publishEntry(context('Dee'), PAGES, page.id, {})
     expect(checked).toEqual([{ checkedVersion: page.meta.latestVersionId }])
     expect(again.meta.publishedAt).toBe(first.meta.publishedAt)

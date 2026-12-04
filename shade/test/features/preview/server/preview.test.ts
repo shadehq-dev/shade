@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -52,25 +52,25 @@ describe('preview tokens', () => {
     expect(verifyPreviewToken(SECRET, `${body}.${createHmac('sha256', SECRET).update(body!).digest('base64url')}`, now)).toBeNull()
   })
 
-  // Decision 0012, threat model: preview tokens used by another plugin.
+  // Decision 0012, threat model: preview tokens used by another module.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
     const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) } as ServiceContext
-    const pages = forPlugin(base, 'pages-probe')
-    const other = forPlugin(base, 'other-probe')
+    const pages = forModule(base, 'pages-probe')
+    const other = forModule(base, 'other-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
     expect(readPreviewToken(pages, token)).toEqual({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION, locale: 'en' })
-    // Another plugin can't open it, nor make one in the first plugin's name.
+    // Another module can't open it, nor make one in the first module's name.
     expect(readPreviewToken(other, token)).toBeNull()
     expect(readPreviewToken(pages, createPreviewToken(other, { subject: PAGE, versionId: VERSION }).token)).toBeNull()
-    // A context SHADE did not make for a plugin (core's own, or a copy with `plugin` set by hand) issues nothing.
+    // A context SHADE did not make for a module (core's own, or a copy with `plugin` set by hand) issues nothing.
     expect(() => createPreviewToken(base, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
     expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
     // Without anyone signed in there is no preview to show.
-    expect(() => createPreviewToken(forPlugin({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
+    expect(() => createPreviewToken(forModule({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
     // A role without content.read gets no token either (codebase review F4).
     setCustomRoles([{ key: 'media-only', actions: ['media.read'] }])
     try {
-      expect(() => createPreviewToken(forPlugin({ ...base, actor: { id: VERSION, role: 'editor', customRole: 'media-only', name: 'Media' } }, 'pages-probe'), { subject: PAGE, versionId: VERSION }))
+      expect(() => createPreviewToken(forModule({ ...base, actor: { id: VERSION, role: 'editor', customRole: 'media-only', name: 'Media' } }, 'pages-probe'), { subject: PAGE, versionId: VERSION }))
         .toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     } finally {
       setCustomRoles([])
@@ -79,12 +79,12 @@ describe('preview tokens', () => {
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
     const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) } as ServiceContext
-    const pages = forPlugin(base, 'pages-probe')
+    const pages = forModule(base, 'pages-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext
     expect(readPreviewToken(pages, token)).not.toBeNull()
     expect(readPreviewToken(publishedOnly, token)).toBeNull()
-    // The read API marks the reader it hands a read model when asked to (an untrusted plugin's content capability).
+    // The read API marks the reader it hands a read model when asked to (an untrusted module's content capability).
     const tx = { execute: async () => {} }
     const db = { transaction: async (run: (t: unknown) => Promise<unknown>) => run(tx) }
     const ctx = { ...base, db, actor: { id: 'ai', role: 'ai', name: 'AI' } } as unknown as ServiceContext

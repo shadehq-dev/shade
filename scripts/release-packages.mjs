@@ -1,9 +1,9 @@
-// Publishes core, the plugin SDK and svg to npm, public, under @shadestack (decision 0005):
+// Publishes core, the module SDK and svg to npm, public, under @shadestack (decision 0005):
 //
 //   pnpm release:packages [--dry-run]                       → packs every package and checks it, publishes nothing
 //   pnpm release:packages --publish [--registry <https URL>] → the same, then publishes them (the release runner only)
 //
-// One version line (decision 0012 point 7): core (`shade/`), the plugin SDK (`shade/plugin-sdk`) and `packages/svg`
+// One version line (decision 0012 point 7): core (`shade/`), the module SDK (`shade/module-sdk`) and `packages/svg`
 // carry SHADE's version (`SHADE_VERSION`) and are published together. The frontend kit, with the framework adapters'
 // own version lines, is released from shadehq-dev/shade-frontend by its own copy of this script (decision 0016
 // point 12.8).
@@ -17,7 +17,7 @@
 //
 // Each package is staged first, as its folder, with exactly the files its entry points reach (followed through their
 // imports), so nothing of the repository that it does not use goes out, and nothing it uses is left behind:
-// - a file it imports from another published package (the plugin SDK, which is made of core's files, importing them)
+// - a file it imports from another published package (the module SDK, which is made of core's files, importing them)
 //   is imported through that package, never copied: the relative import becomes `<package>/<subpath>`, by that
 //   package's `exports`, else `<package>/internal/<path>` (`INTERNAL_EXPORT`, which that package then has as published,
 //   with the files it gives so), and the package is a dependency at SHADE's exact version (decision 0005);
@@ -36,7 +36,7 @@
 // Each package goes out built (decision 0005): its TypeScript compiled where it is staged to JavaScript and declaration
 // files (`buildStaged`), its exports pointing at them (`builtExports`), no TypeScript source left, since Node runs none
 // from node_modules. Last, the packages as packed are unpacked into a scratch project and every entry imported, and every
-// bin run, on plain Node (`nodeLoadProblems`): what a plugin or a site gets from npm.
+// bin run, on plain Node (`nodeLoadProblems`): what a module or a site gets from npm.
 //
 // Before any of that, the contracts (`releaseContractProblems`; SHADE's own repository only): `api-contract.json` must
 // match the routes (decision 0003 point 15), and once SHADE has a release (a version with a date in the SDK contract's
@@ -51,14 +51,14 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { contractChanges, contractMessage } from '../apps/api/src/http/api-contract.ts'
-import { lastRelease } from '../shade/plugin-sdk/contract.ts'
-import { releasedContractProblems } from '../shade/plugin-sdk/contract-guards.ts'
+import { lastRelease } from '../shade/module-sdk/contract.ts'
+import { releasedContractProblems } from '../shade/module-sdk/contract-guards.ts'
 import { pnpmCommand } from './pnpm.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** The folders that hold workspace packages (pnpm-workspace.yaml), without the apps and tests. */
-const packageFolders = repo => ['shade', 'shade/plugin-sdk', ...(existsSync(join(repo, 'packages')) ? readdirSync(join(repo, 'packages')).map(name => `packages/${name}`) : [])]
+const packageFolders = repo => ['shade', 'shade/module-sdk', ...(existsSync(join(repo, 'packages')) ? readdirSync(join(repo, 'packages')).map(name => `packages/${name}`) : [])]
 
 /** npm's public registry, where the packages go unless `--registry` names another. */
 export const NPM_REGISTRY = 'https://registry.npmjs.org/'
@@ -308,7 +308,7 @@ export function exportTarget(exports, subpath) {
 /**
  * How a package that another package of the release reaches into gives the files its `exports` don't:
  * `<name>/internal/<path>`, a TypeScript file by its path without `.ts` (`@shadestack/core/internal/kernel/context`).
- * Only in the package as published, and only when another package imports it so: the plugin SDK, made of core's files
+ * Only in the package as published, and only when another package imports it so: the module SDK, made of core's files
  * (decision 0012). Never a name to rely on: the SDK's own entry points are the contract.
  */
 export const INTERNAL_EXPORT = { './internal/*': './*.ts' }
@@ -399,7 +399,7 @@ function packedVersion(spec, name, versions) {
 /** Records one imported package as a dependency or peer of the package, from the importer's owner; false, with a problem, when the owner has neither. */
 function takeDependency(name, importer, found, repo, versions, problems) {
   // The package that gives it, as Node finds it in the workspace: the importer's own, else one whose folder holds
-  // that one (the plugin SDK, inside core's folder, uses core's drizzle-orm).
+  // that one (the module SDK, inside core's folder, uses core's drizzle-orm).
   const owners = ownersOf(importer, repo)
   const owner = owners.find(each => each.dependencies?.[name] || each.peerDependencies?.[name]) ?? owners[0]
   if (owner.dependencies?.[name]) {
@@ -502,7 +502,7 @@ export function stagePlan({ folder, manifest }, workspace, version, registry, re
 
 /**
  * The plans of every package to publish: each staged as its folder, then each package that another one imports files
- * of through `INTERNAL_EXPORT` staged again with those files (core, for the plugin SDK).
+ * of through `INTERNAL_EXPORT` staged again with those files (core, for the module SDK).
  */
 export function stagePlans(releasing, workspace, version, registry, repo = root) {
   const plans = new Map(releasing.map(each => [each.manifest.name, stagePlan(each, workspace, version, registry, repo)]))
@@ -642,7 +642,7 @@ function tsconfigFor(folder, repo) {
 
 /**
  * Links a staged package's `node_modules` to the modules Node would find from its folder in the repository: its own
- * folder's, then those of the folders above it (the plugin SDK uses core's drizzle-orm). Returns the links made.
+ * folder's, then those of the folders above it (the module SDK uses core's drizzle-orm). Returns the links made.
  */
 function linkModules(stage, folder, repo) {
   const links = []
@@ -740,7 +740,7 @@ function sourcePaths(listed, plan) {
 const bundlerOnly = message => /ERR_UNKNOWN_FILE_EXTENSION.*\.(vue|astro|svelte|css)\b|Unknown file extension "\.(vue|astro|svelte|css)"|ERR_UNSUPPORTED_ESM_URL_SCHEME|Cannot find (package|module) '(astro:|\$app\/|\$env\/|#)/s.test(message)
 
 /**
- * Whether the packages as packed load on plain Node from `node_modules`, as a site or a plugin installs them: each
+ * Whether the packages as packed load on plain Node from `node_modules`, as a site or a module installs them: each
  * tarball unpacked into a scratch project, the modules they depend on linked from the repository, every JavaScript
  * entry of every package imported, and every bin run with `help`. Node refuses TypeScript under `node_modules`
  * (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING), so this is what fails if a package ships source.
@@ -951,7 +951,7 @@ export function releaseContractProblems(repo = root, { show = gitShow, checkApi 
   const problems = []
   const api = checkApi(repo)
   if (api) problems.push(`api-contract.json does not match the routes: ${api}`)
-  const sdk = readJson(join(repo, 'shade/plugin-sdk/contract.json'))
+  const sdk = readJson(join(repo, 'shade/module-sdk/contract.json'))
   const released = lastRelease(sdk)
   if (!released) return problems
   const tag = `v${released}`
@@ -960,7 +960,7 @@ export function releaseContractProblems(repo = root, { show = gitShow, checkApi 
     if (text === null) problems.push(`SHADE ${released} is released, but ${tag}:${path} is not here to compare with: fetch the tags (git fetch --tags)`)
     return text === null ? null : JSON.parse(text)
   }
-  const releasedSdk = tagged('shade/plugin-sdk/contract.json')
+  const releasedSdk = tagged('shade/module-sdk/contract.json')
   if (releasedSdk) problems.push(...releasedContractProblems(releasedSdk, sdk))
   const releasedApi = tagged('api-contract.json')
   if (releasedApi) {

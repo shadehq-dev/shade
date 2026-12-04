@@ -6,8 +6,8 @@ import type { Contact } from '../../../shared/contacts'
 definePageMeta({ can: 'private.read' })
 
 /**
- * The People screen (decision 0002 point 24): every person a plugin met by email address, with or without an account.
- * A contact opens with what each plugin keeps about them, in a panel per plugin.
+ * The People screen (decision 0002 point 24): every person a module met by email address, with or without an account.
+ * A contact opens with what each module keeps about them, in a panel per module.
  */
 const { t } = useI18n()
 useSeoMeta({ title: () => t('contacts.title') })

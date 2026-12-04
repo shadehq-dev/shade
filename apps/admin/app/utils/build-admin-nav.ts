@@ -1,7 +1,7 @@
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
 import type { ComputedRef, InjectionKey } from 'vue'
-import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
-import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
+import type { Action, InstalledModuleInfo, UntrustedModulePageLink } from '@shadestack/core/schema'
+import type { ClientModuleSidebarEntry } from '~~/modules/shade-installed-modules'
 import { NAV_SECTIONS, type NavSection } from '@shadestack/core/collections'
 import { SETTINGS_GROUPS, type AdminNavEntry, type SettingsGroup } from './admin-nav.ts'
 import { arrangeSidebarGroups } from './sidebar-groups.ts'
@@ -23,30 +23,30 @@ export interface AdminNavInput {
   offModules: readonly string[]
   /** Collections grouped by their `admin.group`, the ungrouped ones under one name (useCollections). */
   collectionGroups: readonly { label: string, collections: readonly NavCollection[] }[]
-  /** Plugins' sidebar entries (usePluginContributions). */
-  pluginSidebar: readonly ClientPluginSidebarEntry[]
-  /** The plugin catalog, for the settings area's Plugins group; empty for whoever may not manage plugins. */
-  catalog: readonly Pick<PluginInfo, 'name' | 'enabled' | 'settings'>[]
-  /** Plugins with settings sections of their own (usePluginParts). */
-  settingsSectionPlugins: readonly string[]
-  /** Untrusted plugins' admin pages; empty for whoever may not manage plugins. */
-  pluginPages: readonly UntrustedPluginPageLink[]
+  /** Modules' sidebar entries (useModuleContributions). */
+  moduleSidebar: readonly ClientModuleSidebarEntry[]
+  /** The module catalog, for the settings area's Modules group; empty for whoever may not manage modules. */
+  catalog: readonly Pick<InstalledModuleInfo, 'name' | 'enabled' | 'settings'>[]
+  /** Modules with settings sections of their own (useModuleParts). */
+  settingsSectionModules: readonly string[]
+  /** Untrusted modules' admin pages; empty for whoever may not manage modules. */
+  modulePages: readonly UntrustedModulePageLink[]
   /** Counts of new items, by the entry's `to`. */
   badges: Readonly<Record<string, number>>
-  /** The Inbox's sources, core's and the plugins' (useInboxSources). */
+  /** The Inbox's sources, core's and the modules' (useInboxSources). */
   inboxSources: readonly InboxSource[]
   /** What waits in each source, by its `key`. */
   inboxCounts: Readonly<Record<string, number>>
   /** The pages the team member pinned (admin paths), in order: the ones that no longer lead to a page they may open are left out. */
   pinned?: readonly string[]
   can: (action: Action) => boolean
-  /** The team member's role manages others (plugin roles): they see the Team screen too. */
+  /** The team member's role manages others (module roles): they see the Team screen too. */
   managesTeam: boolean
-  /** The admin's texts: `has` for a key that may be plain text instead (plugins' labels). */
+  /** The admin's texts: `has` for a key that may be plain text instead (modules' labels). */
   texts: { t: (key: string, values?: Record<string, string>) => string, has: (key: string) => boolean }
   locale: string
-  /** A plugin's title in the admin's language (usePluginTitle). */
-  pluginTitle: (name: string) => string
+  /** A module's title in the admin's language (useModuleTitle). */
+  moduleTitle: (name: string) => string
   /** What choosing a link does besides going there: the phone's menu closes. */
   onSelect: () => void
 }
@@ -55,7 +55,7 @@ export interface AdminNavInput {
 const hasWaiting = (items: readonly NavigationMenuItem[]): boolean => items.some(item => (item.children?.length ? hasWaiting(item.children) : Number(item.badge) > 0))
 
 /**
- * Marks each group row (a section, a collection group, a plugin's group) with `waiting` when a link inside it has a count
+ * Marks each group row (a section, a collection group, a module's group) with `waiting` when a link inside it has a count
  * above nought, so the row shows a dot and no number. The Inbox row keeps its own total.
  */
 function markWaiting(items: NavigationMenuItem[]): NavigationMenuItem[] {
@@ -93,7 +93,7 @@ export const VIEW_SECTIONS: Record<Exclude<NavSection, 'inbox'>, string> = {
   insights: 'i-lucide-chart-no-axes-column'
 }
 
-/** The row that holds the work pages of plugins naming no section: a view with a group per plugin under its title. */
+/** The row that holds the work pages of modules naming no section: a view with a group per module under its title. */
 export const MORE_SECTION = 'section:more'
 
 /** The settings home: every settings screen as a card, in the menu's groups, with a filter. */
@@ -103,7 +103,7 @@ export const SETTINGS_HOME = '/settings-home'
 export const ADMIN_NAV: InjectionKey<ComputedRef<AdminNav>> = Symbol('admin-nav')
 
 export interface AdminNav {
-  /** The main sidebar: Home, the Inbox, one row per section that holds something, then More (plugins' pages with no section). */
+  /** The main sidebar: Home, the Inbox, one row per section that holds something, then More (modules' pages with no section). */
   work: NavigationMenuItem[]
   /** What the Content section holds (its collection groups, then its screens): the phone's Content tab. */
   content: NavigationMenuItem[]
@@ -131,15 +131,15 @@ export interface AdminNav {
 }
 
 /**
- * A source of the Inbox (decision 0012 point 12): core's (`admin/inbox.ts`) or a plugin's (`admin.inbox`), with the
+ * A source of the Inbox (decision 0012 point 12): core's (`admin/inbox.ts`) or a module's (`admin.inbox`), with the
  * API addresses of its count and items.
  */
 export interface InboxSource {
-  /** Unique among all sources: `core:<id>` or `<plugin>:<id>`. */
+  /** Unique among all sources: `core:<id>` or `<module>:<id>`. */
   key: string
-  /** The plugin it is of, or null for core's: its items may only open that plugin's pages. */
+  /** The module it is of, or null for core's: its items may only open that module's pages. */
   plugin: string | null
-  /** A translation key, or a plugin's plain text. */
+  /** A translation key, or a module's plain text. */
   label: string
   icon: string
   requires?: string
@@ -178,7 +178,7 @@ export interface AdminPlace {
 interface SidebarLink extends NavigationMenuItem {
   /** Hidden unless the signed-in team member may perform this action. */
   requires?: Action
-  /** Shown too to a team member whose role manages others (plugin roles). */
+  /** Shown too to a team member whose role manages others (module roles). */
   orManagesTeam?: true
 }
 
@@ -205,12 +205,12 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const inSection = (section: NavSection | 'foot') => core.filter(entry => entry.section === section)
   const inGroup = (group: SettingsGroup) => core.filter(entry => entry.settings === group)
   const inSidebar = (entries: AdminNavEntry[]) => entries.filter(entry => entry.inSidebar !== false).map(coreLink)
-  const pluginLink = (entry: ClientPluginSidebarEntry): SidebarLink => ({ label: textOf(entry.label), icon: entry.icon, to: entry.to, requires: entry.requires as Action, ...badge(entry.to) })
+  const moduleLink = (entry: ClientModuleSidebarEntry): SidebarLink => ({ label: textOf(entry.label), icon: entry.icon, to: entry.to, requires: entry.requires as Action, ...badge(entry.to) })
   /** Each screen's keywords in the admin's language, by its `to`: one text may hold several, separated by commas. */
   const keywordsOf = (keys: readonly string[] | undefined) => (keys ?? []).flatMap(key => textOf(key).split(',')).map(word => word.trim()).filter(Boolean)
   const keywords = new Map<string, string[]>([
     ...core.map(entry => [entry.to, keywordsOf(entry.keywords)] as const),
-    ...input.pluginSidebar.map(entry => [entry.to, keywordsOf(entry.keywords)] as const),
+    ...input.moduleSidebar.map(entry => [entry.to, keywordsOf(entry.keywords)] as const),
     ...SETTINGS_CARD_KEYWORDS.map(([to, key]) => [to, keywordsOf([key])] as const)
   ].filter(([, words]) => words.length))
 
@@ -233,22 +233,22 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     .flatMap(group => group.collections.filter(collection => collection.admin?.section === section && readable(collection)))
     .map(collection => ({ ...collectionLink(collection), onSelect: input.onSelect }))
 
-  // Plugins' work pages: one in a section is a link in that section's view; the others are a group each, under the
-  // plugin's own title or the group it names (decision 0012), in the More view.
-  const workEntries = input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work' && !entry.section)
-  const pluginEntriesIn = (section: NavSection) => visible(input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work' && entry.section === section).map(pluginLink))
-  const pluginGroups: NavigationMenuItem[] = [...new Set(workEntries.map(entry => entry.plugin))].flatMap((plugin) => {
+  // Modules' work pages: one in a section is a link in that section's view; the others are a group each, under the
+  // module's own title or the group it names (decision 0012), in the More view.
+  const workEntries = input.moduleSidebar.filter(entry => (entry.area ?? 'work') === 'work' && !entry.section)
+  const moduleEntriesIn = (section: NavSection) => visible(input.moduleSidebar.filter(entry => (entry.area ?? 'work') === 'work' && entry.section === section).map(moduleLink))
+  const moduleGroups: NavigationMenuItem[] = [...new Set(workEntries.map(entry => entry.plugin))].flatMap((plugin) => {
     const entries = workEntries.filter(entry => entry.plugin === plugin)
     const group = entries.find(entry => entry.group)?.group
-    const links = visible(entries.map(pluginLink))
-    return links.length ? [{ label: group ? textOf(group.label) : input.pluginTitle(plugin), icon: group?.icon ?? 'i-lucide-blocks', children: links }] : []
+    const links = visible(entries.map(moduleLink))
+    return links.length ? [{ label: group ? textOf(group.label) : input.moduleTitle(plugin), icon: group?.icon ?? 'i-lucide-blocks', children: links }] : []
   })
-  const arranged = arrangeSidebarGroups(visible(collectionLinks), pluginGroups, input.onSelect)
+  const arranged = arrangeSidebarGroups(visible(collectionLinks), moduleGroups, input.onSelect)
 
   // Home, then each section as a row that opens its view, left out while it holds nothing this team member may open: the
-  // collections in it (Content also has those without a section, in their groups), core's screens, then the plugins'.
-  // The plugins' groups with no section are the More view, after the sections.
-  const linksIn = (section: NavSection) => [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
+  // collections in it (Content also has those without a section, in their groups), core's screens, then the modules'.
+  // The modules' groups with no section are the More view, after the sections.
+  const linksIn = (section: NavSection) => [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...moduleEntriesIn(section)]
   // The Inbox is one row of its own, like Home (its name is the section's), with the total of what waits in every source this team member may see.
   const inbox: InboxSourceView[] = input.inboxSources
     .filter(source => (!source.requires || input.can(source.requires as Action)) && !(source.feature && input.offModules.includes(source.feature)))
@@ -265,7 +265,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     if (!links.length) return []
     return [{ label: t(`app.nav.sections.${section}`), icon: VIEW_SECTIONS[section], value: `section:${section}`, children: links }]
   })
-  // Plugins' pages that name no section share one row after the sections: a group per plugin under its title, even for one.
+  // Modules' pages that name no section share one row after the sections: a group per module under its title, even for one.
   const more: NavigationMenuItem[] = arranged.plugins.length ? [{ label: t('app.nav.more'), icon: 'i-lucide-ellipsis', value: MORE_SECTION, children: arranged.plugins }] : []
   const waiting: WaitingItem[] = inbox
     .filter(source => source.waiting > 0)
@@ -273,7 +273,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const home = visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }])
   const base = [...sections, ...more]
   // Pinned pages: flat rows under the Inbox (right after Home when there is none), each the page's own link; a pin that
-  // leads to no page this team member may open (a role changed, a plugin is off) is left out here, not an error.
+  // leads to no page this team member may open (a role changed, a module is off) is left out here, not an error.
   const baseLinks = flat(base)
   const pinnable = [...new Map(baseLinks
     .flatMap(({ to, label }) => typeof to === 'string' && !/[#?]/.test(to) && to !== INBOX_SCREEN ? [[to, { to, label: String(label) }] as const] : [])).values()]
@@ -286,19 +286,19 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   // Search lists each page once: the pinned rows are copies.
   const worked = markWaiting([...home, ...base])
 
-  // The settings area: core's entries per group; Plugins also lists the settings of each plugin that is on, untrusted
-  // plugins' pages and plugins' settings entries.
-  const pluginPlaces: SidebarLink[] = [
+  // The settings area: core's entries per group; Modules also lists the settings of each module that is on, untrusted
+  // modules' pages and modules' settings entries.
+  const modulePlaces: SidebarLink[] = [
     ...input.catalog
-      .filter(plugin => plugin.enabled && (plugin.settings || input.settingsSectionPlugins.includes(plugin.name)))
-      .map(plugin => ({ label: input.pluginTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
-    ...input.pluginPages.map(page => ({
+      .filter(plugin => plugin.enabled && (plugin.settings || input.settingsSectionModules.includes(plugin.name)))
+      .map(plugin => ({ label: input.moduleTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
+    ...input.modulePages.map(page => ({
       label: (input.locale === 'nl' ? page.title.nl : undefined) ?? page.title.en,
       icon: page.icon,
       to: `/plugin-pages/${page.plugin}/${page.slug}`,
       requires: 'plugins.manage' as Action
     })),
-    ...input.pluginSidebar.filter(entry => entry.area === 'settings').map(pluginLink)
+    ...input.moduleSidebar.filter(entry => entry.area === 'settings').map(moduleLink)
   ]
   // General's own sections (Site, Languages, SEO…), each a card of Your business on the settings home and found by name
   // in search, opened at its place.
@@ -317,7 +317,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     : []
   const settingsGroups = SETTINGS_GROUPS
     .map((group) => {
-      const links = visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? pluginPlaces : [])])
+      const links = visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? modulePlaces : [])])
       return { group, links, cards: [...links, ...(group === 'business' ? settingsCards : [])] }
     })
     .filter(group => group.links.length > 0)
@@ -361,7 +361,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   return { work, content, foot, settingsGroups, settingsMenu, settingsHome, search, pinnable, core, inbox, waiting }
 }
 
-/** Whether a path is in the settings area: its home, one of its entries' screens or under one, a plugin's settings or page. */
+/** Whether a path is in the settings area: its home, one of its entries' screens or under one, a module's settings or page. */
 export function inSettingsArea(path: string, settingsGroups: readonly SettingsNavGroup[]): boolean {
   const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
   return path === SETTINGS_HOME || settingsGroups.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
@@ -385,7 +385,7 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
       // A pinned row is a copy of a page that has its place in a section.
       else if (!('pinned' in item)) {
         const to = typeof item.to === 'string' ? item.to.split('#')[0]! : ''
-        // A plugin's own pages (/plugins/<name>/…) are not items of core's Plugins screen (/plugins).
+        // A module's own pages (/plugins/<name>/…) are not items of core's Modules screen (/plugins).
         const above = path.startsWith(`${to}/`) && to !== PLUGINS_SCREEN
         if (to && to !== '/' && to.length > length && (path === to || above)) {
           length = to.length

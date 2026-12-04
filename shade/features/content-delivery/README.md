@@ -27,38 +27,38 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - `server/frontends.ts`: `rebuildFrontends` calls every frontend's build hook through `postWebhook`
     (`shade/kernel/post-webhook.ts`), with the breaker owner `content-delivery` (decision 0018 point 13): while a hook's host keeps
     failing the rebuild fails at once with SHADE's words instead of waiting for its timeout. `postWebhook` goes out through `guardedFetch`
-    (`shade/kernel/outbound.ts`, the way out plugins use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
+    (`shade/kernel/outbound.ts`, the way out modules use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
     every address the host resolves to public, the connection pinned to the address checked, 10 seconds and 5 MB at
     most; a redirect is a failure, never followed, whose words (`buildHookRedirectMessage`, `shared/build-hooks.ts`,
-    also the website plugin's through `callBuildHook`) give only the scheme and host of its `Location`, resolved against the
+    also the website module's through `callBuildHook`) give only the scheme and host of its `Location`, resolved against the
     hook's own address, and ask for the address to be updated; without a readable `Location` they say only "a
     redirect". The rebuild trigger puts every failed build hook in the error log (`rebuild: <frontend>`, and a failed
-    rebuild target as its plugin's), and the admin shows the sentence in Dutch through `serverMessage`'s patterns
+    rebuild target as its module's), and the admin shows the sentence in Dutch through `serverMessage`'s patterns
     (`apps/admin/app/utils/api-error.ts`). It has no exception for internal addresses: the site
-    runner's `/rebuild` is the website plugin's build hook, called through `pluginFetch`, never a frontend's.
+    runner's `/rebuild` is the website module's build hook, called through `moduleFetch`, never a frontend's.
   - **One build-hook path** (decision 0016, batch ES5): `server/build-hooks.ts` and `server/build-hooks.sql.ts`
-    (`build_hook_deliveries`, a frontend's or a plugin's per row). Every call of a build hook goes through
+    (`build_hook_deliveries`, a frontend's or a module's per row). Every call of a build hook goes through
     `deliverBuildHook`: a `pending` row with the burst's reasons and who asked, the call, then `sent` or `failed` written
     with the kernel's `settleDelivery` only while it is still `pending` (`BUILD_HOOK_TRANSITIONS`). The core schedule
     `content-delivery.build-hooks.sweep` fails a call still `pending` a minute later (`sweepBuildHookDeliveries`, on the
     kernel's `sweepDeliveries`: SHADE stopped during it). A builder's report goes on its owner's calls made before the
     build started (`settleBuildReport`). The retention kind `build-hook-deliveries` (90 days, at least 7) keeps each
-    owner's newest call. For plugins (SDK, server entry): `callBuildHook` (`shade/features/plugin-manager/server/build-hooks.ts`,
-    through `pluginFetch`, with the site runner's `/rebuild` exception), `listBuildHooks` (the plugin's own calls) and
+    owner's newest call. For modules (SDK, server entry): `callBuildHook` (`shade/features/packages/server/build-hooks.ts`,
+    through `moduleFetch`, with the site runner's `/rebuild` exception), `listBuildHooks` (the module's own calls) and
     `reportBuildHooks` (`build.report`, audited). The site's builds screen, Rebuild now and the site runner's report
-    route are the website plugin's (`server/builds.ts`).
-  - `server/public.ts`: `getPublicSite` and `readPluginModel` (the content API's site and plugins' read models), and
+    route are the website module's (`server/builds.ts`).
+  - `server/public.ts`: `getPublicSite` and `readModuleModel` (the content API's site and modules' read models), and
     `siteWords`: the site data's `words` (`PublishedSiteWords`, batch ES2b), core's `site.*` texts (`shade/locales`) in
     the site data's language with ES2's fallback, which the frontend packages show as given (the skip link, the
     widgets' own words, the consent banner, an embed's notice); tested in
     `shade/test/features/content-delivery/server/public.test.ts` (German from a `de.json` fixture). The
-    preview links and the page read models are the website plugin's (`server/preview.ts`, `server/read.ts`).
-  - `server/read-api.ts`: plugins' read models (the manifest part `read`, decision 0012 point 32). A plugin named like
+    preview links and the page read models are the website module's (`server/preview.ts`, `server/read.ts`).
+  - `server/read-api.ts`: modules' read models (the manifest part `read`, decision 0012 point 32). A module named like
     one of core's read segments (`CORE_READ_SEGMENTS`: `site`, `media`, `data`, `collections`, `plugin-sites`,
-    `openapi.json`) serves none, and core's site keys are never a plugin's. A read model runs as the plugin's reader
-    (`pluginReader`) in a read-only transaction, its `ctx.db`: core runs `select 1` right after
+    `openapi.json`) serves none, and core's site keys are never a module's. A read model runs as the module's reader
+    (`moduleReader`) in a read-only transaction, its `ctx.db`: core runs `select 1` right after
     `SET TRANSACTION READ ONLY`, before the read model's first statement, so that one can't turn writes back on. Its own
-    answer is sent with its status only for a 2xx or 4xx of an allowed type, with its own headers. An untrusted plugin
+    answer is sent with its status only for a 2xx or 4xx of an allowed type, with its own headers. An untrusted module
     reads one by its path (`shade.content.read('/website/pages')`).
   - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
     protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
@@ -69,11 +69,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   be created) and flushes it in `close()`; `apps/api/src/server.ts` calls that on shutdown (SIGTERM, SIGINT).
   `apps/api/src/http/context.ts` puts it on the request context.
 - **API routes:**
-  - The builds, Rebuild now, page and theme previews are the website plugin's routes
-    (`/api/plugins/website/builds`, `/pages/:id/preview`, `/theme/preview`; Website plugin).
-  - `GET /api/v1/content/website/preview?token=…` (read or build token): the website plugin's read model, served by
-    `controllers/content.ts` under the plugin's prefix.
-  - The builder's report: the website plugin's `POST /api/plugins/website/builds/report` (build token).
+  - The builds, Rebuild now, page and theme previews are the website module's routes
+    (`/api/plugins/website/builds`, `/pages/:id/preview`, `/theme/preview`; Website module).
+  - `GET /api/v1/content/website/preview?token=…` (read or build token): the website module's read model, served by
+    `controllers/content.ts` under the module's prefix.
+  - The builder's report: the website module's `POST /api/plugins/website/builds/report` (build token).
 - **Site:** `site/src/pages/preview.astro` (a saved draft), `site/src/pages/preview/canvas.astro` and
   `site/src/scripts/canvas.ts` (starts `connectCanvas` from shade-frontend's `packages/client/src/canvas.ts`), `site/src/lib/shade.ts` (sdk client with `SHADE_API_TOKEN`).
 - **Runner:** `site/runner/runner.mjs` (`createBuildQueue`, `tokenMatches`, `astroCli`; env `SITE_DIR`,
@@ -95,9 +95,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `claimsHere`). The runtime gives the lease back as it closes (`releaseRebuildLease`), and a worker that stops
   answering loses it 30 seconds after its last renewal; either way another takes over
   (`test/features/content-delivery/server/rebuild-workers.test.ts`, `test/kernel/rebuild-lease.test.ts`,
-  `apps/api/test/bootstrap/runtime.rebuild.test.ts`). The admin container's own requests (settings, media, a plugin
+  `apps/api/test/bootstrap/runtime.rebuild.test.ts`). The admin container's own requests (settings, media, a module
   switched, a publish of many) still go to its own trigger.
-- **Scheduled publish, review requests and releases** (decision 0008) are the editorial plugin's (`shade-plugin-editorial`,
+- **Scheduled publish, review requests and releases** (decision 0008) are the editorial module's (`shade-plugin-editorial`,
   batch E4, 19 November 2026): their tables, services, routes and screens left core. Core keeps what they stand on:
   drafts, versions and publish (`entries`), `publishMany` (several entries live at once, all or nothing), the kept
   versions registry (`versionsAwaitingPublish`, the manifest part `keptVersions`), version-set previews (below) and the
@@ -109,7 +109,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `updateFrontend` locks the row and refuses a change over a newer one (`baseUpdatedAt` against `updated_at`,
   which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
   `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook; a
-  database that fails there goes to its `onError` (never "no frontends"), and the plugins' rebuild targets still run. The
+  database that fails there goes to its `onError` (never "no frontends"), and the modules' rebuild targets still run. The
   account API's CORS rules (`apps/api/src/routes/account.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
   channel, which every create, update and delete of a frontend does, or the 60-second safety re-read
@@ -132,16 +132,16 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     (`PreviewTokens.signCore`, preview part) for `<origin><previewPath>?token=…`: 10 minutes, or `shareHours` (1 to
     168) for a share link kept in `preview_shares`. Audited as `content.preview`.
   - `createSetPreview(ctx, { subject, frontendId?, locale?, shareHours? })` (SDK, experimental): the same for one of
-    the context's plugin's version sets (the editorial plugin's releases), read from its `previewSets` as the maker first.
+    the context's module's version sets (the editorial module's releases), read from its `previewSets` as the maker first.
   - `readContentPreview` (`GET /api/v1/content/preview`, read token): verifies the token, a share not revoked, the
     frontend still previewing, and its maker (`readingActorOf`, team) still active; then reads as the maker, so
     their role, custom role and field rules apply now (`previewEntryVersion`, entries). A set is asked of its owner
-    again, as the maker in the plugin's context (null, or the plugin off: the expiry message), and gives its items'
+    again, as the maker in the module's context (null, or the module off: the expiry message), and gives its items'
     versions and what it unpublishes; FORBIDDEN as the maker becomes the expiry message (UNAUTHORIZED).
-  - `listPreviewShares` (the newest 100, an entry's), `listSetPreviewShares(ctx, subject)` (SDK, a plugin's set's),
-    `revokePreviewShare` (its maker, or the collection's update action, and for a plugin's set the plugin in its own
+  - `listPreviewShares` (the newest 100, an entry's), `listSetPreviewShares(ctx, subject)` (SDK, a module's set's),
+    `revokePreviewShare` (its maker, or the collection's update action, and for a module's set the module in its own
     context after its own manage check; SDK, experimental;
-    audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a plugin's own token
+    audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a module's own token
     at a frontend's preview route; SDK, experimental).
   - Routes: `POST /api/collections/:slug/:id/preview`, `DELETE /api/previews/shares/:id` (session only); `GET
     /api/previews/frontends`, `GET …/preview-shares` (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue`
@@ -154,17 +154,17 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   cites the provider's documentation beside its requests), `server/purge-targets.ts` (the services,
   `queuePurges` merging into one `content-delivery.purge` job per target at most once a minute, the queue). The moments: the
   rebuild trigger's `purgeAfterBurst` (the API, frontends without a build hook), the event
-  `content-delivery.build.succeeded` (`reportFrontendBuild`, and the website plugin's `purgeSiteCaches` after a `succeeded`
+  `content-delivery.build.succeeded` (`reportFrontendBuild`, and the website module's `purgeSiteCaches` after a `succeeded`
   report), the event `media.file.deleted` (a deleted file's address), `clearCachesNow`; the purge hears both events
   as durable subscribers. Routes `/api/purge-targets` (`controllers/purge-targets.ts`, which also reads whether
   the request came through a CDN for the "no purge" warning); admin `admin/components/PurgeTargetsCard.vue` on the
-  settings page (admins), and **Clear cache now** on the website plugin's Builds screen. The API tags cacheable plugin
-  answers `shade-routes` (`apps/api/src/http/plugin-answers.ts`) and answers the content API `private, no-store`
+  settings page (admins), and **Clear cache now** on the website module's Builds screen. The API tags cacheable module
+  answers `shade-routes` (`apps/api/src/http/module-answers.ts`) and answers the content API `private, no-store`
   (`routes/content.ts`).
 - **What asks for a rebuild** (decision 0016 point 11.1): publish, unpublish and delete in a collection with a public
   API and a save in one without drafts (`server/rebuild-events.ts`), media used on a published page
-  (`media/server/media.ts`), the site settings (`settings/server/settings.ts`), a plugin switched on or off
-  (`plugin-manager/server/plugins.ts`), and the website plugin's `requestRebuild` for the theme, its parts and
+  (`media/server/media.ts`), the site settings (`settings/server/settings.ts`), a module switched on or off
+  (`packages/server/modules.ts`), and the website module's `requestRebuild` for the theme, its parts and
   redirects. Scheduled publishes and releases run the same publish services; a release defers its requests until its
   transaction commits (`server/deferred.ts`). The trigger gathers them for 30 seconds, at most 2 minutes
   (`REBUILD_DEBOUNCE_MS`, `REBUILD_MAX_WAIT_MS`); a burst carries text reasons only, not paths. Every purge rides the
@@ -173,13 +173,13 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `/media/*` `public, max-age=31536000, immutable` (`site/Caddyfile`, shade-frontend's
   `packages/astro/src/static-host/files.ts`); uploads immutable, with a new key whenever a file is replaced
   (`apps/api/src/http/middleware/uploads.ts`, `media.ts`); the content API (`apps/api/src/routes/content.ts`,
-  `http/controllers/content.ts`) `private, no-store` with a read token required; plugins' read models `no-store`; a
-  plugin public `GET` route that declares `cache` (up to a day) `public, max-age=…[, stale-while-revalidate=…]`, with
-  the plugin's own cache headers, `Cache-Tag` and `Surrogate-Key` dropped and both tag headers set to `shade-routes`
-  (`apps/api/src/http/plugin-answers.ts`); islands `private, no-store`. Caddy's `CDN-Cache-Control: public,
+  `http/controllers/content.ts`) `private, no-store` with a read token required; modules' read models `no-store`; a
+  module public `GET` route that declares `cache` (up to a day) `public, max-age=…[, stale-while-revalidate=…]`, with
+  the module's own cache headers, `Cache-Tag` and `Surrogate-Key` dropped and both tag headers set to `shade-routes`
+  (`apps/api/src/http/module-answers.ts`); islands `private, no-store`. Caddy's `CDN-Cache-Control: public,
   max-age=86400` for site pages with a purge target is not built: it waits for a site setting, since the site's Caddy
   can't know a target exists without one. Outgoing webhooks (`shade/features/webhooks/server/webhooks.ts`) carry
-  plugins' events; core's `entry.published` is an event inside SHADE, not a webhook.
+  modules' events; core's `entry.published` is an event inside SHADE, not a webhook.
 - **Purge targets in detail** (decision 0016 points 11.2 to 11.9; built 14 November 2026, Fastly and Netlify on 17
   November 2026):
   - What a target is in front of (`fronts`): `site`, `frontend` (with its frontend; removed with it), `api` or `media`
@@ -203,7 +203,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `{ type: 'cache.purge', timestamp, data: { hosts, tags, urls } }`, at most 500 URLs a message; SHADE makes its
     signing secret and shows it once, as the Webhooks screen does, so it has no token field.
   - **The token** is sealed with the vault as provider secrets are (`shade/kernel/providers/settings.ts`),
-    set only with `settings.update`, shown masked, never returned, never in a plugin's context or a log line; changes
+    set only with `settings.update`, shown masked, never returned, never in a module's context or a log line; changes
     are audited as `settings.update`.
   - **Merging and the limit**: what waits is kept on the target (`pending`: everything, tags, URLs; past 2,000 URLs
     everything), with a counter so a purge clears only what it sent. One `content-delivery.purge` job per target, keyed
@@ -213,7 +213,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `unreachable`, `timeout`, `paused`, `secret`, `host`: no address to clear everything on) with the status, in `last_purge_*`; after the last try the error log
     gets `purge: <name>`. Calls go out through `guardedFetch` under publishing's breaker per host, whose
     `outside-service` alert covers a CDN that keeps failing (decision 0018 point 13).
-  - **The site's moment**: the website plugin's report route calls `purgeSiteCaches(ctx)` (plugin SDK, server entry;
+  - **The site's moment**: the website module's report route calls `purgeSiteCaches(ctx)` (module SDK, server entry;
     needs `build.report`) after a `succeeded` report; core's frontends report at `POST /api/frontends/:id/builds/report`
     with a build token (`reportFrontendBuild`, 30 a minute per token).
   - **Send test purge** purges the tag `shade-purge-test`, which nothing carries, at once, and keeps the outcome.
@@ -224,17 +224,17 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 ### Tests
 
 - `shade/test/features/content-delivery/server/previews.test.ts` (Postgres): a draft in the published shape through a
-  10-minute link pinned to its version, audited without the token; forged, plugin and expired tokens and a switched-off
-  maker refused; share links of up to 7 days listed and revoked; a plugin's version set with what it unpublishes; no link
-  without a frontend that previews or from a read token; a plugin's `previewLinkFor`. `apps/api/test/http/middleware/request-log.test.ts`:
+  10-minute link pinned to its version, audited without the token; forged, module and expired tokens and a switched-off
+  maker refused; share links of up to 7 days listed and revoked; a module's version set with what it unpublishes; no link
+  without a frontend that previews or from a read token; a module's `previewLinkFor`. `apps/api/test/http/middleware/request-log.test.ts`:
   the token never in a log line. In the browser, SHADE's site (`site/e2e/preview.spec.ts`): the Preview link of the
-  website plugin's theme draft, made as the admin's button makes it, shows the home page on the site's `/preview` in
+  website module's theme draft, made as the admin's button makes it, shows the home page on the site's `/preview` in
   the draft's colours (`previewTheme`), while the site keeps the published theme; SHADE's site seed
   (`e2e/site-content.ts`) registers the site as a frontend with that preview route.
 - `shade/test/features/content-delivery/server/rebuild.test.ts`: `requestRebuild` asks for an editor's change with the
-  plugin's name and one line of reason, needs `rebuild.request` in the uses of the plugin's own actor or of a service
-  calling a plugin's route with its token, and refuses a read token and no actor. The builds' log, bursts, Rebuild now
-  and build reports are tested in the website plugin.
+  module's name and one line of reason, needs `rebuild.request` in the uses of the module's own actor or of a service
+  calling a module's route with its token, and refuses a read token and no actor. The builds' log, bursts, Rebuild now
+  and build reports are tested in the website module.
 - `shade/test/features/content-delivery/shared/frontends.test.ts` (unit): the schema refuses a public `http://` build hook,
   accepts `https://` and refuses an internal `http://` address, the runner's `http://…/rebuild` included.
   `shade/test/features/content-delivery/server/frontends.test.ts` (Postgres): the same rule on save; a plain-http hook stored before still loads with its
@@ -253,9 +253,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   runner's `/rebuild` included; plain http, other schemes and user names in the address refused.
 - `shade/test/features/preview/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
   malformed tokens are refused; short secrets throw.
-- The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
+- The website module's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
   a Preview address; its `test/server/items.test.ts`: an item template previews with the newest item.
-- The editorial plugin's tests (`shade-plugin-editorial`: `test/server/schedules.test.ts`, `reviews.test.ts`, `releases.test.ts`) hold what
+- The editorial module's tests (`shade-plugin-editorial`: `test/server/schedules.test.ts`, `reviews.test.ts`, `releases.test.ts`) hold what
   scheduled publish, review requests and releases are tested for; core's side is `shade/test/features/entries/server/publish-many.test.ts`
   and `waiting.test.ts`.
 - `shade/test/features/content-delivery/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins
@@ -277,10 +277,10 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `plugins.test.ts`.
 - `shade-site` `test/runner/runner.test.ts`: builds one at a time with one extra build for any number of requests; a failed
   build is recorded and the next carries on; the token check; finding the Astro CLI.
-- The website plugin's `e2e/website.spec.ts` (Playwright): **Rebuild now** without a build hook is refused; with a
+- The website module's `e2e/website.spec.ts` (Playwright): **Rebuild now** without a build hook is refused; with a
   stand-in hook the card shows "Sent to the builder", and with a failing one "Build hook failed" with the answer in
   **Recent builds**.
-- The website plugin's `e2e/site/canvas.spec.ts` (Playwright, on the built site): the canvas renders the editor's
+- The website module's `e2e/site/canvas.spec.ts` (Playwright, on the built site): the canvas renders the editor's
   tree and patches, selects on click, plays animations, outlines a version's changes and takes the styles the editor
   and the theme screen send.
 
@@ -297,34 +297,34 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 - **Pages**: `src/pages/[...slug].astro`, `404.astro`, `account.astro`, `preview.astro`, `preview/canvas.astro`,
   `sitemap.xml.ts`, `sitemap-[lang].xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
 - **Helpers**: `src/lib/shade.ts` (`shade` client, `getSiteData`), `src/lib/page.ts` (a page's tree, its components,
-  sources and styles resolved by `resolvePage`); `src/plugins.ts` (server packages' head parts, from
+  sources and styles resolved by `resolvePage`); `src/installed.ts` (server packages' head parts, from
   `virtual:shade/plugin-sites`).
 - **Integrations**: shade-frontend's `packages/astro/src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
   shade-frontend's `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
 - **Rendering**: `@shadestack/render` and `@shadestack/astro/tree` (`ShadeTree`, `ShadeServerIsland.astro` for
   parts per visitor); `resolveImage` in `shade/features/content-delivery/shared/site-values.ts`; the theme
   as CSS (`themeToCss`, `fontFacesCss`) in `@shadestack/styles` (also given by `@shadestack/render`); the theme itself
-  (`ThemeTokens`) is the website plugin's, and core keeps none.
+  (`ThemeTokens`) is the website module's, and core keeps none.
 - **Site parts**: `@shadestack/astro/site` (shade-frontend's `packages/astro/src/site/index.ts`: `Header`, `Footer`, `Image`,
   `ConsentBanner`, `Icon`), in core until decision 0016.
-- **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`): core's content API, and a plugin's read models
+- **sdk**: `shade/sdk/index.ts` (`createShadeClient`, `ShadeApiError`): core's content API, and a module's read models
   by path (`read<T>(path, query)`), knowing none of their shapes; the site's pages are read by
-  `@shadestack/client/render`'s `createSiteClient` (the website plugin's `/pages`, `/pages/by-slug`, `/layout`,
+  `@shadestack/client/render`'s `createSiteClient` (the website module's `/pages`, `/pages/by-slug`, `/layout`,
   `/preview`, `/canvas`, `/redirects`).
 - **Content API**: `apps/api/src/http/controllers/content.ts`, mounted at `/api/v1/content` behind
-  `withToken('content')`; services in `shade/features/content-delivery/server/public.ts` (`getPublicSite`, `readPluginModel`)
+  `withToken('content')`; services in `shade/features/content-delivery/server/public.ts` (`getPublicSite`, `readModuleModel`)
   and the entries' published reads (`listPublicEntries`, `getPublicEntry`).
 - **Public addresses**: `shade/features/paths/server/addresses.ts` is the one place that says where entries
   live (cleanup step 4). Address sources register there in order: pages by their slug, then items through their
   collection's template; an earlier source wins an address two of them claim (a page wins over an item).
-  `publicAddresses` gathers them for the website plugin's page list (the site's paths and the sitemap), the moved-address check
-  (redirects) and so `public_paths`, which plugins (analytics) read. `pathOf` and `languagesOf` are the one path builder.
+  `publicAddresses` gathers them for the website module's page list (the site's paths and the sitemap), the moved-address check
+  (redirects) and so `public_paths`, which modules (analytics) read. `pathOf` and `languagesOf` are the one path builder.
   The moved-address check runs one at a time (an advisory lock): two publishes finishing together tell each move once.
 - **Deployment**: `Dockerfile`, `Caddyfile`, `Caddyfile.runner`, `runner/runner.mjs`; see [Setting up an instance
   (Coolify)](https://docs.shadehq.dev/getting-started/deployment) and [Architecture](https://docs.shadehq.dev/developers/architecture).
 
 - **The Preview address** (decision 0012, replacing the earlier own-site switch): `SiteSettings.previewUrl` (null: no
-  live preview). The website plugin's `createPreviewLink` (`server/preview.ts`) builds
+  live preview). The website module's `createPreviewLink` (`server/preview.ts`) builds
   `<previewUrl>/preview?token=…` for the page editor, the theme and the layout, and answers CONFLICT without one; the
   page editor reads it from `GET /api/settings/public` and shows `editor-no-preview` instead. The admin's
   Content-Security-Policy frames its origin (`Runtime.previewOrigin()`). A migration (folded into the baseline since) gave
@@ -333,7 +333,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 
 ### Tests
 
-- `frontends.test.ts`: without the site's webhook, still the frontends'. The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`:
+- `frontends.test.ts`: without the site's webhook, still the frontends'. The website module's (`shade-plugin-website`) `test/server/read.test.ts`:
   preview links on the Preview address, and no preview without it.
 
 - shade-frontend's `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
@@ -342,18 +342,18 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   a failed build is recorded and the next one still runs; only the right rebuild token is accepted; the Astro
   CLI is found; the previous build's server is found after a restart.
 - shade-frontend's `packages/astro/test/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
-- `shade/test/sdk/index.test.ts`: bearer token and query, a plugin's read model by path, `ShadeApiError`, empty media
+- `shade/test/sdk/index.test.ts`: bearer token and query, a module's read model by path, `ShadeApiError`, empty media
   lists, collection pagination; shade-frontend's `packages/client/test/pages.test.ts`: the site client's reads under the website
-  plugin's prefix.
+  module's prefix.
 - shade-frontend's `packages/styles/test/theme.test.ts`: every theme variable is emitted as one rule, and the theme as default
   variables compiles to the same values.
-- The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
+- The website module's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
   site data per language, previews.
 - `site/e2e/site.spec.ts` (Playwright, `pnpm test:e2e` in `site/`; SHADE's `e2e/site-server.ts` seeds a database,
   starts the API, runs the site's `astro build` and `astro preview`): the home page rendered from its elements in Dutch;
   languages, `hreflang`, sitemap; the skip link; phone menu; a server package's head part; the footer's year; the
-  account page; redirects; the editable 404 page (status 404, noindex, not in the sitemap); a plugin's head part;
-  the consent banner; web fonts served by the site. The website plugin's site tests cover its pages, the canvas
+  account page; redirects; the editable 404 page (status 404, noindex, not in the sitemap); a module's head part;
+  the consent banner; web fonts served by the site. The website module's site tests cover its pages, the canvas
   (`e2e/site/canvas.spec.ts`: the editor's tree, patches, selection, animations, version marks and styles).
 - `site/e2e/a11y.spec.ts`: axe WCAG 2.1 A/AA checks on every kind of page (the consent banner open on each), the
   opened phone menu and header dropdown, and text over photos (`/nieuws`: a background Hero, a Section with an image);
@@ -379,7 +379,7 @@ Facts the guide used to give, kept here for developers.
   sites never use Nuxt UI; every component styles itself with the theme's CSS variables only.
 - The website: Building pages: `site/src/lib/shade.ts` creates the sdk client (`createShadeClient` from `shade/sdk`)
   with `SHADE_API_URL` and `SHADE_API_TOKEN`, calling core's `/api/v1/content/site`, `/media`, `/data/:name`,
-  `/collections/:slug[/:idOrSlug]` and the website plugin's `/api/v1/content/website/pages`, `/pages/by-slug`,
+  `/collections/:slug[/:idOrSlug]` and the website module's `/api/v1/content/website/pages`, `/pages/by-slug`,
   `/redirects`, `/preview`. `src/pages/[...slug].astro` asks for every published page in every visible language
   (`shade.pages()`) and every redirect and prerenders one HTML file per page; the page with slug `404` is skipped. Per
   page it fetches the page (`shade.page(slug, locale)`), the site data per language (settings, theme, navigation,
@@ -388,7 +388,7 @@ Facts the guide used to give, kept here for developers.
   `@shadestack/render` (`resolvePage`, with the page's media) and drawn by `ShadeTree` (`site/src/lib/page.ts`); the
   preview, the 404 page and the canvas use the same. The site data (`PublishedSiteData`) comes from
   `shade/features/content-delivery/server/public.ts`, a page (`PublishedPage`, typed in `@shadestack/render`) from the
-  website plugin's read models: translated text, SEO with defaults applied, media inlined, links
+  website module's read models: translated text, SEO with defaults applied, media inlined, links
   as paths, and `alternates` (the page's path in every visible language).
 - The website: Rich text is rendered from the editor's JSON without `set:html`, through a whitelist: paragraph, heading
   (levels 2-4, clamped), bullet list, ordered list, list item, blockquote, hard break, text; marks bold, italic,
@@ -428,7 +428,7 @@ Facts the guide used to give, kept here for developers.
   button has `aria-expanded` and `aria-controls`; `:focus-visible` outlines; `prefers-reduced-motion` turns off
   transitions; help text linked with `aria-describedby`; results in an `aria-live` status; the honeypot is
   `aria-hidden` and out of the tab order; icons `aria-hidden` unless labelled.
-- The website: Scripts visitors load: the islands' runtime; the plugins' head parts (the analytics plugin's beacon, not
+- The website: Scripts visitors load: the islands' runtime; the modules' head parts (the analytics module's beacon, not
   in previews); Astro's server-island loader fetching `/_server-islands/*`; the canvas script `src/scripts/canvas.ts`
   only on `/preview/canvas`. Browsers post to the address in the `shade-account-api` meta tag (`SHADE_ACCOUNT_URL`, default
   `SHADE_API_URL`) under `/api/v1/account/*`.
@@ -437,14 +437,14 @@ Facts the guide used to give, kept here for developers.
   framed by the admin (`frame-ancestors`); server islands render at once as for a signed-out visitor.
 - Rebuild trigger details: the system actor (CLI, jobs) is not stored as the requester, the first real user of the
   burst is; on shutdown SHADE fires a pending burst before closing; requesting a rebuild never fails the change that
-  caused it. Per rebuild: the other frontends' webhooks, then each plugin's rebuild (the website plugin's calls the
-  site's webhook and logs it), reasons deduplicated. Plugins ask for a rebuild with `requestRebuild`, which needs
-  `rebuild.request` in the plugin's `uses` (its own actor). Over MCP `rebuild.read`, `rebuild.trigger`, `build.report`
+  caused it. Per rebuild: the other frontends' webhooks, then each module's rebuild (the website module's calls the
+  site's webhook and logs it), reasons deduplicated. Modules ask for a rebuild with `requestRebuild`, which needs
+  `rebuild.request` in the module's `uses` (its own actor). Over MCP `rebuild.read`, `rebuild.trigger`, `build.report`
   and `rebuild.request` are on the never-exposed list (`shade/features/ai/server/mcp/tools.ts`). Reporting a build
   needs the build token (the site runner).
-- Previews: preview tokens are given to a plugin's code for a person with `content.read`, signed with `APP_SECRET`
+- Previews: preview tokens are given to a module's code for a person with `content.read`, signed with `APP_SECRET`
   (HMAC-SHA256, at least 32 characters), name one page version
-  and optionally a language, and name the plugin that made them (only that plugin reads them back); the editor gets a
+  and optionally a language, and name the module that made them (only that module reads them back); the editor gets a
   new link a minute before its link expires and passes the token to the canvas (the canvas protocol's `token`). `GET
   /preview?token=…` is server-rendered, marked `noindex` and `no-store`, framed only by the site itself and the admin
   (`frame-ancestors`); a missing token answers `400`. The static-site Caddy (`site/Caddyfile`) answers `404` for

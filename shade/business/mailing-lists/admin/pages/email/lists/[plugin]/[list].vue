@@ -7,7 +7,7 @@ import type { Paginated } from '../../../../../../../kernel/common'
 definePageMeta({ can: 'private.read' })
 
 /**
- * One plugin's mailing list (decision 0013 point 24.8): who is on it, the latest sign-up first, 50 a page, optionally of
+ * One module's mailing list (decision 0013 point 24.8): who is on it, the latest sign-up first, 50 a page, optionally of
  * one status: subscribed, waiting for their confirmation, unsubscribed, or suppressed (a bounce, a complaint, or a block
  * that stands now). Read only.
  */
@@ -67,7 +67,7 @@ const columns = computed<TableColumn<BulkSubscriberView>[]>(() => [
 
     <template #body>
       <AdminPage>
-        <PageHeader :title="list" :lead="t('mailingLists.ofPlugin', { plugin })">
+        <PageHeader :title="list" :lead="t('mailingLists.ofModule', { plugin })">
           <template #actions>
             <USelect
               v-model="status"

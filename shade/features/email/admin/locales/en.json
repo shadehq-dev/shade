@@ -52,7 +52,7 @@
         "invitation": "Invitation",
         "password-reset": "Password reset",
         "email-change": "Email change",
-        "plugins": "Plugins",
+        "plugins": "Modules",
         "accounts": "Accounts"
       },
       "suppressed": "Blocked",
@@ -63,12 +63,12 @@
     "secretUnreadable": "Enter the secret again",
     "errors": {
       "mailServerUnreachable": "Could not connect to the mail server",
-      "sourceNotAllowed": "A plugin's email is its own: leave out the source, SHADE names the plugin",
-      "linkNotAllowed": "Link mail is for the sign-in and reset links SHADE sends itself, never for a plugin",
+      "sourceNotAllowed": "A module's email is its own: leave out the source, SHADE names the module",
+      "linkNotAllowed": "Link mail is for the sign-in and reset links SHADE sends itself, never for a module",
       "notSetUp": "Email is not set up",
       "noBrevoKey": "Email is not set up: the Brevo API key is missing",
-      "neededByPlugin": "Email is still needed by a plugin that sends email: switch it off first",
-      "neededByAccountsAndPlugin": "Email is still needed by accounts and a plugin that sends email: switch them off first",
+      "neededByModule": "Email is still needed by a module that sends email: switch it off first",
+      "neededByAccountsAndModule": "Email is still needed by accounts and a module that sends email: switch them off first",
       "neededByAccounts": "Email is still needed by accounts: switch them off first",
       "noSuppression": "That address is not blocked",
       "webhookBrevoOnly": "Only Brevo reports bounces to a webhook",
@@ -77,7 +77,7 @@
       "placeholderUnknown": "This email has no placeholder {placeholder}.",
       "templateNotFound": "No such email",
       "noOwnAddress": "Only a team member signed in with their own address can send a test to themselves.",
-      "bulkPluginsOnly": "Mailing lists belong to a plugin"
+      "bulkModulesOnly": "Mailing lists belong to a module"
     },
     "webhook": {
       "title": "Bounces and complaints",
@@ -129,7 +129,7 @@
         "team": "Team",
         "accounts": "Accounts",
         "alerts": "Alerts",
-        "plugins": "Plugins"
+        "plugins": "Modules"
       },
       "templates": {
         "team": {
@@ -186,8 +186,8 @@
             "description": "Sent to the admins when someone exports the audit log."
           },
           "plugin-switched-off": {
-            "title": "Plugin switched off",
-            "description": "Sent to the other admins when a plugin is switched off."
+            "title": "Module switched off",
+            "description": "Sent to the other admins when a module is switched off."
           }
         }
       },
@@ -224,7 +224,7 @@
         "from": "The first day",
         "to": "The last day",
         "sha256": "The file's SHA-256",
-        "plugin": "The plugin's name",
+        "plugin": "The module's name",
         "redirects": "Where its item pages redirect, if anywhere",
         "organisation": "The organisation's name",
         "membership": "The Membership it gives (owner, manager or member)"

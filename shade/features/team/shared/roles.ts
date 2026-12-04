@@ -4,11 +4,11 @@ import { mayHold, setCustomRoles as keepCustomRoles, TEAM_ROLES_GIVE, type Grant
 import { collectionActionOf, LIMITED_VERBS, type EntryLimits, type FieldRules } from '../../entries/shared/index.ts'
 import { RoleKey } from './auth.ts'
 
-/* Roles (decision 0010, decision 0010 point 3): named sets of grants; built-in, an admin's own, or a plugin's. */
+/* Roles (decision 0010, decision 0010 point 3): named sets of grants; built-in, an admin's own, or a module's. */
 
 /**
  * Whether an action may be part of a custom role: every action under the team roles' ceiling (`CEILINGS.member`), but
- * `team.roles.give`, which only a plugin's team role holds, as its manifest declares it.
+ * `team.roles.give`, which only a module's team role holds, as its manifest declares it.
  */
 export function isAssignable(action: string): boolean {
   return mayHold('member', action) && action !== TEAM_ROLES_GIVE
@@ -82,7 +82,7 @@ export function setCustomRoles(roles: readonly CustomRoleToKeep[]): void {
  * One grant of a custom role as the Roles screen sends it (decision 0010 point 2): an action, with a collection's
  * field rules (`fields`, per top-level field `read` or `hidden`) and, on its update, delete and publish, its entry
  * limit (`entries`). A collection's grants carry the same conditions; the role service refuses them otherwise.
- * `team.roles.give` is never sent: only a plugin's manifest gives it.
+ * `team.roles.give` is never sent: only a module's manifest gives it.
  */
 export const GrantInput = z.object({
   action: z.string().max(200),
@@ -90,25 +90,25 @@ export const GrantInput = z.object({
   entries: z.enum(['own', 'group']).optional()
 }).strict()
 
-/** Where a role comes from (decision 0010 point 3): SHADE itself, an admin, or a plugin's manifest. */
+/** Where a role comes from (decision 0010 point 3): SHADE itself, an admin, or a module's manifest. */
 export type RoleOrigin = 'core' | 'admin' | `plugin:${string}`
 
-/** A role an admin made, or a plugin declared (decision 0010, decision 0010 point 3), as the Roles screen shows it. */
+/** A role an admin made, or a module declared (decision 0010, decision 0010 point 3), as the Roles screen shows it. */
 export interface CustomRole {
   key: string
   name: string
   description: string
   origin: Exclude<RoleOrigin, 'core'>
   /**
-   * Plugin roles: the plugin that declares the role in its manifest (its key is then `<plugin>.<role>`), null for an
-   * admin's own. Its actions are only the plugin's own, and it can't be deleted while the plugin is installed.
+   * Module roles: the module that declares the role in its manifest (its key is then `<module>.<role>`), null for an
+   * admin's own. Its actions are only the module's own, and it can't be deleted while the module is installed.
    */
   plugin: string | null
-  /** A plugin role's actions it always holds: they can't be taken off. Empty for an admin's own role. */
+  /** A module role's actions it always holds: they can't be taken off. Empty for an admin's own role. */
   required: string[]
   /**
-   * Its grants (decision 0010 point 2), A–Z: each action with its conditions (`fields`, `entries`), and a plugin role's
-   * `team.roles.give` with the roles its holders give (fixed by the plugin).
+   * Its grants (decision 0010 point 2), A–Z: each action with its conditions (`fields`, `entries`), and a module role's
+   * `team.roles.give` with the roles its holders give (fixed by the module).
    */
   grants: Grant[]
   /** How many team members have it. */
@@ -120,7 +120,7 @@ export interface CustomRole {
 export interface BuiltInRole {
   key: 'admin' | 'editor' | 'ai'
   origin: 'core'
-  /** The actions it holds now, A–Z: core's defaults with what collections and plugins grant it. */
+  /** The actions it holds now, A–Z: core's defaults with what collections and modules grant it. */
   grants: Grant[]
 }
 
@@ -143,7 +143,7 @@ export const WhyQuery = z.object({ member: Id, action: z.string().min(1).max(200
 export type WhyQuery = z.infer<typeof WhyQuery>
 
 /**
- * `decide`'s answer for a member and an action (decision 0010 point 7): allowed, or why not: the plugin or feature is
+ * `decide`'s answer for a member and an action (decision 0010 point 7): allowed, or why not: the module or feature is
  * off, a ceiling keeps it from them (with the class), their role holds no grant of it, or (for one entry) a condition.
  */
 export interface WhyAnswer {

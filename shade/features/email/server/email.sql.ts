@@ -66,10 +66,10 @@ export const emailTemplates = pgTable('email_templates', {
 }, t => [primaryKey({ columns: [t.template, t.language] })])
 
 /**
- * An erased person's objection to a plugin's list mail (GDPR Art. 21(3), decision 0013 point 24.6): when someone who
+ * An erased person's objection to a module's list mail (GDPR Art. 21(3), decision 0013 point 24.6): when someone who
  * had unsubscribed or complained is erased, only a keyed hash of their normalised address stays (HMAC-SHA256, the key
  * sealed in the vault, `objections.ts`), so no list mails them again unless they confirm a new sign-up themselves.
- * No readable address, list or plugin is kept.
+ * No readable address, list or module is kept.
  */
 export const emailObjections = pgTable('email_objections', {
   addressHash: text('address_hash').primaryKey(),

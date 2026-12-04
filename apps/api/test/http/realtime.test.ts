@@ -1,8 +1,8 @@
 import * as tables from '@shadestack/core/testing'
-import { forPlugin, realtimeChannel, notFound } from '@shadestack/core/services'
-import { sendRealtimeUpdate, definePlugin } from '@shadestack/core/testing'
+import { forModule, realtimeChannel, notFound } from '@shadestack/core/services'
+import { sendRealtimeUpdate, defineModule } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadModules, type LoadedModules } from '@shadestack/core/installed'
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -16,7 +16,7 @@ import { testRuntimeOn } from '../testing/app.ts'
 const SITE = 'https://www.example.test'
 const notes = new Map([['n1', 'draft'], ['n2', 'draft']])
 
-const live = definePlugin({
+const live = defineModule({
   name: 'live-echo',
   version: '1.0.0',
   description: 'Test only',
@@ -37,7 +37,7 @@ const live = definePlugin({
         }
       },
       { method: 'GET', path: '/mine', auth: 'account', answer: z.object({ status: z.string() }), realtime: () => 'mine', handler: async () => ({ status: 'mine' }) },
-      // As an untrusted plugin's route answers (decision 0011 point 21): a whole Response of its own.
+      // As an untrusted module's route answers (decision 0011 point 21): a whole Response of its own.
       {
         method: 'GET',
         path: '/raw',
@@ -47,7 +47,7 @@ const live = definePlugin({
         realtime: () => 'raw',
         handler: async () => new Response(JSON.stringify({ status: 'raw' }), { headers: { 'content-type': 'application/json' } })
       },
-      // A refusal answered as a Response, as an untrusted plugin's route refuses (security review S8).
+      // A refusal answered as a Response, as an untrusted module's route refuses (security review S8).
       {
         method: 'GET',
         path: '/refused',
@@ -64,24 +64,24 @@ const live = definePlugin({
 describe('realtime updates of plugins’ route answers (decision 0014 point 11)', () => {
   let test: TestDatabase
   let redis: RedisPorts
-  let loaded: LoadedPlugins
+  let loaded: LoadedModules
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadPlugins([live], { db: test.db, owner: test.owner, migrate: true })
+    loaded = await loadModules([live], { db: test.db, owner: test.owner, migrate: true })
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
     redis = memoryRedis()
-    await test.owner.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'live-echo'))
-    await test.owner.insert(tables.pluginCapabilities).values({ plugin: 'live-echo', capability: 'realtime', state: 'active' })
+    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.plugin, 'live-echo'))
+    await test.owner.insert(tables.moduleCapabilities).values({ plugin: 'live-echo', capability: 'realtime', state: 'active' })
   })
 
   function app() {
     const runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded })
-    return { api: createApp(runtime), ctx: forPlugin(baseContext(runtime, 'api'), 'live-echo'), core: baseContext(runtime, 'api') }
+    return { api: createApp(runtime), ctx: forModule(baseContext(runtime, 'api'), 'live-echo'), core: baseContext(runtime, 'api') }
   }
 
   const stream = (api: ReturnType<typeof app>['api'], path: string, ip = '203.0.113.80') =>
@@ -193,10 +193,10 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
 
   it('answers as usual while the optional realtime capability is off, and keeps how many streams one address opens in check', async () => {
     const { api } = app()
-    await test.owner.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'realtime')))
+    await test.owner.update(tables.moduleCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.moduleCapabilities.plugin, 'live-echo'), eq(tables.moduleCapabilities.capability, 'realtime')))
     const off = await stream(api, '/note?id=n1')
     expect(off.headers.get('content-type')).toContain('application/json')
-    await test.owner.update(tables.pluginCapabilities).set({ state: 'active' })
+    await test.owner.update(tables.moduleCapabilities).set({ state: 'active' })
     const open = await Promise.all(Array.from({ length: REALTIME_STREAMS_PER_IP }, () => stream(api, '/note?id=n1', '203.0.113.81')))
     expect(open.map(response => response.status)).toEqual(open.map(() => 200))
     expect((await stream(api, '/note?id=n1', '203.0.113.81')).status).toBe(429)

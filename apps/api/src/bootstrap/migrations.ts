@@ -12,7 +12,7 @@ export interface MigrationWait {
 
 /**
  * Waits until the database holds every migration of `sources` (decision 0004 point 13.2): core's this image carries,
- * before the plugins are read, and then the plugins' of this start, before they load. It checks every 5 seconds;
+ * before the modules are read, and then the modules' of this start, before they load. It checks every 5 seconds;
  * `/health` says not ready meanwhile (`lifecycle.migrations`). Fails with what to do when they never come. Returns
  * early when the container starts to stop.
  */
@@ -39,7 +39,7 @@ export async function waitForMigrations(runtime: { db: Database, lifecycle: Life
 }
 
 /**
- * Waits until the admin container switched in the plugin packages staged for this SHADE (batch UP2), as for the
+ * Waits until the admin container switched in the module packages staged for this SHADE (batch UP2), as for the
  * migrations: every 5 seconds, `/health` not ready meanwhile, failing with what to do when it never does. Returns early
  * when the container starts to stop.
  */

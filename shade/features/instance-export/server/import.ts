@@ -10,7 +10,7 @@ import { listCollections } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, entryIdsPage, importEntryContent, importEntryShell, type ExportedEntry } from '../../entries/server/index.ts'
 import { exportedMedia, importMedia } from '../../media/server/index.ts'
 import { followPublicPaths } from '../../paths/server/index.ts'
-import { exportedPlugins, updatePluginSettings } from '../../plugin-manager/server/index.ts'
+import { exportedModules, updateModuleSettings } from '../../packages/server/index.ts'
 import { listProviders } from '../../../kernel/providers/index.ts'
 import { updateSettings } from '../../settings/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
@@ -20,9 +20,9 @@ import { db } from './data.ts'
 /*
  * Loading a content export into an empty instance (decision 0007 point 11.12): the console's `import --content`. Nothing
  * is written until the whole file was checked: every file's size and SHA-256 against `manifest.json`, no file it does
- * not list, the export's plugins installed here and each collection's fields as the export declares them. Then, in one
+ * not list, the export's modules installed here and each collection's fields as the export declares them. Then, in one
  * transaction: the media (through the media service: checked, stripped, variants made again), the site's settings, the
- * providers' settings, the wording of core's emails, the plugins' settings (each through its own service; one it refuses is left as it is and listed), and
+ * providers' settings, the wording of core's emails, the modules' settings (each through its own service; one it refuses is left as it is and listed), and
  * the entries in two passes (their relations point at each other). The public paths are worked out after it commits.
  * A stored media file of a failed import stays in storage: start again from an emptied instance.
  */
@@ -44,10 +44,10 @@ export interface ContentImportResult {
   collections: number
   entries: number
   media: number
-  /** `<provider or plugin>: <why>` for settings their service refused: left as they were here. */
+  /** `<provider or module>: <why>` for settings their service refused: left as they were here. */
   settingsLeft: string[]
-  /** The plugins the export says were on, by name: switching them on is left to the operator. */
-  pluginsOn: string[]
+  /** The modules the export says were on, by name: switching them on is left to the operator. */
+  modulesOn: string[]
 }
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
@@ -138,9 +138,9 @@ async function checkFiles(source: ContentImportSource, manifest: ContentManifest
  * Loads a content export into this instance (decision 0007 point 11.12).
  * - Permission: `instance.import` (the admin role only), from the console only (`via: 'cli'`): FORBIDDEN otherwise.
  * - VALIDATION, before anything is written, for a file that is not a content export of this format, one whose files
- *   differ from its manifest, a plugin of the export that is not installed here, a collection whose fields differ, or
+ *   differ from its manifest, a module of the export that is not installed here, a collection whose fields differ, or
  *   media without their original. CONFLICT unless every collection and the media library are empty.
- * - Then, in one transaction: media, site settings, providers' settings, entries, plugins' settings; audited
+ * - Then, in one transaction: media, site settings, providers' settings, entries, modules' settings; audited
  *   `instance.import` with what it loaded and where the export came from.
  */
 export async function importContent(ctx: ServiceContext, source: ContentImportSource): Promise<ContentImportResult> {
@@ -153,7 +153,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
   await checkFiles(source, manifest)
   if (manifest.missingMedia.length) throw refused(`the export lists media without their original file: ${manifest.missingMedia.join(', ')}`)
 
-  const here = new Set((await exportedPlugins(ctx)).map(({ plugin }) => plugin.name))
+  const here = new Set((await exportedModules(ctx)).map(({ plugin }) => plugin.name))
   const missing = manifest.plugins.filter(plugin => !here.has(plugin.name)).map(plugin => plugin.name)
   if (missing.length) throw refused(`these plugins of the export are not installed here: ${missing.join(', ')}`)
   const slugs = manifest.files.map(file => /^collections\/(.+)\.schema\.json$/.exec(file.path)?.[1]).filter((slug): slug is string => !!slug)
@@ -210,7 +210,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
       const path = `plugins/${name}/settings.json`
       if (!source.paths.includes(path)) continue
       const values = await jsonOf(source, path)
-      if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updatePluginSettings(inTx, name, { values: values as Record<string, unknown> }))
+      if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updateModuleSettings(inTx, name, { values: values as Record<string, unknown> }))
     }
     const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
     await recordAudit(txCtx, ctx, {
@@ -222,5 +222,5 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     return loaded
   })
   await followPublicPaths(ctx)
-  return { ...result, settingsLeft, pluginsOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name) }
+  return { ...result, settingsLeft, modulesOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name) }
 }

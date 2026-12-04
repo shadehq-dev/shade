@@ -91,7 +91,7 @@ export const EntryListQuery = ListQuery.omit({ order: true }).extend({
   /** How deep relations are populated with the related entries (0 = ids only). */
   depth: z.coerce.number().int().min(0).max(2).default(0),
   /**
-   * Only these entries, a comma list of at most 1000 ids (a plugin's entry column filter, E4 point 3); an id that is no
+   * Only these entries, a comma list of at most 1000 ids (a module's entry column filter, E4 point 3); an id that is no
    * entry's matches nothing. With the other filters, search and sort as usual.
    */
   ids: z.string().max(40_000).transform(value => value.split(',').map(id => id.trim()).filter(Boolean)).pipe(z.array(z.string().max(200)).max(1000)).optional()
@@ -162,7 +162,7 @@ export interface PublishedEntry<T = Record<string, unknown>> {
 
 /**
  * A published entry without its content: what a list of addresses needs (`listPublishedSummaries`; read and publish
- * speed RP2). Experimental in the plugin SDK.
+ * speed RP2). Experimental in the module SDK.
  */
 export interface PublishedSummary {
   id: string

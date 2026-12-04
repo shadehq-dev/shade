@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createTeamMember, runBackup, type RestoreSource } from '@shadestack/core/services'
-import { readTarHeader, TAR_BLOCK } from '@shadestack/core/plugins'
+import { readTarHeader, TAR_BLOCK } from '@shadestack/core/installed'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { createApp } from '../../../src/bootstrap/app.ts'

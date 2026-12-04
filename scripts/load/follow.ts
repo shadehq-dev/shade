@@ -2,7 +2,7 @@
 // from a Linux container on the test network (`node scripts/load/linux.mjs scripts/load/follow.ts`), not from a Windows
 // or macOS host, whose Docker port forward adds about 40 ms to every statement over 16 KB (README.md). Prints JSON.
 //
-// The entry-probe fixture's posts (core's suite has no website plugin): POSTS published posts (5,300 by default) at
+// The entry-probe fixture's posts (core's suite has no website module): POSTS published posts (5,300 by default) at
 // `/posts/<slug>` in the default language, inserted in bulk. Three measurements, RUNS times each (median and range):
 // - one post's publish: its address moves; followed as the publish's subscriber follows it (only what it moved);
 // - every post's address moves at once, as a template's new item path moves its items: POSTS moves, POSTS / 100 events;
@@ -16,7 +16,7 @@ import { inTransaction, withDb, type ServiceContext } from '../../shade/kernel/c
 import { createTestDatabase } from '../../shade/kernel/db/testing.ts'
 import { log } from '../../shade/kernel/log.ts'
 import { trace } from '../../shade/kernel/trace.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
 
 const COUNT = Number(process.env.POSTS ?? 5300)
 const RUNS = Number(process.env.RUNS ?? 5)
@@ -81,7 +81,7 @@ try {
     () => followPublicPaths(ctx)
   )
 
-  // The emit cost per event, with one durable subscriber (the website plugin's in a real instance).
+  // The emit cost per event, with one durable subscriber (the website module's in a real instance).
   events.subscribe('paths.addresses.moved', 'load-probe', async () => {})
   const moves = Array.from({ length: 100 }, (_, index) => ({ collection: POSTS, id: globalThis.crypto.randomUUID(), locale: 'nl', title: `Bericht ${index}`, from: `/posts/bericht-${index}`, to: `/posts/nieuw-bericht-${index}` }))
   const subject = { type: 'paths', id: 'addresses' }

@@ -1,5 +1,5 @@
-// Every table of core in one object, for core's own tests, the plugin SDK's testing helper (`tables`) and the loader
-// that registers core's table names (`plugins-all.ts`). Not an entry point: `@shadestack/core/tables` is a named list
+// Every table of core in one object, for core's own tests, the module SDK's testing helper (`tables`) and the loader
+// that registers core's table names (`modules-all.ts`). Not an entry point: `@shadestack/core/tables` is a named list
 // (`tables.ts`) and what only tests use is in `testing.ts`. Core's parts import their own tables and never another
 // part's (decision 0003, point 20.2: the architecture test's table check); the database client needs none (drizzle-kit
 // reads the *.sql.ts files itself).
@@ -27,16 +27,16 @@ export * from '../kernel/identity/identity.sql.ts'
 export * from '../kernel/protection/protection.sql.ts'
 export * from '../kernel/upgrades/history.sql.ts'
 export * from '../kernel/upgrades/row-security.sql.ts'
-export * from '../features/plugin-manager/server/plugins.sql.ts'
-export * from '../features/plugin-manager/server/untrusted.sql.ts'
-export * from '../features/plugin-manager/server/packages.sql.ts'
-export * from '../features/plugin-manager/server/catalogue.sql.ts'
-export * from '../features/plugin-manager/server/capabilities.sql.ts'
-export * from '../features/plugin-manager/server/process-status.sql.ts'
-export * from '../features/plugin-manager/server/health.sql.ts'
-export * from '../features/plugin-manager/server/outbound-limits.sql.ts'
-export * from '../features/plugin-manager/server/approvals.sql.ts'
-export * from '../features/plugin-manager/server/oauth.sql.ts'
+export * from '../features/packages/server/modules.sql.ts'
+export * from '../features/packages/server/untrusted.sql.ts'
+export * from '../features/packages/server/packages.sql.ts'
+export * from '../features/packages/server/catalogue.sql.ts'
+export * from '../features/packages/server/capabilities.sql.ts'
+export * from '../features/packages/server/process-status.sql.ts'
+export * from '../features/packages/server/health.sql.ts'
+export * from '../features/packages/server/outbound-limits.sql.ts'
+export * from '../features/packages/server/approvals.sql.ts'
+export * from '../features/packages/server/oauth.sql.ts'
 export * from '../features/paths/server/paths.sql.ts'
 export * from '../kernel/providers/providers.sql.ts'
 export * from '../features/email/server/email.sql.ts'

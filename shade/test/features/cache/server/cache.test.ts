@@ -6,33 +6,33 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination, type ManualClock, type MemoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { configureLog, log } from '../../../../kernel/log.ts'
-import { definePlugin } from '../../../../kernel/plugins/index.ts'
+import { defineModule } from '../../../../kernel/modules/index.ts'
 import type { Cache } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { clearContentTags, clearEveryPluginCache, pluginCache, settleContentClears } from '../../../../features/cache/server/cache.ts'
+import { clearContentTags, clearEveryModuleCache, moduleCache, settleContentClears } from '../../../../features/cache/server/cache.ts'
 import { createEntry, deleteEntry, publishEntry, restoreEntryVersion, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
 import { deleteMedia, restoreMedia } from '../../../../features/media/server/trash.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
-import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 /*
- * The plugins' cache (decision 0007 point 3, KA5): `pluginCache(ctx)` in Redis behind the cache port, for trusted
- * plugins with the `cache` capability. Two containers share Redis: here two contexts share one set of memory ports.
+ * The modules' cache (decision 0007 point 3, KA5): `moduleCache(ctx)` in Redis behind the cache port, for trusted
+ * modules with the `cache` capability. Two containers share Redis: here two contexts share one set of memory ports.
  */
 
 const HOUR = 60 * 60 * 1000
 const photo = async () => new Uint8Array(await sharp({ create: { width: 20, height: 20, channels: 3, background: '#3a7' } }).jpeg().toBuffer())
-const cachePlugin = (name: string, cache: Record<string, unknown> | null = {}) =>
-  definePlugin({ name, version: '1.0.0', description: 'Caches', capabilities: (cache ? { cache } : {}) as never })
+const cacheModule = (name: string, cache: Record<string, unknown> | null = {}) =>
+  defineModule({ name, version: '1.0.0', description: 'Caches', capabilities: (cache ? { cache } : {}) as never })
 
-describe('pluginCache (decision 0007 point 3)', () => {
+describe('moduleCache (decision 0007 point 3)', () => {
   let test: TestDatabase
   let root: string
   let clock: ManualClock
@@ -68,13 +68,13 @@ describe('pluginCache (decision 0007 point 3)', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     ...(cache ? { cache } : {})
   })
-  /** The plugin's cache, as core makes its context for its routes (another container than the admin's, same Redis). */
-  const own = (plugin = 'cache-a', cache?: Cache) => pluginCache(asPlugin(admin(cache), plugin))
-  const load = (...plugins: ReturnType<typeof definePlugin>[]) => loadEntryProbe(test, { plugins: plugins.length ? plugins : [cachePlugin('cache-a')] })
+  /** The module's cache, as core makes its context for its routes (another container than the admin's, same Redis). */
+  const own = (plugin = 'cache-a', cache?: Cache) => moduleCache(asModule(admin(cache), plugin))
+  const load = (...plugins: ReturnType<typeof defineModule>[]) => loadEntryProbe(test, { plugins: plugins.length ? plugins : [cacheModule('cache-a')] })
   const warnings = () => lines.filter(line => line.includes('"warn"') || line.includes('WARN'))
 
   it('keeps each plugin\'s values and tags to itself', async () => {
-    await load(cachePlugin('cache-a'), cachePlugin('cache-b'))
+    await load(cacheModule('cache-a'), cacheModule('cache-b'))
     await own('cache-a').set('price', 10, { tags: ['prices'] })
     expect(await own('cache-b').get('price')).toBeNull()
     await own('cache-b').set('price', 20, { tags: ['prices'] })
@@ -87,12 +87,12 @@ describe('pluginCache (decision 0007 point 3)', () => {
   })
 
   it('refuses a plugin without the cache capability, core\'s own contexts and a context a plugin made up', async () => {
-    await load(cachePlugin('cache-a'), cachePlugin('no-cache', null))
+    await load(cacheModule('cache-a'), cacheModule('no-cache', null))
     await expect(own('no-cache').get('x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(() => pluginCache(admin())).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }) as never)
-    // The SDK's caller can't name another plugin: the context decides.
-    const forged = { ...asPlugin(admin(), 'cache-a'), plugin: 'cache-b' }
-    expect(() => pluginCache(forged)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }) as never)
+    expect(() => moduleCache(admin())).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }) as never)
+    // The SDK's caller can't name another module: the context decides.
+    const forged = { ...asModule(admin(), 'cache-a'), plugin: 'cache-b' }
+    expect(() => moduleCache(forged)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }) as never)
   })
 
   it('gives every value an expiry: an hour by default, at most a day', async () => {
@@ -113,7 +113,7 @@ describe('pluginCache (decision 0007 point 3)', () => {
   })
 
   it('keeps to the plugin\'s quotas: values of at most maxValueBytes, at most maxKeys values (the oldest written goes)', async () => {
-    await load(cachePlugin('cache-a', { maxKeys: 2, maxValueBytes: 1024 }))
+    await load(cacheModule('cache-a', { maxKeys: 2, maxValueBytes: 1024 }))
     const cache = own()
     await expect(cache.set('big', 'x'.repeat(2000))).rejects.toMatchObject({ code: 'VALIDATION' })
     let runs = 0
@@ -250,7 +250,7 @@ describe('pluginCache (decision 0007 point 3)', () => {
 
   it('never serves what a content clear lost while Redis was down would have cleared: after recovery every value misses once', async () => {
     await load()
-    // This container's connection to Redis, which goes down and comes back; the plugin reads from another container.
+    // This container's connection to Redis, which goes down and comes back; the module reads from another container.
     let down = false
     const flaky: Cache = {
       get: async key => (down ? Promise.reject(new Error('connect ECONNREFUSED')) : ports.cache.get(key)),
@@ -288,11 +288,11 @@ describe('pluginCache (decision 0007 point 3)', () => {
   })
 
   it('clears every plugin\'s values at once after a restore or an import, whatever their tags; later values are kept', async () => {
-    await load(cachePlugin('cache-a'), cachePlugin('cache-b'))
+    await load(cacheModule('cache-a'), cacheModule('cache-b'))
     await own('cache-a').set('menu', 'old', { tags: ['collection:pages'] })
     await own('cache-b').set('untagged', 'old')
     // The restore's console, a process of its own with the same Redis.
-    await clearEveryPluginCache(ports.cache)
+    await clearEveryModuleCache(ports.cache)
     expect(await own('cache-a').get('menu')).toBeNull()
     expect(await own('cache-b', ports.cache).get('untagged')).toBeNull()
     await own('cache-a').set('menu', 'new', { tags: ['collection:pages'] })
@@ -304,6 +304,6 @@ describe('pluginCache (decision 0007 point 3)', () => {
         throw new Error('Redis down')
       }
     }
-    await expect(clearEveryPluginCache(down)).rejects.toThrow('Redis down')
+    await expect(clearEveryModuleCache(down)).rejects.toThrow('Redis down')
   })
 })

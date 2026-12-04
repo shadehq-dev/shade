@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { tarSize, writeTar, type TarEntry } from '../../../kernel/tar.ts'
 import type { InstanceExportFile } from '../shared/instance-export.ts'
 import type { ExportSink } from './layout.ts'
-import type { PluginExportBody } from './manifest.ts'
+import type { ModuleExportBody } from './manifest.ts'
 
 /*
  * The export as one `.tar` (decision 0007 point 11.1), streamed with SHADE's own tar writer (kernel/tar.ts, shared with
@@ -30,7 +30,7 @@ export interface ExportPlan {
 
 const encoder = new TextEncoder()
 
-async function* bytesOf(body: PluginExportBody): AsyncGenerator<Uint8Array> {
+async function* bytesOf(body: ModuleExportBody): AsyncGenerator<Uint8Array> {
   if (typeof body === 'string') {
     yield encoder.encode(body)
     return

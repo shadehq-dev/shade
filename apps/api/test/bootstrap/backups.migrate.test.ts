@@ -55,8 +55,8 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
   /** Asks a port made for this database, as start-up does. */
   const backupBefore = async (config: ReturnType<typeof loadConfig>, pending: PendingMigrations, engine?: NonNullable<ReturnType<typeof backupOptionsFor>>) =>
     (engine ? upgradeBackupFor(config, test.db, context(), engine) : upgradeBackupFor(config, test.db, context())).before(pending)
-  /** A plugin's history holding one migration, so the plugin is not a new install. */
-  const pluginRan = async (table: string) => {
+  /** A module's history holding one migration, so the module is not a new install. */
+  const moduleRan = async (table: string) => {
     await test.owner.execute(sql.raw(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`))
     await test.owner.execute(sql.raw(`insert into drizzle.${table} (hash, created_at) values ('a', 1700000000000)`))
   }
@@ -111,7 +111,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
   })
 
   it('takes one before plugins\' migrations when core has none pending, named for them', async () => {
-    await pluginRan('__drizzle_migrations_shop')
+    await moduleRan('__drizzle_migrations_shop')
     const { bucket, options: engine } = options()
     await backupBefore(loadConfig(ENV), { core: [], plugins: { shop: ['0001_x'] } }, engine)
     const folders = [...new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))]
@@ -127,7 +127,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
 
   it('takes one per start: the backup before core\'s migrations already holds what the plugins\' would change', async () => {
     await oneBehind()
-    await pluginRan('__drizzle_migrations_shop')
+    await moduleRan('__drizzle_migrations_shop')
     const { bucket, options: engine } = options()
     const port = upgradeBackupFor(loadConfig(ENV), test.db, context(), engine)
     expect(port.taken()).toBeNull()

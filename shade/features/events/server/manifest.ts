@@ -1,16 +1,16 @@
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { forgetPluginEvents, isEventDataSchema, registerPluginEvent, type EventDataSchema } from './catalog.ts'
-// The manifest part `on` and the subscribe capability: plugins' subscriptions (decision 0014 point 5).
-import './plugin-subscriptions.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
+import { forgetModuleEvents, isEventDataSchema, registerModuleEvent, type EventDataSchema } from './catalog.ts'
+// The manifest part `on` and the subscribe capability: modules' subscriptions (decision 0014 point 5).
+import './module-subscriptions.ts'
 
 /*
- * The manifest part `emits` (decision 0014 points 2 and 9): the events a plugin publishes, each declared once, with
- * what it means, its data's shape and its external view. Other plugins hear them in `on`, webhooks send their external
+ * The manifest part `emits` (decision 0014 points 2 and 9): the events a module publishes, each declared once, with
+ * what it means, its data's shape and its external view. Other modules hear them in `on`, webhooks send their external
  * view (each a line of the `webhooks` capability).
  */
 
-/** One of a plugin's events, under its name in `emits` (`order.paid`, emitted as `<plugin>.order.paid`). */
-export interface PluginEventDeclaration {
+/** One of a module's events, under its name in `emits` (`order.paid`, emitted as `<module>.order.paid`). */
+export interface ModuleEventDeclaration {
   /** What it means, in English. */
   description: string
   /** The data's shape (a zod schema), checked when it is emitted; any JSON when left out. */
@@ -24,19 +24,19 @@ export interface PluginEventDeclaration {
   personal?: true
 }
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
      * The events it publishes (decision 0014): `{ 'order.paid': { description, data?, external?, personal? } }`, each
-     * emitted with `emit(ctx, 'order.paid', subject, data)` in the transaction of its change, as `<plugin>.order.paid`.
-     * Trusted plugins only.
+     * emitted with `emit(ctx, 'order.paid', subject, data)` in the transaction of its change, as `<module>.order.paid`.
+     * Trusted modules only.
      */
-    emits?: Record<string, PluginEventDeclaration>
+    emits?: Record<string, ModuleEventDeclaration>
   }
 }
 
-/** An event's name in its plugin: lowercase words joined by dots, at least a thing and a verb (`order.paid`). */
+/** An event's name in its module: lowercase words joined by dots, at least a thing and a verb (`order.paid`). */
 const EMITTED_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/
 const DECLARATION_KEYS = ['description', 'data', 'external', 'personal']
 
@@ -69,10 +69,10 @@ registerManifestPart({
     const sent = Object.entries(plugin.emits ?? {}).filter(([, declaration]) => declaration.external).map(([name]) => `event ${name}`)
     return sent.length ? { webhooks: sent } : {}
   },
-  reset: forgetPluginEvents,
+  reset: forgetModuleEvents,
   register: (plugin) => {
     for (const [name, declaration] of Object.entries(plugin.emits ?? {})) {
-      registerPluginEvent({
+      registerModuleEvent({
         name: `${plugin.name}.${name}`,
         source: plugin.name,
         description: declaration.description,

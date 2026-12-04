@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { fakeProgramHost, testInstance, type TestInstance } from '../../../../plugin-sdk/testing.ts'
-import probe, { priceOf } from '../../../testing/fixtures/plugins/program-probe/plugin.ts'
+import { fakeProgramHost, testInstance, type TestInstance } from '../../../../module-sdk/testing.ts'
+import probe, { priceOf } from '../../../testing/fixtures/modules/program-probe/module.ts'
 
 /* The `program-probe` fixture (decision 0002 point 2): a client's program called through the public SDK. */
 

@@ -1,9 +1,9 @@
 import { and, eq, getTableName } from 'drizzle-orm'
 import type * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import { inTransaction, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, changedMeanwhile, parseInput } from '../../../kernel/errors.ts'
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { localParts } from '../../../kernel/time.ts'
 import { recordAudit } from '../../../features/audit/server/index.ts'
@@ -13,13 +13,13 @@ import { timeRules } from './time-rules.sql.ts'
 import { db, own } from './data.ts'
 
 /*
- * Time rules (decision 0002 point 21.4): a plugin keeps named rules for when something is open, and reads them with
- * the site's time zone, which they are in. What open means for the plugin (bookable slots, delivery windows) is its
+ * Time rules (decision 0002 point 21.4): a module keeps named rules for when something is open, and reads them with
+ * the site's time zone, which they are in. What open means for the module (bookable slots, delivery windows) is its
  * own: the browser-safe `periodsOn`, `openIntervals` and `isOpen` answer from the rules. No permission checks here:
- * a plugin calls these after its own, as with holds.
+ * a module calls these after its own, as with holds.
  */
 
-/** A plugin's rules, with the site's time zone they are in and when they were last saved. */
+/** A module's rules, with the site's time zone they are in and when they were last saved. */
 export interface TimeRulesRecord {
   key: string
   rules: TimeRules
@@ -27,7 +27,7 @@ export interface TimeRulesRecord {
   updatedAt: string
 }
 
-/** New rules for a key: the whole rules, with `baseUpdatedAt` as the plugin's screen read them. */
+/** New rules for a key: the whole rules, with `baseUpdatedAt` as the module's screen read them. */
 export const SaveTimeRulesInput = TimeRules.extend({ baseUpdatedAt: BaseUpdatedAt })
 export type SaveTimeRulesInput = z.input<typeof SaveTimeRulesInput>
 
@@ -45,17 +45,17 @@ const toRecord = (row: typeof timeRules.$inferSelect, timeZone: string): TimeRul
   updatedAt: toIso(row.updatedAt)
 })
 
-/** The plugin's rules named `key`, or null when it has none of that name (a location without hours of its own). */
+/** The module's rules named `key`, or null when it has none of that name (a location without hours of its own). */
 export async function findTimeRules(ctx: ServiceContext, key: string): Promise<TimeRulesRecord | null> {
-  const owner = requirePluginOfContext(ctx, 'findTimeRules')
+  const owner = requireModuleOfContext(ctx, 'findTimeRules')
   assertKey(key)
   const [row] = await db(ctx).select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key)))
   return row ? toRecord(row, (await readSiteSettings(ctx)).timeZone) : null
 }
 
-/** The plugin's rules named `key`, created closed (open no time) the first time. Safe when two calls race. */
+/** The module's rules named `key`, created closed (open no time) the first time. Safe when two calls race. */
 export async function ensureTimeRules(ctx: ServiceContext, key: string): Promise<TimeRulesRecord> {
-  const owner = requirePluginOfContext(ctx, 'ensureTimeRules')
+  const owner = requireModuleOfContext(ctx, 'ensureTimeRules')
   assertKey(key)
   const { timeZone } = await readSiteSettings(ctx)
   await db(ctx).insert(timeRules).values({ owner, key, rules: closedRules() }).onConflictDoNothing()
@@ -64,13 +64,13 @@ export async function ensureTimeRules(ctx: ServiceContext, key: string): Promise
 }
 
 /**
- * Replaces the plugin's rules named `key` (created if new), audited. VALIDATION for rules that can't hold (periods
+ * Replaces the module's rules named `key` (created if new), audited. VALIDATION for rules that can't hold (periods
  * overlapping on a day, an opening without hours). Exceptions that are over are dropped, so they don't count toward
  * the 366. With `baseUpdatedAt` (null: none were stored when the screen read them), rules saved since are not
  * overwritten (CONFLICT `common.errors.changedMeanwhile`).
  */
 export async function saveTimeRules(ctx: ServiceContext, key: string, input: SaveTimeRulesInput, now = new Date()): Promise<TimeRulesRecord> {
-  const owner = requirePluginOfContext(ctx, 'saveTimeRules')
+  const owner = requireModuleOfContext(ctx, 'saveTimeRules')
   assertKey(key)
   const { baseUpdatedAt, ...parsed } = parseInput(SaveTimeRulesInput, input)
   const { timeZone } = await readSiteSettings(ctx)
@@ -89,15 +89,15 @@ export async function saveTimeRules(ctx: ServiceContext, key: string, input: Sav
   return toRecord(row, timeZone)
 }
 
-/** Removes the plugin's rules named `key` (a location that is gone). Whether there were any. */
+/** Removes the module's rules named `key` (a location that is gone). Whether there were any. */
 export async function deleteTimeRules(ctx: ServiceContext, key: string): Promise<boolean> {
-  const owner = requirePluginOfContext(ctx, 'deleteTimeRules')
+  const owner = requireModuleOfContext(ctx, 'deleteTimeRules')
   assertKey(key)
   return (await db(ctx).delete(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key))).returning({ id: timeRules.id })).length > 0
 }
 
-// A plugin's time rules, backed up and forgotten when it is uninstalled.
-registerPluginOwnedData({
+// A module's time rules, backed up and forgotten when it is uninstalled.
+registerModuleOwnedData({
   key: 'time-rules',
   backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const own = await db.select().from(timeRules).where(eq(timeRules.owner, plugin))

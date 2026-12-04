@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase } from '../../../../kernel/db/testing.ts'
 import { configureLog, log } from '../../../../kernel/log.ts'
-import { loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/loader.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { loadModules, setUntrustedModules } from '../../../../kernel/modules/loader.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import type { ErrorReporter, ReportedError } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import '../../../../exports/manifest-parts.ts'
@@ -45,12 +45,12 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
     }
     reset = configureLog({ write: line => lines.push(line) })
     resetErrorForwardingWarnings()
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
   })
   afterEach(() => {
     reset()
     unregisterErrorForwarder('forwarder')
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     vi.useRealTimers()
   })
 
@@ -134,13 +134,13 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
 
   it('sends through the port when the plugin is off or was never loaded', async () => {
     const calls = forwarder(async () => 'sent')
-    setPluginSwitch(['forwarder'], [])
+    setInstalledModuleSwitch(['forwarder'], [])
     reportOutside(context(port), group(), 'new')
     await settle()
     expect(calls).toEqual([])
     expect(sent).toHaveLength(1)
     unregisterErrorForwarder('forwarder')
-    setPluginSwitch(['forwarder'], ['forwarder'])
+    setInstalledModuleSwitch(['forwarder'], ['forwarder'])
     reportOutside(context(port), group(), 'new')
     await settle()
     expect(sent).toHaveLength(2)
@@ -179,24 +179,24 @@ describe('the manifest part errorForwarding', () => {
   const forwarding = { forward: async (): Promise<ErrorForwardAnswer> => 'declined' }
 
   it('refuses two plugins that forward errors', async () => {
-    const plugins = [definePlugin({ name: 'fwd-a', version: '1.0.0', description: 'x', errorForwarding: forwarding }), definePlugin({ name: 'fwd-b', version: '1.0.0', description: 'x', errorForwarding: forwarding })]
-    await expect(loadPlugins(plugins, { db: {} as never, migrate: false })).rejects.toThrow('Only one plugin may forward errors, these do: fwd-a, fwd-b')
+    const plugins = [defineModule({ name: 'fwd-a', version: '1.0.0', description: 'x', errorForwarding: forwarding }), defineModule({ name: 'fwd-b', version: '1.0.0', description: 'x', errorForwarding: forwarding })]
+    await expect(loadModules(plugins, { db: {} as never, migrate: false })).rejects.toThrow('Only one plugin may forward errors, these do: fwd-a, fwd-b')
   })
 
   it('refuses an untrusted plugin as a forwarder', () => {
-    expect(() => setUntrustedPlugins([definePlugin({ name: 'fwd-c', version: '1.0.0', description: 'x', errorForwarding: forwarding })])).toThrow('an untrusted plugin may not have errorForwarding')
-    setUntrustedPlugins([])
+    expect(() => setUntrustedModules([defineModule({ name: 'fwd-c', version: '1.0.0', description: 'x', errorForwarding: forwarding })])).toThrow('an untrusted plugin may not have errorForwarding')
+    setUntrustedModules([])
   })
 
   it('registers one trusted plugin\'s forwarder, and forgets it when the catalog loads again', async () => {
     const calls: string[] = []
-    const plugin = definePlugin({ name: 'fwd-a', version: '1.0.0', description: 'x', errorForwarding: {
+    const plugin = defineModule({ name: 'fwd-a', version: '1.0.0', description: 'x', errorForwarding: {
       forward: async () => {
         calls.push('a')
         return 'sent'
       }
     } })
-    await loadPlugins([plugin], { db: {} as never, migrate: false })
+    await loadModules([plugin], { db: {} as never, migrate: false })
     const port: ErrorReporter = { browserErrors: false, send: async () => {
       calls.push('port')
     }
@@ -205,7 +205,7 @@ describe('the manifest part errorForwarding', () => {
     await Promise.resolve()
     await new Promise(resolve => setImmediate(resolve))
     expect(calls).toEqual(['a'])
-    await loadPlugins([], { db: {} as never, migrate: false })
+    await loadModules([], { db: {} as never, migrate: false })
     reportOutside(context(port), group(), 'new')
     await new Promise(resolve => setImmediate(resolve))
     expect(calls).toEqual(['a', 'port'])

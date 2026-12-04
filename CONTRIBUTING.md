@@ -20,7 +20,7 @@ documentation.
 ## Pull requests
 
 Pull requests are welcome. For a larger change, open an issue first, so we can agree on the approach before you put
-time into it. Many changes fit in a plugin instead: [Writing a plugin](https://github.com/shadehq-dev/shade-docs/blob/main/content/4.developers/3.plugins/index.md)
+time into it. Many changes fit in a module instead: [Writing a module](https://github.com/shadehq-dev/shade-docs/blob/main/content/4.developers/3.plugins/index.md)
 shows how.
 
 ### Sign off your commits

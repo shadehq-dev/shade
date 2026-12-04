@@ -1,21 +1,21 @@
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { forPlugin, pluginDb, type ServiceContext } from '../../../kernel/context.ts'
+import { forModule, installedModuleDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { ValueChanges } from '../shared/diff.ts'
 
 /*
- * The checks of json fields (decision 0008): a plugin registers each in its manifest's `fieldChecks`, and a json field
- * names one (`check: '<plugin>:<name>'`). Every write of an entry runs the check of each json field it holds (create,
+ * The checks of json fields (decision 0008): a module registers each in its manifest's `fieldChecks`, and a json field
+ * names one (`check: '<module>:<name>'`). Every write of an entry runs the check of each json field it holds (create,
  * save and restore, and the version a publish puts live; `validate.ts`), and stores the value the check gives back.
- * Deny by default: a field whose check no installed plugin registers, or whose plugin is switched off, can't be saved.
+ * Deny by default: a field whose check no installed module registers, or whose module is switched off, can't be saved.
  */
 
 /** Where a json field's check runs: the entry, the field and why. */
 export interface FieldCheckContext {
-  /** The caller's context, made for the plugin that registered the check (`forPlugin`). */
+  /** The caller's context, made for the module that registered the check (`forModule`). */
   ctx: ServiceContext
-  /** Where to read: the save's database, or the publish's transaction, scoped to the plugin that registered the check. */
+  /** Where to read: the save's database, or the publish's transaction, scoped to the module that registered the check. */
   db: DbOrTx
   /** The collection's slug. */
   collection: string
@@ -46,7 +46,7 @@ export interface FieldCheckResult {
 }
 
 /**
- * A plugin's check of a json field's value (manifest `fieldChecks`): `check` gets the value as it arrives (the check's
+ * A module's check of a json field's value (manifest `fieldChecks`): `check` gets the value as it arrives (the check's
  * own `empty()` when there is none), where it runs, and `stored`, which reads the field's value as it is stored now
  * (undefined for a new entry, and when publishing). `empty` gives a field's value when it holds nothing. `changes`,
  * when there is one, says what changed between two stored values of the field, for a person (the version history
@@ -59,17 +59,17 @@ export interface FieldCheck {
   changes?: (before: unknown, after: unknown, context: { locale?: string }) => ValueChanges
 }
 
-/** A plugin's field checks, by name. */
+/** A module's field checks, by name. */
 export type FieldChecks = Record<string, FieldCheck>
 
 const checks = new Map<string, { check: FieldCheck, plugin: string }>()
 
-/** Registers `plugin`'s check `name`, as `<plugin>:<name>`. */
+/** Registers `plugin`'s check `name`, as `<module>:<name>`. */
 export function registerFieldCheck(plugin: string, name: string, check: FieldCheck): void {
   checks.set(`${plugin}:${name}`, { check, plugin })
 }
 
-/** Forgets the checks named (the plugin loader's reset). */
+/** Forgets the checks named (the module loader's reset). */
 export function unregisterFieldChecks(names: Iterable<string>): void {
   for (const name of names) checks.delete(name)
 }
@@ -81,7 +81,7 @@ export function hasFieldCheck(name: string): boolean {
 
 /**
  * Runs the check `name` on `value` (null or undefined: the check's empty value): the value to store, or the issues
- * that refuse it, under `context.path`. An unknown check, one of a plugin that is off, and an answer that isn't one
+ * that refuse it, under `context.path`. An unknown check, one of a module that is off, and an answer that isn't one
  * refuse it too.
  */
 export async function runFieldCheck(name: string, value: unknown, context: FieldCheckContext, stored: () => Promise<unknown>): Promise<{ ok: true, value: unknown } | { ok: false, issues: ValidationIssue[] }> {
@@ -89,8 +89,8 @@ export async function runFieldCheck(name: string, value: unknown, context: Field
   const found = checks.get(name)
   if (!found) return { ok: false, issues: [{ path: at, message: `No plugin checks this field (${name}): it can't be saved until the plugin is installed`, key: 'entries.errors.fieldCheckMissing', params: { check: name } }] }
   const { check, plugin } = found
-  if (!isPluginOn(plugin)) return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin checks this field and is switched off: switch it on to save`, key: 'entries.errors.fieldCheckOff', params: { plugin } }] }
-  const result = await check.check(value ?? check.empty(), { ...context, db: pluginDb(context.db, plugin), ctx: forPlugin(context.ctx, plugin) }, stored)
+  if (!isInstalledModuleOn(plugin)) return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin checks this field and is switched off: switch it on to save`, key: 'entries.errors.fieldCheckOff', params: { plugin } }] }
+  const result = await check.check(value ?? check.empty(), { ...context, db: installedModuleDb(context.db, plugin), ctx: forModule(context.ctx, plugin) }, stored)
   if (!result || typeof result !== 'object' || !Array.isArray(result.issues) || result.value === undefined) {
     return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin gave no answer when it checked this field`, key: 'entries.errors.fieldCheckAnswer', params: { plugin } }] }
   }
@@ -99,13 +99,13 @@ export async function runFieldCheck(name: string, value: unknown, context: Field
 }
 
 /**
- * What changed from `before` to `after` in a json field checked by `name`, as its plugin describes it (`changes`; a
- * missing value is the check's `empty()`); null when nobody describes it (the check is gone, its plugin is off, or it
+ * What changed from `before` to `after` in a json field checked by `name`, as its module describes it (`changes`; a
+ * missing value is the check's `empty()`); null when nobody describes it (the check is gone, its module is off, or it
  * has no `changes`), so the field is compared as a whole. An answer that isn't `ValueChanges` fails loudly.
  */
 export function describeValueChanges(name: string, before: unknown, after: unknown, locale: string | undefined): ValueChanges | null {
   const found = checks.get(name)
-  if (!found?.check.changes || !isPluginOn(found.plugin)) return null
+  if (!found?.check.changes || !isInstalledModuleOn(found.plugin)) return null
   const { check, plugin } = found
   const answer = ValueChanges.safeParse(found.check.changes(before ?? check.empty(), after ?? check.empty(), locale ? { locale } : {}))
   if (!answer.success) throw new Error(`The ${plugin} plugin's field check ${name} described its changes in a shape that isn't { changes, more, note? }`)

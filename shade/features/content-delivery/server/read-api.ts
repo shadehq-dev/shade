@@ -1,32 +1,32 @@
 import type * as z from 'zod'
-import { inReadOnlyTransaction, pluginReaderContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inReadOnlyTransaction, moduleReaderContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
 
 /*
- * The read API's manifest part for plugins (decision 0012): a plugin adds read models under its own prefix,
- * `/api/v1/content/<plugin>`, served like core's own (a read or build token, the same body limit, CORS and caching),
- * and parts of the site data (`GET /api/v1/content/site`). The prefix follows from the plugin's name, for every plugin
- * alike, so core knows no plugin's paths and two plugins never meet (the website plugin's pages are at
+ * The read API's manifest part for modules (decision 0012): a module adds read models under its own prefix,
+ * `/api/v1/content/<module>`, served like core's own (a read or build token, the same body limit, CORS and caching),
+ * and parts of the site data (`GET /api/v1/content/site`). The prefix follows from the module's name, for every module
+ * alike, so core knows no module's paths and two modules never meet (the website module's pages are at
  * `/api/v1/content/<its name>/pages`).
  *
- * A read model acts as the plugin's reader (`pluginReader`): the plugin's own actor, reading only, so it reads what the
- * manifest's `uses` lists and nothing else (no other plugin's collections, no writes), whoever's token called it. It
+ * A read model acts as the module's reader (`moduleReader`): the module's own actor, reading only, so it reads what the
+ * manifest's `uses` lists and nothing else (no other module's collections, no writes), whoever's token called it. It
  * runs in a read-only transaction (`runAsReader`), so not even SQL of its own on `ctx.db` writes.
  */
 
 /** What a read model gets of the request. Untrusted input: parse it with a schema. */
-export interface PluginReadRequest {
+export interface ModuleReadRequest {
   params: Record<string, string>
   query: Record<string, string | string[]>
 }
 
-/** One read model: `GET /api/v1/content/<plugin><path>`. */
-export interface PluginReadRoute {
+/** One read model: `GET /api/v1/content/<module><path>`. */
+export interface ModuleReadRoute {
   /**
-   * The path under the plugin's prefix, `/api/v1/content/<plugin>`: `/pages`, `/pages/by-slug`, `/theme.css`, with
-   * `:name` segments. Core adds the prefix: a plugin never serves outside it.
+   * The path under the module's prefix, `/api/v1/content/<module>`: `/pages`, `/pages/by-slug`, `/theme.css`, with
+   * `:name` segments. Core adds the prefix: a module never serves outside it.
    */
   path: string
   /** What it gives, for the OpenAPI document. */
@@ -35,18 +35,18 @@ export interface PluginReadRoute {
   query?: z.ZodObject
   /**
    * Reads and answers: JSON, or a `Response` of its own (`text/css`, `text/plain`, `application/xml` or JSON), which is
-   * sent with `cache-control: no-store` and `x-content-type-options: nosniff`. Runs as the plugin's reader.
+   * sent with `cache-control: no-store` and `x-content-type-options: nosniff`. Runs as the module's reader.
    */
-  handler: (ctx: ServiceContext, request: PluginReadRequest) => Promise<unknown>
+  handler: (ctx: ServiceContext, request: ModuleReadRequest) => Promise<unknown>
 }
 
-/** A plugin's part of the read API (the manifest's `read`). */
-export interface PluginRead {
-  routes?: PluginReadRoute[]
+/** A module's part of the read API (the manifest's `read`). */
+export interface ModuleRead {
+  routes?: ModuleReadRoute[]
   /**
    * The keys it adds to the site data, and how it reads them in a language (`locale`: one of the site's public
    * languages, the default one included). Only the declared keys are taken; none may be one of core's
-   * (`CORE_SITE_KEYS`) or another plugin's.
+   * (`CORE_SITE_KEYS`) or another module's.
    */
   site?: {
     keys: readonly string[]
@@ -54,7 +54,7 @@ export interface PluginRead {
   }
 }
 
-/** Core's own read routes, by their first segment: a plugin with this name may add no read models. */
+/** Core's own read routes, by their first segment: a module with this name may add no read models. */
 export const CORE_READ_SEGMENTS: ReadonlySet<string> = new Set(['site', 'media', 'data', 'collections', 'plugin-sites', 'openapi.json'])
 
 /** The keys of the site data that are core's own. */
@@ -63,38 +63,38 @@ export const CORE_SITE_KEYS: ReadonlySet<string> = new Set(['locale', 'settings'
 /** The content types a read model's own `Response` may have. */
 export const READ_CONTENT_TYPES: readonly string[] = ['text/css', 'text/plain', 'application/json', 'application/xml']
 
-const routes = new Map<string, { plugin: string, route: PluginReadRoute }>()
-const sites = new Map<string, NonNullable<PluginRead['site']>>()
+const routes = new Map<string, { plugin: string, route: ModuleReadRoute }>()
+const sites = new Map<string, NonNullable<ModuleRead['site']>>()
 
-/** Where a plugin's read model is served, under `/api/v1/content`: its prefix and the route's path, `/<plugin>/pages`. */
-export const pluginReadPath = (plugin: string, path: string): string => `/${plugin}${path}`
+/** Where a module's read model is served, under `/api/v1/content`: its prefix and the route's path, `/<module>/pages`. */
+export const moduleReadPath = (plugin: string, path: string): string => `/${plugin}${path}`
 
-/** Adds a plugin's read models (under its prefix) and site parts (the `read` feature part). */
-export function registerPluginRead(plugin: string, read: PluginRead): void {
-  for (const route of read.routes ?? []) routes.set(pluginReadPath(plugin, route.path), { plugin, route })
+/** Adds a module's read models (under its prefix) and site parts (the `read` feature part). */
+export function registerModuleRead(plugin: string, read: ModuleRead): void {
+  for (const route of read.routes ?? []) routes.set(moduleReadPath(plugin, route.path), { plugin, route })
   if (read.site) sites.set(plugin, read.site)
 }
 
-/** Forgets every plugin's read models and site parts (the feature part's reset). */
-export function clearPluginReads(): void {
+/** Forgets every module's read models and site parts (the feature part's reset). */
+export function clearModuleReads(): void {
   routes.clear()
   sites.clear()
 }
 
-/** Every registered read model with its plugin, for the OpenAPI document (whether on or off). */
-export function pluginReadRoutes(): { plugin: string, route: PluginReadRoute }[] {
+/** Every registered read model with its module, for the OpenAPI document (whether on or off). */
+export function moduleReadRoutes(): { plugin: string, route: ModuleReadRoute }[] {
   return [...routes.values()]
 }
 
 /**
  * The read model for a GET of `path` (under `/api/v1/content`), with its `:name` values: the first segment names the
- * plugin, the rest is matched against that plugin's routes only. Null when none matches or its plugin is off.
+ * module, the rest is matched against that module's routes only. Null when none matches or its module is off.
  */
-export function matchPluginRead(path: string): { plugin: string, route: PluginReadRoute, params: Record<string, string> } | null {
+export function matchModuleRead(path: string): { plugin: string, route: ModuleReadRoute, params: Record<string, string> } | null {
   const [prefix, ...wanted] = path.split('/').filter(Boolean)
   for (const entry of routes.values()) {
     const parts = entry.route.path.split('/').filter(Boolean)
-    if (entry.plugin !== prefix || parts.length !== wanted.length || !isPluginOn(entry.plugin)) continue
+    if (entry.plugin !== prefix || parts.length !== wanted.length || !isInstalledModuleOn(entry.plugin)) continue
     const params: Record<string, string> = {}
     const matches = parts.every((part, index) => {
       const segment = wanted[index]!
@@ -116,11 +116,11 @@ export function matchPluginRead(path: string): { plugin: string, route: PluginRe
 
 /**
  * The context a read model of `plugin` runs with: the caller's (a read or build token, which must hold `content.read`),
- * acting as the plugin's reader, recorded as made for the plugin.
+ * acting as the module's reader, recorded as made for the module.
  */
 export function readContext(ctx: ServiceContext, plugin: string): ServiceContext {
   assertCan(ctx.actor, 'content.read')
-  return pluginReaderContext(ctx, plugin)
+  return moduleReaderContext(ctx, plugin)
 }
 
 /**
@@ -138,14 +138,14 @@ export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: 
 }
 
 /**
- * The plugins' parts of the site data in `locale`: each plugin that is on, its declared keys only, as its reader (in a
- * read-only transaction). A plugin's error reaches the caller: the site's build should fail rather than build without
+ * The modules' parts of the site data in `locale`: each module that is on, its declared keys only, as its reader (in a
+ * read-only transaction). A module's error reaches the caller: the site's build should fail rather than build without
  * its navigation.
  */
-export async function pluginSiteParts(ctx: ServiceContext, locale: string): Promise<Record<string, unknown>> {
+export async function moduleSiteParts(ctx: ServiceContext, locale: string): Promise<Record<string, unknown>> {
   const parts: Record<string, unknown> = {}
   for (const [plugin, site] of sites) {
-    if (!isPluginOn(plugin)) continue
+    if (!isInstalledModuleOn(plugin)) continue
     const given = await runAsReader(ctx, plugin, reader => site.read(reader, locale))
     for (const key of site.keys) if (Object.hasOwn(given, key)) parts[key] = given[key]
   }

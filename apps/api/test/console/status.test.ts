@@ -15,7 +15,7 @@ const ready = (parts: Partial<StatusDeps> = {}): StatusDeps => ({
   ...parts
 })
 
-/** The shop plugin's migration pending, once the plugins' folders are asked about. */
+/** The shop module's migration pending, once the modules' folders are asked about. */
 const shopPending = (plugins: readonly unknown[]): PendingMigrations => ({ core: [], plugins: plugins.length ? { shop: ['0002_stock'] } : {} })
 
 describe('the status report', () => {

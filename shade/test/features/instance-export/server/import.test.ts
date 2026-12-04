@@ -15,13 +15,13 @@ import { getAccountSettings, updateAccountSettings } from '../../../../features/
 import { createEntry, getEntry, getSingleton, publishEntry, saveEntry } from '../../../../features/entries/server/index.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
-import { updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
+import { updateModuleSettings } from '../../../../features/packages/server/modules.ts'
 import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import { updateEmailTemplate } from '../../../../features/email/server/templates.ts'
 import { readSiteSettings, updateSettings } from '../../../../features/settings/server/index.ts'
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'
 import { importContent, type ContentImportSource } from '../../../../features/instance-export/server/import.ts'
-import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 /*
  * Loading a content export (decision 0007 point 11.12): an export of one instance loaded into an empty other gives the
@@ -102,7 +102,7 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     const ctx = fromSource()
     await updateSettings(ctx, { siteName: 'Voorbeeld', siteUrl: 'https://www.example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
     await source.db.transaction(tx => writeProviderSettings(tx, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: SMTP_SECRET }))
-    await updatePluginSettings(ctx, 'entry-probe', { values: { region: 'eu', apiKey: 'probe-key-that-stays-home' } })
+    await updateModuleSettings(ctx, 'entry-probe', { values: { region: 'eu', apiKey: 'probe-key-that-stays-home' } })
     await updateEmailTemplate(ctx, 'team.invite', 'nl', { subject: 'Welkom bij {siteName}', body: INVITE_BODY })
     const picture = new Uint8Array(await sharp({ create: { width: 30, height: 20, channels: 3, background: '#3a7' } }).png().toBuffer())
     const media = await uploadMedia(ctx, { filename: 'voorbeeld.png', data: picture })
@@ -122,8 +122,8 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     const exported = await exportOf(fromSource())
 
     const result = await importContent(intoTarget(), sourceOf(exported))
-    // The fixture is on in memory only, not in the plugins table: the export says it was off.
-    expect(result).toMatchObject({ entries: 4, media: 1, settingsLeft: [], pluginsOn: [] })
+    // The fixture is on in memory only, not in the modules table: the export says it was off.
+    expect(result).toMatchObject({ entries: 4, media: 1, settingsLeft: [], modulesOn: [] })
     const [audited] = (await listAudit(intoTarget(), { action: 'instance.import' })).items
     expect(audited).toMatchObject({ meta: { entries: 4, media: 1, from: 'https://admin.example.com' } })
 

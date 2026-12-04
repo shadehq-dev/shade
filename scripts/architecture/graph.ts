@@ -6,7 +6,7 @@ import ts from 'typescript'
 /*
  * The import graph of SHADE's core (`shade/`), read with the TypeScript compiler's parser (no type checking): every
  * `import`, `export … from`, `import()` with a literal and `declare module '…'` (a type-only edge), in `.ts` files and in the scripts of `.vue` and `.astro`
- * files. Relative imports and `@shadestack/plugin-sdk/*` resolve to files; other packages are left out. The admin
+ * files. Relative imports and `@shadestack/module-sdk/*` resolve to files; other packages are left out. The admin
  * auto-imports parts' composables, utils and components (`apps/admin/modules/shade-modules.ts`): a use of one of
  * those names in an admin file is an edge too (`auto`), though no import statement says so. Tests and
  * their helpers and fixtures (each package's `test/` folder) and generated or local folders are not part of the graph.
@@ -85,7 +85,7 @@ export function importsIn(source: string): { specifier: string, typeOnly: boolea
 export function resolveIn(files: Set<string>, from: string, specifier: string): string | null {
   let base: string
   if (specifier.startsWith('.')) base = posix.normalize(posix.join(posix.dirname(from), specifier))
-  else if (specifier.startsWith('@shadestack/plugin-sdk/')) base = `plugin-sdk/${specifier.slice('@shadestack/plugin-sdk/'.length)}`
+  else if (specifier.startsWith('@shadestack/module-sdk/')) base = `module-sdk/${specifier.slice('@shadestack/module-sdk/'.length)}`
   else return null
   for (const candidate of [base, `${base}.ts`, `${base}/index.ts`]) if (files.has(candidate)) return candidate
   return null

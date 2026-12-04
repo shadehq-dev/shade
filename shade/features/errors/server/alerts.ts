@@ -7,7 +7,7 @@ import { systemContext, withDb, type ServiceContext, inTransaction } from '../..
 import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
+import type { BackgroundSchedule } from '../../../kernel/modules/loader.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { countAuditEntries, findAuditEntries, findAuditSubjects, recordAudit, type AuditDistinct, type AuditFilter } from '../../audit/server/index.ts'
 import { composeEmail, isEmailConfigured, languageGroups, sendEmail, watchedSuppressionsSince } from '../../email/server/index.ts'
@@ -101,13 +101,13 @@ export const burst = (action: string, limit: { count: number, windowMs: number }
  * A security alert rule (plan F2c): its `name` (lowercase letters, digits and hyphens; its switch's key too), its
  * `title` (the alert's and the email's) and `help` (what makes it fire, beside its switch) in English and Dutch, and
  * how it fires: `checked`, by its `check` every minute over what happened since the last one, or `raised` from outside
- * (`raiseAlert`) by the part that alone knows (a plugin's health, the backups).
+ * (`raiseAlert`) by the part that alone knows (a module's health, the backups).
  */
 export type AlertRuleRegistration = { name: string, title: AlertRuleText, help: AlertRuleText } & ({ mode: 'checked', check: AlertCheck } | { mode: 'raised' })
 
 /** The rules, each registered by the part whose records it reads (review foundation 9; plan F2c). */
 const RULES = createRegistry<AlertRuleRegistration>('alert rule', 'refuse')
-// A plugin's rule is named `<plugin>:<name>` (the manifest part `alerts`), so it never meets a core rule's name.
+// A module's rule is named `<module>:<name>` (the manifest part `alerts`), so it never meets a core rule's name.
 const RULE_NAME = /^(?:[a-z][a-z0-9-]{0,63}:)?[a-z][a-z0-9-]{0,63}$/
 
 /** Registers a rule, from the part whose audit entries or records it reads. A name registered twice is refused. */
@@ -116,8 +116,8 @@ export function registerAlertRule(rule: AlertRuleRegistration): void {
   RULES.register(rule.name, rule)
 }
 
-/** Forgets a plugin's rule (`<plugin>:<name>`) before the plugins load again; core's rules stay. */
-export function unregisterPluginAlertRule(name: string): void {
+/** Forgets a module's rule (`<module>:<name>`) before the modules load again; core's rules stay. */
+export function unregisterModuleAlertRule(name: string): void {
   if (!name.includes(':')) throw new Error(`"${name}" is a core alert rule, never unregistered`)
   RULES.unregister(name)
 }
@@ -130,7 +130,7 @@ export function alertRuleNames(): string[] {
 /** A rule's title in `language`; its name for an alert of a rule no part registers any more. */
 const titleOf = (rule: string, language: keyof AlertRuleText): string => RULES.get(rule)?.title[language] ?? rule
 
-// The rules about the error log, usage limits, blocked addresses and outside services; the team's, accounts', plugins'
+// The rules about the error log, usage limits, blocked addresses and outside services; the team's, accounts', modules'
 // and the API's protection's register with their parts.
 
 // A usage limit at 80% or 100% (decision 0004 point 15.7): once per limit and level a day, said in plain words.
@@ -178,21 +178,21 @@ registerAlertRule({
   mode: 'checked',
   title: { en: 'An outside service keeps failing', nl: 'Een externe dienst blijft falen' },
   help: {
-    en: 'SHADE stopped calling an outside service for 10 minutes in a row because it kept failing (a payment provider, email, storage, a webhook address or a plugin\'s service). It tries again every few minutes. See Outside services on the Plugins page.',
-    nl: 'SHADE belt een externe dienst al 10 minuten niet, omdat die bleef falen (een betaalprovider, e-mail, opslag, een webhookadres of de dienst van een plugin). Het probeert het om de paar minuten opnieuw. Zie Externe diensten op de pagina Plugins.'
+    en: 'SHADE stopped calling an outside service for 10 minutes in a row because it kept failing (a payment provider, email, storage, a webhook address or a plugin\'s service). It tries again every few minutes. See Outside services on the Modules page.',
+    nl: 'SHADE belt een externe dienst al 10 minuten niet, omdat die bleef falen (een betaalprovider, e-mail, opslag, een webhookadres of de dienst van een plugin). Het probeert het om de paar minuten opnieuw. Zie Externe diensten op de pagina Modules.'
   },
   check: own(async (_db, since, now) => {
     const due = (await listBreakers()).filter(breaker => breaker.since + OUTSIDE_SERVICE_ALERT_MS > since.getTime() && breaker.since + OUTSIDE_SERVICE_ALERT_MS <= now.getTime())
     if (!due.length) return null
     return {
       count: due.length,
-      items: due.map(breaker => line(`${breaker.owner.startsWith('plugin:') ? `The ${breaker.owner.slice('plugin:'.length)} plugin` : `SHADE's ${breaker.owner} feature`} has not called ${breaker.host} for ${Math.floor((now.getTime() - breaker.since) / 60_000)} minutes: it kept failing${breaker.lastFailure ? ` (last: ${breaker.lastFailure})` : ''}. SHADE tries it again every few minutes; see Outside services on the Plugins page.`)),
+      items: due.map(breaker => line(`${breaker.owner.startsWith('plugin:') ? `The ${breaker.owner.slice('plugin:'.length)} plugin` : `SHADE's ${breaker.owner} feature`} has not called ${breaker.host} for ${Math.floor((now.getTime() - breaker.since) / 60_000)} minutes: it kept failing${breaker.lastFailure ? ` (last: ${breaker.lastFailure})` : ''}. SHADE tries it again every few minutes; see Outside services on the Modules page.`)),
       actorIds: []
     }
   })
 })
 
-// What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0018) is the
+// What a browser wrote (a site's visitors; a module's admin part in an editor's browser, decision 0018) is the
 // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
 // Errors only: a warning is listed on the Errors screen and never alerts (decision 0018 point 2).
 registerAlertRule({
@@ -435,8 +435,8 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
 }
 
 /**
- * Raises an alert for a `raised` rule, from outside the rules' checks, when it is on: the plugins' health checks raise
- * `plugin-health` (decision 0013 point 19), since only they know how long a plugin has been unhealthy. Throttled,
+ * Raises an alert for a `raised` rule, from outside the rules' checks, when it is on: the modules' health checks raise
+ * `module-health` (decision 0013 point 19), since only they know how long a module has been unhealthy. Throttled,
  * audited and emailed as a rule's alert is. Returns whether a new alert was raised. Needs `errors.read`. A rule that
  * is not registered as `raised` is a bug in the caller: it throws.
  */

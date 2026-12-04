@@ -2,7 +2,7 @@
 import type { FieldOf } from '../../descriptor'
 
 /**
- * A json field in an entry's form: how much it holds and which plugin checks it, read only. The plugin that checks it
+ * A json field in an entry's form: how much it holds and which module checks it, read only. The module that checks it
  * edits it in a screen or panel of its own; the form keeps the value as it is.
  */
 const props = defineProps<{ field: FieldOf<'json'>, path?: string }>()

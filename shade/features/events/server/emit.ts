@@ -1,12 +1,12 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { Actor } from '../../../kernel/actor.ts'
-import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden } from '../../../kernel/errors.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
 import type { EventPrincipal, EventSubject, ShadeEvent } from '../shared/events.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 import { announceJobs, enqueueMany } from '../../../kernel/queue/queue.ts'
-import { eventDeclaration, pluginHears } from './catalog.ts'
+import { eventDeclaration, moduleHears } from './catalog.ts'
 import { EVENT_CHAIN_MAX, handledEvent, runInEvent } from './chain.ts'
 import { db } from './data.ts'
 import { events } from './events.sql.ts'
@@ -16,7 +16,7 @@ import { isHeard, subscribersOf } from './subscriptions.ts'
  * Emitting is writing, in the transaction (decision 0014 point 3): `emitEvent` writes the event in the transaction of
  * the change it is about, so it exists exactly when the change committed, and a change that rolls back leaves none.
  * Outside a transaction it is refused. The limits (point 8): at most 64 KB of data (larger things go by id), and a chain
- * of at most 8 events, each emitted by a subscriber of the one before (a loop between plugins stops there).
+ * of at most 8 events, each emitted by a subscriber of the one before (a loop between modules stops there).
  */
 
 /** The most an event's data may be, as JSON (decision 0014 point 8). */
@@ -37,7 +37,7 @@ export function principalOf(actor: Actor | null): EventPrincipal | null {
  * nobody declares, for data that doesn't fit its declaration or is over 64 KB, and for a chain of more than 8 events.
  * With the event, in the same transaction, one delivery job per durable subscriber (decision 0014 point 4); once it
  * commits, the worker is woken and each immediate subscriber runs. Core's features emit their own events with it; a
- * plugin emits through `emit`, which names its own.
+ * module emits through `emit`, which names its own.
  */
 export async function emitEvent(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
   const [event] = await emitEvents(ctx, [{ name, subject, data }])
@@ -115,7 +115,7 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     for (const event of emitted) {
       for (const subscriber of subscribersOf(event.name)) {
         if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
-        if (subscriber.plugin && !pluginHears(event, subscriber.plugin.name)) continue
+        if (subscriber.plugin && !moduleHears(event, subscriber.plugin.name)) continue
         try {
           // Inside the event it heard, so what it emits is that event's child and counts toward the chain's limit.
           await runInEvent({ id: event.id, depth }, () => subscriber.handle(ctx, event))
@@ -130,17 +130,17 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
 }
 
 /**
- * A plugin emits one of its declared events (the manifest part `emits`) by its name there (`order.paid`, emitted as
- * `<plugin>.order.paid`), in the transaction of its change. FORBIDDEN outside a plugin's own context; otherwise as
+ * A module emits one of its declared events (the manifest part `emits`) by its name there (`order.paid`, emitted as
+ * `<module>.order.paid`), in the transaction of its change. FORBIDDEN outside a module's own context; otherwise as
  * `emitEvent`.
  */
 export async function emit(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'events.errors.pluginsOwn' }, 'emit is for a plugin\'s own events: use the context SHADE gave the plugin\'s code')
+  const plugin = moduleOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'events.errors.modulesOwn' }, 'emit is for a plugin\'s own events: use the context SHADE gave the plugin\'s code')
   const full = `${plugin}.${name}`
   if (eventDeclaration(full)?.source !== plugin) throw new Error(`The ${plugin} plugin does not declare the event ${name} in emits`)
   // Its deliveries count toward the instance's queued-jobs limit (decision 0014 point 8, decision 0004 point 15): a
-  // plugin's event that would queue one more is refused, as its own jobs are; core's own work goes on.
+  // module's event that would queue one more is refused, as its own jobs are; core's own work goes on.
   const deliveries = subscribersOf(full).filter(subscriber => subscriber.delivery === 'durable').length
   if (deliveries) await assertRoom(ctx, 'queued-jobs', deliveries)
   return emitEvent(ctx, full, subject, data)

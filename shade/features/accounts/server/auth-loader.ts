@@ -5,7 +5,7 @@ import type { AccountAuthOptions } from './auth-common.ts'
 
 /*
  * The accounts' sign-in (auth.ts, on Better Auth), loaded when an instance is first made: Better Auth takes most of a
- * second to import, and most of what imports core (a plugin's manifest, the admin's build, a worker) never signs a user
+ * second to import, and most of what imports core (a module's manifest, the admin's build, a worker) never signs a user
  * in. Everything else reaches it through the functions here, with an opaque handle (`AccountAuth`): no other code, and no
  * published declaration, sees Better Auth's types or calls it (decision 0010).
  */
@@ -107,7 +107,7 @@ export async function deleteOwnAccount(auth: AccountAuth, input: AccountPassword
   return (await load()).deleteOwnAccount(instanceOf(auth), input, headers)
 }
 
-/** A user as plugins' user routes get them (decision 0009). */
+/** A user as modules' user routes get them (decision 0009). */
 export interface SignedInAccount {
   id: string
   /** Confirmed, lowercase. */

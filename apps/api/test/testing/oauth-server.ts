@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 /*
- * A mock OAuth2 authorization server for the API's tests (decision 0002 point 9.9, batch C2), behind the plugins'
- * network stand-ins (`stubPluginNetwork({ resolve, send })`): the oauth-probe fixture's `mock` provider at
+ * A mock OAuth2 authorization server for the API's tests (decision 0002 point 9.9, batch C2), behind the modules'
+ * network stand-ins (`stubModuleNetwork({ resolve, send })`): the oauth-probe fixture's `mock` provider at
  * `https://auth.oauth-probe.test` (authorize, token, revoke) and its API at `https://api.oauth-probe.test/me`. It holds
  * a client to RFC 6749 and RFC 7636 as a real provider does: the registered redirect address exactly, `S256` only, a
  * code once, within a minute, for the client and redirect it was given to, with the verifier whose challenge it

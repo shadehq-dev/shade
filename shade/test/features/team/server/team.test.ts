@@ -33,7 +33,7 @@ import {
   updateOwnProfile,
   updateTeamMember
 } from '../../../../features/team/server/team.ts'
-import { pluginActor } from '../../../../kernel/actor.ts'
+import { moduleActor } from '../../../../kernel/actor.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { cookiesOf } from '../../../testing/team-auth.ts'
 import { testContext } from '../../../testing/context.ts'
@@ -644,15 +644,15 @@ describe('team service', () => {
     expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
     // A name chosen before this rule, or given to an actor some other way, is still only a name.
     await test.db.transaction(tx => recordAudit({ db: tx }, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
-    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: pluginActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the plugin' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: moduleActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the plugin' }))
     const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
     const real = (await listAudit(system(), { search: 'By the plugin' })).items
-    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorPlugin: null }])
-    expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorPlugin: 'storefront' }])
+    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorModule: null }])
+    expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorModule: 'storefront' }])
   })
 
   it('refuses a plugin acting as itself where any signed-in teamMember may go (decision 0011)', async () => {
-    const plugin = context(pluginActor('storefront'), 'api')
+    const plugin = context(moduleActor('storefront'), 'api')
     await expectCode(getCurrentTeamMember(plugin), 'FORBIDDEN')
     await expectCode(setOwnLocale(plugin, { locale: 'nl' }), 'FORBIDDEN')
     await expectCode(updateOwnProfile(plugin, { name: 'Shop' }), 'FORBIDDEN')

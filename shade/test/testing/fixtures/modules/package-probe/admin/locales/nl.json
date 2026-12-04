@@ -1,0 +1,12 @@
+{
+  "devProbe": {
+    "plugin": {
+      "title": "Proef",
+      "description": "Een testmodule, geïnstalleerd als pakket."
+    },
+    "sidebar": "Proef",
+    "title": "Proefpagina",
+    "answer": "De route zegt: {hello}",
+    "ping": "Ping"
+  }
+}

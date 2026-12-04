@@ -7,21 +7,21 @@ import { loggerFor } from '@shadestack/core/services'
 
 /*
  * The bridge (decision 0011): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
- * each plugin's gate worker, which adds the plugin's token. `/rpc` runs the plugin's calls (checked in core,
+ * each module's gate worker, which adds the module's token. `/rpc` runs the module's calls (checked in core,
  * `sandboxCall`); `/egress` runs its `fetch`, to the hosts it was allowed, over https, under the same rules as a
- * trusted plugin's `pluginFetch` (`guardedFetch`, decision 0011 point 13): every address a host resolves to must be
+ * trusted module's `moduleFetch` (`guardedFetch`, decision 0011 point 13): every address a host resolves to must be
  * public and the connection goes to the one checked; redirects are followed here, at most five, each checked like the
- * first; 10 seconds and 5 MB. A refusal is counted for the plugin.
+ * first; 10 seconds and 5 MB. A refusal is counted for the module.
  */
 
 const CALL_LIMIT = 600
 const CALL_WINDOW_MS = 60_000
-/** Headers the plugin may not set on its outgoing requests, or that the gate added. */
+/** Headers the module may not set on its outgoing requests, or that the gate added. */
 const DROPPED_HEADERS = ['host', 'connection', 'content-length', 'cookie', 'x-shade-token', 'x-shade-target', 'cf-connecting-ip', 'x-forwarded-for']
 
 export interface BridgeOptions {
   ctx: BridgeContext
-  /** Token → plugin name, for the plugins running now. */
+  /** Token → module name, for the modules running now. */
   tokens: () => ReadonlyMap<string, string>
   /** For tests: the outgoing connection, given the checked address (`guardedFetch`'s `send`). */
   fetch?: typeof fetch
@@ -29,7 +29,7 @@ export interface BridgeOptions {
   resolve?: (host: string) => Promise<string[]>
 }
 
-/** An untrusted plugin's hosts: named public hosts over https on the default port, nothing else (decision 0011). */
+/** An untrusted module's hosts: named public hosts over https on the default port, nothing else (decision 0011). */
 export function egressVerdict(url: URL, hosts: readonly string[]): OutboundVerdict {
   if (url.protocol !== 'https:') return { allow: false, reason: 'scheme' }
   if (!hosts.includes(url.hostname)) return { allow: false, reason: 'host' }
@@ -44,7 +44,7 @@ const refuse = (code: ErrorCode, message: string) =>
 const badGateway = (message: string, status: 502 | 504) =>
   new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message } }), { status, headers: { 'content-type': 'application/json' } })
 
-/** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body; a call over the plugin's limit gets the same with 429 and reason `throttled` (decision 0011 point 13). */
+/** An open breaker's answer to an untrusted module's call: 503, `Retry-After`, and the reason and time in the body; a call over the module's limit gets the same with 429 and reason `throttled` (decision 0011 point 13). */
 const unavailable = (message: string, retryAt: number, reason: 'open' | 'throttled' = 'open') => new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message, reason, retryAt: new Date(retryAt).toISOString() } }), {
   status: reason === 'open' ? 503 : 429,
   headers: { 'content-type': 'application/json', 'retry-after': String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))) }
@@ -54,15 +54,15 @@ export function createBridge(options: BridgeOptions): Hono {
   const app = new Hono()
   const send = options.fetch
 
-  function pluginOf(request: Request): string | null {
+  function installedModuleOf(request: Request): string | null {
     const token = request.headers.get('x-shade-token')
     return token ? options.tokens().get(token) ?? null : null
   }
 
   /**
-   * At most CALL_LIMIT calls (and requests) per plugin per minute, across every container of the instance: counted on
-   * the counters port (Redis, decision 0007 point 3) in a window that starts at the plugin's first call. A refusal
-   * when the call is over the limit (429), or UNAVAILABLE (503) while Redis does not answer: an untrusted plugin's
+   * At most CALL_LIMIT calls (and requests) per module per minute, across every container of the instance: counted on
+   * the counters port (Redis, decision 0007 point 3) in a window that starts at the module's first call. A refusal
+   * when the call is over the limit (429), or UNAVAILABLE (503) while Redis does not answer: an untrusted module's
    * calls are never let through uncounted.
    */
   async function limited(plugin: string, refusal: string): Promise<Response | null> {
@@ -80,7 +80,7 @@ export function createBridge(options: BridgeOptions): Hono {
   app.use('*', bodyLimit({ maxSize: 1024 * 1024, onError: () => refuse('VALIDATION', 'The call is larger than 1 MB') }))
 
   app.post('/rpc', async (c) => {
-    const plugin = pluginOf(c.req.raw)
+    const plugin = installedModuleOf(c.req.raw)
     if (!plugin) return refuse('UNAUTHORIZED', 'Unknown plugin')
     const callLimited = await limited(plugin, 'Too many calls')
     if (callLimited) return callLimited
@@ -96,14 +96,14 @@ export function createBridge(options: BridgeOptions): Hono {
       return c.json({ result: (await sandboxCall(options.ctx, plugin, sent.method, params)) ?? null })
     } catch (error) {
       if (isShadeError(error)) return refuse(error.code, error.message)
-      // SHADE's own failure (Postgres away, a bug), not the plugin's: a 503 it may try again, never a 4xx.
+      // SHADE's own failure (Postgres away, a bug), not the module's: a 503 it may try again, never a 4xx.
       loggerFor(plugin).error(`${sent.method} failed`, { error })
       return refuse('UNAVAILABLE', 'SHADE could not answer the call')
     }
   })
 
   app.all('/egress', async (c) => {
-    const plugin = pluginOf(c.req.raw)
+    const plugin = installedModuleOf(c.req.raw)
     if (!plugin) return refuse('UNAUTHORIZED', 'Unknown plugin')
     const requestLimited = await limited(plugin, 'Too many requests')
     if (requestLimited) return requestLimited
@@ -139,11 +139,11 @@ export function createBridge(options: BridgeOptions): Hono {
         await recordPermissionRefusal(options.ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason })
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
-      // The host's breaker is open (decision 0018 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
+      // The host's breaker is open (decision 0018 point 13): a 503 with when SHADE calls it again, as a trusted module's throw says.
       if (error instanceof OutboundFailure && error.reason === 'open' && error.retryAt !== null) return unavailable(error.message, error.retryAt)
       if (error instanceof OutboundFailure && error.reason === 'throttled' && error.retryAt !== null) return unavailable(error.message, error.retryAt, 'throttled')
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
-      // The outside host's failure, not the plugin's: 504 or 502, as the API answers for a plugin that does not answer.
+      // The outside host's failure, not the module's: 504 or 502, as the API answers for a module that does not answer.
       if (error instanceof OutboundFailure && error.reason === 'timeout') return badGateway('The request took longer than 10 seconds', 504)
       return badGateway('The request failed', 502)
     }

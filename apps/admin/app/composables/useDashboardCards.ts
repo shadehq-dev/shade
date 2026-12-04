@@ -1,33 +1,33 @@
 import type { Component } from 'vue'
-import type { DashboardCard, FieldDescriptor, PluginWidgetSize } from '@shadestack/core/schema'
+import type { DashboardCard, FieldDescriptor, ModuleWidgetSize } from '@shadestack/core/schema'
 import DashboardEditedLately from '~/components/dashboard/DashboardEditedLately.vue'
 import DashboardGreeting from '~/components/dashboard/DashboardGreeting.vue'
 
-/** A card the dashboard can show (decision 0012 point 22): core's own or a plugin's widget. */
+/** A card the dashboard can show (decision 0012 point 22): core's own or a module's widget. */
 export interface DashboardCardDefinition {
-  /** `core:<name>` or `<plugin>:<id>`. */
+  /** `core:<name>` or `<module>:<id>`. */
   id: string
   /** A translation key or plain text. */
   label: string
   description?: string
   /** Its default size, and the sizes it may take. */
-  size: PluginWidgetSize
-  sizes: PluginWidgetSize[]
+  size: ModuleWidgetSize
+  sizes: ModuleWidgetSize[]
   inDefault: boolean
   settings: FieldDescriptor[]
-  /** Core's: its component, in a card with its label unless `bare` (the greeting). A plugin's: its part, in a card. */
+  /** Core's: its component, in a card with its label unless `bare` (the greeting). A module's: its part, in a card. */
   component?: Component
   bare?: boolean
-  part?: PluginPartItem
+  part?: ModulePartItem
 }
 
 /**
- * The cards this editor may put on the dashboard (decision 0012 point 22): core's own, then the plugins' widgets that are on
- * and whose `requires` they may perform (usePluginParts). A layout names cards by id; one not here (a plugin off, a
+ * The cards this editor may put on the dashboard (decision 0012 point 22): core's own, then the modules' widgets that are on
+ * and whose `requires` they may perform (useModuleParts). A layout names cards by id; one not here (a module off, a
  * card this editor may not see) is left out when it renders and kept in the layout.
  */
 export function useDashboardCards() {
-  const { widgets } = usePluginParts()
+  const { widgets } = useModuleParts()
   // Core's own.
   const core: DashboardCardDefinition[] = [
     { id: 'core:greeting', label: 'app.dashboard.cards.greeting.label', description: 'app.dashboard.cards.greeting.description', size: 'wide', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardGreeting, bare: true },

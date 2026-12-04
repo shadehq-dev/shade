@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm'
-import { inTransaction, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { isShadeError } from '../../../kernel/errors.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
@@ -8,8 +8,8 @@ import { holdClaims, holds } from './holds.sql.ts'
 import { db } from './data.ts'
 
 /*
- * Waitlists (decision 0002 point 21.5): a feature of holds. A claim waits in line for one of the plugin's resources,
- * or a time range of it. When room comes free (SHADE tells the plugin with the event `holds.hold.freed`), the plugin
+ * Waitlists (decision 0002 point 21.5): a feature of holds. A claim waits in line for one of the module's resources,
+ * or a time range of it. When room comes free (SHADE tells the module with the event `holds.hold.freed`), the module
  * offers it to the first claims in line (`offerNext`): each gets a hold that expires, which the claimant accepts
  * (`acceptOffer`) or lets lapse; a lapsed offer frees its room again, so the next in line is offered it. The line is
  * kept strictly: a first claim that doesn't fit stops the offers, rather than letting a smaller one past it.
@@ -37,14 +37,14 @@ export interface ClaimInput {
   resource: string
   quantity?: number
   during?: TimeRange
-  /** Who waits, as the plugin's key (`contact:<id>`): one running claim per holder for the same resource and range. */
+  /** Who waits, as the module's key (`contact:<id>`): one running claim per holder for the same resource and range. */
   holder: string
-  /** The plugin's name for what the claim is for (its own record), given back with the offer's hold. */
+  /** The module's name for what the claim is for (its own record), given back with the offer's hold. */
   group?: string
 }
 
 export interface OfferOptions {
-  /** How many the resource has, from the plugin's own data. */
+  /** How many the resource has, from the module's own data. */
   capacity: number
   /** Offer only claims on this time range; left out, claims on the resource as a count. */
   during?: TimeRange
@@ -97,11 +97,11 @@ async function positionOf(ctx: ServiceContext, row: ClaimRow): Promise<number> {
 }
 
 /**
- * Puts `holder` in line for the plugin's `resource` (or a time range of it). A holder with a running claim (waiting or
+ * Puts `holder` in line for the module's `resource` (or a time range of it). A holder with a running claim (waiting or
  * offered) on the same resource and range gets that one back. With the claim's place in line (1 for the first).
  */
 export async function claim(ctx: ServiceContext, input: ClaimInput): Promise<Claim & { position: number }> {
-  const owner = requirePluginOfContext(ctx, 'claim')
+  const owner = requireModuleOfContext(ctx, 'claim')
   const quantity = input.quantity ?? 1
   assertKey(input.resource, 'A resource')
   assertKey(input.holder, 'A holder')
@@ -128,12 +128,12 @@ export async function claim(ctx: ServiceContext, input: ClaimInput): Promise<Cla
 }
 
 /**
- * Offers the room free now to the first claims in line on the plugin's `resource` (and range): each, while it fits in
+ * Offers the room free now to the first claims in line on the module's `resource` (and range): each, while it fits in
  * `capacity`, gets a hold of its quantity that expires after `offerMinutes`, held by its holder in its group. Stops at
  * the first that doesn't fit. Under the resource's lock, so offers and holds never take the same room. The offers made.
  */
 export async function offerNext(ctx: ServiceContext, resource: string, options: OfferOptions, now = new Date()): Promise<Offer[]> {
-  const owner = requirePluginOfContext(ctx, 'offerNext')
+  const owner = requireModuleOfContext(ctx, 'offerNext')
   assertKey(resource, 'A resource')
   if (!Number.isSafeInteger(options.offerMinutes) || options.offerMinutes < 1) throw new Error('An offer lasts a whole number of minutes, at least 1')
   return inTransaction(ctx, async (inTx) => {
@@ -167,10 +167,10 @@ export async function offerNext(ctx: ServiceContext, resource: string, options: 
 
 /**
  * Accepts an offered claim: its hold is confirmed (it counts until released) and the claim is over, keeping nobody's
- * key. Null when it can't: not offered, the offer lapsed, unknown or another plugin's.
+ * key. Null when it can't: not offered, the offer lapsed, unknown or another module's.
  */
 export async function acceptOffer(ctx: ServiceContext, id: string, now = new Date()): Promise<Hold | null> {
-  const owner = requirePluginOfContext(ctx, 'acceptOffer')
+  const owner = requireModuleOfContext(ctx, 'acceptOffer')
   return inTransaction(ctx, async (inTx) => {
     const [row] = await db(inTx).select().from(holdClaims).where(and(ownClaim(owner, id), eq(holdClaims.status, 'offered'))).for('update')
     if (!row?.offerHoldId) return null
@@ -183,7 +183,7 @@ export async function acceptOffer(ctx: ServiceContext, id: string, now = new Dat
 
 /** Takes a waiting or offered claim out of line, releasing its offer. The claim, or null when none was running. */
 export async function withdrawClaim(ctx: ServiceContext, id: string, now = new Date()): Promise<Claim | null> {
-  const owner = requirePluginOfContext(ctx, 'withdrawClaim')
+  const owner = requireModuleOfContext(ctx, 'withdrawClaim')
   return inTransaction(ctx, async (inTx) => {
     const [row] = await db(inTx).update(holdClaims).set({ status: 'withdrawn', holder: null, endedAt: now })
       .where(and(ownClaim(owner, id), inArray(holdClaims.status, ['waiting', 'offered']))).returning()
@@ -193,9 +193,9 @@ export async function withdrawClaim(ctx: ServiceContext, id: string, now = new D
   })
 }
 
-/** The plugin's claims of `group`, in any status, oldest first. */
+/** The module's claims of `group`, in any status, oldest first. */
 export async function groupClaims(ctx: ServiceContext, group: string): Promise<Claim[]> {
-  const owner = requirePluginOfContext(ctx, 'groupClaims')
+  const owner = requireModuleOfContext(ctx, 'groupClaims')
   assertKey(group, 'A group')
   const rows = await db(ctx).select().from(holdClaims).where(and(eq(holdClaims.owner, owner), eq(holdClaims.group, group))).orderBy(asc(holdClaims.createdAt), asc(holdClaims.id))
   return rows.map(toClaim)

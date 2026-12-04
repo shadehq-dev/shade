@@ -20,14 +20,14 @@ export function isChangedMeanwhile(error: unknown): boolean {
 /**
  * Whether a failed call died because the server went away, not because it refused: no answer at all (the connection
  * broke), a 502, 503 or 504 from the proxy (no API body), or SHADE's own 503 while it starts. An answer with an API
- * message (a plugin's 502 or 504, maintenance, a busy server) is the API's own and is shown as it is.
+ * message (a module's 502 or 504, maintenance, a busy server) is the API's own and is shown as it is.
  */
 export function isServerGone(error: unknown): boolean {
   const { status, statusCode, response } = (error ?? {}) as { status?: number, statusCode?: number, response?: unknown }
   const code = status ?? statusCode
   if (code === undefined && !response) return true
   if (code !== 502 && code !== 503 && code !== 504) return false
-  // SHADE answers 502 and 504 itself (a plugin that did not answer) and 503 in maintenance, with a message of its own;
+  // SHADE answers 502 and 504 itself (a module that did not answer) and 503 in maintenance, with a message of its own;
   // only its starting 503 means the server is on its way back.
   const body = apiErrorOf(error)
   return !body || body.key === 'api.errors.starting'
@@ -44,7 +44,7 @@ export function apiErrorMessage(error: unknown, fallback?: string): string {
 /**
  * Messages with a value filled in that the admin still shows in its own language: the English sentence's pattern, and
  * the shell's key that says it, given the pattern's groups as `target`. A build hook that answered with a redirect
- * (`buildHookRedirectMessage`, core's frontends and the website plugin alike) says where it points, scheme and host; so
+ * (`buildHookRedirectMessage`, core's frontends and the website module alike) says where it points, scheme and host; so
  * does a webhook address's delivery (`webhookRedirectMessage`).
  */
 const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => string }[] = [{
@@ -58,7 +58,7 @@ const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => 
 /**
  * A message from the API in the admin's language (known issue 3.3, decision 0003 point 19). One with a key (`keyed`) is said by
  * that admin text with its values filled in, when the admin has it: every message of core has one. Otherwise by its
- * English sentence: a plugin's fixed ones have a Dutch translation in its own `errors.nl.json` (utils/plugin-texts.ts);
+ * English sentence: a module's fixed ones have a Dutch translation in its own `errors.nl.json` (utils/module-texts.ts);
  * the stored outcomes with a value filled in (a build hook's or a webhook's redirect) have a pattern
  * (`MESSAGE_PATTERNS`).
  */
@@ -74,7 +74,7 @@ export function serverMessage(message: string): string {
     const match = pattern.exec(message)
     if (match) return t(key(match[1]), { target: match[1] ?? '' })
   }
-  return pluginText('errors', locale.value, message) ?? message
+  return moduleText('errors', locale.value, message) ?? message
 }
 
 /**

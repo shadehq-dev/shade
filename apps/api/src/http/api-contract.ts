@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
  * (summaries, descriptions, titles, examples, tags), keys sorted. `contractChanges` compares two contracts and sorts
  * what changed into breaking and additive; a breaking change to /api/v1 comes as /api/v2, and before SHADE's first
  * release the snapshot may take it deliberately, with a release note (`pnpm api:contract --breaking "<note>"`).
- * Core's routes only: a plugin's routes are its own, and the admin API (`/api/…` without a version) is no contract.
+ * Core's routes only: a module's routes are its own, and the admin API (`/api/…` without a version) is no contract.
  */
 
 type Json = Record<string, unknown>

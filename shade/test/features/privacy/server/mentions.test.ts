@@ -1,7 +1,7 @@
 import '../../../../features/events/server/kept-data.ts'
 import '../../../../features/webhooks/server/kept-data.ts'
 import '../../../../features/channels/server/kept-data.ts'
-import '../../../../features/plugin-manager/server/kept-data.ts'
+import '../../../../features/packages/server/kept-data.ts'
 import { sql, type SQL } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
@@ -20,7 +20,7 @@ describe('an address named in stored JSON', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.pluginBackups, tables.auditLog]) await test.owner.delete(table)
+    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.moduleBackups, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = () => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -241,13 +241,13 @@ describe('an address named in stored JSON', () => {
   })
 
   it('finds only the plugin backups that name the whole address, and keeps them', async () => {
-    await test.owner.insert(tables.pluginBackups).values([
+    await test.owner.insert(tables.moduleBackups).values([
       { plugin: 'bookings', version: '1', rows: 1, data: { bookings: [{ email: 'Ann <ann@shop.nl>' }] } },
       { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'joann@shop.nl' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'plugin-backups')!.records).toEqual([expect.objectContaining({ plugin: 'bookings' })])
     expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).kept).toEqual({ 'plugin-backups': 1 })
-    expect(await test.owner.$count(tables.pluginBackups)).toBe(2)
+    expect(await test.owner.$count(tables.moduleBackups)).toBe(2)
   })
 })

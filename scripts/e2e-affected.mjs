@@ -47,17 +47,17 @@ export const FEATURE_SPECS = {
   'errors': ['errors', 'outside-services'],
   // The event bus (decision 0014): entries emit its first events.
   'events': ['entries', 'trash'],
-  'files': ['plugins-processes'],
+  'files': ['modules-processes'],
   // Fiscal records (decision 0002 point 21.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
-  'health': ['modules', 'outside-services', 'plugins', 'data-migrations'],
+  'health': ['modules', 'outside-services', 'installed-modules', 'data-migrations'],
   // Holds (decision 0002 point 21.5): no screen; commerce's checkout uses them.
   'holds': [],
   // Time rules (decision 0002 point 21.4): the opening-hours field, on appointments' screen.
   'time-rules': [],
   'instance-export': ['take-data'],
-  'kv': ['plugins-untrusted'],
-  // The lifecycle guard (decision 0002 point 21.10): a helper with no screen; plugins' tests cover its accounts.
+  'kv': ['modules-untrusted'],
+  // The lifecycle guard (decision 0002 point 21.10): a helper with no screen; modules' tests cover its accounts.
   'lifecycle': [],
   'limits': ['usage'],
   'locations': ['locations'],
@@ -70,7 +70,7 @@ export const FEATURE_SPECS = {
   // Numbering (decision 0002 point 21.7): no screen; commerce's checkout and invoices use it.
   'numbering': [],
   'paths': ['entries', 'frontends'],
-  'plugin-manager': ['plugin-setup', 'plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
+  'packages': ['module-setup', 'installed-modules', 'modules-approvals', 'modules-packages', 'modules-processes', 'modules-untrusted', 'slots'],
   'presence': ['presence'],
   'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
@@ -103,11 +103,11 @@ export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits'],
   'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'],
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
-  'module-health': ['modules', 'health'], 'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
-  'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'], 'plugin-setup': ['plugin-setup'],
-  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
-  'retention': ['retention'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
-  'programs': ['programs'], 'settings': ['settings'], 'status': ['status'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']
+  'module-health': ['modules', 'health'], 'organisations': ['organisations'], 'outbound-calls': ['installed-modules'], 'outside-services': ['outside-services'], 'module-approvals': ['modules-approvals'],
+  'module-capabilities': ['installed-modules'], 'module-catalog': ['installed-modules'], 'installed-module-health': ['installed-modules'], 'module-oauth': ['installed-modules'], 'module-packages': ['modules-packages'], 'module-setup': ['module-setup'],
+  'module-processes': ['modules-processes'], 'module-trust': ['modules-approvals'], 'modules': ['installed-modules', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
+  'retention': ['retention'], 'roles': ['roles', 'module-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
+  'programs': ['programs'], 'settings': ['settings'], 'status': ['status'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-modules': ['modules-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']
 }
 
 /**
@@ -117,22 +117,22 @@ export const CONTROLLER_FEATURES = {
 export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'accounts']
 
 /**
- * The fixture plugins the e2e instance installs (`e2e/server.ts`, `e2e/site-server.ts`), from
- * `shade/test/testing/fixtures/plugins/<name>/`, with the specs that use them; `entry-probe`, which most specs use,
+ * The fixture modules the e2e instance installs (`e2e/server.ts`, `e2e/site-server.ts`), from
+ * `shade/test/testing/fixtures/modules/<name>/`, with the specs that use them; `entry-probe`, which most specs use,
  * runs the full suite. A fixture not listed is used by unit tests only.
  */
 export const FIXTURE_SPECS = {
   'backfill-probe': ['data-migrations'],
-  'event-probe': ['plugins', 'webhooks', 'channels'],
+  'event-probe': ['installed-modules', 'webhooks', 'channels'],
   'newsletter-probe': ['email-lists'],
-  'process-probe': ['plugins-processes'],
-  'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],
+  'process-probe': ['modules-processes'],
+  'slot-probe': ['module-roles', 'installed-modules', 'slots', 'zz-a11y'],
   'test-consent': ['privacy'],
   'account-probe': ['visitor-account-roles', 'visitor-account-routes'],
   'webhook-probe': ['incoming-webhooks']
 }
 
-/** The fixture plugins whose change the site's browser tests see too (`e2e/site-server.ts`). */
+/** The fixture modules whose change the site's browser tests see too (`e2e/site-server.ts`). */
 const SITE_FIXTURES = ['test-consent']
 
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
@@ -140,9 +140,9 @@ export const FULL_SUITE_SPECS = ['appearance', 'gallery', 'login', 'password-lin
 
 /**
  * The smoke set `--targeted` runs instead of the full suite for what every spec stands on: signing in, editing and
- * publishing, switching plugins, and uploading a plugin, consenting to it and running it in the sandbox.
+ * publishing, switching modules, and uploading a module, consenting to it and running it in the sandbox.
  */
-export const SMOKE_SPECS = ['entries', 'login', 'plugins', 'plugins-untrusted']
+export const SMOKE_SPECS = ['entries', 'login', 'installed-modules', 'modules-untrusted']
 
 /** The sidebar's code: the specs that read it, which the admin's shell alone doesn't name (i18n reads its links by language). */
 const SIDEBAR = /^apps\/admin\/app\/(?:layouts\/default\.vue|utils\/(?:build-admin-nav|sidebar-groups)\.ts)$/
@@ -155,8 +155,8 @@ const SVG_SPECS = ['media']
 const NONE = [
   /\.md$/,
   /^docs\//,
-  /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|migration-add-only|plugin-names|words|release-packages|release-gates|security-scan|deploy-smoke|deploy-update-check|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
+  /^(shade\/)?test\//, /^shade\/module-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|migration-add-only|installed-module-names|words|release-packages|release-gates|security-scan|deploy-smoke|deploy-update-check|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
   // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
   // The native install's flake: `nix flake check` tests it; the e2e instance runs from the sources.
   /^flake\.(nix|lock)$/, /^nix\//,
@@ -169,7 +169,7 @@ const NONE = [
  */
 const FULL = [
   [/^shade\/kernel\//, 'the kernel (permissions, context, database, migrations)'],
-  [/^shade\/(exports|plugin-sdk|sdk)\//, 'core\'s entry points, the plugin SDK or the read client'],
+  [/^shade\/(exports|module-sdk|sdk)\//, 'core\'s entry points, the module SDK or the read client'],
   [/^shade\/features\/(team|accounts)\//, 'signing in, which every spec does first (team, accounts)'],
   [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
@@ -202,7 +202,7 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
   let site = false
   for (const file of changed) {
     if (SITE.some(pattern => pattern.test(file))) site = true
-    const fixture = /^shade\/test\/testing\/fixtures\/plugins\/([^/]+)\//.exec(file)?.[1]
+    const fixture = /^shade\/test\/testing\/fixtures\/modules\/([^/]+)\//.exec(file)?.[1]
     if (fixture === 'entry-probe') {
       reasons.add(`${file}: the fixture plugin most specs use`)
       continue

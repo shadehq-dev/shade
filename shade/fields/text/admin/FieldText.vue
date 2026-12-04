@@ -6,7 +6,7 @@ import type { FieldOf } from '../../descriptor'
  * Single-line input for text, email, url and slug fields. A slug field with `from` follows that field, its sibling in
  * the same group or list item (slugified), as long as the slug is empty or still equals the derived value, i.e. until
  * it is edited by hand. Once its entry is published, a slug that has a value keeps it: it is what others know the
- * entry or item by (a form's field keys, the forms plugin's contract), so renaming its source no longer changes it.
+ * entry or item by (a form's field keys, the forms module's contract), so renaming its source no longer changes it.
  * One that is still empty, such as a field added since, follows its source as before.
  */
 const props = defineProps<{ field: FieldOf<'text' | 'email' | 'url' | 'slug'>, path?: string }>()

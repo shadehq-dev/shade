@@ -1,21 +1,21 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq } from 'drizzle-orm'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { isPluginOn, loadPlugins } from '@shadestack/core/plugins'
-import { setPluginSwitch, memoryCoordination } from '@shadestack/core/testing'
+import { isInstalledModuleOn, loadModules } from '@shadestack/core/installed'
+import { setInstalledModuleSwitch, memoryCoordination } from '@shadestack/core/testing'
 import * as tables from '@shadestack/core/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { testConfig } from '../testing/runtime.ts'
 import { runProcessThread, type ProcessThreadData, type ProcessThreadMessage } from '../../src/threads/process-thread.ts'
 
 /*
- * A plugin's process in its worker thread (decision 0013 point 12; plugin platform design §4.4): the thread loads the
- * plugins the worker loaded, runs the process as the plugin's own actor with its own context, says 'ready' and beats
+ * A module's process in its worker thread (decision 0013 point 12; module platform design §4.4): the thread loads the
+ * modules the worker loaded, runs the process as the module's own actor with its own context, says 'ready' and beats
  * while it runs, ends when told to stop, and ends with its error when the process throws or returns on its own. Run
  * here in the test's thread (`runProcessThread`), with core's process-probe fixture.
  */
 
-const fixture = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins/process-probe', import.meta.url))
+const fixture = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/modules/process-probe', import.meta.url))
 
 describe('runProcessThread', () => {
   let test: TestDatabase
@@ -23,11 +23,11 @@ describe('runProcessThread', () => {
     test = await createTestDatabase()
   })
   afterAll(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
     await test.drop()
   })
   beforeEach(async () => {
-    await test.owner.delete(tables.pluginKvData)
+    await test.owner.delete(tables.moduleKvData)
     await test.owner.delete(tables.plugins)
     await test.owner.insert(tables.plugins).values({ name: 'process-probe', enabled: true, settings: {} })
   })
@@ -37,7 +37,7 @@ describe('runProcessThread', () => {
     process,
     leaseToken: 7,
     config: testConfig({ SHADE_API_ROLE: 'worker' }),
-    plugins: [{ name: 'process-probe', dir: fixture, entry: `${fixture}/plugin.ts` }],
+    plugins: [{ name: 'process-probe', dir: fixture, entry: `${fixture}/module.ts` }],
     packageRoots: [],
     connectionSlots: null
   })
@@ -60,14 +60,14 @@ describe('runProcessThread', () => {
 
   it('runs a trusted plugin\'s process as the plugin\'s own actor until it is stopped, then ends with code 0', async () => {
     const counter = run('counter')
-    // Its kv is the plugin's own: written through the context the thread made for it (pluginOfContext).
-    await until(async () => (await test.owner.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'process-probe'), eq(tables.pluginKvData.key, 'starts')))).length === 1)
+    // Its kv is the module's own: written through the context the thread made for it (moduleOfContext).
+    await until(async () => (await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'process-probe'), eq(tables.moduleKvData.key, 'starts')))).length === 1)
     expect(counter.posted).toEqual([{ type: 'ready' }])
     counter.stop()
     expect(await counter.exited).toBe(0)
-    const rows = await test.owner.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'process-probe')).orderBy(tables.pluginKvData.key)
+    const rows = await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.plugin, 'process-probe')).orderBy(tables.moduleKvData.key)
     expect(rows.map(({ key, value, counter }) => ({ key, value, counter }))).toEqual([
-      // The plugin's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0014 point 13).
+      // The module's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0014 point 13).
       { key: 'started-as', value: { role: 'plugin', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
       { key: 'starts', value: null, counter: 1 }
     ])
@@ -87,15 +87,15 @@ describe('runProcessThread', () => {
     const counter = run('counter', messages)
     try {
       await until(() => counter.posted.length > 0)
-      expect(isPluginOn('process-probe')).toBe(true)
+      expect(isInstalledModuleOn('process-probe')).toBe(true)
       // Switched off in another container: the row changes and the message comes.
       await test.owner.update(tables.plugins).set({ enabled: false })
       await messages.publish('plugins', { kind: 'switched' })
-      await until(() => !isPluginOn('process-probe'))
+      await until(() => !isInstalledModuleOn('process-probe'))
     } finally {
       counter.stop()
       await counter.exited
-      setPluginSwitch([], [])
+      setInstalledModuleSwitch([], [])
     }
   })
 })

@@ -12,13 +12,13 @@ is open source under the Apache License 2.0, built in the Netherlands with Europ
 wherever you are.
 
 For the people who set it up: SHADE is self-hosted. Each instance runs on its own server with its own database. The
-team works in an admin app, plugins add what the business needs (appointments, a shop, forms, its own records), and
+team works in an admin app, modules add what the business needs (appointments, a shop, forms, its own records), and
 frontends in any framework (Astro, Next.js, Nuxt, SvelteKit, or plain HTTP) read it over the API. Anyone may host it,
 run it and change it, and nothing ties a business to RG Digital, which built SHADE, or to any other provider. We're
 open about [how SHADE is built with AI](AI_USE.md).
 
 > **Status: pre-release.** SHADE is under active development and not ready for production use yet. Data formats,
-> APIs and the plugin SDK may still change between versions.
+> APIs and the module SDK may still change between versions.
 
 ## Help
 
@@ -29,7 +29,7 @@ For help with SHADE itself, go to the project: the documentation, and GitHub Dis
 
 The documentation lives in its own repository, [`shadehq-dev/shade-docs`](https://github.com/shadehq-dev/shade-docs)
 (Markdown in `content/`): getting started and setting SHADE up, the guide (every feature: what users can do, who
-may do it, the rules), the developer pages (architecture, collections, plugins, frameworks, reading the code) and the
+may do it, the rules), the developer pages (architecture, collections, modules, frameworks, reading the code) and the
 roadmap and known issues.
 
 Why SHADE is built the way it is: the decision records in [`docs/decisions/`](docs/decisions/index.md), next to the
@@ -41,9 +41,9 @@ code.
 | --- | --- |
 | `apps/api` | The API (Hono, decision 0003); serves the admin's built files too. One image, roles `admin` (editors, content and data API, MCP) and `public` (account API, and the content API to read tokens). |
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
-| `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
+| `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the module SDK). |
 | `packages/` | `@shadestack/svg`, the SVG allow-list core's media library checks uploads against. |
-| `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
+| `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the modules' site tests run against. |
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
 
 `@shadestack/core`'s entry points (`/services`, `/schema`, `/tables` and the others in `shade/package.json`) are named
@@ -53,7 +53,7 @@ tests need stay internal (decision 0002 point 11).
 The packages for frontends (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, the website editor's packages)
 and the starters are the frontend kit, in its own repository,
 [`shadehq-dev/shade-frontend`](https://github.com/shadehq-dev/shade-frontend) (decision 0016 point 12). SHADE's own
-website is a frontend in its own repository (decision 0016), and the official plugins live in theirs.
+website is a frontend in its own repository (decision 0016), and the official modules live in theirs.
 
 ## Developing
 
@@ -97,7 +97,7 @@ each other and are merged together. Check `shade-docs` out next to this reposito
 Decision 0005 point 1. Nothing is published by hand: the release job publishes once the repositories are public and
 CI runs on them.
 
-**Packages.** Every package whose `package.json` has `publishConfig` goes to npm under `@shadestack`: the plugin SDK,
+**Packages.** Every package whose `package.json` has `publishConfig` goes to npm under `@shadestack`: the module SDK,
 `@shadestack/core` and `@shadestack/svg`, all at SHADE's version. The frontend kit (`@shadestack/client`, `astro`,
 `next`, `nuxt`, `sveltekit`, `cloudflare`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) is
 published from `shade-frontend` with its own copy of the script. In the workspace the packages stay `private` (all at
@@ -117,8 +117,8 @@ Each package is built where it is staged: one TypeScript program per package wit
 imports ending in `.js`, `exports` giving `{ types, default }` and no TypeScript source left, since Node refuses to
 strip types under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`). Every run unpacks the packed
 packages into a scratch project, imports every entry and runs every bin on plain Node (components, CSS and framework
-modules are left to the bundler). `shade-plugin init` writes a plugin depending on `@shadestack/plugin-sdk` `^0.1.0`
-from npm with no `.npmrc`; inside the workspace a plugin switches it to `workspace:^`.
+modules are left to the bundler). `shade-module init` writes a module depending on `@shadestack/module-sdk` `^0.1.0`
+from npm with no `.npmrc`; inside the workspace a module switches it to `workspace:^`.
 
 **Workflows** (`.github/workflows`; `pnpm ci:check` in the workspace fails on a workflow that breaks these rules):
 - `ci.yml`, on pull requests (drafts skipped) and pushes to `main`: lint, the typecheck, the security checks and
@@ -135,7 +135,7 @@ from npm with no `.npmrc`; inside the workspace a plugin switches it to `workspa
 Every workflow has `paths` filters, a `concurrency` group that cancels a superseded run (a release never cancels), a
 `timeout-minutes` on every job, Ubuntu runners (the desktop app's installers aside) and a pnpm store cache; Dependabot
 is weekly and grouped. Until the repositories are public every job checks `!github.event.repository.private`, so CI is
-off. The site, the official plugins, the workspace and the docs check out the SHADE workspace with their own commit in
+off. The site, the official modules, the workspace and the docs check out the SHADE workspace with their own commit in
 it, using the secret `SHADE_WORKSPACE_TOKEN` (a token that may read the `shadehq-dev` repositories) while the
 submodules are private, and install with `--frozen-lockfile` from the workspace's `pnpm-lock.yaml`.
 
@@ -150,7 +150,7 @@ Experimental in 0.1 (decision 0005 points 3 to 11); the image stays the referenc
 refusals, `nix/module-check.nix`).
 
 What the image assumes, and the package reproduces (read in the code on 15 November 2026): one writable folder,
-`/app/data` (uploads, plugin packages, backups); port 4000; `node server.mjs` as `USER node`; the Postgres client of the
+`/app/data` (uploads, module packages, backups); port 4000; `node server.mjs` as `USER node`; the Postgres client of the
 server's major version (18) for backups and restore (`bootstrap/backups.ts`, `console/restore.ts`); `sharp` and
 `workerd` as native npm packages beside the bundle, `workerd` started by `require('workerd')` and `spawn`
 (`sandbox/host.ts`), on glibc (the reason the image is Debian, not Alpine). Everything else comes from the environment
@@ -185,8 +185,8 @@ privately, never in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## Forks and contributions
 
-Most changes don't need a fork. When SHADE doesn't do what a business needs, a plugin can usually add it, and when a
-plugin can't, an issue shows where SHADE falls short, which is something we want to hear about.
+Most changes don't need a fork. When SHADE doesn't do what a business needs, a module can usually add it, and when a
+module can't, an issue shows where SHADE falls short, which is something we want to hear about.
 
 If you do change SHADE itself, please send the change back as a pull request. Everyone who runs SHADE gains from it, and
 so do you: a change that lives in SHADE is one you no longer carry along through every update.

@@ -1,5 +1,5 @@
 import type { Database } from '@shadestack/core/db'
-import { isMaintenanceForced, isMaintenanceOn } from '@shadestack/core/plugins'
+import { isMaintenanceForced, isMaintenanceOn } from '@shadestack/core/installed'
 import type { Runtime } from './runtime.ts'
 
 /** How long the answers of the outside checks (Redis, Postgres) are kept, so a stream of probes costs one round. */

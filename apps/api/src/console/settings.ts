@@ -10,7 +10,7 @@
  * from the first line of stdin with `--password-stdin`, never from a flag; without it a stored password is kept. It is
  * sealed with APP_SECRET as the admin's form seals it, so the API reads it back. Saved by core's
  * `updateEmailSettings` as the console (`CLI` in the audit log, which names the changed secret, never its value),
- * with its rules: a change that leaves email unusable while accounts or a plugin need it is refused.
+ * with its rules: a change that leaves email unusable while accounts or a module need it is refused.
  *
  * Exit code: 0 saved, 1 refused or failed.
  */

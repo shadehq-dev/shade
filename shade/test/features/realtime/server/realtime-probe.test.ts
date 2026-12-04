@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { realtimeChannel } from '../../../../features/realtime/server/updates.ts'
-import { testInstance, type TestInstance } from '../../../../plugin-sdk/testing.ts'
-import probe, { nextCalled } from '../../../testing/fixtures/plugins/realtime-probe/plugin.ts'
+import { testInstance, type TestInstance } from '../../../../module-sdk/testing.ts'
+import probe, { nextCalled } from '../../../testing/fixtures/modules/realtime-probe/module.ts'
 
-/* The `realtime-probe` fixture (decision 0002 point 2): a plugin's realtime updates through the public SDK. */
+/* The `realtime-probe` fixture (decision 0002 point 2): a module's realtime updates through the public SDK. */
 
 describe('realtime-probe: a page told its topic changed', () => {
   let instance: TestInstance

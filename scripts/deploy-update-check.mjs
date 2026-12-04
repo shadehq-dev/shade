@@ -216,7 +216,7 @@ async function prepare(port, agent) {
   return { cookie, origin, token, chunk }
 }
 
-/** A stream a signed-in team member can open without a plugin: the presence stream of an entry, when the library has one. */
+/** A stream a signed-in team member can open without a module: the presence stream of an entry, when the library has one. */
 async function findStream(port, agent, session) {
   const reason = 'every stream is a plugin\'s route or needs an entry of a collection (the image has none), so none opens without a plugin'
   const headers = { cookie: session.cookie, origin: session.origin }

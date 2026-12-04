@@ -6,9 +6,9 @@ import { testSlot } from './scripts/test-slot.mjs'
 import { testWorkers } from './scripts/test-workers.mjs'
 
 // Tests live in a `test/` folder per package root, mirroring the source path (engineering-principles.md): core's is
-// `shade/test/` and the plugin SDK's `shade/plugin-sdk/test/`; the repository's own scripts' are `test/scripts/`.
-const INCLUDE = ['shade/test/**/*.test.ts', 'shade/plugin-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'test/**/*.test.ts']
-// `.data` holds what tests write, such as the plugin template texts.test.ts makes, whose own test is not one of SHADE's.
+// `shade/test/` and the module SDK's `shade/module-sdk/test/`; the repository's own scripts' are `test/scripts/`.
+const INCLUDE = ['shade/test/**/*.test.ts', 'shade/module-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'test/**/*.test.ts']
+// `.data` holds what tests write, such as the module template texts.test.ts makes, whose own test is not one of SHADE's.
 const EXCLUDE = ['**/node_modules/**', '**/.data/**']
 
 /**
@@ -20,7 +20,7 @@ const needsDatabase = (file: string) => /createTestDatabase|testInstance\(|TEST_
 const database = files.filter(needsDatabase)
 
 /**
- * One package's tests only: its folder (`shade/plugin-sdk`, `.` for the repository's scripts) in SHADE_TEST_PACKAGE,
+ * One package's tests only: its folder (`shade/module-sdk`, `.` for the repository's scripts) in SHADE_TEST_PACKAGE,
  * which its `test` script sets (scripts/test-package.mjs). Each project then takes only the files in its `test/`.
  */
 const only = process.env.SHADE_TEST_PACKAGE
@@ -40,7 +40,7 @@ export default defineConfig({
   test: {
     // About half the cores, so Docker and a second session keep room; SHADE_TEST_WORKERS sets it (scripts/test-workers.mjs).
     maxWorkers: testWorkers(),
-    // `pnpm coverage`: what the tests run of core, the plugin SDK, the API and svg, reported in coverage/
+    // `pnpm coverage`: what the tests run of core, the module SDK, the API and svg, reported in coverage/
     // (a summary in the terminal, the details in coverage/index.html). Reported, not enforced: no thresholds. The admin's
     // screens are left out: the browser tests cover them.
     coverage: {

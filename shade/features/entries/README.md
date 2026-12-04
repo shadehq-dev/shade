@@ -21,8 +21,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   `dataTokenActions`). Both conditions are read from the role’s grants through the kernel’s `conditionOf`.
 - **Definitions:** `shade/features/entries/shared/define.ts` (`CollectionConfig`, `COLLECTION_VERBS`),
   `builtin/`, and `registry.ts` (`registerCollections`, `validateCollections`). Startup registration is
-  `registerContentModel`, which handles built-ins plus every loaded plugin's (their tables registered by
-  the plugin loader: `registerCollectionTables` in `server/model.ts`).
+  `registerContentModel`, which handles built-ins plus every loaded module's (their tables registered by
+  the module loader: `registerCollectionTables` in `server/model.ts`).
 - **Service:** `shade/features/entries/server/collections.ts` (its exports include the two read modules' functions):
   - Admin: `listEntries`, `getEntry`, `getSingleton`, `createEntry`, `saveEntry`, `publishEntry`,
     `unpublishEntry`, `deleteEntry` (to the trash, `trash.ts`), `restoreEntryVersion`; the history is read in `versions.ts`
@@ -42,9 +42,9 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     reserved paths, item templates); the bus's `entries.entry.saved`, `.published`, `.unpublished` and `.deleted`
     with their views (`events.ts`, decision 0014; `emitEntryEvent`).
   - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0008 point 6a): a
-    plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
+    module's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
     publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
-    check or one of a plugin that is off refuses the save. The website plugin's `website:tree` holds what core
+    check or one of a module that is off refuses the save. The website module's `website:tree` holds what core
     checked in tree fields until 7 November 2026 (components, embeds, roles, interactions, media types).
   - Links (`outside.ts`, `setEntryLinks`): content delivery registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable (the entries found held
@@ -68,11 +68,11 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Generating them** (decision 0008 point 1): the generator refuses a table, column or constraint name over
   Postgres's 63 bytes and shortens an index name that is too long with a stable hash at its end
   (`shared/plan.ts`), so the name never drifts between migrations. Core's generated file holds core's built-in
-  collections only, none since forms moved to the forms plugin; the golden schema test
-  (`apps/api/test/console/generate-collections.test.ts`) checks it. A plugin's collections: `shade-plugin collections`
-  generates their tables with the same generator, the plugin declares them (`db.collectionTables`) and its own
-  migrations create them; the loader refuses a plugin collection without its generated tables, and a slug without the
-  plugin's prefix.
+  collections only, none since forms moved to the forms module; the golden schema test
+  (`apps/api/test/console/generate-collections.test.ts`) checks it. A module's collections: `shade-module collections`
+  generates their tables with the same generator, the module declares them (`db.collectionTables`) and its own
+  migrations create them; the loader refuses a module collection without its generated tables, and a slug without the
+  module's prefix.
 - **Admin API** (`apps/api/src/http/controllers/collections.ts`, under `/api/collections`):
   - `GET /:slug` and `POST /:slug`
   - `GET /:slug/singleton`
@@ -86,20 +86,20 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Admin screens:** `shade/features/entries/admin/pages/collections/[slug]/index.vue` (list) and `[id].vue`
   (editor), plus `components/EntryForm.vue`. The editor's publish bar follows one publish state, `publishStateOf` and
   `publishButtonOf` (`shared/publish-state.ts`: new, draft, published, changed), with a busy overlay for publishing.
-  - Plugins' slots (batch E4 point 3, experimental; the `admin` part, `plugin-manager/README.md`): the editor mounts
-    `entryActions` next to Publish and `entryChips` in its status row (`PluginEntrySlots`, apps/admin), each given the
+  - Modules' slots (batch E4 point 3, experimental; the `admin` part, `packages/README.md`): the editor mounts
+    `entryActions` next to Publish and `entryChips` in its status row (`ModuleEntrySlots`, apps/admin), each given the
     entry, `canPublish` and `dirty` and loading the entry again on `changed`; the list shows `entryColumns` as badges
-    from the plugin's route (asked once per page with `?collection=&ids=`) and offers their filters, which narrow the
+    from the module's route (asked once per page with `?collection=&ids=`) and offers their filters, which narrow the
     list through the list query's `ids` (a comma list of at most 1000 ids, `EntryListQuery`).
   - Sidebar and collection list: `apps/admin/app/composables/useCollections.ts` and `layouts/default.vue`.
-  - Client-side permissions: `apps/admin/app/plugins/plugin-permissions.ts`.
-- **Item templates:** the website plugin's `server/pages.ts` (its save and publish checks) and
-  the website plugin's `server/paths.ts` (`itemTemplates`) and `shade/features/paths/server/addresses.ts` (`itemPathsOf`). Item pages are resolved in
-  the website plugin's `server/read.ts` (`getPublicPage`).
+  - Client-side permissions: `apps/admin/app/plugins/module-permissions.ts`.
+- **Item templates:** the website module's `server/pages.ts` (its save and publish checks) and
+  the website module's `server/paths.ts` (`itemTemplates`) and `shade/features/paths/server/addresses.ts` (`itemPathsOf`). Item pages are resolved in
+  the website module's `server/read.ts` (`getPublicPage`).
 - **MCP:** `shade/features/ai/server/mcp/collection-tools.ts` provides `list_collections`, `list_entries`,
   `get_entry`, `create_draft_entry` and `update_draft_entry`.
 - **Events:** `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` (`server/events.ts`, decision 0014),
-  which a plugin hears in `on` (with the `subscribe` capability), durably, on the worker, as the plugin; their full view
+  which a module hears in `on` (with the `subscribe` capability), durably, on the worker, as the module; their full view
   is `{ collection, entry }`, the entry at its version, or `entry: null` once that version is purged; `.deleted` when an
   entry goes to the trash, below.
 - **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish`, and the trash's (below).
@@ -121,7 +121,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - permissions: ai FORBIDDEN, anonymous UNAUTHORIZED, unknown collection or id NOT_FOUND
 - `shade/test/features/entries/server/field-checks.test.ts` (Postgres) covers json fields: the fixture's check on
   create, save, restore and publish (normalised values stored, in a repeater too, the stored value it reads), issues
-  refused under the field's path, media inside the value, an unknown check and a switched-off plugin's refused, and
+  refused under the field's path, media inside the value, an unknown check and a switched-off module's refused, and
   the `fieldChecks` part's own checks (settings and data source parameters hold none).
 - `shade/test/features/entries/server/translations.test.ts` and `mapping.test.ts` (Postgres) cover per-language
   saves and row mapping.
@@ -130,7 +130,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - `shade/test/features/entries/shared/zod.test.ts` covers draft and publish schemas.
   - `shade/test/features/entries/shared/infer.test.ts`, `translation.test.ts` and `shade/test/features/entries/server/generate/plan.test.ts` cover table planning;
     `shade/test/features/entries/server/diff.test.ts` the comparison of versions.
-- The website plugin's (`shade-plugin-website`) `test/server/items.test.ts` covers item pages: addresses in every language, the item's SEO,
+- The website module's (`shade-plugin-website`) `test/server/items.test.ts` covers item pages: addresses in every language, the item's SEO,
   data source paths, template preview and one template per collection.
 - `shade/test/features/ai/server/mcp/tools.test.ts` covers the MCP collection tools and the `ai` option.
 - Playwright:
@@ -141,12 +141,12 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - `commerce's `e2e/commerce.spec.ts`` creates entries through the API.
 - Built site: `site/e2e/site.spec.ts`, "gives every post its own page from the template".
 
-**By design**: labels of plugins outside the catalog stay English on a Dutch admin unless the plugin uses
+**By design**: labels of modules outside the catalog stay English on a Dutch admin unless the module uses
 translation keys; only core and catalog definitions are in the Dutch dictionary (see above). List filters cover
 choice and yes/no columns (a select each) and date and number columns (a range each); search is the full-text search of
 the [search part](../search/README.md): every field that holds text, best match first.
 
-Scheduled publish and unpublish, review requests and releases are the editorial plugin's (`shade-plugin-editorial`); custom roles (per-collection roles such as "Blog editor") in
+Scheduled publish and unpublish, review requests and releases are the editorial module's (`shade-plugin-editorial`); custom roles (per-collection roles such as "Blog editor") in
 [Accounts](../team/README.md).
 
 ## Drafts, publishing and history
@@ -159,18 +159,18 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `saveData`), `publishEntry`, `unpublishEntry`, `restoreEntryVersion`; `versions.ts`: `listEntryVersions`,
   `getEntryVersion` (with `locale`), `compareEntryVersions` (with `since` and `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives `list`, `create`, `save`, `publish`, `unpublish`, `remove`
   and `restore` without the `collections.*` check, for the layout facade.
-- **The plugins' cache**: an immediate subscriber of the entry events (`server/events.ts`, `cache.entries`) clears the
-  tags `collection:<slug>` and `entry:<slug>:<id>` of the plugins' cache (`../cache/README.md`) right after the commit.
-- **Pages** are the website plugin's collection (decision 0012): its `server/pages.ts` has typed views over the same
+- **The modules' cache**: an immediate subscriber of the entry events (`server/events.ts`, `cache.entries`) clears the
+  tags `collection:<slug>` and `entry:<slug>:<id>` of the modules' cache (`../cache/README.md`) right after the commit.
+- **Pages** are the website module's collection (decision 0012): its `server/pages.ts` has typed views over the same
   checked collection service.
 - **Schemas**: `SaveEntryInput`, `PublishEntryInput`, `EntryVersion`, `EntryVersionSummary`
   (`shade/features/entries/shared/entries.ts`).
 - **Comparison**: `diffEntryData` (`shade/features/entries/server/diff.ts`, field by field, groups descended), run on
-  the server by `compareEntryVersions`. A json field lists its changes as the plugin checking it describes them (its
-  check's `changes`, `describeValueChanges` in `field-checks.ts`; the website plugin's pages node by node): plain
+  the server by `compareEntryVersions`. A json field lists its changes as the module checking it describes them (its
+  check's `changes`, `describeValueChanges` in `field-checks.ts`; the website module's pages node by node): plain
   data (`ValueChanges`, `shade/features/entries/shared/diff.ts`) that `ValueChangeList.vue` shows in the history
-  and AI changes. A field whose check has no `changes`, or whose plugin is off, changes as a whole. Core never
-  reads the value's shape. The website plugin lists a page's tree node by node with `summarizeChanges` of
+  and AI changes. A field whose check has no `changes`, or whose module is off, changes as a whole. Core never
+  reads the value's shape. The website module lists a page's tree node by node with `summarizeChanges` of
   `@shadestack/tree` (on `diffTrees`): added, removed (a subtree once, by its top node), moved and changed with the
   fields, each with the node's first words; at most 200, the rest counted.
 - **Admin**: `shade/features/entries/admin/pages/collections/[slug]/[id].vue`,
@@ -195,30 +195,30 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `collections.<slug>.publish` with the `versionId` (and the note) for publish, and `collections.<slug>.unpublish`
   for unpublish. Pages are audited as
   `collections.website-pages.*`.
-- **Events** (decision 0014): `entries.entry.saved`, `.published` and `.unpublished`, which plugins hear in `on`, an
-  untrusted plugin's in their ids view, through its sandbox. Only when something changed.
+- **Events** (decision 0014): `entries.entry.saved`, `.published` and `.unpublished`, which modules hear in `on`, an
+  untrusted module's in their ids view, through its sandbox. Only when something changed.
 - **Rebuilds**: asked for from the entries' events by publishing (`content-delivery/server/rebuild-events.ts`, decision
   0014): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
   collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
-- **Publishing several at once** (batch E4 point 1; `@shadestack/plugin-sdk/server`, experimental): `publishMany(ctx,
+- **Publishing several at once** (batch E4 point 1; `@shadestack/module-sdk/server`, experimental): `publishMany(ctx,
   items, { note, around })` (`server/publish-many.ts`). Each publish item's prechecks run first (`precheckPublish`),
   then one transaction (`inTransaction`) runs `around(tx, publish)`: the caller locks and checks its own rows, calls
   `publish()` and writes its outcome. `publish()` runs every item as a savepoint through `deferredContext`
   (`server/deferred.ts`: the rebuilds wait for the commit), skipping what is already in the wanted state; any failure
   throws VALIDATION `entries.errors.nothingPublished` with one issue per failing item (`path` its `key`, the message
   `<title>: <reason>`, `reasonOf` in `server/failure-reason.ts`), so nothing goes live. Each item's permission is its
-  publish service's, as the actor. The editorial plugin's releases, schedules and review approvals publish through it. Tested in
-  `shade/test/features/entries/server/publish-many.test.ts` (and the plugin's tests).
+  publish service's, as the actor. The editorial module's releases, schedules and review approvals publish through it. Tested in
+  `shade/test/features/entries/server/publish-many.test.ts` (and the module's tests).
 - **Versions waiting to be published** (batch E4 point 2): `server/waiting.ts` keeps who waits for which versions, by
-  plugin: trusted plugins say so with the manifest's `keptVersions` (`server/manifest.ts`,
+  module: trusted modules say so with the manifest's `keptVersions` (`server/manifest.ts`,
   experimental: `{ tables, versions }`, `versions(db, collection, entryId?)` giving a select of one column of lowercase
-  version ids and `tables` the plugin's own tables it reads, which row-level security opens to content for select,
-  since the purge runs the query as content; `kernel/plugins/row-tables.ts`). `keptVersionsQuery`
+  version ids and `tables` the module's own tables it reads, which row-level security opens to content for select,
+  since the purge runs the query as content; `kernel/modules/row-tables.ts`). `keptVersionsQuery`
   unions them for the versions' retention (`server/kept-data.ts`, inside its DELETE); `versionsAwaitingPublish(db, collection,
   id)` (SDK) lists them for one entry. Keeping a version only while it is the latest is the owner's
   (`lockLatestVersion`, SDK, experimental: the version read again `FOR SHARE`, against a save's `FOR UPDATE`; CONFLICT
   when a save came in between).
-- **Publish prechecks** (decision 0008 point 19): a plugin's slow publish check is an entry of the manifest's
+- **Publish prechecks** (decision 0008 point 19): a module's slow publish check is an entry of the manifest's
   `publishPrechecks`, run on the version being published before the publish's transaction (`publishMany`'s: before
   its one transaction); its result reaches the save checks as `entry.prechecked`, and in the transaction core
   refuses with CONFLICT when the entry was saved meanwhile, unless the publish named a version by id. Tested in `shade/test/features/entries/server/waiting.test.ts` and
@@ -235,23 +235,23 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   brings them all back.
 - `shade/test/features/ai/server/ai-changes.test.ts` (Postgres): AI versions listed and reverted as a new version.
 - `shade/test/features/entries/server/diff.test.ts` (unit): the field comparison, and a json field's as its check describes
-  it (as a whole without one, or when its plugin is off; a description in another shape fails). The website plugin's
+  it (as a whole without one, or when its module is off; a description in another shape fails). The website module's
   `test/server/changes.test.ts`: a page's tree node by node.
 - `e2e/tests/history.spec.ts` (Playwright): "Changes since this version" for an entry (field by field, "SEO › SEO
   title") and the fixture's card as its check describes it (the newest version has no comparison and outlines
   what its card holds).
-- The website plugin's `e2e/editor-arranging.spec.ts` (Playwright): a save reaches "Page saved as a new draft" and the draft
+- The website module's `e2e/editor-arranging.spec.ts` (Playwright): a save reaches "Page saved as a new draft" and the draft
   is stored; `e2e/editor-canvas.spec.ts`: publish refused with the problem element shown, then published.
 - `e2e/tests/entries.spec.ts` also: the conflict dialog, with drafts (overwrite with mine) and without (reload theirs).
 - Not covered by an e2e test: Restore in the panel, unpublish.
 - shade-frontend's `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
 - `pages.test.ts` also: the publish note in the audit log.
-- `retention.test.ts`: old versions go, the latest and the published one stay, and so do those a plugin waits to publish
+- `retention.test.ts`: old versions go, the latest and the published one stay, and so do those a module waits to publish
   (its `keptVersions`), also one it took while the purge ran.
 - `e2e/tests/entries.spec.ts`: "offers to overwrite when someone else saved the entry meanwhile".
 
-Scheduled publish and unpublish, review requests and releases are the editorial plugin's (`shade-plugin-editorial`).
+Scheduled publish and unpublish, review requests and releases are the editorial module's (`shade-plugin-editorial`).
 
 ## Languages
 
@@ -285,25 +285,25 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   `apps/admin/app/components/field/FieldRenderer.vue` (locks and hints); `shade/fields/repeater/admin` (fixed
   items).
 - **Public side**: `shade/features/paths/server/addresses.ts` (`pathOf`, `languagesOf`), `publicLanguage` in the
-  collection service; the website plugin's `server/paths.ts` (`pathIndex`, `pathIn`, item addresses per language),
+  collection service; the website module's `server/paths.ts` (`pathIndex`, `pathIn`, item addresses per language),
   `server/read.ts` (alternates, previews with hidden languages) and `server/layout.ts` (the layout in a language). Site: `site/src/pages/[...slug].astro`,
-  `site/src/layouts/Base.astro` (`lang`, `hreflang`), the starting header's language switch (`layoutStarter` in the website plugin's `server/starters.ts`, `page.languages`),
+  `site/src/layouts/Base.astro` (`lang`, `hreflang`), the starting header's language switch (`layoutStarter` in the website module's `server/starters.ts`, `page.languages`),
   `site/src/pages/sitemap.xml.ts`, `site/src/lib/shade.ts`.
 - **API** (`locale` query or body field, max 10 characters):
   - `GET /api/languages`
   - `GET /api/collections/:slug/:id?locale=`, `GET /api/collections/:slug/singleton?locale=`,
     `PUT /api/collections/:slug/:id` with `locale` in the body,
     `GET /api/collections/:slug/:id/versions/:versionId?locale=`
-  - The website plugin's `POST /api/plugins/website/pages/:id/preview` with `locale`
+  - The website module's `POST /api/plugins/website/pages/:id/preview` with `locale`
   - Content API: `GET /api/v1/content/site`, `/media`, `/data/:name`, `/collections/:slug`,
-    `/collections/:slug/:idOrSlug` and the website plugin's `/api/v1/content/website/pages/by-slug`, each with
+    `/collections/:slug/:idOrSlug` and the website module's `/api/v1/content/website/pages/by-slug`, each with
     `?locale=`. `GET /api/v1/content/website/pages` returns one summary per page per visible language (`locale`,
     `slug`, `path`).
   - The SDK (`shade/sdk/index.ts`) passes `locale` on `site`, `page`, `media`, `data` and collection reads.
 - **Events**: `entries.entry.saved` is written after a language save too, its full view the entry in that language.
-- **Out-of-date translations** (decision 0008 point 7.1) are the editorial plugin's (`shade-plugin-editorial`, batch E4): core keeps no
-  translation state. The entry editor shows a plugin's panel, chip and actions (`panels`, `entryChips`, `entryActions`), and the
-  list a plugin's columns (`entryColumns`), for that.
+- **Out-of-date translations** (decision 0008 point 7.1) are the editorial module's (`shade-plugin-editorial`, batch E4): core keeps no
+  translation state. The entry editor shows a module's panel, chip and actions (`panels`, `entryChips`, `entryActions`), and the
+  list a module's columns (`entryColumns`), for that.
 
 ### Tests
 
@@ -315,11 +315,11 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   reorder and disappear with them; snapshots hold every language and restores bring them back.
 - `shade/test/features/entries/shared/translation.test.ts` (unit): `toTranslation` sends translatable text only,
   leaves untouched fallbacks out, and skips unsaved repeater items.
-- The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`: pages in every visible language with translated slugs; a page resolved
+- The website module's (`shade-plugin-website`) `test/server/read.test.ts`: pages in every visible language with translated slugs; a page resolved
   in a language (text, SEO, alt, links, alternates); site data per language without hidden languages; public entries
   by translated slug; previews of hidden languages.
 - `shade/test/features/media/server/media.test.ts`: alt text per language (remove with empty, ai allowed, unknown
-  codes refused). The website plugin's `redirects.test.ts`: redirects for a changed translated slug; its `items.test.ts` and
+  codes refused). The website module's `redirects.test.ts`: redirects for a changed translated slug; its `items.test.ts` and
   `shade/test/features/data/server/sources.test.ts`: item pages and data source items in every language.
 - `e2e/tests/languages.spec.ts` (Playwright): adding a language that is being prepared in Settings; translating a
   singleton in the entry editor; a form's choices line by line.
@@ -390,14 +390,14 @@ the code, and its tests.
 ### Code
 
 - `server/entry-groups.sql.ts`: `entry_groups (collection, entry_id, group_id)`, one table for every collection (a
-  plugin's too), cascading with the group, keyed as the trash keys its entries.
+  module's too), cascading with the group, keyed as the trash keys its entries.
 - `server/entry-groups.ts`: `copyCreatorGroups` (a create, in its transaction: the creator's groups as they are, for
-  the team member behind the actor or the token; none for the system, a plugin or a service), `assertWithinLimit`
+  the team member behind the actor or the token; none for the system, a module or a service), `assertWithinLimit`
   (FORBIDDEN `entries.errors.onlyOwn` / `onlyGroup` for an entry outside the actor's limit, on the row the caller
   locked, through the kernel's `canOnEntry`), `limitedIds` and `markLimited` (`meta.limited` on lists and entries),
   `assertMayChangeEntry` (for one entry another part acts on, through the front door), `getEntryGroups` and
   `setEntryGroups` (`team.manage`, audited `collections.<slug>.groups`; `GET`/`PUT /api/collections/:slug/:id/groups`,
-  session only), `forgetEntryGroups` (deleting forever) and the plugin-owned data `entry-groups`.
+  session only), `forgetEntryGroups` (deleting forever) and the module-owned data `entry-groups`.
 - Checked in `collections.ts` (save, a language's save, restore, publish with its prechecks, unpublish) and `trash.ts`
   (trash, restore, delete forever; `listTrash` marks `limited`, `emptyTrash` keeps what is refused). Singletons have
   neither groups nor limits.
@@ -408,11 +408,11 @@ the code, and its tests.
 ### Tests
 
 - `shade/test/features/entries/server/entry-limits.test.ts` (Postgres): groups copied on create (tokens too, never
-  the system or a plugin, and only the groups the creator is in then); own, group and all for saving, publishing,
+  the system or a module, and only the groups the creator is in then); own, group and all for saving, publishing,
   unpublishing, deleting and restoring from the trash, restoring a version and deleting forever; `meta.limited` in
   lists and entries; a bulk publish with mixed results and a `publishMany` of someone else's entry; tokens; admins, plain editors and the AI unaffected; an admin changing an entry's groups; a deleted group; an entry deleted forever.
 - `shade/test/kernel/permissions.test.ts`, "entry limits of custom roles": `canOnEntry`, `entryLimitOf`,
-  `entryLimitProblem`; "actions a module registers as they come": the lift, which no plugin may declare.
+  `entryLimitProblem`; "actions a module registers as they come": the lift, which no module may declare.
 - `e2e/tests/entry-limits.spec.ts`: an admin makes a group and a role limited to "Their group’s entries" and puts a
   post in the group; a member of another group views it, locked, and the API refuses a save; a member of the group
   saves it.
@@ -426,7 +426,7 @@ point 14).
 
 - **Table:** `server/trash.sql.ts`, `entry_trash (collection, entry_id, title, deleted_at, deleted_by)`:
   an entry is in the trash while it has a row here; its own rows stay in its collection's tables.
-- **Reads:** `entry-rows.ts`: `notTrashed(model)` (and `notInTrash(collection, id)`, the plugin SDK's) is in every read
+- **Reads:** `entry-rows.ts`: `notTrashed(model)` (and `notInTrash(collection, id)`, the module SDK's) is in every read
   of a collection but the trash's own (saves and publishes find it gone, so a schedule or a release fails on it as on
   a deleted entry; lists, gets, versions, `entryBriefs`, `readPublished` for collections without
   drafts, `readSearchSource` and `entryIdsPage`, `exportEntriesPage`, `lockLatestVersion`); `lockRow` locks the row and
@@ -445,8 +445,8 @@ point 14).
   part is in `features/media/server/trash.ts`.
 - **Unique values:** `collections.ts` writes the row in a savepoint, so a unique violation can still ask whether the
   value's holder is in the trash (`uniqueConflictIn`, `entries.errors.uniqueInTrash`).
-- **Plugins:** a plugin's entries in the trash are backed up and forgotten with it on uninstall
-  (`registerPluginOwnedData`, key `trash`).
+- **Plugins:** a module's entries in the trash are backed up and forgotten with it on uninstall
+  (`registerModuleOwnedData`, key `trash`).
 - **Audit actions:** `collections.<slug>.trash`, `collections.<slug>.untrash`, `collections.<slug>.purge`.
 - **Admin API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `POST /entries/:slug/:id/restore` and
   `DELETE /entries/:slug/:id`; the list and emptying are the trash feature's.
@@ -457,17 +457,17 @@ point 14).
 
 - `shade/test/features/entries/server/trash.test.ts` (Postgres): off every read and back as a draft with its versions,
   events and audit; a trashed slug named on a clash; what uses what (trash, restore, delete forever, a save's link); an
-  entry without drafts back live; a plugin's trash backed up and forgotten on uninstall.
+  entry without drafts back live; a module's trash backed up and forgotten on uninstall.
 - `collections.test.ts`: "refuses a link to a page whose delete is under way, rather than linking to a page in the trash
   (concurrency pass)".
 - `apps/api/test/sweep/access-table.ts`: the `/api/trash` routes.
 - `e2e/tests/trash.spec.ts`: Undo after deleting a post and a media item; Restore, Delete forever and Empty trash.
-- The website plugin: `test/server/parts.test.ts`, `components.test.ts`, `items.test.ts` and `styles.test.ts` (a
+- The website module: `test/server/parts.test.ts`, `components.test.ts`, `items.test.ts` and `styles.test.ts` (a
   default part, the canvas's host page, a template and local styles while in the trash).
 
-## What the import plugin builds on
+## What the import module builds on
 
-Importing entries into one collection, and the entries CSV, are the official `import` plugin's
+Importing entries into one collection, and the entries CSV, are the official `import` module's
 (`shadehq-dev/shade-plugin-import`, decision 0008 point 15; batch E5). What it uses of the entry engine is in the SDK
 (experimental):
 
@@ -495,7 +495,7 @@ Importing entries into one collection, and the entries CSV, are the official `im
 
 - `shade/test/features/entries/server/import-support.test.ts` (Postgres): a cell's text and back for every field type
   that takes one; entries by slug, in a language and outside the trash; a language's text; the room left.
-- The plugin's own tests: `test/server/import.test.ts`, `export.test.ts` and `file.test.ts` in shade-plugin-import.
+- The module's own tests: `test/server/import.test.ts`, `export.test.ts` and `file.test.ts` in shade-plugin-import.
 
 ## Behaviour in detail
 
@@ -507,12 +507,12 @@ Facts the guide used to give, kept here for developers.
   publish/unpublish (refused with VALIDATION), no status filter; each save requests a rebuild when the collection has
   `publicApi`), `titleField` (defaults to the first text field), `slugField` (slug lookups in the public API, item page
   addresses), `itemPages` (needs `slugField` and `publicApi`, not a singleton), `admin.group` (in Content), `section` (one of the sidebar's sections instead), `icon`, `listColumns`,
-  `defaultSort`, `hidden`, `editor`, `editorRoute` (a plugin's own admin path for the entry, `:id` for its id; where
+  `defaultSort`, `hidden`, `editor`, `editorRoute` (a module's own admin path for the entry, `:id` for its id; where
   `useEditorUrl` leads, for AI changes, the dashboard and media usage), `access` (default grants for editor and ai), `publicApi` (optionally `fields`;
   filters, search and sort through the public API work on those fields only), `ai: { read, write }` (MCP tools; off by
   default).
 - Collection permissions `collections.<slug>.<verb>` are registered at startup by `registerCollectionActions` in
-  `shared/permissions.ts`, a plugin's collection's as that plugin's (`plugin`: refused while it is off, decision 0010
+  `shared/permissions.ts`, a module's collection's as that module's (`plugin`: refused while it is off, decision 0010
   point 7); editor gets all five verbs when a collection has no `access`; ai gets only
   `access.ai`; the MCP tools also check the collection's `ai` option, and `validateCollections` refuses an `ai` option
   without the matching `access.ai` grants. Reading published entries over the public API checks
@@ -524,11 +524,11 @@ Facts the guide used to give, kept here for developers.
   labels, help texts, choices; also data sources) are English in the definitions and shown on a Dutch admin from the
   defining feature's `admin/locales/labels.nl.json` (`useLabel`, `useLabelledField`); a label that is a translation key
   (`commerce.settings.…`) goes through the locale files instead. `apps/admin/test/checks/labels.test.ts` fails when a core
-  definition has a text without a Dutch entry, or the dictionary has one no longer used; a plugin keeps its own Dutch
-  labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0003 point 19) and the admin shows it
+  definition has a text without a Dutch entry, or the dictionary has one no longer used; a module keeps its own Dutch
+  labels, checked with `checkModuleTexts`. Every API error message carries a key (decision 0003 point 19) and the admin shows it
   by that key's admin text, with values (`{item} not found`); `apps/admin/test/checks/messages.test.ts` fails on a message
   without a key or a key without its texts.
-- Item pages: the website plugin builds them in `getPublicPage` (`server/read.ts`); data source items of a collection with a template carry their
+- Item pages: the website module builds them in `getPublicPage` (`server/read.ts`); data source items of a collection with a template carry their
   `path`; when a published item's slug changes, `followPublicPaths` runs after every publish in a collection with item
   pages and leaves a redirect.
 - Entry rules in API terms: duplicate unique value → CONFLICT naming the field; delete refused with CONFLICT listing
@@ -560,9 +560,9 @@ Facts the guide used to give, kept here for developers.
   in draft mode against today's fields and components (missing references → VALIDATION). `note` on save, create and
   publish (at most 200 characters); the publish note is kept in the audit entry's `meta.note`. Deleting an item deletes
   its versions by cascade; version references are set to null when media or items are deleted.
-- The site reads published versions only: the website plugin's `getPublicPage` and `listPublicPages` (`server/read.ts`), and `readPublished` in the collection
+- The site reads published versions only: the website module's `getPublicPage` and `listPublicPages` (`server/read.ts`), and `readPublished` in the collection
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
-  thinned by retention kind `versions`, never one something waits to publish (plugins through `keptVersions`, `server/waiting.ts`, as queries the purge's own DELETE runs,
+  thinned by retention kind `versions`, never one something waits to publish (modules through `keptVersions`, `server/waiting.ts`, as queries the purge's own DELETE runs,
   so one kept while it runs is seen).
 - In each change's transaction, an event of the bus (decision 0014, P2b part 1): `entries.entry.saved` (created, saved,
   translated, restored from the trash or an earlier version), `.published`, `.unpublished` and `.deleted` (moved to the
@@ -572,7 +572,7 @@ Facts the guide used to give, kept here for developers.
   `full` view reads that version (`{ collection, entry }`, `entry: null` once purged); its `external` view leaves the
   fields' data out. A change refused or rolled back writes none. Tested in `shade/test/features/entries/server/events.test.ts`.
 - The parts above subscribe to these events instead of being called (decision 0014): search and path moves
-  durably (on the worker, retried, recorded), presence and the plugins' cache immediately (right after the
+  durably (on the worker, retried, recorded), presence and the modules' cache immediately (right after the
   commit). The entry services run their transactions with `inTransaction`, so immediate subscribers run once the
   outermost transaction commits (a `publishMany`'s, whose items publish inside it). A subscriber
   that fails never reaches the caller: the change committed.
@@ -584,7 +584,7 @@ Facts the guide used to give, kept here for developers.
 - AI team members hold `collections.website-pages.update` (what restoring checks) but cannot reach the restore route: they
   cannot sign in to the admin and their MCP tokens only work on `/api/mcp`, where no tool restores. Saving an entry's
   text in another language goes through the collection route with `locale`, checking the collection's `update`; a
-  plugin's save checks (`registerSaveCheck`) hold on every route.
+  module's save checks (`registerSaveCheck`) hold on every route.
 - Languages in API terms: language codes match `^[a-z]{2,3}(-[A-Z]{2})?$`; settings refuse to change the default
   language with CONFLICT once any collection has an entry; admin reads and saves refuse a code that is not one of the
   site's languages (VALIDATION); the public API answers NOT_FOUND for hidden or unknown languages; hidden languages are

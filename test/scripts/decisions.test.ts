@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { isChecked, missingFromIndex, missingPointsIn, records, unknownCitations, unknownCitationsIn, unknownPluginCitations } from '../../scripts/decisions.mjs'
+import { isChecked, missingFromIndex, missingPointsIn, records, unknownCitations, unknownCitationsIn, unknownModuleCitations } from '../../scripts/decisions.mjs'
 
 /* The decision records and what cites them (docs/decisions/index.md, "How records change"). */
 describe('the decision records', () => {
@@ -102,7 +102,7 @@ describe('the decision records', () => {
       'Not probe:0001 point 6, nor probe:0002, nor quiz:0001.',
       'Other words with a colon: v:0001, at 12:0005, and zz:0001 of a plugin with no checkout here.'
     ].join('\n')
-    expect(unknownPluginCitations('shade/example.ts', text, plugins)).toEqual([
+    expect(unknownModuleCitations('shade/example.ts', text, plugins)).toEqual([
       'shade/example.ts:2: probe:0001 point 6',
       'shade/example.ts:2: probe:0002',
       'shade/example.ts:2: quiz:0001'

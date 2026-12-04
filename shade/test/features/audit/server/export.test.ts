@@ -15,7 +15,7 @@ const entry: AuditEntry = {
   id: '00000000-0000-4000-8000-000000000001',
   actorId: null,
   actorName: '=HYPERLINK("x")',
-  actorPlugin: null,
+  actorModule: null,
   action: 'team.login-failed',
   targetType: 'user',
   targetId: null,
@@ -40,7 +40,7 @@ describe('the export file (decision 0018 point 12)', () => {
     ].join(',')}\r\n`)
     const line = exportLine('ndjson', entry)
     expect(line.endsWith('\n')).toBe(true)
-    expect(Object.keys(JSON.parse(line) as object)).toEqual(['id', 'createdAt', 'actorId', 'actorName', 'actorPlugin', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'])
+    expect(Object.keys(JSON.parse(line) as object)).toEqual(['id', 'createdAt', 'actorId', 'actorName', 'actorModule', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'])
     expect(JSON.parse(line)).toEqual(entry)
   })
 
@@ -94,14 +94,14 @@ describe('reading the log for an export (decision 0018 point 12)', () => {
     expect(lines.map(line => line.id)).toEqual(order.map(row => row.id))
 
     const csv = await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-11', action: 'team.login' }, 'csv'))
-    expect(csv.startsWith('\uFEFFid,createdAt,actorId,actorName,actorPlugin,via,action,targetType,targetId,summary,meta\r\n')).toBe(true)
+    expect(csv.startsWith('\uFEFFid,createdAt,actorId,actorName,actorModule,via,action,targetType,targetId,summary,meta\r\n')).toBe(true)
     expect(csv.trimEnd().split('\r\n')).toHaveLength(1 + Math.ceil(count / 7))
     expect(await earliestAuditDay(test)).toBe('2026-11-10')
   })
 
   it('writes only the CSV header for days with nothing, and nothing for NDJSON', async () => {
     expect(await earliestAuditDay(test)).toBe(null)
-    expect(await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-10' }, 'csv'))).toBe('\uFEFFid,createdAt,actorId,actorName,actorPlugin,via,action,targetType,targetId,summary,meta\r\n')
+    expect(await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-10' }, 'csv'))).toBe('\uFEFFid,createdAt,actorId,actorName,actorModule,via,action,targetType,targetId,summary,meta\r\n')
     expect(await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-10' }, 'ndjson'))).toBe('')
   })
 })

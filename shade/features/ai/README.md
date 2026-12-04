@@ -41,10 +41,10 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 - Tokens: `resolveApiToken(ctx, raw, 'mcp')` in `shade/features/team/server/team.ts` (mcp tokens resolve only for active
   ai users; the actor carries `token: { kind: 'mcp', actions: [] }` and holds what its `ai` member may; its events'
   principal is `token`).
-- Plugins: a manifest's `mcp.tools` entries are `{ exposure, spec }`; `validatePlugin` and `loadPlugins` in
-  `shade/kernel/plugins/loader.ts` require `safe-for-ai` tools to have a fixed action granted to `ai`, not
-  forbidden, a `<plugin>_` name prefix, a `.read` action when read-only and none when writing; `activeMcpTools` drops tools of plugins
-  that are off. See [Plugins](https://docs.shadehq.dev/guide/plugins/managing) and [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
+- Modules: a manifest's `mcp.tools` entries are `{ exposure, spec }`; `validateModule` and `loadModules` in
+  `shade/kernel/modules/loader.ts` require `safe-for-ai` tools to have a fixed action granted to `ai`, not
+  forbidden, a `<plugin>_` name prefix, a `.read` action when read-only and none when writing; `activeMcpTools` drops tools of modules
+  that are off. See [Modules](https://docs.shadehq.dev/guide/plugins/managing) and [Writing a module](https://docs.shadehq.dev/developers/plugins).
 - No tables of its own: AI changes are versions of a collection marked in entries' `entry_ai_versions` when an `ai`
   user saved them (`writeEntry` in `shade/features/entries/server/collections.ts`).
 
@@ -63,7 +63,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 - `shade/test/features/retention/server/retention.test.ts`: the versions purge removes the AI marks of the versions it
   removes.
 - `apps/api/test/http/controllers/ai.test.ts`: a JSON-RPC batch of two tool calls is refused (422).
-- `tools.test.ts` also: `destructive` maps to `destructiveHint`; `shade/test/kernel/plugins/loader.test.ts`: a
+- `tools.test.ts` also: `destructive` maps to `destructiveHint`; `shade/test/kernel/modules/loader.test.ts`: a
   `safe-for-ai` write tool with a `.read` action is refused.
 - `e2e/tests/ai-changes.spec.ts` (Playwright): an AI user and MCP token call `update_draft_entry`
   over `/api/mcp`; the change shows as Awaiting review, View changes shows the tree's changes, Revert restores the old
@@ -76,7 +76,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   AI member's token, and to an admin; `shade/test/contract/service-access.test.ts` holds `runMcpTool` to its named
   rule, `mcp-token` (`service-principals.ts`), against every principal and token kind.
 
-What reviews and releases do for people's changes is the editorial plugin's (`shade-plugin-editorial`); see
+What reviews and releases do for people's changes is the editorial module's (`shade-plugin-editorial`); see
 [Publishing and preview](../content-delivery/README.md).
 
 ## Behaviour in detail
@@ -86,11 +86,11 @@ Facts the guide used to give, kept here for developers.
 - The `ai` role has `content.read`, `media.read`, `theme.read` and `media.update`, plus the `collections.<slug>.*`
   permissions a collection grants it in its `access` setting (pages and posts grant `read`, `create` and `update`). The
   MCP server registers only tools: no MCP resources or prompts. Core's tools (media tools, `list_data_sources`) are in
-  `shade/features/ai/server/mcp/tools.ts`; the `website_*` tools are the website plugin's (`server/mcp.ts`), its
+  `shade/features/ai/server/mcp/tools.ts`; the `website_*` tools are the website module's (`server/mcp.ts`), its
   translation in `translatePageTexts` (`server/pages.ts`). Collection tools need the collection's `ai: { read, write }`
   option and the matching `collections.<slug>.<verb>` permission; `update_draft_entry` needs the `baseVersionId` from
   `get_entry`; `website_add_node` takes `list: slot:<name>` for an instance's slot; `commerce-products` has `ai: {
-  read: true, write: true }`. Plugin tools come from the manifest's `mcp.tools` with exposure `safe-for-ai` (never
+  read: true, write: true }`. Module tools come from the manifest's `mcp.tools` with exposure `safe-for-ai` (never
   `admin-only`).
 - Hard limits are the AI's ceiling (`CEILINGS.ai`: classes `admin` and `never-ai`): the server refuses to start if a tool uses one, and collection tools may
   only compute `read`, `create` or `update`. The media service refuses focal point or filename changes from an AI user

@@ -42,10 +42,10 @@
     },
     "0011": {
       "file": "0011-trusted-and-untrusted-plugins.md",
-      "title": "Plugins are trusted or untrusted, and declare what they do"
+      "title": "Modules are trusted or untrusted, and declare what they do"
     },
     "0012": {
-      "file": "0012-the-plugin-sdk-and-how-plugins-connect.md",
+      "file": "0012-the-module-sdk-and-how-plugins-connect.md",
       "title": "The plugin SDK, where plugins appear, and how plugins connect"
     },
     "0013": {

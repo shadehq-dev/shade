@@ -12,27 +12,27 @@ import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers.ts'
 import { loggerFor, readCapped } from '@shadestack/core/services'
 
 /*
- * The sandbox for untrusted plugins (decision 0011): one workerd child process per plugin that is on, its worker
+ * The sandbox for untrusted modules (decision 0011): one workerd child process per module that is on, its worker
  * on its own port on 127.0.0.1 behind its own gate worker that leads only to the bridge. Each process has a capped V8
- * heap, and a watchdog stops a plugin whose process uses too much CPU or memory over time. `sync` brings the
- * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `event` call into
- * a plugin, with a time limit.
+ * heap, and a watchdog stops a module whose process uses too much CPU or memory over time. `sync` brings the
+ * processes in line with the installed modules (restarting a module whose code changed); `route` and `event` call into
+ * a module, with a time limit.
  */
 
 const CALL_TIMEOUT_MS = 10_000
 const START_TIMEOUT_MS = 20_000
-/** A reload of the untrusted plugins slower than this is logged with where the time went. */
+/** A reload of the untrusted modules slower than this is logged with where the time went. */
 export const SLOW_RELOAD_MS = 2_000
 /** How often the watchdog samples, and over how many samples it averages CPU (a minute at the default interval). */
 const WATCH_INTERVAL_MS = 5_000
 const WATCH_WINDOW = 12
 
-export interface SandboxPlugin {
+export interface SandboxModule {
   name: string
   code: string
 }
 
-/** Where a `sync` spent its time, in milliseconds: behind earlier syncs, stopping processes, starting each plugin. */
+/** Where a `sync` spent its time, in milliseconds: behind earlier syncs, stopping processes, starting each module. */
 export interface SyncTiming {
   queuedMs: number
   stopMs: number
@@ -64,7 +64,7 @@ export const procSampler: UsageSampler = (pid) => {
 }
 
 export interface SandboxLimits {
-  /** V8 heap per plugin process, in MB. Resident memory over twice this stops the plugin. */
+  /** V8 heap per module process, in MB. Resident memory over twice this stops the module. */
   memoryMb: number
   /** Average CPU over the watchdog's window, in percent of one core. */
   cpuPercent: number
@@ -78,9 +78,9 @@ export interface SandboxOptions {
   limits?: SandboxLimits
   /** The workerd binary to start (`SHADE_WORKERD_PATH`); the npm package's own when not given. */
   workerdPath?: string
-  /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
+  /** Called after the watchdog stopped a module, with the reason; the runtime switches it off. */
   onLimit?: (plugin: string, reason: string) => void | Promise<void>
-  /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0018). */
+  /** A module's process stopped by itself (it crashed): the error log records it (decision 0018). */
   onCrash?: (plugin: string, code: number | null) => void
   sampler?: UsageSampler
   watchIntervalMs?: number
@@ -91,7 +91,7 @@ interface Running {
   code: string
   port: number
   token: string
-  /** What the inbound worker asks of every request to the plugin. */
+  /** What the inbound worker asks of every request to the module. */
   inbound: string
   process: ChildProcess
   dir: string
@@ -102,7 +102,7 @@ interface Running {
 
 const DEFAULT_LIMITS: SandboxLimits = { memoryMb: 128, cpuPercent: 50 }
 
-/** How long a plugin's process gets to end after SIGTERM, and then after SIGKILL. */
+/** How long a module's process gets to end after SIGTERM, and then after SIGKILL. */
 const STOP_GRACE_MS = 3000
 
 /** A free port on 127.0.0.1 (taken by workerd right after; a clash makes workerd fail to start, and the next sync tries again). */
@@ -118,7 +118,7 @@ async function freePort(): Promise<number> {
 }
 
 /**
- * workerd's configuration (Cap'n Proto text) for one plugin: its worker, its gate, its socket behind the inbound
+ * workerd's configuration (Cap'n Proto text) for one module: its worker, its gate, its socket behind the inbound
  * worker; the bridge outside. `memoryMb` caps the V8 heap of the process.
  */
 export function configOf(bridgePort: number, plugin: { name: string, port: number, token: string, inbound: string }, compatibilityDate: string, memoryMb: number): string {
@@ -159,7 +159,7 @@ const inbound :Workerd.Worker = (
 }
 
 /**
- * The log line for a reload of the untrusted plugins that took longer than `SLOW_RELOAD_MS` (`action`: what caused
+ * The log line for a reload of the untrusted modules that took longer than `SLOW_RELOAD_MS` (`action`: what caused
  * it), with each step's time, slowest first; null when it was quick. So a switch that hangs says where it waited.
  */
 export function slowReloadWarning(action: string, steps: Readonly<Record<string, number>>, thresholdMs = SLOW_RELOAD_MS): string | null {
@@ -185,11 +185,11 @@ export class SandboxHost implements SandboxCaller {
   private bridgePort = 0
   private running = new Map<string, Running>()
   /**
-   * The code of each plugin that crashed after it was up: it is not started again until its code changes, or it is
-   * switched off and on (decision 0011), so a plugin that always crashes is not respawned at every re-read.
+   * The code of each module that crashed after it was up: it is not started again until its code changes, or it is
+   * switched off and on (decision 0011), so a module that always crashes is not respawned at every re-read.
    */
   private crashed = new Map<string, string>()
-  /** Plugins whose last start failed: logged once until one succeeds (each sync tries again). */
+  /** Modules whose last start failed: logged once until one succeeds (each sync tries again). */
   private failingStarts = new Set<string>()
   private syncing: Promise<unknown> = Promise.resolve()
   private watchdog: NodeJS.Timeout | undefined
@@ -203,21 +203,21 @@ export class SandboxHost implements SandboxCaller {
     this.limits = options.limits ?? DEFAULT_LIMITS
   }
 
-  /** The plugins running now, by name. */
+  /** The modules running now, by name. */
   get plugins(): string[] {
     return [...this.running.keys()]
   }
 
-  /** The process id per running plugin. */
+  /** The process id per running module. */
   get pids(): Record<string, number | undefined> {
     return Object.fromEntries([...this.running.values()].map(plugin => [plugin.name, plugin.process.pid]))
   }
 
   /**
-   * Runs exactly these plugins (those that are on); nothing when the list is empty. Calls are queued, one at a time;
+   * Runs exactly these modules (those that are on); nothing when the list is empty. Calls are queued, one at a time;
    * the answer says where the time went.
    */
-  sync(plugins: readonly SandboxPlugin[]): Promise<SyncTiming> {
+  sync(plugins: readonly SandboxModule[]): Promise<SyncTiming> {
     const queuedAt = Date.now()
     const run = async (): Promise<SyncTiming> => {
       const queuedMs = Date.now() - queuedAt
@@ -228,9 +228,9 @@ export class SandboxHost implements SandboxCaller {
     return synced
   }
 
-  private async apply(plugins: readonly SandboxPlugin[]): Promise<Omit<SyncTiming, 'queuedMs'>> {
+  private async apply(plugins: readonly SandboxModule[]): Promise<Omit<SyncTiming, 'queuedMs'>> {
     const wanted = new Map(plugins.map(plugin => [plugin.name, plugin.code]))
-    // A change (new code, or switched off) gives a crashed plugin another try.
+    // A change (new code, or switched off) gives a crashed module another try.
     for (const [name, code] of this.crashed) if (wanted.get(name) !== code) this.crashed.delete(name)
     for (const name of this.failingStarts) if (!wanted.has(name)) this.failingStarts.delete(name)
     const stopping = Date.now()
@@ -247,7 +247,7 @@ export class SandboxHost implements SandboxCaller {
         await this.startOne(plugin)
         this.failingStarts.delete(plugin.name)
       } catch (error) {
-        // Not left registered: the next sync starts it again (a plugin in the map counts as running). Said once until
+        // Not left registered: the next sync starts it again (a module in the map counts as running). Said once until
         // a start works.
         if (!this.failingStarts.has(plugin.name)) loggerFor(plugin.name).error('could not start the plugin in the sandbox; trying again at the next re-read', { error })
         this.failingStarts.add(plugin.name)
@@ -258,7 +258,7 @@ export class SandboxHost implements SandboxCaller {
     return { stopMs, startMs }
   }
 
-  private async startOne(plugin: SandboxPlugin): Promise<void> {
+  private async startOne(plugin: SandboxModule): Promise<void> {
     const require = createRequire(import.meta.url)
     const workerd = require('workerd') as { default: string, compatibilityDate: string }
     const dir = mkdtempSync(join(tmpdir(), `shade-sandbox-${plugin.name}-`))
@@ -272,9 +272,9 @@ export class SandboxHost implements SandboxCaller {
     writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token, inbound }, workerd.compatibilityDate, this.limits.memoryMb))
 
     const child = spawn(this.options.workerdPath || workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'], env: sandboxEnv(process.env) })
-    const pluginLog = loggerFor(plugin.name)
+    const moduleLog = loggerFor(plugin.name)
     const output = (chunk: Buffer) => {
-      for (const line of chunk.toString().split('\n')) if (line.trim()) pluginLog.info(line)
+      for (const line of chunk.toString().split('\n')) if (line.trim()) moduleLog.info(line)
     }
     child.stdout?.on('data', output)
     child.stderr?.on('data', output)
@@ -335,7 +335,7 @@ export class SandboxHost implements SandboxCaller {
       const exited = new Promise<boolean>(resolve => child.once('exit', () => resolve(true)))
       const within = () => Promise.race([exited, new Promise<boolean>(resolve => setTimeout(() => resolve(false), STOP_GRACE_MS).unref())])
       child.kill()
-      // A process stuck in the plugin's code (the busy loop the watchdog stops) may never handle SIGTERM.
+      // A process stuck in the module's code (the busy loop the watchdog stops) may never handle SIGTERM.
       if (!await within()) {
         child.kill('SIGKILL')
         if (!await within()) loggerFor(running.name).error(`its process ${child.pid ?? ''} did not end after SIGKILL`)
@@ -344,7 +344,7 @@ export class SandboxHost implements SandboxCaller {
     rmSync(running.dir, { recursive: true, force: true })
   }
 
-  /** Starts the watchdog while plugins run, stops it when none do. */
+  /** Starts the watchdog while modules run, stops it when none do. */
   private watch(): void {
     if (!this.running.size) {
       if (this.watchdog) clearInterval(this.watchdog)
@@ -356,7 +356,7 @@ export class SandboxHost implements SandboxCaller {
     this.watchdog.unref()
   }
 
-  /** One round of the watchdog: a plugin over its limits is stopped, then reported (`onLimit`). */
+  /** One round of the watchdog: a module over its limits is stopped, then reported (`onLimit`). */
   async check(now = Date.now()): Promise<void> {
     const sampler = this.options.sampler ?? procSampler
     for (const running of [...this.running.values()]) {
@@ -378,7 +378,7 @@ export class SandboxHost implements SandboxCaller {
     this.watch()
   }
 
-  /** Stops every plugin and the bridge (graceful shutdown). */
+  /** Stops every module and the bridge (graceful shutdown). */
   async close(): Promise<void> {
     await this.syncing.catch(() => {})
     if (this.watchdog) clearInterval(this.watchdog)
@@ -388,7 +388,7 @@ export class SandboxHost implements SandboxCaller {
     this.bridge = undefined
   }
 
-  /** Where a running plugin answers, and the secret its inbound worker asks for. */
+  /** Where a running module answers, and the secret its inbound worker asks for. */
   private addressOf(plugin: string): { port: number, inbound: string } | null {
     const running = this.running.get(plugin)
     return running ? { port: running.port, inbound: running.inbound } : null
@@ -396,7 +396,7 @@ export class SandboxHost implements SandboxCaller {
 
   async route(plugin: string, request: SandboxRouteRequest): Promise<Response> {
     const address = this.addressOf(plugin)
-    if (!address) return Response.json({ error: { code: 'UNAVAILABLE', message: 'The plugin is not running', key: 'api.errors.pluginNotRunning' } }, { status: 503 })
+    if (!address) return Response.json({ error: { code: 'UNAVAILABLE', message: 'The plugin is not running', key: 'api.errors.moduleNotRunning' } }, { status: 503 })
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(request.query)) for (const one of [value].flat()) query.append(key, one)
     const headers = new Headers()
@@ -417,7 +417,7 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
-   * An event the plugin hears (decision 0014), in its ids view: `POST /__shade/events/<name>`.
+   * An event the module hears (decision 0014), in its ids view: `POST /__shade/events/<name>`.
    * Throws unless it answers 2xx, so the delivery is tried again and, at its last try, listed among the failed ones.
    */
   async event(plugin: string, name: string, payload: unknown): Promise<void> {
@@ -434,7 +434,7 @@ export class SandboxHost implements SandboxCaller {
 
   /**
    * One run of a schedule (decision 0011 point 20): `POST /__shade/schedules/<name>`, with no body and no actor, as the
-   * plugin's own. The plugin answers when the run is done; anything but 2xx, more than 10 seconds or `signal` aborting
+   * module's own. The module answers when the run is done; anything but 2xx, more than 10 seconds or `signal` aborting
    * (the worker called the run off) throws, and the scheduler counts the run as failed. What it calls meanwhile goes
    * through the bridge as its own, with its capabilities and limits.
    */
@@ -461,7 +461,7 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
-   * An untrusted plugin's own health check (decision 0013 point 19): `GET /__shade/health`, answered with
+   * An untrusted module's own health check (decision 0013 point 19): `GET /__shade/health`, answered with
    * `{ ok, note? }` (at most 4 KB). `signal` is the round's limit; anything else throws, which counts as unhealthy.
    */
   async health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }> {
@@ -469,7 +469,7 @@ export class SandboxHost implements SandboxCaller {
     if (!address) throw new Error('The plugin is not running')
     const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/health`, { headers: { 'x-shade-inbound': address.inbound }, signal })
     if (!answer.ok) throw new Error(`The plugin answered ${answer.status} to its health check`)
-    // Read up to the cap and no further: a plugin that streams on is cut off, not kept in the API's memory.
+    // Read up to the cap and no further: a module that streams on is cut off, not kept in the API's memory.
     const bytes = await readCapped(answer, HEALTH_ANSWER_MAX)
     if (!bytes) throw new Error('The health answer is longer than 4 KB')
     let body: unknown
@@ -484,15 +484,15 @@ export class SandboxHost implements SandboxCaller {
   }
 }
 
-/** The longest health answer an untrusted plugin may give. */
+/** The longest health answer an untrusted module may give. */
 const HEALTH_ANSWER_MAX = 4096
 
 /** What workerd needs from the environment to run; the API's own variables never reach it. */
 const SANDBOX_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'TZ']
 
 /**
- * The environment of a plugin's workerd process: only what it needs to start, so DATABASE_URL, REDIS_URL, APP_SECRET,
- * storage and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0011: workerd is
+ * The environment of a module's workerd process: only what it needs to start, so DATABASE_URL, REDIS_URL, APP_SECRET,
+ * storage and payment keys are out of reach even if a module escaped workerd's isolation (decision 0011: workerd is
  * one layer, not the only one).
  */
 export function sandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

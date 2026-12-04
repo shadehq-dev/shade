@@ -12,7 +12,7 @@ const inArea = (action: string, area: string) => action === area || action.start
 
 export const TOKEN_PRESETS: readonly TokenPreset[] = [
   {
-    // What a content import does: collections' entries (no deleting), media and the site's settings. A plugin's own parts are added by hand.
+    // What a content import does: collections' entries (no deleting), media and the site's settings. A module's own parts are added by hand.
     key: 'siteSeed',
     matches: action => ((inArea(action, 'collections') || inArea(action, 'media')) && verbOf(action) !== 'delete')
       || action === 'settings.read' || action === 'settings.update' || action === 'plugins.read'

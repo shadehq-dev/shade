@@ -8,8 +8,8 @@
 // - 100,000 events, 20,000 audit rows, and 20,000 webhook and 20,000 channel deliveries;
 // - the search index built.
 //
-// Run from the SHADE workspace in a Linux container (`node scripts/load/linux.mjs scripts/load/seed.ts`): the plugins
-// are packaged and installed as an instance has them, as the browser tests' site run does (e2e/plugins.ts), and the
+// Run from the SHADE workspace in a Linux container (`node scripts/load/linux.mjs scripts/load/seed.ts`): the modules
+// are packaged and installed as an instance has them, as the browser tests' site run does (e2e/modules.ts), and the
 // content goes in through SQL, since publishing 10,000 entries through the services takes an hour. Nothing here is
 // for a client's instance: it makes a database and fills it.
 import { randomBytes } from 'node:crypto'
@@ -20,15 +20,15 @@ import { createAccountAuth, createEntry, publishEntry, signUpAccount, updateEmai
 import { followPublicPaths, resetPermissions } from '../../shade/exports/testing.ts'
 import { rebuildPage } from '../../shade/features/search/server/indexer.ts'
 import { PACKAGE_TEST_KEY } from '../../e2e/fixtures/trusted-keys.ts'
-import { packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from '../../e2e/plugins.ts'
+import { packE2eModules, registerE2eModules, seedE2eModuleSites, type E2eModule } from '../../e2e/modules.ts'
 import { seedSiteContent, siteSeedContext, type SiteInstance } from '../../e2e/site-content.ts'
 import { PREVIEW_FILE } from '../../e2e/site-paths.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 
 /** The folders of the packages the instance has, in the order they are installed (commerce needs payments). */
 export const PLUGIN_FOLDERS = ['website', 'payments', 'commerce', 'appointments'].map(name => `/work/plugins/${name}`)
-/** Fixture plugins that keep files and kv, so the measurement of their quotas has a plugin that has them. */
-export const FIXTURE_PLUGINS = ['files-probe', 'queue-probe'].map(name => `/work/shade/shade/test/testing/fixtures/plugins/${name}`)
+/** Fixture modules that keep files and kv, so the measurement of their quotas has a module that has them. */
+export const FIXTURE_PLUGINS = ['files-probe', 'queue-probe'].map(name => `/work/shade/shade/test/testing/fixtures/modules/${name}`)
 const SHADE = '/work/shade/'
 const UPLOADS = '/work/uploads'
 
@@ -128,7 +128,7 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
   const appSecret = randomBytes(48).toString('base64')
   const databaseUrl = await copyOfTemplate(server, `shade_perf_${name}_s${slot}`, slot)
   process.env.SHADE_E2E_PLUGINS = [...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS].join(',')
-  const { plugins, trustedKey } = await packE2ePlugins()
+  const { plugins, trustedKey } = await packE2eModules()
   const instance: SiteInstance = { apiUrl, siteUrl, appSecret, uploads: UPLOADS }
   const content = await seedSiteContent(databaseUrl, plugins, instance)
   writeFileSync(PREVIEW_FILE, JSON.stringify({ api: apiUrl, admin: content.admin, visitor: content.visitor }))
@@ -139,12 +139,12 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
   first.child.kill('SIGTERM')
   await new Promise(resolve => first.child.once('exit', resolve))
   resetPermissions()
-  await registerE2ePlugins(plugins)
+  await registerE2eModules(plugins)
   const db = createDb(databaseUrl, { max: 4 })
   const raw = sqlOn(db)
   const ctx = siteSeedContext(db, instance)
   try {
-    await seedE2ePluginSites(ctx, plugins)
+    await seedE2eModuleSites(ctx, plugins)
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
     // The addresses of the instance's own seed, for the posts' template page.
     await followPublicPaths(ctx)
@@ -251,7 +251,7 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
   }
 }
 
-export type { E2ePlugin }
+export type { E2eModule }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const scale = Number(process.env.SCALE ?? 1)

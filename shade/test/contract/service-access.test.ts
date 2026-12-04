@@ -4,24 +4,24 @@ import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builtinCollections, clearCollections, registerCollections } from '../../features/entries/shared/index.ts'
 import type { Action } from '../../kernel/actions.ts'
-import { pluginActor, programActor, systemActor, teamMemberIdOf, type Actor } from '../../kernel/actor.ts'
+import { moduleActor, programActor, systemActor, teamMemberIdOf, type Actor } from '../../kernel/actor.ts'
 import { refusedAction } from '../../kernel/errors.ts'
 import { assertInPerson, assertSignedIn, decide, resetPermissions } from '../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
-import * as sdk from '../../plugin-sdk/server.ts'
-import { wrappedBy } from '../../plugin-sdk/handle-first.ts'
+import * as sdk from '../../module-sdk/server.ts'
+import { wrappedBy } from '../../module-sdk/handle-first.ts'
 import * as all from './all-services.ts'
 import * as core from '../../exports/core.ts'
 import * as testing from '../../exports/testing.ts'
 import { registerCollectionTables, unregisterCollectionTables } from '../../features/entries/server/model.ts'
-import { collectionTables } from '../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
-import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
+import { collectionTables } from '../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
+import { probeCollections } from '../testing/fixtures/modules/entry-probe/shared/collections.ts'
 import { SERVICE_ACCESS } from './service-access.ts'
 import { BEYOND_DECIDE, type PrincipalRule } from './service-principals.ts'
 
 /*
  * Every service checks who calls it before it does anything (decision 0018; AGENTS.md: every service starts
- * with a permission check). The services are the functions `@shadestack/core/services` and the plugin SDK's server
+ * with a permission check). The services are the functions `@shadestack/core/services` and the module SDK's server
  * entry export whose first parameter is a context or a database, found by the type checker (so a `{ db }`, a `Pick` of
  * the context, a generic `C extends ServiceContext` or a re-export under another name are found too), so a new one is
  * found without anyone listing it. `all-services.ts` adds what `/services` exported before it became a named list, so the
@@ -32,7 +32,7 @@ import { BEYOND_DECIDE, type PrincipalRule } from './service-principals.ts'
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
-const ENTRIES = { core: resolve(here, '../../exports/core.ts'), sdk: resolve(here, '../../plugin-sdk/server.ts'), testing: resolve(here, '../../exports/testing.ts'), all: resolve(here, './all-services.ts') } as const
+const ENTRIES = { core: resolve(here, '../../exports/core.ts'), sdk: resolve(here, '../../module-sdk/server.ts'), testing: resolve(here, '../../exports/testing.ts'), all: resolve(here, './all-services.ts') } as const
 type Entry = keyof typeof ENTRIES
 const MODULES: Record<Entry, Record<string, unknown>> = { core, sdk, testing, all }
 
@@ -138,11 +138,11 @@ describe('every service checks who calls it (decision 0018)', () => {
   it('finds the services by reading the entry points', () => {
     // A guard against the reader finding nothing (and so passing everything).
     expect(services.size).toBeGreaterThan(150)
-    for (const name of ['createTeamMember', 'listAudit', 'getEntry', 'signIn', 'pluginFetch', 'assertPluginAdmin']) expect(services.has(name)).toBe(true)
+    for (const name of ['createTeamMember', 'listAudit', 'getEntry', 'signIn', 'moduleFetch', 'assertModuleAdmin']) expect(services.has(name)).toBe(true)
     // Found by type, not by the annotation's text: a context with only a database, a part of the context, a generic one.
-    expect(services.get('readPluginSettings')?.takes).toBe('handle')
+    expect(services.get('readModuleSettings')?.takes).toBe('handle')
     expect(services.get('sandboxCall')?.takes).toBe('handle')
-    expect(services.get('actAsPlugin')?.takes).toBe('service')
+    expect(services.get('actAsModule')?.takes).toBe('service')
   })
 
   it('has a line in the table for every service, and none for a service that is gone', () => {
@@ -160,8 +160,8 @@ describe('every service checks who calls it (decision 0018)', () => {
   it('holds a name both entry points export to one function, so one line covers both', () => {
     const both = [...discovered.all.keys()].filter(name => discovered.sdk.has(name))
     expect(both.length, 'names both entry points export').toBeGreaterThan(10)
-    // The plugin SDK keeps a database first where core's front door now takes the context (`handleFirst` in
-    // `plugin-sdk/handle-first.ts`): there the SDK's export wraps core's very function, so one line still covers both.
+    // The module SDK keeps a database first where core's front door now takes the context (`handleFirst` in
+    // `module-sdk/handle-first.ts`): there the SDK's export wraps core's very function, so one line still covers both.
     const exported = (from: Record<string, unknown>, name: string) => from[name]
     const sdkWrapper = (name: string) => wrappedBy(exported(sdk, name)) !== undefined
     expect(both.filter(sdkWrapper).length, 'names the SDK wraps handle first').toBeGreaterThan(5)
@@ -208,7 +208,7 @@ const PRINCIPALS: readonly (readonly [string, Actor])[] = [
   ['an AI team member', member('ai')],
   ...(['read', 'build', 'data', 'automation'] as const).flatMap(kind => (['admin', 'editor'] as const).map(role => [`an ${role}'s ${kind} token`, member(role, { token: { kind, actions: [] } })] as const)),
   ['an AI team member\'s MCP token', member('ai', { token: { kind: 'mcp', actions: [] } })],
-  ['a plugin acting as itself', pluginActor('sweep-probe')],
+  ['a plugin acting as itself', moduleActor('sweep-probe')],
   ['a program', programActor('sweep-probe', [])],
   ['core\'s own work', systemActor('sweep')]
 ]
@@ -232,7 +232,7 @@ function ruleRefuses(rule: PrincipalRule, actor: Actor): boolean {
     case 'no-token': return !!actor.token
     case 'system': return actor.role !== 'system'
     case 'mcp-token': return actor.role !== 'ai' || actor.token?.kind !== 'mcp'
-    // The sweep's contexts are no plugin's, carry no account and come from the admin: these refuse every principal.
+    // The sweep's contexts are no module's, carry no account and come from the admin: these refuse every principal.
     case 'own-plugin':
     case 'account':
     case 'console': return true

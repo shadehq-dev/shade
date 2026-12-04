@@ -7,7 +7,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 
 ## Code
 
-- `shade/features/notify/server/notify.sql.ts`: `notifications` (plugin, key, recipient, subject, body,
+- `shade/features/notify/server/notify.sql.ts`: `notifications` (module, key, recipient, subject, body,
   reply-to, send time, status, sent time, the notification methods it went through (`methods`), error); `0046_notify_sending_state` adds
   `sending`: a try claims a planned notification as `sending` (its sent time the claim time) and settles it `sent`,
   `skipped` or `failed` only once the notification method answered. A failure that is no refusal (the database) puts it back to
@@ -20,43 +20,43 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 - `shade/features/notify/server/preferences.sql.ts` and `preferences.ts`: `notification_method_choices` (account id, method,
   when chosen: the person's opt-in), kept by account id without a foreign key, found, downloaded and erased with the
   person and deleted with their account (`registerAccountData`). `notifyChoices` and `chooseNotificationMethods` read and
-  write only the choice of the signed-in account of the plugin's account route (`requestAccountOf`), among the notification methods the
-  plugin declares; another plugin's notification methods stay as chosen.
+  write only the choice of the signed-in account of the module's account route (`requestAccountOf`), among the notification methods the
+  module declares; another module's notification methods stay as chosen.
 - `shade/features/notify/server/notify.ts` (the `notify` module): `routeFor` decides a message's notification methods when it goes (at
-  once, or when a planned one is due): the person's chosen notification methods (email when none), each declared by the plugin,
+  once, or when a planned one is due): the person's chosen notification methods (email when none), each declared by the module,
   ready and opted into; none of them falls back to email (written on the row), and nothing at all is a CONFLICT at
   once and `failed` when planned. Files go by email only. `notify`, `cancelNotification`, `notifyQueue`,
   `sendDueNotifications` (sends what is due at once and takes its jobs back: tests), `forgetNotifications`
   (uninstalling), `scheduledNotifications`.
 - `shade/features/notify/server/kept-data.ts`: its personal data and retention kinds (`notifications`: found and
   erased with the person a message is for; sent, called off or skipped ones purged after 30 days by default, at least 7).
-- `notify(ctx, message, { key, at })` sends now, or keeps the message under the plugin's own key to send at `at`, as a
+- `notify(ctx, message, { key, at })` sends now, or keeps the message under the module's own key to send at `at`, as a
   job of core's queue `notify.send` (decision 0007 point 8.3); the same key again moves it, or, with a time that has passed, sends it now and calls the planned one off.
-- Untrusted plugins (decision 0011 point 21): `notify.admins { subject, text, at?, key? }` on the sandbox bridge (the
+- Untrusted modules (decision 0011 point 21): `notify.admins { subject, text, at?, key? }` on the sandbox bridge (the
   `shade` module's `notify.toAdmins`), one notification per active admin, at most 50, under `<key>:<admin id>`, and
-  `notify.cancel { key }` (`features/plugin-manager/server/untrusted.ts`).
-- The plugin SDK's server entry exports `notify`, `cancelNotification` and the type `NotificationMessage`, and,
+  `notify.cancel { key }` (`features/packages/server/untrusted.ts`).
+- The module SDK's server entry exports `notify`, `cancelNotification` and the type `NotificationMessage`, and,
   experimental, `notifyChoices`, `chooseNotificationMethods` and `NotificationMethodChoice`; the testing entry
   `sendDueNotifications`.
 
 ## The switch
 
-Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it off under Settings, Modules (decision 0003 point 20.5, `features/settings/server/module-switches.ts`, `kernel/module-switch.ts`). Off: The queue `notify.send` carries `feature: 'notify'`, so planned notifications wait in the outbox; a plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/module-switches.test.ts` and `e2e/tests/modules.spec.ts`.
+Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it off under Settings, Modules (decision 0003 point 20.5, `features/settings/server/module-switches.ts`, `kernel/module-switch.ts`). Off: The queue `notify.send` carries `feature: 'notify'`, so planned notifications wait in the outbox; a module's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/module-switches.test.ts` and `e2e/tests/modules.spec.ts`.
 
 ## Tests
 
 - `shade/test/features/notify/server/notify.test.ts`, notification methods: never a notification method the person did not opt into, the
-  person's choice decided when it goes and only among the plugin's notification methods, files by email only, the fallback to
+  person's choice decided when it goes and only among the module's notification methods, files by email only, the fallback to
   email when a chosen notification method is not ready, a visible failure when nothing can take it, a notification method name checked in the
   capability.
 - `shade/test/features/notify/server/preferences.test.ts` (Postgres): offered notification methods and the default, another
-  plugin's choice left alone, every spoofed choice refused (another account's id, no request account, another plugin's
+  module's choice left alone, every spoofed choice refused (another account's id, no request account, another module's
   context, a notification method not offered, no notify), found, erased and deleted with the account.
 - `shade/test/features/notify/server/notify.test.ts` (Postgres): at once or kept for its time, moved by its key, sent once
-  when due (two workers at the same moment); called off, nothing when its change rolls back, skipped while the plugin
-  is off, or when notify is refused (a failing check tried again); a plugin without the capability, core's contexts, a planned one without a key and odd messages refused;
-  found and erased with a person, and gone with the plugin; marked sent only once it went (a send cut off midway goes
+  when due (two workers at the same moment); called off, nothing when its change rolls back, skipped while the module
+  is off, or when notify is refused (a failing check tried again); a module without the capability, core's contexts, a planned one without a key and odd messages refused;
+  found and erased with a person, and gone with the module; marked sent only once it went (a send cut off midway goes
   later, one still being sent is not sent twice).
-- The appointments plugin: `shade-plugin-appointments` `test/server/service.test.ts`, "plans a reminder with each booking,
+- The appointments module: `shade-plugin-appointments` `test/server/service.test.ts`, "plans a reminder with each booking,
   sends it a day before, and calls it off when the appointment is cancelled", and "lets a signed-in visitor choose their reminders' notification methods, only their own, and the reminder
   goes through them" (the routes `/my/reminders`).

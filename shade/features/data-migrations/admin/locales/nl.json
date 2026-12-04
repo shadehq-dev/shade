@@ -1,7 +1,7 @@
 {
   "dataMigrations": {
     "title": "Achtergrondtaken",
-    "description": "Werk aan opgeslagen gegevens dat een update of een plugin één keer nodig heeft, zoals een nieuw veld invullen. SHADE doet het in kleine stappen op de achtergrond, zodat de omgeving bereikbaar blijft.",
+    "description": "Werk aan opgeslagen gegevens dat een update of een module één keer nodig heeft, zoals een nieuw veld invullen. SHADE doet het in kleine stappen op de achtergrond, zodat de omgeving bereikbaar blijft.",
     "none": "Geen achtergrondtaken.",
     "version": "versie {version}",
     "states": {

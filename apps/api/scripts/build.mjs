@@ -2,7 +2,7 @@
 // commands (`dist/console/<name>.mjs`). Workspace code is inlined; sharp and workerd (native) stay outside the bundle and are
 // installed next to it in the image.
 //   node scripts/build.mjs   → dist/server.mjs, dist/task-thread.mjs (thread tasks, decision 0013 point 21), dist/process-thread.mjs
-//                               (plugins' processes, decision 0013 point 12), dist/console/create-admin.mjs,
+//                               (modules' processes, decision 0013 point 12), dist/console/create-admin.mjs,
 //                               dist/console/new-env-file.mjs, dist/console/restore.mjs, dist/console/export.mjs, dist/console/import.mjs, dist/console/maintenance.mjs,
 //                               dist/console/create-member.mjs, dist/console/create-token.mjs, dist/console/settings.mjs,
 //                               dist/console/rotate-secrets.mjs, dist/console/doctor.mjs, dist/console/update-preview.mjs, dist/console/install.mjs,
@@ -11,11 +11,11 @@
 //                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
 // Server packages (decision 0011) run on the API's own SDK, zod and drizzle: the server is built together with
-// one file per shared module (`shared-modules/<name>.mjs`, src/plugins/plugin-modules.ts), with code
+// one file per shared module (`shared-modules/<name>.mjs`, src/installed/package-imports.ts), with code
 // splitting, so those files and the server share one copy of everything (`chunks/`). Every console command that loads
-// the plugins (`PLUGIN_COMMANDS`: `rotate-secrets` runs their `onSecretsRotated`, the others read what they declare)
-// is built with the server too and shares that copy: a plugin's imports of the SDK, zod and drizzle resolve to the
-// files in `shared-modules/`, and module state in the kernel (the plugin switch) stays one copy.
+// the modules (`PLUGIN_COMMANDS`: `rotate-secrets` runs their `onSecretsRotated`, the others read what they declare)
+// is built with the server too and shares that copy: a module's imports of the SDK, zod and drizzle resolve to the
+// files in `shared-modules/`, and module state in the kernel (the module switch) stays one copy.
 import { build } from 'esbuild'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
@@ -38,13 +38,13 @@ const common = {
   banner: { js: 'import { createRequire as shadeCreateRequire } from \'node:module\'; const require = shadeCreateRequire(import.meta.url);' }
 }
 
-/** The console commands that load the plugins, built with the server (code splitting) rather than on their own. */
+/** The console commands that load the modules, built with the server (code splitting) rather than on their own. */
 const PLUGIN_COMMANDS = ['rotate-secrets', 'create-token', 'export', 'import', 'queue', 'schema', 'status']
 
-/** The shared modules' entries: `shared-modules/<name>` → src/plugins/shared-modules/<name>.ts. */
-const sharedModules = () => Object.fromEntries(readdirSync(`${root}src/plugins/shared-modules`)
+/** The shared modules' entries: `shared-modules/<name>` → src/installed/shared-modules/<name>.ts. */
+const sharedModules = () => Object.fromEntries(readdirSync(`${root}src/installed/shared-modules`)
   .filter(file => file.endsWith('.ts'))
-  .map(file => [`shared-modules/${file.slice(0, -3)}`, `${root}src/plugins/shared-modules/${file}`]))
+  .map(file => [`shared-modules/${file.slice(0, -3)}`, `${root}src/installed/shared-modules/${file}`]))
 
 /**
  * Builds the API into `outdir`. `extraEntries` join the server's build and share its chunks (the module hooks' test
@@ -58,7 +58,7 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
     entryPoints: { 'server': `${root}src/server.ts`, ...Object.fromEntries(PLUGIN_COMMANDS.map(name => [`console/${name}`, `${root}src/console/${name}.ts`])), 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
     outdir
   })
-  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'settings': `${root}src/console/settings.ts`, 'doctor': `${root}src/console/doctor.ts`, 'update-preview': `${root}src/console/update-preview.ts`, 'install': `${root}src/console/install.ts`, 'migrate': `${root}src/console/migrate.ts`, 'env': `${root}src/console/env.ts`, 'plugin': `${root}src/console/plugin.ts`, 'generate-secrets': `${root}src/console/generate-secrets.ts`, 'backup-target': `${root}src/console/backup-target.ts` }, outdir: `${outdir}/console` })
+  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'settings': `${root}src/console/settings.ts`, 'doctor': `${root}src/console/doctor.ts`, 'update-preview': `${root}src/console/update-preview.ts`, 'install': `${root}src/console/install.ts`, 'migrate': `${root}src/console/migrate.ts`, 'env': `${root}src/console/env.ts`, 'plugin': `${root}src/console/module.ts`, 'generate-secrets': `${root}src/console/generate-secrets.ts`, 'backup-target': `${root}src/console/backup-target.ts` }, outdir: `${outdir}/console` })
 }
 
 /**

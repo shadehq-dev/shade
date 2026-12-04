@@ -40,7 +40,7 @@ export async function leave(tx: DbOrTx, organisationId: OrganisationId, accountI
 
 /**
  * Deletes organisations with everything that refers to them: every member leaves first (so what came with a membership
- * ends, the roles held there), then the invitations and plugins' rows go with it (on delete cascade).
+ * ends, the roles held there), then the invitations and modules' rows go with it (on delete cascade).
  */
 export async function removeOrganisations(tx: DbOrTx, ids: readonly OrganisationId[]): Promise<number> {
   if (!ids.length) return 0

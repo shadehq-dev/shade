@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { PluginInboxItem } from '@shadestack/core/schema'
-import { inboxReader, inboxSourcesOf, inboxView, type PluginInboxSourceItem } from '../../../app/utils/inbox.ts'
+import type { ModuleInboxItem } from '@shadestack/core/schema'
+import { inboxReader, inboxSourcesOf, inboxView, type ModuleInboxSourceItem } from '../../../app/utils/inbox.ts'
 import type { InboxSource, InboxSourceView } from '../../../app/utils/build-admin-nav.ts'
 
 const view = (source: InboxSource): InboxSourceView => ({ ...source, name: source.label, waiting: 1 })
 const ai: InboxSource = { key: 'core:ai-changes', plugin: null, label: 'AI changes', icon: 'i-lucide-sparkles', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes' }
 const greeter: InboxSource = { key: 'greeter:submissions', plugin: 'greeter', label: 'Form submissions', icon: 'i-lucide-inbox', count: '/api/plugins/greeter/unread-count', items: '/api/plugins/greeter/inbox', to: '/plugins/greeter/submissions' }
-const item = (id: string, at: string): PluginInboxItem => ({ id, title: id, at, to: '/x' })
+const item = (id: string, at: string): ModuleInboxItem => ({ id, title: id, at, to: '/x' })
 
 describe('the Inbox’s sources', () => {
-  const plugins: PluginInboxSourceItem[] = [
+  const plugins: ModuleInboxSourceItem[] = [
     { plugin: 'greeter', id: 'submissions', label: 'greeter.sidebar', icon: 'i-lucide-inbox', requires: 'greeter.submissions.read', count: '/unread-count', items: '/inbox', to: '/plugins/greeter/submissions' },
     { plugin: 'ledger', id: 'orders-to-ship', label: 'ledger.widgets.toShip', icon: 'i-lucide-package', requires: 'ledger.orders.read', count: '/orders/to-ship-count', items: '/orders/to-ship/inbox', to: '/plugins/ledger/orders' }
   ]

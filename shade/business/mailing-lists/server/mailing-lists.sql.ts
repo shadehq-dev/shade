@@ -3,7 +3,7 @@ import { id, markSecret } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../../features/contacts/server/index.ts'
 
 /**
- * Who agreed to receive a plugin's list, and the proof (decision 0013 point 24): one row per plugin, list and contact
+ * Who agreed to receive a module's list, and the proof (decision 0013 point 24): one row per module, list and contact
  * (decision 0002 point 21.12: the person is a contact, whose address the contacts part keeps). `pending` until the person
  * follows the link in the confirmation mail (double opt-in), then `confirmed`; `unsubscribed` by the person (one click
  * or a link), `bounced` or `complained` when the address was blocked. Only `confirmed` rows get bulk mail. The proof is
@@ -19,7 +19,7 @@ export const mailingListSubscriptions = pgTable('mailing_list_subscriptions', {
   status: text('status').notNull(),
   /** The consent text as the person saw it when they signed up. */
   consentText: text('consent_text').notNull(),
-  /** Where they signed up (a form's path), as the plugin names it. */
+  /** Where they signed up (a form's path), as the module names it. */
   source: text('source'),
   requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),

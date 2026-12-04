@@ -3,9 +3,9 @@ import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
 import { accounts } from '../../../features/accounts/server/index.ts'
 
 /*
- * Contacts (decision 0002 point 24): one row per email address a plugin met, with or without an account. A contact
- * holds the address, when it was confirmed, the language last used and the account it belongs to; what a plugin
- * knows about the person stays in the plugin's own tables, which refer to it (`contactReference`).
+ * Contacts (decision 0002 point 24): one row per email address a module met, with or without an account. A contact
+ * holds the address, when it was confirmed, the language last used and the account it belongs to; what a module
+ * knows about the person stays in the module's own tables, which refer to it (`contactReference`).
  */
 export const contacts = pgTable('contacts', {
   id: id(),
@@ -16,7 +16,7 @@ export const contacts = pgTable('contacts', {
   email: text('email').notNull().unique(),
   /** When the person proved the address (a confirmation link, or signing in); null until then. */
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-  /** The language the person last used with a plugin (`nl`, `en-GB`), for what is sent to them. */
+  /** The language the person last used with a module (`nl`, `en-GB`), for what is sent to them. */
   language: text('language'),
   /**
    * The user account this contact belongs to, linked only by a confirmed address (0002 point 24.3). The contact stays

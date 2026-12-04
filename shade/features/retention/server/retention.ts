@@ -1,6 +1,6 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
-import { pluginKey } from '../../../kernel/plugins/names.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
+import { moduleKey } from '../../../kernel/modules/names.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -20,15 +20,15 @@ import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * Retention (decision 0017). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
- * run hourly by the worker container role). Core registers its own kinds below; plugins add theirs with the manifest's
- * `retention` field (registered by the plugin loader, keys prefixed with the plugin name). A plugin's data is
- * cleaned up also while the plugin is switched off: switching off keeps the data, so its period still applies.
+ * run hourly by the worker container role). Core registers its own kinds below; modules add theirs with the manifest's
+ * `retention` field (registered by the module loader, keys prefixed with the module name). A module's data is
+ * cleaned up also while the module is switched off: switching off keeps the data, so its period still applies.
  */
 
 export interface RetentionTarget {
-  /** Unique key; plugin kinds are prefixed with the plugin name (`appointments.appointments`). */
+  /** Unique key; module kinds are prefixed with the module name (`appointments.appointments`). */
   key: string
-  /** The plugin whose kind it is (the manifest's `retention`); none for SHADE's own. The admin groups by it. */
+  /** The module whose kind it is (the manifest's `retention`); none for SHADE's own. The admin groups by it. */
   plugin?: string
   /** Admin translation key of the kind's name. */
   label: string
@@ -55,16 +55,16 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const targets = new Map<string, RetentionTarget>()
 
 /**
- * A capability's data that a plugin's declared retention kind limits (review foundation 2): kv's keys, files. The
- * plugin names the kind in its capability's data (`capabilities.kv.data.retention`); retention purges it with the
- * kind's period, in its own purge and preview, also while the plugin is off.
+ * A capability's data that a module's declared retention kind limits (review foundation 2): kv's keys, files. The
+ * module names the kind in its capability's data (`capabilities.kv.data.retention`); retention purges it with the
+ * kind's period, in its own purge and preview, also while the module is off.
  */
 export interface CapabilityPurge {
   /** The capability whose `data.retention` names the kind. */
   capability: string
   /** What is purged, for the audit entry: `kv keys`, `private files`. */
   noun: (count: number) => string
-  /** Deletes the plugin's data older than `before`; how many went. */
+  /** Deletes the module's data older than `before`; how many went. */
   purge: (db: DbOrTx, plugin: string, before: Date) => Promise<number>
 }
 
@@ -75,12 +75,12 @@ export function registerCapabilityPurge(purge: CapabilityPurge): void {
   capabilityPurges.register(purge.capability, purge)
 }
 
-/** Each installed plugin's data under the retention kinds its capabilities declare, with the kind's key. */
+/** Each installed module's data under the retention kinds its capabilities declare, with the kind's key. */
 function capabilityTargets(): { key: string, plugin: string, purge: CapabilityPurge }[] {
-  return installedPlugins().flatMap(plugin => capabilityPurges.values().flatMap((purge) => {
+  return installedModules().flatMap(plugin => capabilityPurges.values().flatMap((purge) => {
     const entry = (plugin.capabilities as Record<string, { data?: { retention?: string } } | undefined> | undefined)?.[purge.capability]
     const retention = entry?.data?.retention
-    return retention ? [{ key: pluginKey(plugin.name, retention), plugin: plugin.name, purge }] : []
+    return retention ? [{ key: moduleKey(plugin.name, retention), plugin: plugin.name, purge }] : []
   }))
 }
 
@@ -91,7 +91,7 @@ export function registerRetention(target: RetentionTarget): void {
   targets.set(target.key, target)
 }
 
-/** Forgets a kind (the plugin loader's reset before it loads again). */
+/** Forgets a kind (the module loader's reset before it loads again). */
 export function unregisterRetention(key: string): void {
   targets.delete(key)
 }
@@ -244,7 +244,7 @@ const PREVIEW = Symbol('retention preview')
 /**
  * What the next clean-up would delete, per kind (kinds with nothing to delete are left out). Every kind's purge runs
  * in a transaction that is rolled back, so the counts are exact and nothing in the database changes. Permission
- * `settings.update`, as running the clean-up (review F3): the purges really run, plugins' code included, so this is no
+ * `settings.update`, as running the clean-up (review F3): the purges really run, modules' code included, so this is no
  * read; a purge must only touch the `db` it is given.
  */
 export async function previewPurge(ctx: ServiceContext, now = new Date()): Promise<Record<string, number>> {
@@ -282,7 +282,7 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
   return due
 }
 
-/** The job that applies retention: started with the plugins' schedules, on the worker container role only. */
+/** The job that applies retention: started with the modules' schedules, on the worker container role only. */
 export const RETENTION_SCHEDULE = {
   name: 'retention.purge',
   intervalMs: 60 * 60 * 1000,

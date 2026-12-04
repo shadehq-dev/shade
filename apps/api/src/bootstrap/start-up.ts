@@ -1,6 +1,6 @@
 /** What server.ts starts, in order (each step its own module). */
 export interface StartUpSteps {
-  /** Start-up before serving (start.ts): the checks, migrations, the plugins (reading the server packages). */
+  /** Start-up before serving (start.ts): the checks, migrations, the modules (reading the server packages). */
   start: () => Promise<void>
   /** The container role's background work (worker.ts's `startRoleWork`), answering its stop. */
   startRoleWork: () => Promise<() => Promise<void>>

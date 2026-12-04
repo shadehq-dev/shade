@@ -2,11 +2,11 @@ import '../../../../features/accounts/server/kept-data.ts'
 import { tmpdir } from 'node:os'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { pluginActor, programActor } from '../../../../kernel/actor.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { moduleActor, programActor } from '../../../../kernel/actor.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
+import { setCapabilityCheck } from '../../../../kernel/modules/capabilities/index.ts'
 import { ProgramHostError } from '../../../../kernel/ports.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
@@ -30,8 +30,8 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
  * The client's programs on the host (decision 0006 point 2; programs host plan step H5): an approved program is registered
- * with the host, started and stopped from the Programs screen and taken off when revoked; plugins and core call it
- * through the host only, a plugin only what its programs capability names; and what it keeps about people takes part in
+ * with the host, started and stopped from the Programs screen and taken off when revoked; modules and core call it
+ * through the host only, a module only what its programs capability names; and what it keeps about people takes part in
  * the privacy tools (decision 0017). Every start gives the program a new token through the host, and the screen reads
  * its logs and metrics there (step H6). The host is the memory one; approval itself is programs.test.ts's.
  */
@@ -117,7 +117,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     await registerProgram(asAnn(), { declaration: declaration({ name: 'pending-one' }) })
     await expect(startProgram(asAnn(), 'pending-one')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notApproved' })
     await expect(startProgram(asAnn(), 'nothing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    for (const ctx of [context({ id: ann.id, role: 'editor', name: 'Ed' }), context(pluginActor('shop')), context(programActor('model', ['programs.manage']))]) {
+    for (const ctx of [context({ id: ann.id, role: 'editor', name: 'Ed' }), context(moduleActor('shop')), context(programActor('model', ['programs.manage']))]) {
       await expect(startProgram(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(stopProgram(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(programHostState(ctx)).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -240,7 +240,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     memory.failNext(new ProgramHostError('NOT_FOUND', 'No program is registered as model'))
     await expect(programMetrics(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notOnHost' })
     // Admins only.
-    for (const ctx of [context({ id: ann.id, role: 'editor', name: 'Ed' }), context(pluginActor('shop')), context(programActor('model', ['programs.read']))]) {
+    for (const ctx of [context({ id: ann.id, role: 'editor', name: 'Ed' }), context(moduleActor('shop')), context(programActor('model', ['programs.read']))]) {
       await expect(programLogs(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(programMetrics(ctx, 'model')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     }
@@ -318,10 +318,10 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
         if (!params) throw Object.assign(new Error(`The ${plugin} plugin does not have the ${capability} capability (not declared)`), { code: 'FORBIDDEN' })
         return params
       })
-      const shop = asPlugin(system(), 'shop')
+      const shop = asModule(system(), 'shop')
       expect(await (await callProgram(shop, 'model', { path: '/ping' })).text()).toBe('GET /ping')
       await expect(callProgram(shop, 'other', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The shop plugin does not have the programs capability for other' })
-      await expect(callProgram(asPlugin(system(), 'blog'), 'model', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(callProgram(asModule(system(), 'blog'), 'model', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect(memory.calls.map(call => call.name)).toEqual(['model'])
     })
   })

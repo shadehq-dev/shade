@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { CODE_ALPHABET } from '../../../../business/codes/shared/codes.ts'
 import { issueCode, issueToken, peekCode, peekToken, redeemCode, redeemToken, releaseCode } from '../../../../business/codes/server/codes.ts'
 import { findOrAddContact } from '../../../../features/contacts/server/contacts.ts'
-import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
+import { rotateSecrets } from '../../../../features/packages/server/secrets-rotation.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
@@ -31,7 +31,7 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
   })
 
   const base = (): ServiceContext => testContext(test.db, { vault, actor: testActor('admin', 'System') })
-  const plugin = (name = 'bookings') => asPlugin(base(), name)
+  const plugin = (name = 'bookings') => asModule(base(), name)
   const HOUR = 60 * 60_000
 
   it('keeps only a keyed hash, and opens its subject for its own owner and purpose only', async () => {
@@ -44,7 +44,7 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
     expect(row!.hash).not.toBe(createHash('sha256').update(token).digest('hex'))
 
     expect(await peekToken(plugin(), { purpose: 'appointment-cancel', secret: token })).toEqual({ subject: 'a1', left: 1 })
-    // Another purpose, another plugin, core, a wrong token: all the same null.
+    // Another purpose, another module, core, a wrong token: all the same null.
     expect(await peekToken(plugin(), { purpose: 'appointment-confirm', secret: token })).toBeNull()
     expect(await redeemToken(plugin('other'), { purpose: 'appointment-cancel', secret: token })).toBeNull()
     expect(await redeemToken(base(), { purpose: 'appointment-cancel', secret: token })).toBeNull()

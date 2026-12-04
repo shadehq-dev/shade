@@ -8,12 +8,12 @@
  *
  * The .tar is SHADE's export format (`shade-export/1`, its manifest's `scope` is `content`): collections and their entries
  * with drafts, the media library with each original, the site's and the
- * providers' settings, and each plugin's settings. Never the team, accounts, form submissions, plugins' own data, tokens,
+ * providers' settings, and each module's settings. Never the team, accounts, form submissions, modules' own data, tokens,
  * passwords, two-factor data, sessions, secret settings, visitor IP hashes or the audit and error logs. The whole
  * instance, with its people, is exported from the admin only, after signing in again.
  *
- * It reads the same settings as the API (DATABASE_URL, the storage settings, the plugin packages' folder), so run it
- * where the API runs. It loads the installed plugins without starting them, and refuses when one cannot be loaded or is
+ * It reads the same settings as the API (DATABASE_URL, the storage settings, the module packages' folder), so run it
+ * where the API runs. It loads the installed modules without starting them, and refuses when one cannot be loaded or is
  * switched on but not installed: its collections would be missing. Audited `instance.export` (scope `content`) as the console.
  *
  * Exit code: 0 written, 1 refused or failed.
@@ -30,12 +30,12 @@ import { createFilesFor } from '../bootstrap/files.ts'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { consoleContext } from './context.ts'
-import { loadConsolePlugins } from './plugins.ts'
+import { loadConsoleModules } from './modules.ts'
 
 const USAGE = 'usage: export --content --out <file> | export --content --out -   (the whole instance is exported from the admin only)'
 
 export interface ExportDeps {
-  /** Loads the plugins; resolves to the names of those that could not be loaded or are on but not installed. */
+  /** Loads the modules; resolves to the names of those that could not be loaded or are on but not installed. */
   plugins: () => Promise<{ leftOut: string[] }>
   start: () => Promise<InstanceExport & { parts: ContentExportParts }>
   /** Writes the body to a new file (`wx`), or to stdout for `-`. */
@@ -85,7 +85,7 @@ async function main(argv: string[]): Promise<number> {
   const ctx = consoleContext(db, 'export', undefined, { files: createFilesFor(config), apiUrl: config.apiUrl, adminUrl: config.adminUrl })
   try {
     return await runExport(argv, {
-      plugins: () => loadConsolePlugins(config, db),
+      plugins: () => loadConsoleModules(config, db),
       start: () => startContentExport(ctx),
       write: async (body, to) => {
         const target = to === '-' ? process.stdout : createWriteStream(resolve(to), { flags: 'wx', mode: 0o600 })

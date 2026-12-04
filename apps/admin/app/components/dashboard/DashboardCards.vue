@@ -4,14 +4,14 @@ import type { DashboardCardDefinition } from '~/composables/useDashboardCards'
 
 /**
  * A dashboard layout on its 12-column grid (decision 0012 point 22): `small` 4 columns, `medium` 6, `wide` 12, every card full
- * width on narrow screens. Each in a card with its label (the greeting without one); a plugin's with its label, inside its error
- * boundary (PluginPart), so a failing one leaves the dashboard working. It gets its settings as the prop `settings`.
+ * width on narrow screens. Each in a card with its label (the greeting without one); a module's with its label, inside its error
+ * boundary (ModulePart), so a failing one leaves the dashboard working. It gets its settings as the prop `settings`.
  */
 defineProps<{ items: { entry: DashboardCard, definition: DashboardCardDefinition }[] }>()
 const { t, te } = useI18n()
 const span = { small: 'lg:col-span-4', medium: 'lg:col-span-6', wide: 'lg:col-span-12' } as const
 // The title keeps its own height and the content starts under it; a card stretched to its row's height grows at the
-// bottom, not in a band between the two (Nuxt UI's card shares the height between them). The content takes the rest (a plugin's
+// bottom, not in a band between the two (Nuxt UI's card shares the height between them). The content takes the rest (a module's
 // widget, inside its scope's `display: contents`, by `flex-1` on its own root), so it can keep its link at the foot.
 const card = { container: 'lg:flex [&>:last-child]:flex-1', wrapper: 'flex-none' }
 const label = (text: string) => (te(text) ? t(text) : text)
@@ -44,7 +44,7 @@ const label = (text: string) => (te(text) ? t(text) : text)
         :ui="card"
         :data-testid="`widget-${definition.part.plugin}-${definition.part.id}`"
       >
-        <PluginPart :part="definition.part" :attrs="{ settings: entry.settings ?? {} }" />
+        <ModulePart :part="definition.part" :attrs="{ settings: entry.settings ?? {} }" />
       </UPageCard>
     </div>
   </section>

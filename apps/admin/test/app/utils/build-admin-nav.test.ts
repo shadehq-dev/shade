@@ -12,7 +12,7 @@ const settingsEntry = (to: string, settings: SettingsGroup, extra: Extra = {}): 
 /** Whether `action` is one of `refused`: a team member who may do everything else. */
 const allBut = (...refused: string[]) => (action: string) => !refused.includes(action)
 
-/** What waits: core's AI changes and a plugin's messages. */
+/** What waits: core's AI changes and a module's messages. */
 const inboxSources: InboxSource[] = [
   { key: 'core:ai-changes', plugin: null, label: 'nav.ai-changes', icon: 'i-lucide-sparkles', requires: 'ai.review', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes', feature: 'ai' },
   { key: 'greeter:messages', plugin: 'greeter', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', count: '/api/plugins/greeter/count', items: '/api/plugins/greeter/inbox', to: '/plugins/greeter/inbox' }
@@ -39,7 +39,7 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
       { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' } }] },
       { label: 'Secret', collections: [{ slug: 'hidden', labels: { plural: 'Hidden' } }] }
     ],
-    pluginSidebar: [
+    moduleSidebar: [
       { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read' },
       { plugin: 'site-tools', group: { label: 'Website', icon: 'i-lucide-globe' }, label: 'Redirects', icon: 'i-lucide-route', to: '/plugins/site-tools/redirects', requires: 'site-tools.read' },
       { plugin: 'greeter', area: 'settings', label: 'Greeter keys', icon: 'i-lucide-key', to: '/plugins/greeter/keys', requires: 'plugins.manage' }
@@ -49,8 +49,8 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
       { name: 'mailer', enabled: true, settings: { fields: [], values: {}, secrets: {}, updatedAt: null } },
       { name: 'sleeper', enabled: false, settings: { fields: [], values: {}, secrets: {}, updatedAt: null } }
     ],
-    settingsSectionPlugins: ['greeter'],
-    pluginPages: [{ plugin: 'boxed', slug: 'setup', title: { en: 'Boxed setup', nl: 'Boxed instellen' }, icon: 'i-lucide-box' }],
+    settingsSectionModules: ['greeter'],
+    modulePages: [{ plugin: 'boxed', slug: 'setup', title: { en: 'Boxed setup', nl: 'Boxed instellen' }, icon: 'i-lucide-box' }],
     badges: { '/ai-changes': 3 },
     inboxSources,
     inboxCounts: { 'core:ai-changes': 3, 'greeter:messages': 2 },
@@ -58,7 +58,7 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
     managesTeam: false,
     texts: { t: key => `«${key}»`, has: key => key.includes('.') && !key.includes(' ') },
     locale: 'en',
-    pluginTitle: name => name.charAt(0).toUpperCase() + name.slice(1),
+    moduleTitle: name => name.charAt(0).toUpperCase() + name.slice(1),
     onSelect: () => {},
     ...overrides
   }
@@ -75,7 +75,7 @@ describe('the admin’s navigation', () => {
       // Content and Customers are one row each with their links inside (a view of their own).
       ['«app.nav.sections.content»', ['Website', '«nav.media»', '«nav.ai-changes»']],
       ['«app.nav.sections.customers»', ['«nav.contacts»', '«nav.organisations»']],
-      // A plugin with no section: under its title in the shared More row, even when it has one entry.
+      // A module with no section: under its title in the shared More row, even when it has one entry.
       ['«app.nav.more»', [['Greeter', ['«greeter.inbox»']]]]
     ])
   })
@@ -86,7 +86,7 @@ describe('the admin’s navigation', () => {
         { label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, admin: { section: 'sales' } }] },
         { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, admin: { section: 'website' } }] }
       ],
-      pluginSidebar: [
+      moduleSidebar: [
         { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/plugins/greeter/count', section: 'customers' },
         { plugin: 'till', label: 'Orders', icon: 'i-lucide-receipt', to: '/plugins/till/orders', requires: 'till.read', section: 'sales' },
         { plugin: 'till', label: 'Till keys', icon: 'i-lucide-key', to: '/plugins/till/keys', requires: 'till.read', area: 'settings' },
@@ -102,7 +102,7 @@ describe('the admin’s navigation', () => {
       // Every other section is a row with its links inside too.
       ['«app.nav.sections.sales»', ['Products', 'Orders']],
       ['«app.nav.sections.website»', ['Posts']],
-      // A plugin entry without a section: in More, under the plugin’s title.
+      // A module entry without a section: in More, under the module’s title.
       ['«app.nav.more»', [['Loose', ['Loose']]]]
     ])
   })
@@ -127,7 +127,7 @@ describe('the admin’s navigation', () => {
   it('has a row for every section that holds something, each with its icon, and no More row while no plugin page lacks a section', () => {
     const work = buildAdminNav(input({
       collectionGroups: [{ label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, admin: { section: 'sales' } }] }],
-      pluginSidebar: [
+      moduleSidebar: [
         { plugin: 'till', label: 'Slots', icon: 'i-lucide-clock', to: '/plugins/till/slots', requires: 'till.read', section: 'bookings' },
         { plugin: 'stats', label: 'Visits', icon: 'i-lucide-chart-line', to: '/plugins/stats/visits', requires: 'stats.read', section: 'insights' }
       ]
@@ -143,20 +143,20 @@ describe('the admin’s navigation', () => {
   })
 
   it('shares one More row between plugins with no section, a group each, and hides it when a plugin may not be used', () => {
-    const pluginSidebar: AdminNavInput['pluginSidebar'] = [
+    const moduleSidebar: AdminNavInput['moduleSidebar'] = [
       { plugin: 'loose', label: 'Loose one', icon: 'i-lucide-dot', to: '/plugins/loose/one', requires: 'loose.read' },
       { plugin: 'loose', label: 'Loose two', icon: 'i-lucide-dot', to: '/plugins/loose/two', requires: 'loose.read' },
       { plugin: 'other', group: { label: 'Other things', icon: 'i-lucide-box' }, label: 'Other one', icon: 'i-lucide-dot', to: '/plugins/other/one', requires: 'other.read' }
     ]
-    const more = buildAdminNav(input({ pluginSidebar })).work.find(item => item.value === 'section:more')
+    const more = buildAdminNav(input({ moduleSidebar })).work.find(item => item.value === 'section:more')
     expect(more?.icon).toBe('i-lucide-ellipsis')
     expect(more?.children?.map(group => [group.label, group.children?.map((child: NavigationMenuItem) => child.to)])).toEqual([
       ['Loose', ['/plugins/loose/one', '/plugins/loose/two']],
       ['Other things', ['/plugins/other/one']]
     ])
-    expect(buildAdminNav(input({ pluginSidebar, can: allBut('loose.read', 'other.read') })).work.some(item => item.value === 'section:more')).toBe(false)
+    expect(buildAdminNav(input({ moduleSidebar, can: allBut('loose.read', 'other.read') })).work.some(item => item.value === 'section:more')).toBe(false)
     // Search still finds every page in it.
-    const found = buildAdminNav(input({ pluginSidebar })).search.flatMap(group => (group.items ?? []).map(item => item.to))
+    const found = buildAdminNav(input({ moduleSidebar })).search.flatMap(group => (group.items ?? []).map(item => item.to))
     expect(found).toEqual(expect.arrayContaining(['/plugins/loose/two', '/plugins/other/one']))
   })
 
@@ -172,7 +172,7 @@ describe('the admin’s navigation', () => {
     expect(waiting({ '/ai-changes': 3 })).toEqual([['section:content', true], ['section:customers', false], ['section:more', false]])
     expect(waiting({ '/contacts': 1 })).toEqual([['section:content', false], ['section:customers', true], ['section:more', false]])
     expect(waiting({ '/ai-changes': 0 })).toEqual([['section:content', false], ['section:customers', false], ['section:more', false]])
-    // A count on a plugin’s page in More marks the More row.
+    // A count on a module’s page in More marks the More row.
     expect(waiting({ '/plugins/greeter/inbox': 2 })).toEqual([['section:content', false], ['section:customers', false], ['section:more', true]])
     // The Inbox row is not marked: it keeps its own number.
     expect(buildAdminNav(input({ badges: { '/ai-changes': 3 } })).work.find(item => item.to === '/inbox')).not.toHaveProperty('waiting')
@@ -197,7 +197,7 @@ describe('the admin’s navigation', () => {
     expect(buildAdminNav(input({ can: allBut('team.read') })).settingsGroups.some(group => group.group === 'team')).toBe(false)
   })
 
-  it('lists in Plugins the settings of each plugin that is on, untrusted plugins’ pages and plugins’ settings entries', () => {
+  it('lists in Modules the settings of each plugin that is on, untrusted plugins’ pages and plugins’ settings entries', () => {
     const plugins = buildAdminNav(input({ locale: 'nl' })).settingsGroups.find(group => group.group === 'plugins')
     expect(plugins?.links.map(link => [link.label, link.to])).toEqual([
       ['«nav.plugins»', '/plugins'],
@@ -314,7 +314,7 @@ describe('the place of a screen', () => {
     expect(placeOf('/profile', nav)).toEqual({})
   })
 
-  it('never puts a plugin\'s own pages under core\'s Plugins screen', () => {
+  it('never puts a plugin\'s own pages under core\'s Modules screen', () => {
     expect(placeOf('/plugins/stock/collection', nav)).toEqual({})
     expect(placeOf('/plugins/greeter/inbox/7', nav)).toMatchObject({ screen: { to: '/plugins/greeter/inbox' } })
   })
@@ -330,7 +330,7 @@ describe('the top bar', () => {
   })
 
   it('goes back to the screen a page names, in that screen\'s place, whether the navigation lists it or not', () => {
-    // A plugin's screen for one collection goes back to that collection, not to the Plugins screen.
+    // A module's screen for one collection goes back to that collection, not to the Modules screen.
     expect(topBarOf('/plugins/stock/collection', buildAdminNav(input()), { label: 'Posts', to: '/collections/posts' })).toEqual({ place: 'Website', parent: { label: 'Posts', to: '/collections/posts' } })
     // A tab's item goes back to its own tab, with or without the right to the settings tab.
     expect(topBarOf('/email/messages/welcome', withEmail(allBut()), messages)).toEqual({ place: '«app.nav.groups.business»', parent: messages })
@@ -363,7 +363,7 @@ describe('the admin’s search', () => {
     const search = buildAdminNav(input({
       texts,
       core: core.map(entry => entry.to === '/contacts' ? { ...entry, keywords: ['kw.contacts'] } : entry),
-      pluginSidebar: [{ plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', keywords: ['letter, post'] }]
+      moduleSidebar: [{ plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', keywords: ['letter, post'] }]
     })).search
     const work = search.find(group => group.id === 'work')!.items!
     expect(work.find(item => item.to === '/contacts')).toMatchObject({ keywords: ['customer', 'client'] })

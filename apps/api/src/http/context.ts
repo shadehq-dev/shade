@@ -12,9 +12,9 @@ export interface RequestSteps {
 
 /**
  * The context of one request (decision 0019 point 8.3): `baseContext` in a step of its own, so what the request reads
- * once (a plugin's capabilities, a team member's groups) is kept until it is answered, and no longer: the step closes
+ * once (a module's capabilities, a team member's groups) is kept until it is answered, and no longer: the step closes
  * then (`closeRequestSteps`), and a context kept past it (a timer, a body still streaming) reads every time. Its
- * principal is bound once (`bindPrincipal`) by the auth middleware or the plugin dispatcher. Not for what outlives a
+ * principal is bound once (`bindPrincipal`) by the auth middleware or the module dispatcher. Not for what outlives a
  * request (an open socket, the sandbox host): those take `baseContext` and read every time.
  */
 export function requestContext(c: Context<AppEnv>, via: Via): ServiceContext {
@@ -62,7 +62,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     providerUrls: runtime.config.providerUrls,
     internalSmtp: runtime.config.SHADE_SMTP_ALLOW_INTERNAL,
     teamOidcRequired: runtime.config.oidc?.required ?? false,
-    trustedPluginKeys: runtime.config.trustedPluginKeys,
+    trustedModuleKeys: runtime.config.trustedModuleKeys,
     previews: runtime.previews,
     errorReporter: runtime.errorReporter,
     ...(runtime.threadTasks ? { threadTasks: runtime.threadTasks } : {}),

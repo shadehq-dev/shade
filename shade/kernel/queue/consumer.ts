@@ -7,7 +7,7 @@ import { metrics } from '../metrics.ts'
 import type { QueuedJob, WorkQueue } from '../ports.ts'
 
 /*
- * The queue consumer (decision 0013 points 12 and 15; plugin platform design §4.6): runs queued jobs on the worker
+ * The queue consumer (decision 0013 points 12 and 15; module platform design §4.6): runs queued jobs on the worker
  * container role, claimed from the `queue` port, with retries and a last say for a job that runs out of them.
  *
  * - Each queue runs at most `concurrency` jobs at once in this process. A job has `timeoutMs`: its signal aborts then,
@@ -28,7 +28,7 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  * - A job is acked only after `onSettled` recorded how it ended; one whose record failed comes back as its next try.
  * - It claims every `pollMs`, at once on `wake` (the outbox relay after it added jobs), and when a retry it put back
  *   comes due.
- * - Core's queues and plugins' jobs (decision 0007 point 8.4), each a queue of its own.
+ * - Core's queues and modules' jobs (decision 0007 point 8.4), each a queue of its own.
  */
 
 /** A claimed job comes back to the queue after this long without an ack. Longer than any queue's `timeoutMs`. */
@@ -122,7 +122,7 @@ export class QueueHandBack extends Error {
   }
 }
 
-/** Runs queued jobs (the plugin platform design §4.6). */
+/** Runs queued jobs (the module platform design §4.6). */
 export class QueueConsumer {
   readonly #options: QueueConsumerOptions
   readonly #clock: CoordinationClock

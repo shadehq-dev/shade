@@ -1,7 +1,7 @@
 /**
  * Reads a response body up to `maxBytes`; null when it is larger (the rest is not read, the stream is cancelled).
  * A declared `content-length` over the cap is refused before reading. For answers SHADE does not control (an
- * untrusted plugin's, a host it calls), so a large or endless body cannot fill the API's memory.
+ * untrusted module's, a host it calls), so a large or endless body cannot fill the API's memory.
  */
 export async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(response.headers.get('content-length'))

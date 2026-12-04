@@ -1,10 +1,10 @@
 import * as z from 'zod'
-import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { grewBy, linesWith, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { CACHE_DEFAULT_MAX_KEYS, CACHE_DEFAULT_MAX_VALUE_BYTES, CACHE_MAX_MAX_KEYS, CACHE_MAX_MAX_VALUE_BYTES } from './cache.ts'
 
 /*
- * The `cache` capability (decision 0007 point 3; decision 0011 point 11): the plugins' cache registers the capability it
- * gives. Listed in `exports/manifest-parts.ts`, so it is known wherever plugins load.
+ * The `cache` capability (decision 0007 point 3; decision 0011 point 11): the modules' cache registers the capability it
+ * gives. Listed in `exports/manifest-parts.ts`, so it is known wherever modules load.
  */
 
 /**
@@ -18,8 +18,8 @@ const CacheParamsSchema = z.strictObject({
 type CacheParams = z.infer<typeof CacheParamsSchema>
 
 /**
- * How SHADE knows the `cache` capability: trusted plugins only, optional or required; a higher quota asks again.
- * Untrusted plugins keep using kv with `ttlMs` (the bridge has no cache yet).
+ * How SHADE knows the `cache` capability: trusted modules only, optional or required; a higher quota asks again.
+ * Untrusted modules keep using kv with `ttlMs` (the bridge has no cache yet).
  */
 registerCapability<CacheParams>({
   name: 'cache',

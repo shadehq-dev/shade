@@ -6,7 +6,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../../../../features/dashboard/server/dashboard.ts'
 import type { DashboardCard } from '../../../../features/dashboard/shared/dashboard.ts'
-import { loadEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { testContext } from '../../../testing/context.ts'
 
@@ -20,7 +20,7 @@ describe('dashboard layouts', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    // A plugin that is installed, with a widget that has settings.
+    // A module that is installed, with a widget that has settings.
     await loadEntryProbe(test, {
       extend: {
         admin: {

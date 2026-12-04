@@ -12,7 +12,7 @@ import { ChannelInput, UpdateChannelInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
-/** The Channels screen (decision 0013): the team's chats, the kinds plugins send, a test, each channel's delivery log. */
+/** The Channels screen (decision 0013): the team's chats, the kinds modules send, a test, each channel's delivery log. */
 export const kinds = async (c: Ctx) => c.json(await listChannelKinds(c.var.ctx))
 export const index = async (c: Ctx) => c.json(await listChannels(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createChannel(c.var.ctx, await body(c, ChannelInput)), 201)

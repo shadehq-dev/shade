@@ -1,10 +1,10 @@
-import { definePlugin, setPluginSwitch } from '@shadestack/core/testing'
+import { defineModule, setInstalledModuleSwitch } from '@shadestack/core/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { apiDocument } from '../../src/http/openapi.ts'
 import { testConfig } from '../testing/runtime.ts'
 
 const config = testConfig()
-const plugin = (name: string) => definePlugin({
+const plugin = (name: string) => defineModule({
   name,
   version: '1.0.0',
   description: 'Test only',
@@ -12,11 +12,11 @@ const plugin = (name: string) => definePlugin({
 })
 
 describe('the OpenAPI document (decision 0009)', () => {
-  afterEach(() => setPluginSwitch([], []))
+  afterEach(() => setInstalledModuleSwitch([], []))
 
   it('is built once and kept until a plugin is switched, or other plugins are loaded', () => {
     const plugins = [plugin('pinger'), plugin('ponger')]
-    setPluginSwitch(['pinger', 'ponger'], ['pinger', 'ponger'])
+    setInstalledModuleSwitch(['pinger', 'ponger'], ['pinger', 'ponger'])
     const first = apiDocument(config, plugins)
     expect(apiDocument(config, plugins)).toBe(first)
     expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/account/pinger/ping', '/api/v1/account/ponger/ping']))
@@ -28,13 +28,13 @@ describe('the OpenAPI document (decision 0009)', () => {
     expect(used.filter(tag => !declared.has(tag))).toEqual([])
 
     // Switched off: its routes leave the document at once.
-    setPluginSwitch(['pinger', 'ponger'], ['pinger'])
+    setInstalledModuleSwitch(['pinger', 'ponger'], ['pinger'])
     const off = apiDocument(config, plugins)
     expect(off).not.toBe(first)
     expect(Object.keys(off.paths as object)).not.toContain('/api/v1/account/ponger/ping')
     expect(apiDocument(config, plugins)).toBe(off)
 
-    // Another load of the plugins (a test, a reload) is another document.
+    // Another load of the modules (a test, a reload) is another document.
     expect(apiDocument(config, [...plugins])).not.toBe(off)
   })
 })

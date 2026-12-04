@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { pluginActor } from '../../../kernel/actor.ts'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { moduleActor } from '../../../kernel/actor.ts'
+import { moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { leasesOn, type LeaseStore } from '../../../kernel/coordination/leases.ts'
 import { manualClock, memoryCoordination, type ManualClock } from '../../../kernel/coordination/memory.ts'
 import { can } from '../../../kernel/permissions.ts'
@@ -17,10 +17,10 @@ import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWo
 registerModules([defineModule({ name: 'webhooks', parts: ['webhooks'], always: false, switch: true })])
 
 /*
- * The scheduler (decision 0013 points 12 and 13; plugin platform design §4.5, §4.8, §8), on the memory ports and a
- * test clock: one run per due time across workers, the lease held while a run goes on, plugins that are off skipped,
- * the plugin's own actor, errors reported, and a run whose lease is lost aborted and rolled back. It replaced
- * `startSchedules` (once in kernel/plugins/loader.ts), whose cases are here.
+ * The scheduler (decision 0013 points 12 and 13; module platform design §4.5, §4.8, §8), on the memory ports and a
+ * test clock: one run per due time across workers, the lease held while a run goes on, modules that are off skipped,
+ * the module's own actor, errors reported, and a run whose lease is lost aborted and rolled back. It replaced
+ * `startSchedules` (once in kernel/modules/loader.ts), whose cases are here.
  */
 
 /** A database whose transactions are counted: committed when the work resolves, rolled back when it throws. */
@@ -49,7 +49,7 @@ function worker(clock: ManualClock, leases: Leases, holder: string, options: Par
     holder,
     clock,
     contextFactory: () => ({ db }) as unknown as ServiceContext,
-    isPluginOn: () => true,
+    isInstalledModuleOn: () => true,
     onError,
     ...options
   })
@@ -192,10 +192,10 @@ describe('Scheduler', () => {
     const on = new Set<string>()
     const core = vi.fn(async () => {})
     const plugin = vi.fn(async () => {})
-    const { scheduler } = worker(clock, leases, 'w1', { isPluginOn: name => on.has(name) })
+    const { scheduler } = worker(clock, leases, 'w1', { isInstalledModuleOn: name => on.has(name) })
     scheduler.start([every('retention.purge', 100, core), every('demo.job', 100, plugin, 'demo')])
     await clock.advance(100)
-    // Core's schedules belong to no plugin; the switched-off plugin's waits.
+    // Core's schedules belong to no module; the switched-off module's waits.
     expect(core).toHaveBeenCalledTimes(1)
     expect(plugin).not.toHaveBeenCalled()
     on.add('demo')
@@ -320,7 +320,7 @@ describe('Scheduler', () => {
     const { leases } = memoryCoordination(clock)
     const { db } = fakeDatabase()
     const seen: Record<string, ServiceContext['actor']> = {}
-    let made: { plugin: string | null, ctxPlugin: string | undefined, inTransaction: boolean } | undefined
+    let made: { plugin: string | null, ctxModule: string | undefined, inTransaction: boolean } | undefined
     const admin = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'system' } as const
     const { scheduler } = worker(clock, leases, 'w1', { contextFactory: () => ({ db, actor: admin }) as unknown as ServiceContext })
     scheduler.start([
@@ -329,15 +329,15 @@ describe('Scheduler', () => {
       }),
       every('demo.sync', 100, async (ctx) => {
         seen.plugin = ctx.actor
-        made = { plugin: pluginOfContext(ctx), ctxPlugin: ctx.plugin, inTransaction: (ctx.db as unknown as { inTransaction?: boolean }).inTransaction === true }
+        made = { plugin: moduleOfContext(ctx), ctxModule: ctx.plugin, inTransaction: (ctx.db as unknown as { inTransaction?: boolean }).inTransaction === true }
       }, 'demo')
     ])
     await clock.advance(100)
     await scheduler.stop()
     expect(seen.core).toEqual(admin)
-    expect(seen.plugin).toEqual(pluginActor('demo'))
-    // A context core made for the plugin (so actAsPlugin takes it), on the run's transaction.
-    expect(made).toEqual({ plugin: 'demo', ctxPlugin: 'demo', inTransaction: true })
+    expect(seen.plugin).toEqual(moduleActor('demo'))
+    // A context core made for the module (so actAsModule takes it), on the run's transaction.
+    expect(made).toEqual({ plugin: 'demo', ctxModule: 'demo', inTransaction: true })
     expect(can(seen.plugin, 'team.manage')).toBe(false)
     expect(can(seen.plugin, 'content.read')).toBe(false)
   })

@@ -4,7 +4,7 @@ import type { CoordinationPorts, ShadeMessage } from '../ports.ts'
 import { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_MAX_OPEN_MS } from './breakers.ts'
 
 /*
- * The contract every implementation of the ports for work in flight keeps (decision 0007 point 3; plugin platform
+ * The contract every implementation of the ports for work in flight keeps (decision 0007 point 3; module platform
  * design §4.2, §4.5, §8): run on the memory ports (`leases.test.ts`, unit) and on the Redis driver
  * (`apps/api/src/redis/driver.test.ts`, in the db project). For tests only.
  *

@@ -11,7 +11,7 @@ export type CollectionAction<S extends string = string> = `collections.${S}.${Co
 
 /**
  * The admin's main sidebar's sections, in the order it shows them (decision 0012 point 12): named after the business's
- * work, each shown only while it holds something the team member may open. Collections, plugins' sidebar entries and
+ * work, each shown only while it holds something the team member may open. Collections, modules' sidebar entries and
  * core's own screens say which they are in.
  */
 export const NAV_SECTIONS = ['inbox', 'content', 'customers', 'sales', 'bookings', 'website', 'insights'] as const
@@ -48,8 +48,8 @@ export interface CollectionConfig<
    */
   itemPages?: boolean
   /**
-   * Its entries have an address of their own on the site, which a plugin's address source gives (decision 0012: the
-   * website plugin's pages): links may point at them, and the read API resolves those links to paths.
+   * Its entries have an address of their own on the site, which a module's address source gives (decision 0012: the
+   * website module's pages): links may point at them, and the read API resolves those links to paths.
    */
   linkable?: boolean
   /**
@@ -79,7 +79,7 @@ export interface CollectionConfig<
     /** Not listed in the generic collection navigation (built-ins with their own screens). */
     hidden?: boolean
     /**
-     * An admin path of a plugin's own editor for these entries (`:id` stands for the entry's id), where links to an
+     * An admin path of a module's own editor for these entries (`:id` stands for the entry's id), where links to an
      * entry lead (AI changes, the dashboard, media usage) instead of the generic form.
      */
     editorRoute?: string
@@ -90,7 +90,7 @@ export interface CollectionConfig<
 
   /**
    * Classes every verb of this collection carries besides its own (decision 0010 point 4; publishing is always
-   * `never-ai`, deleting too unless `aiDeletes`): `never-plugin` for entries holding personal data no plugin or program
+   * `never-ai`, deleting too unless `aiDeletes`): `never-module` for entries holding personal data no module or program
    * may reach.
    */
   classes?: readonly ActionClass[]
@@ -100,8 +100,8 @@ export interface CollectionConfig<
 
   /**
    * Lets the `ai` role hold this collection's `delete` (decision 0010 point 4 as amended on 27 November 2026), granted
-   * in `access.ai` like any verb: for a plugin's own tools that delete through the entry service, never core's MCP
-   * collection tools: held over the AI member's MCP token, in a context core made for this plugin (its MCP tool, or
+   * in `access.ai` like any verb: for a module's own tools that delete through the entry service, never core's MCP
+   * collection tools: held over the AI member's MCP token, in a context core made for this module (its MCP tool, or
    * its own offered calls, checks and data sources in that request), only. Don't delete an entry in those calls and
    * checks without the tool's checks. To the trash only: restoring and purging stay a person's, as does publishing.
    * Default off.

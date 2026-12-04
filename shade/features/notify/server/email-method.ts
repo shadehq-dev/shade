@@ -5,12 +5,12 @@ import { db } from './data.ts'
 
 /*
  * Email, notify's first notification method (decision 0002 point 9.6): the email service's own send (SMTP or Brevo), behind the
- * provider `email`. The person's address is the one the plugin wrote to, so it needs no opt-in.
+ * provider `email`. The person's address is the one the module wrote to, so it needs no opt-in.
  */
 
 /**
- * The context a notification method sends in: core's own (no plugin), as the system (decision 0010 point 16), with the database, the vault
- * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the plugin needs
+ * The context a notification method sends in: core's own (no module), as the system (decision 0010 point 16), with the database, the vault
+ * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the module needs
  * no `email` of its own.
  */
 const methodContext = (ctx: ServiceContext): ServiceContext => rootContext(db(ctx), 'notify', {

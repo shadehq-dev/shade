@@ -34,14 +34,14 @@ describe('upgradePlan (decision 0002 point 9.2)', () => {
     // A staged major version of shop leaves reviews behind.
     const major = upgradePlan({ shade: '0.1.1', plugins: [{ name: 'shop', version: '2.0.0', shade: '^0.1.0' }] }, state())
     expect(major.plugins).toEqual([{ name: 'reviews', version: '1.0.0', problem: expect.stringContaining('shop') }])
-    // A plugin left out for its range takes those that build on it along, as at start.
+    // A module left out for its range takes those that build on it along, as at start.
     const leftOut = upgradePlan({ shade: '0.2.0' }, state({ plugins: [
       { name: 'shop', version: '1.0.0', shade: '^0.1.0' },
       { name: 'reviews', version: '1.0.0', shade: '>=0.1.0', requires: { shop: '^1.0.0' } }
     ] }))
     expect(leftOut.plugins).toEqual([
       { name: 'shop', version: '1.0.0', problem: 'works with SHADE ^0.1.0, not 0.2.0' },
-      { name: 'reviews', version: '1.0.0', problem: 'Plugin "reviews" requires "shop" ^1.0.0, which was left out' }
+      { name: 'reviews', version: '1.0.0', problem: 'Module "reviews" requires "shop" ^1.0.0, which was left out' }
     ])
   })
 

@@ -1,22 +1,22 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { generatePluginKeys } from '../../shade/features/plugin-manager/server/signatures.ts'
-import { PluginPackageFile } from '../../shade/features/plugin-manager/shared/packages.ts'
-import { signPluginPackage } from '../../shade/plugin-sdk/tools/package.ts'
+import { generateModuleKeys } from '../../shade/features/packages/server/signatures.ts'
+import { ModulePackageFile } from '../../shade/features/packages/shared/packages.ts'
+import { signModulePackage } from '../../shade/module-sdk/tools/package.ts'
 
 /*
- * Makes the e2e tests' packages of plugins that build on other plugins (decision 0012), signed with a new key whose
+ * Makes the e2e tests' packages of modules that build on other modules (decision 0012), signed with a new key whose
  * private half is not kept:
  *   pnpm --filter @shadestack/e2e exec node fixtures/make-requires-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (REQUIRES_TEST_KEY).
  * - `shelf` 1.2.0 shares its collection `shelf-items`;
  * - `reader` 0.1.0 requires shelf ^1.0.0, and its own actor reads and adds shelf items;
- * - `needs-probe` 0.1.0 requires a plugin that is never installed: the seed installs it, and the API leaves it out.
+ * - `needs-probe` 0.1.0 requires a module that is never installed: the seed installs it, and the API leaves it out.
  * Their plugin.mjs imports nothing: these are for the install consent and the start, not to run.
  */
 const repo = fileURLToPath(new URL('../../', import.meta.url))
-const keys = generatePluginKeys()
+const keys = generateModuleKeys()
 
 const manifest = (fields: Record<string, unknown>) => `export default ${JSON.stringify({ description: 'For the e2e tests of decision 0012', shade: '*', ...fields })}\n`
 const packages = [
@@ -25,7 +25,7 @@ const packages = [
   { name: 'needs-probe', version: '0.1.0', requires: { 'absent-probe': '^1.0.0' } }
 ]
 for (const { name, version, requires, capabilities = {}, uses = [] } of packages) {
-  const pkg = PluginPackageFile.parse({
+  const pkg = ModulePackageFile.parse({
     format: 2,
     name,
     version,
@@ -38,7 +38,7 @@ for (const { name, version, requires, capabilities = {}, uses = [] } of packages
     files: { 'plugin.mjs': manifest({ name, version, ...(requires ? { requires } : {}) }) }
   })
   const file = join(repo, `e2e/fixtures/${name}-${version}.shade-plugin.json`)
-  writeFileSync(file, `${JSON.stringify(signPluginPackage(pkg, keys.privateKeyPem, 'shade-tests-requires'), null, 2)}\n`)
+  writeFileSync(file, `${JSON.stringify(signModulePackage(pkg, keys.privateKeyPem, 'shade-tests-requires'), null, 2)}\n`)
   console.info(file)
 }
 console.info(`For e2e/fixtures/trusted-keys.ts: REQUIRES_TEST_KEY = 'shade-tests-requires=${keys.publicKey}'`)

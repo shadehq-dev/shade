@@ -4,12 +4,12 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { entryProbeNotes } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
-import { probeAddresses } from '../../../testing/fixtures/plugins/entry-probe/server/addresses.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
+import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { entryProbeNotes } from '../../../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
+import { probeAddresses } from '../../../testing/fixtures/modules/entry-probe/server/addresses.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { FOLLOW_EVERY_MS, followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
 import { languagesOf, pathOf, publicAddresses, sourceAddresses, type PublishedAddress, type PublishedLanguages } from '../../../../features/paths/server/addresses.ts'
@@ -23,13 +23,13 @@ import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/int
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * The paths feature part and moved addresses (decision 0012): a plugin's address sources say where entries live while it is
- * on; after a publish core compares where they are with where they were, remembers it, and tells the plugins
+ * The paths feature part and moved addresses (decision 0012): a module's address sources say where entries live while it is
+ * on; after a publish core compares where they are with where they were, remembers it, and tells the modules
  * (`paths.addresses.moved`), whose redirects follow. The entry-probe fixture gives its pages an address at their slug.
  */
 
 const heard: { moves: AddressMove[], live: string[] }[] = []
-const listener = definePlugin({
+const listener = defineModule({
   name: 'listener',
   version: '0.1.0',
   shade: '*',
@@ -38,9 +38,9 @@ const listener = definePlugin({
   on: { 'paths.addresses.moved': async (_ctx, event) => void heard.push(event.data as never) }
 })
 
-/** A second plugin's source: its things at `/dingen/<slug>`, and one at `/gedeeld`, a path the pages may claim too. */
+/** A second module's source: its things at `/dingen/<slug>`, and one at `/gedeeld`, a path the pages may claim too. */
 const things: PublishedAddress[] = []
-const other = definePlugin({
+const other = defineModule({
   name: 'other',
   version: '0.1.0',
   shade: '*',
@@ -52,21 +52,21 @@ const thing = (id: string, slug: string, locale = 'nl', languages: PublishedLang
 })
 
 describe('the paths slot (static)', () => {
-  const plugin = (paths: unknown) => definePlugin({ name: 'mapper', version: '0.1.0', shade: '*', description: 'Test only', paths: paths as never })
+  const plugin = (paths: unknown) => defineModule({ name: 'mapper', version: '0.1.0', shade: '*', description: 'Test only', paths: paths as never })
   const source = (name: string) => ({ name, covers: () => true, list: async () => [] })
 
   it('takes address sources in the plugin\'s namespace and item paths, nothing else', () => {
-    expect(() => validatePlugin(plugin({ addresses: [source('mapper.pages')], itemPaths: async () => null }))).not.toThrow()
-    expect(() => validatePlugin(plugin({ addresses: [source('pages')] }))).toThrow('address source "pages" must start with "mapper."')
-    expect(() => validatePlugin(plugin({ addresses: [{ name: 'mapper.x' }] }))).toThrow(/needs covers and list/)
-    expect(() => validatePlugin(plugin({ addresses: [source('mapper.a'), source('mapper.a')] }))).toThrow(/declared twice/)
-    expect(() => validatePlugin(plugin({ redirects: [] }))).toThrow('paths.redirects is not a part SHADE knows')
-    expect(() => validatePlugin(plugin({ itemPaths: 'posts' }))).toThrow(/itemPaths must be a function/)
+    expect(() => validateModule(plugin({ addresses: [source('mapper.pages')], itemPaths: async () => null }))).not.toThrow()
+    expect(() => validateModule(plugin({ addresses: [source('pages')] }))).toThrow('address source "pages" must start with "mapper."')
+    expect(() => validateModule(plugin({ addresses: [{ name: 'mapper.x' }] }))).toThrow(/needs covers and list/)
+    expect(() => validateModule(plugin({ addresses: [source('mapper.a'), source('mapper.a')] }))).toThrow(/declared twice/)
+    expect(() => validateModule(plugin({ redirects: [] }))).toThrow('paths.redirects is not a part SHADE knows')
+    expect(() => validateModule(plugin({ itemPaths: 'posts' }))).toThrow(/itemPaths must be a function/)
   })
 })
 
-/** A third plugin's source over the probe's notes, which have no drafts: each note at `/notities/<id>`. */
-const noted = definePlugin({
+/** A third module's source over the probe's notes, which have no drafts: each note at `/notities/<id>`. */
+const noted = defineModule({
   name: 'noted',
   version: '0.1.0',
   shade: '*',
@@ -75,7 +75,7 @@ const noted = definePlugin({
     addresses: [{
       name: 'noted.notes',
       covers: collection => collection === NOTES,
-      // The notes are entry-probe's rows: read as their own plugin, as that plugin's address source would.
+      // The notes are entry-probe's rows: read as their own module, as that module's address source would.
       list: async (ctx, languages) => (await scopedDb(ctx.db, { owner: 'plugin:entry-probe', tenant: MAIN_TENANT }).select().from(entryProbeNotes)).map(row => ({
         collection: NOTES, id: row.id, locale: languages.default, slug: `notities/${row.id}`, path: pathOf(languages, languages.default, `notities/${row.id}`), title: row.title, noindex: false, publishedAt: (row.createdAt ?? new Date(0)).toISOString(), updatedAt: (row.updatedAt ?? new Date(0)).toISOString()
       }))
@@ -97,7 +97,7 @@ describe('moved addresses', () => {
   })
 
   const admin = (): ServiceContext => testContext(test.db)
-  // Paths hear publishes and deletions durably, and the plugins hear the moves the same way (decision 0014): the
+  // Paths hear publishes and deletions durably, and the modules hear the moves the same way (decision 0014): the
   // deliveries run as the worker would run them, round after round while one writes more.
   const deliver = async () => {
     for (let round = 0; round < 5 && (await runQueuedJobs(admin())).length; round++);
@@ -510,7 +510,7 @@ describe('moved addresses', () => {
       expect((await listed())[0]).toMatchObject({ id: 't1', title: 'Ding t1', noindex: true, publishedAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-02T10:00:00.000Z' })
       await asSources()
       // Switched off, its addresses leave the list at once; the next full follow takes them offline.
-      setPluginSwitch(['entry-probe', 'listener', 'other'], ['entry-probe', 'listener'])
+      setInstalledModuleSwitch(['entry-probe', 'listener', 'other'], ['entry-probe', 'listener'])
       expect((await listed()).map(address => address.path)).toEqual(['/gedeeld'])
       await followPublicPaths(admin())
       expect(await test.owner.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(1)
@@ -556,7 +556,7 @@ describe('moved addresses', () => {
   it('counts a plugin\'s sources only while the plugin is on', async () => {
     expect(hasAddresses(PAGES)).toBe(true)
     expect(hasAddresses('forms')).toBe(false)
-    setPluginSwitch(['entry-probe', 'listener'], ['listener'])
+    setInstalledModuleSwitch(['entry-probe', 'listener'], ['listener'])
     expect(hasAddresses(PAGES)).toBe(false)
   })
 })

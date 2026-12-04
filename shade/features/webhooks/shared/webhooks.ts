@@ -3,7 +3,7 @@ import { BaseUpdatedAt } from '../../../kernel/common.ts'
 
 /*
  * Outgoing webhooks (decision 0013 point 16) as the admin and the API see them: the addresses an admin sets up on the
- * Webhooks screen, the events the plugins that are on can send there, and each address's delivery log. Browser-safe.
+ * Webhooks screen, the events the modules that are on can send there, and each address's delivery log. Browser-safe.
  */
 
 /** A full event name, such as `commerce.order.paid` or `entries.entry.published`. */
@@ -22,11 +22,11 @@ export const WebhookEndpointInput = z.strictObject({
 /** A change to an address, with its `updatedAt` as the form loaded it: a change on a form someone else saved since is refused. */
 export const UpdateWebhookEndpointInput = WebhookEndpointInput.extend({ baseUpdatedAt: BaseUpdatedAt })
 
-/** An event an address can take: a core feature's, or one of a plugin that is on (decision 0014). */
+/** An event an address can take: a core feature's, or one of a module that is on (decision 0014). */
 export interface WebhookEvent {
   /** Its full name. */
   key: string
-  /** Its source: the plugin, or the core feature (`entries`). */
+  /** Its source: the module, or the core feature (`entries`). */
   plugin: string
   /** What it means, in its source's words (English). */
   description: string

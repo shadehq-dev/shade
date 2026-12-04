@@ -1,7 +1,7 @@
 /*
  * CSV as SHADE's exports write it and its imports read it (decision 0008 point 15, decision 0018 point 12): UTF-8, an
  * optional byte order mark, commas, RFC 4180 quotes, CRLF or LF, and a `'` before a value a spreadsheet would run as a
- * formula. No dependency: the dialect is small. A plugin that writes or reads a CSV uses these, so the guard is one.
+ * formula. No dependency: the dialect is small. A module that writes or reads a CSV uses these, so the guard is one.
  */
 
 /** A CSV cell: a leading `=`, `+`, `-`, `@`, tab or carriage return gets a `'`; quoted per RFC 4180 when needed. */

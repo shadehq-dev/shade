@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
@@ -28,7 +28,7 @@ describe('data sources', () => {
   })
   afterEach(async () => {
     clearDataSources()
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     await test.drop()
   })
 
@@ -146,7 +146,7 @@ describe('data sources', () => {
 
     expect(findDataSource('events.upcoming')?.label).toBe('Upcoming events')
 
-    setPluginSwitch(['events'], [])
+    setInstalledModuleSwitch(['events'], [])
     expect((await listDataSources(admin())).some(source => source.name === 'events.upcoming')).toBe(false)
     expect(findDataSource('events.upcoming')).toBeUndefined()
     await expect(resolveDataSource(admin(), 'events.upcoming', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })

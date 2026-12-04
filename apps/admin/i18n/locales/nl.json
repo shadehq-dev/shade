@@ -150,7 +150,7 @@
       "aiChanges": "AI-wijzigingen",
       "collections": "Collecties",
       "content": "Inhoud",
-      "plugins": "Plugins",
+      "plugins": "Modules",
       "programs": "Programma's",
       "email": "E-mail",
       "webhooks": "Webhooks",
@@ -184,7 +184,7 @@
         "business": "Je bedrijf",
         "team": "Team en toegang",
         "connections": "Koppelingen",
-        "plugins": "Plug-ins",
+        "plugins": "Modules",
         "records": "Registers en veiligheid"
       },
       "trash": "Prullenbak",
@@ -249,7 +249,7 @@
     "error": {
       "title": "Pagina niet gevonden",
       "description": "Sorry, deze pagina kon niet worden gevonden.",
-      "pluginOff": "Deze plug-in staat uit.",
+      "installedModuleOff": "Deze module staat uit.",
       "moduleOff": "Deze module staat uit.",
       "forbidden": "Je hebt geen toegang tot deze pagina.",
       "toDashboard": "Terug naar het dashboard"
@@ -330,14 +330,14 @@
       },
       "lineTranslation": "Vertaling van {line}"
     },
-    "pluginPart": {
+    "modulePart": {
       "failed": "{name} kon niet worden getoond",
-      "failedHelp": "Er ging iets mis in de plugin {plugin}. De rest van dit scherm werkt; de fout staat in het foutenlogboek.",
-      "widgets": "Van je plugins"
+      "failedHelp": "Er ging iets mis in de module {plugin}. De rest van dit scherm werkt; de fout staat in het foutenlogboek.",
+      "widgets": "Van je modules"
     },
     "backgroundWork": {
       "title": "Achtergrondwerk draait niet: geen container met de containerrol worker antwoordt",
-      "description": "Bewaartermijnen, nieuwe e-mailpogingen, de planningen en taken van plugins, ook gepland publiceren, wachten tot er een worker draait. Vraag wie deze omgeving beheert er een te starten.",
+      "description": "Bewaartermijnen, nieuwe e-mailpogingen, de planningen en taken van modules, ook gepland publiceren, wachten tot er een worker draait. Vraag wie deze omgeving beheert er een te starten.",
       "lastSeen": "De laatste hartslag kwam binnen op {at}, van {worker}.",
       "technical": "Een worker is een container met de containerrol worker: SHADE_API_ROLE=worker."
     },
@@ -350,7 +350,7 @@
         "rebuild": "Opnieuw bouwen",
         "build": "Builds",
         "redirects": "Doorverwijzingen",
-        "plugins": "Plugins",
+        "plugins": "Modules",
         "audit": "Auditlog",
         "errors": "Foutenlog",
         "private": "Persoonsgegevens",
@@ -433,7 +433,7 @@
         },
         "reset": "Opnieuw proberen",
         "permission": "Recht",
-        "plugin": "Plugin"
+        "plugin": "Module"
       }
     },
     "session": {
@@ -556,7 +556,7 @@
       "databaseBackupUrl": "DATABASE_BACKUP_URL is verplicht bij SHADE_BACKUP_URL: back-ups lezen de database als de back-uprol",
       "appSecretPrevious": "Elk geheim in APP_SECRET_PREVIOUS moet minstens 32 tekens lang zijn",
       "appSecretPreviousCurrent": "APP_SECRET_PREVIOUS bevat APP_SECRET zelf: noem alleen de geheimen ervoor",
-      "providerUrls": "SHADE_PROVIDER_URLS bestaat uit plugin.provider=adres-paren gescheiden door komma's, elk een http- of https-adres zonder gebruiker of wachtwoord, zoals shop.mollie=http://localhost:4343/v2",
+      "providerUrls": "SHADE_PROVIDER_URLS bestaat uit module.provider=adres-paren gescheiden door komma's, elk een http- of https-adres zonder gebruiker of wachtwoord, zoals shop.mollie=http://localhost:4343/v2",
       "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS bestaat uit naam=waarde-paren gescheiden door komma's, zoals authorization=Bearer%20abc",
       "errorReportingDsn": "SHADE_ERROR_REPORTING_DSN is geen Sentry-DSN: het ziet eruit als https://SLEUTEL{'@'}HOST/PROJECT",
       "metricsPort": "SHADE_METRICS_PORT is een poortnummer van 1 tot en met 65535",
@@ -567,12 +567,12 @@
       "metricsTokenUnused": "SHADE_METRICS_TOKEN is ingesteld zonder SHADE_METRICS_PORT: stel de poort in om de metrics te tonen, of laat het token weg",
       "idempotencyKeyFormat": "Stuur een Idempotency-Key-header van 8–128 leesbare tekens",
       "sendEmailAddress": "Stuur een e-mailadres mee",
-      "pluginNotRunning": "De plugin draait niet",
+      "moduleNotRunning": "De module draait niet",
       "sandboxPackageTooLarge": "Het sandboxpakket is groter dan 1 MB",
       "serverPackageTooLarge": "Het serverpakket is groter dan 10 MB",
       "serverPackagesTooLarge": "Te veel tegelijk: tot vijf serverpakketten van elk 10 MB",
       "idempotencyKeyReused": "Deze Idempotency-Key is al gebruikt voor een ander verzoek",
-      "unknownPluginRoute": "Onbekende plug-inroute",
+      "unknownModuleRoute": "Onbekende plug-inroute",
       "unknownReadRoute": "Onbekend leesadres",
       "uploadTooLarge": "Het bestand is te groot",
       "accountRolesRefuse": "Je accountrollen staan dit niet toe",

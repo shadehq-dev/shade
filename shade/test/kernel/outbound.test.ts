@@ -10,14 +10,14 @@ import { recordSpans } from '../testing/trace.ts'
 import { guardedFetch, OutboundFailure, OutboundRefusal, type OutboundOptions, type OutboundPolicy } from '../../kernel/outbound.ts'
 
 /*
- * One way out for plugins (decision 0011 point 13): the rules `pluginFetch` and the sandbox's `/egress` share. A local
+ * One way out for modules (decision 0011 point 13): the rules `moduleFetch` and the sandbox's `/egress` share. A local
  * https server with its own certificate stands in for the internet: names resolve through a stub to a public address,
  * and `dial` sends the connection for a checked address to the local server. Nothing here leaves the
  * machine.
  */
 
 const PUBLIC = '8.8.8.8'
-/** Any https host on the default port: the policy under test is the kernel's, not a plugin's declaration. */
+/** Any https host on the default port: the policy under test is the kernel's, not a module's declaration. */
 const anyHttps: OutboundPolicy = { check: url => (url.protocol === 'https:' ? { allow: true } : { allow: false, reason: 'scheme' }) }
 /** Only api.example.test. */
 const onlyApi: OutboundPolicy = { check: url => (url.protocol !== 'https:' ? { allow: false, reason: 'scheme' } : url.hostname === 'api.example.test' ? { allow: true } : { allow: false, reason: 'host' }) }

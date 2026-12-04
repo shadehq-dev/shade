@@ -22,7 +22,7 @@ import { resumeModule, setModule } from '../../../features/settings/server/modul
 
 /*
  * The kernel's fault boundary (decision 0003, point 20.6): a module's parts' schedules, queued jobs and errors are counted
- * as a plugin's are; a switchable module that keeps failing is paused through the ports (stored, audited, announced,
+ * as a module's are; a switchable module that keeps failing is paused through the ports (stored, audited, announced,
  * alerted), one without a switch is only reported; an admin resumes it, and what failed before is not counted against it
  * again.
  */

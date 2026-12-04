@@ -1,4 +1,4 @@
-import { assertModuleOn } from '@shadestack/core/plugins'
+import { assertModuleOn } from '@shadestack/core/installed'
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 

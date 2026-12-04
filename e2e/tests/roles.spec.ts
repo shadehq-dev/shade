@@ -19,7 +19,7 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   await actions.getByLabel('Posts: View').check()
   await actions.getByLabel('Posts: Create').check()
   await actions.getByLabel('Posts: Edit').check()
-  await expect(actions.getByText('The team, roles, API tokens, the audit log, site settings and plugins stay with admins.')).toBeVisible()
+  await expect(actions.getByText('The team, roles, API tokens, the audit log, site settings and modules stay with admins.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Save' }).click()
   const card = page.getByTestId(`role-blog-editor-${stamp}`)
   await expect(card.getByText('3 actions · 0 team members')).toBeVisible()

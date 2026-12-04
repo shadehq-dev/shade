@@ -6,9 +6,9 @@ import type { BulkListView, BulkListsView } from '../../../../shared/mailing-lis
 definePageMeta({ can: 'private.read' })
 
 /**
- * Plugins' mailing lists (decision 0013 point 24.8): how many people are subscribed, waiting for their confirmation,
- * unsubscribed and suppressed on each list, and each plugin's bulk mail of the last 24 hours against its cap. Read only:
- * people join and leave through the plugin's own pages; an address is blocked on the Settings tab. Opening a list shows
+ * Modules' mailing lists (decision 0013 point 24.8): how many people are subscribed, waiting for their confirmation,
+ * unsubscribed and suppressed on each list, and each module's bulk mail of the last 24 hours against its cap. Read only:
+ * people join and leave through the module's own pages; an address is blocked on the Settings tab. Opening a list shows
  * who is on it.
  */
 const { t, locale } = useI18n()
@@ -26,7 +26,7 @@ const columns = computed<TableColumn<BulkListView>[]>(() => [
     header: t('mailingLists.list'),
     cell: ({ row }) => [
       h(NuxtLink, { to: `/email/lists/${row.original.plugin}/${row.original.list}`, class: 'font-medium text-highlighted hover:underline' }, () => row.original.list),
-      h('span', { class: 'block text-xs text-muted' }, t('mailingLists.ofPlugin', { plugin: row.original.plugin })),
+      h('span', { class: 'block text-xs text-muted' }, t('mailingLists.ofModule', { plugin: row.original.plugin })),
       phoneLine(t('mailingLists.phoneCounts', { subscribed: number(row.original.subscribed), pending: number(row.original.pending), unsubscribed: number(row.original.unsubscribed), suppressed: number(row.original.suppressed) }))
     ]
   },
@@ -87,7 +87,7 @@ const columns = computed<TableColumn<BulkListView>[]>(() => [
               <StatCard
                 v-for="entry in data.plugins"
                 :key="entry.plugin"
-                :label="t('mailingLists.ofPlugin', { plugin: entry.plugin })"
+                :label="t('mailingLists.ofModule', { plugin: entry.plugin })"
                 :value="entry.sent"
                 :help="t('mailingLists.cap', { cap: number(entry.cap) })"
               />

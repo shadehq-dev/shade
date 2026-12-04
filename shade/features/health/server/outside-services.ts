@@ -7,13 +7,13 @@ import { recordAuditAlone } from '../../audit/server/index.ts'
 import { RetryOutsideServiceInput, type OutsideService } from '../shared/health.ts'
 
 /*
- * The outside services SHADE has stopped calling for a while (decision 0018 point 13.10), on the Plugins page beside the
- * features' and the plugins' health: each breaker that is not closed, with its owner, host, state, since when, the next
+ * The outside services SHADE has stopped calling for a while (decision 0018 point 13.10), on the Modules page beside the
+ * features' and the modules' health: each breaker that is not closed, with its owner, host, state, since when, the next
  * try and the last failure (a status or a reason, never a path or an answer's text). "Try now" lets the next call
  * through as the breaker's probe.
  */
 
-/** The breakers that are not closed, oldest first. Permission: `plugins.read`, as the features' and plugins' health. */
+/** The breakers that are not closed, oldest first. Permission: `modules.read`, as the features' and modules' health. */
 export async function listOutsideServices(ctx: ServiceContext): Promise<OutsideService[]> {
   assertCan(ctx.actor, 'plugins.read')
   return (await listBreakers()).map(breaker => ({

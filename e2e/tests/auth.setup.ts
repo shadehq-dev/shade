@@ -8,7 +8,7 @@ setup('sign in as admin', async ({ browser }) => {
     const context = await browser.newContext({ baseURL: e2eBaseUrl(index) })
     const page = await context.newPage()
     await signIn(page, process.env.E2E_ADMIN_EMAIL!, process.env.E2E_ADMIN_PASSWORD!)
-    // Next to the e2e folder, also when a plugin's tests run it (plugin-config.ts).
+    // Next to the e2e folder, also when a module's tests run it (module-config.ts).
     await context.storageState({ path: e2eAuthFile(index) })
     await context.close()
   }

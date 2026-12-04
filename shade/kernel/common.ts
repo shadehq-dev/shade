@@ -75,7 +75,7 @@ export const ApiErrorCode = z.enum([...ErrorCode.options, 'INTERNAL'])
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>
 
 /**
- * A message by key (decision 0003 point 19): the admin's translation key (`retention.errors.atLeastDays`, a plugin's under its
+ * A message by key (decision 0003 point 19): the admin's translation key (`retention.errors.atLeastDays`, a module's under its
  * own name) and the values it fills in. The English sentence beside it stays for the log and the API's other clients.
  */
 export const MessageParams = z.record(z.string(), z.union([z.string(), z.number()]))

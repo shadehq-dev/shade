@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
-import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
+import { moduleActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { forgetPluginGrants, setPluginGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
+import { forgetModuleGrants, setModuleGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
 import { dataTokenActions } from '../../../../features/entries/shared/permissions.ts'
 import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -24,7 +24,7 @@ import { purgeEntry, restoreEntry } from '../../../../features/entries/server/tr
 import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.ts'
 import { createTeamGroup, deleteTeamGroup } from '../../../../features/team/server/groups.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 // Entry limits of custom roles and entry groups (decision 0010 point 19), enforced by the entry services. Integration
@@ -51,7 +51,7 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
     limit(null)
   })
   afterEach(async () => {
-    forgetPluginGrants('entry-probe')
+    forgetModuleGrants('entry-probe')
     await test.drop()
   })
 
@@ -109,8 +109,8 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
     expect(await getEntryGroups(admin(), POSTS, byData.id)).toEqual([north.id])
     // No team member behind these. Core's own work may not create entries at all; the others make them with no groups.
     await expect(createEntry(context(systemActor('test')), POSTS, { data: { title: 'System', slug: 'system' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    setPluginGrants('entry-probe', posts('create'))
-    for (const [actor, title] of [[pluginActor('entry-probe'), 'Plugin'], [{ id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' }, 'Cli']] as const) {
+    setModuleGrants('entry-probe', posts('create'))
+    for (const [actor, title] of [[moduleActor('entry-probe'), 'InstalledModule'], [{ id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' }, 'Cli']] as const) {
       const made = await createEntry(context(actor as Actor), POSTS, { data: { title, slug: title.toLowerCase() } })
       expect(await getEntryGroups(admin(), POSTS, made.id)).toEqual([])
     }

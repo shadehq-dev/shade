@@ -15,7 +15,7 @@ code it describes.
   reads as `DEFAULT_SETTINGS`) and
   `shared/settings.ts` (`SiteSettings`: the site's name, Site URL, time zone (`timeZone`, decision 0017 point 5), SEO defaults, languages and what differs per
   language; `PublishedSettings`, without the SEO defaults and translations; `UpdateSiteSettingsInput`; `settingsIn`).
-- **The plugins' cache** (`../cache/README.md`): a change clears its `site` tag after it committed.
+- **The modules' cache** (`../cache/README.md`): a change clears its `site` tag after it committed.
 - **Services**: `server/settings.ts`. `getSettings` (`settings.read`), `getPublicSettings` (the name, URL and languages
   for every team member with `content.read`), `updateSettings` (`settings.update`: a partial update, `defaultSeo` with
   any of its fields, merged onto the current values and checked as a whole, audited as `settings.update` with the changed paths, a rebuild requested after
@@ -26,7 +26,7 @@ code it describes.
   stored is waited for and then counted; a changed Site URL or time zone is announced on the `site` channel), `readSiteSettings` (server code and the
   content API). The API reads the row once per request (`withSettingsRead`, its request middleware; read and publish
   speed RP4): outside transactions every service that asks gets that read; a transaction reads the row itself, but
-  for a read-only one that shares it (`shareSettingsRead`, the plugins' read models); a change of the settings in the
+  for a read-only one that shares it (`shareSettingsRead`, the modules' read models); a change of the settings in the
   request forgets the read (`test/features/settings/server/settings.test.ts`, "read once per request").
 - **Reading field by field** (`readSettings`): a missing field takes its default, and so does one that no longer fits
   (a time zone the runtime no longer knows), logged once; the others are kept. A save writes such a field back as it
@@ -105,7 +105,7 @@ What switching switchable modules off, pausing and resuming them is made of (dec
   (`apps/api/src/bootstrap/follow.ts`).
 - **Admin**: `admin/components/ModuleSwitches.vue` (the Settings card, `/settings#modules`, admins: a switch per
   module, asking before switching off, saying what stops and that the data stays).
-- **Who may switch**: `modules.manage` is never part of a custom role, a plugin's, an automation token's or MCP's.
+- **Who may switch**: `modules.manage` is never part of a custom role, a module's, an automation token's or MCP's.
   VALIDATION for a module that has no switch, NOT_FOUND for an unknown name; a row for a module that has no
   switch is ignored, and asking for the state a module already has does nothing. Resuming:
   `POST /api/settings/modules/:name/resume`.
@@ -121,9 +121,9 @@ What switching switchable modules off, pausing and resuming them is made of (dec
     again; jobs already running finish;
   - subscribers of the event bus with the module (`subscribe(…, { feature })`): an immediate one skips, a durable
     one's deliveries wait as the module's queued jobs do;
-  - a plugin's call through a capability that names the module (`CapabilityDefinition.feature`) is refused by
+  - a module's call through a capability that names the module (`CapabilityDefinition.feature`) is refused by
     `requireCapability` with NOT_FOUND.
-- **What paused does**: the same gates stop, but the routes and plugin calls answer UNAVAILABLE (503, key
+- **What paused does**: the same gates stop, but the routes and module calls answer UNAVAILABLE (503, key
   `settings.errors.modulePaused`), and the admin keeps the module's screens so an admin can resume it.
 
 ### Tests
@@ -153,7 +153,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   `api.errors.maintenance`, the admin's message in `params.message`). Every container re-reads it on the channel and every
   5 seconds (`apps/api/src/bootstrap/follow.ts`).
 - **Who**: the action `maintenance.manage` (`kernel/actions.ts`): the admin role only; never a custom role's
-  (`features/team/shared/roles.ts`), a plugin's, a token's or MCP's (class `admin`, `CEILINGS`).
+  (`features/team/shared/roles.ts`), a module's, a token's or MCP's (class `admin`, `CEILINGS`).
 - **The gate**: `apps/api/src/http/middleware/maintenance.ts`: `maintenanceGate` (app-wide, `bootstrap/app.ts`),
   `refuseVisitors` (the account API, after CORS, `routes/account.ts`), `allowTeamMember` (the team's API, once the session is
   read, `http/middleware/auth.ts`). `http/errors.ts` sets `Retry-After: 120` and reports nothing.
@@ -169,7 +169,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   the restored database as `system: restore`, beside the erasures to redo. The docs' restore steps: set
   `SHADE_MAINTENANCE=true` on `admin` and `public`, stop the worker, restore, remove the variable, start everything.
 - **`SHADE_MAINTENANCE=true`** is read only in `apps/api/src/config.ts`: the container skips start-up and metrics (no
-  database, no Redis, no plugins), answers the always-open routes and the admin's files, refuses everything else, and
+  database, no Redis, no modules), answers the always-open routes and the admin's files, refuses everything else, and
   its `/health` leaves out the `redis` and `database` checks.
 - **Always open**: `/health`, `/health/live`, `/.well-known/security.txt`, `/api/v1/openapi.json`, the admin's own files
   and reading uploads. The user API is refused after CORS, so a page reads the refusal and its preflight is answered;

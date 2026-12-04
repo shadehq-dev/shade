@@ -3,7 +3,7 @@ import { registerUsageCount } from '../../limits/server/index.ts'
 import { collectionMainTables } from './model.ts'
 import { own } from './data.ts'
 
-/** What entries count toward the entries limit (decision 0004 point 15): every collection's, plugins' own included. */
+/** What entries count toward the entries limit (decision 0004 point 15): every collection's, modules' own included. */
 registerUsageCount('entries', 'entries', own(async (db) => {
   let total = 0
   for (const table of Object.values(collectionMainTables())) {

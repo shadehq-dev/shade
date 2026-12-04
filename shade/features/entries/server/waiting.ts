@@ -1,4 +1,4 @@
-import { pluginCallback } from '../../../kernel/context.ts'
+import { moduleCallback } from '../../../kernel/context.ts'
 import { sql, type SQLWrapper, type Table } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
@@ -8,7 +8,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 /*
  * The versions of an entry something waits to publish (decision 0012; E4 point 2): each goes live as it was kept,
  * whatever was saved since, so the versions' retention leaves them and what belongs to an entry beside its versions
- * (the website's local styles of its nodes) stays while one of them has it. Who waits says so here: a trusted plugin
+ * (the website's local styles of its nodes) stays while one of them has it. Who waits says so here: a trusted module
  * through its manifest's `keptVersions`.
  */
 
@@ -21,7 +21,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 export type KeptVersions = (db: DbOrTx, collection: string, entryId?: string) => SQLWrapper
 
 /**
- * A plugin's manifest part `keptVersions`: the query, and the plugin's own tables it reads. The purge runs the query as
+ * A module's manifest part `keptVersions`: the query, and the module's own tables it reads. The purge runs the query as
  * content inside its DELETE, so row-level security opens these tables, and only these, to content for select.
  */
 export interface KeptVersionsPart {
@@ -29,15 +29,15 @@ export interface KeptVersionsPart {
   readonly versions: KeptVersions
 }
 
-/** By owner: the plugin's name. */
+/** By owner: the module's name. */
 const owners = createRegistry<KeptVersions>('kept versions of')
 
-/** A plugin's `keptVersions` (its manifest part), and forgetting it when the catalog loads again. */
-export function registerPluginKeptVersions(plugin: string, kept: KeptVersions): void {
-  owners.register(plugin, pluginCallback(plugin, kept))
+/** A module's `keptVersions` (its manifest part), and forgetting it when the catalog loads again. */
+export function registerModuleKeptVersions(plugin: string, kept: KeptVersions): void {
+  owners.register(plugin, moduleCallback(plugin, kept))
 }
 
-export function unregisterPluginKeptVersions(plugins: readonly string[]): void {
+export function unregisterModuleKeptVersions(plugins: readonly string[]): void {
   for (const plugin of plugins) owners.unregister(plugin)
 }
 
@@ -48,7 +48,7 @@ export function keptVersionsQuery(db: DbOrTx, collection: string, entryId?: stri
 }
 
 /**
- * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`): every owner's, ids as
+ * The versions of an entry that are waiting to be published (`@shadestack/module-sdk/server`): every owner's, ids as
  * stored, lowercase, each once, sorted.
  */
 export async function versionsAwaitingPublish(ctx: DataContext, collection: string, entryId: string): Promise<string[]> {

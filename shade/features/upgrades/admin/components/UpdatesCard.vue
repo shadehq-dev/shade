@@ -4,9 +4,9 @@ import { MAX_RELEASE_FILE_BYTES, type UpdateNotice, type UpdatePreview, type Upg
 /**
  * Settings card: updates (decision 0004 point 6, batch UP1). An admin chooses a release file
  * (`shade-<version>.release.json`, attached to each release) to preview what updating this instance to it means: the
- * operator's steps for the releases in between, the migrations it will run, the installed plugins that won't run after
+ * operator's steps for the releases in between, the migrations it will run, the installed modules that won't run after
  * it, and the background tasks not done (POST /api/upgrades/preview; nothing changes, the preview is audited). Below it,
- * the update history (GET /api/upgrades): each update with its versions, the plugins that changed, the migrations
+ * the update history (GET /api/upgrades): each update with its versions, the modules that changed, the migrations
  * applied and the backup taken before them. Above both, the update notice (batch UP3; GET /api/upgrades/notice): when
  * the operator set a feed, whether it lists a newer SHADE; it only tells, nothing is downloaded or installed. Admins
  * only (`upgrades.read`, `upgrades.preview`).
@@ -41,8 +41,8 @@ async function chosen(event: Event) {
   }
 }
 
-/** A plugin's change in one history row: "shop 1.0.0 → 1.1.0", "installed", "removed". */
-const pluginChange = (change: UpgradeView['plugins'][number]) => change.from === null
+/** A module's change in one history row: "shop 1.0.0 → 1.1.0", "installed", "removed". */
+const moduleChange = (change: UpgradeView['plugins'][number]) => change.from === null
   ? t('upgrades.history.installed', { name: change.name, version: change.to })
   : change.to === null
     ? t('upgrades.history.removed', { name: change.name, version: change.from })
@@ -161,7 +161,7 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
           <ol v-else class="list-decimal ps-5 flex flex-col gap-1" data-testid="upgrades-preview-steps">
             <li v-for="(step, index) in preview.steps" :key="index">
               <span class="text-muted">{{ step.version }}:</span> {{ step.text }}
-              <span v-if="step.plugins.length" class="text-muted">{{ t('upgrades.preview.withPlugins', { plugins: step.plugins.join(', ') }) }}</span>
+              <span v-if="step.plugins.length" class="text-muted">{{ t('upgrades.preview.withModules', { plugins: step.plugins.join(', ') }) }}</span>
             </li>
           </ol>
         </div>
@@ -185,7 +185,7 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
             {{ t('upgrades.preview.plugins') }}
           </h4>
           <p v-if="!preview.plugins.length && !preview.blocking.length" class="text-muted">
-            {{ t('upgrades.preview.allPluginsRun') }}
+            {{ t('upgrades.preview.allModulesRun') }}
           </p>
           <ul v-else class="flex flex-col gap-1" data-testid="upgrades-preview-plugins">
             <li v-for="plugin in preview.plugins" :key="`left-${plugin.name}`">
@@ -232,7 +232,7 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
             <span class="text-muted">{{ formatDate(row.ranAt) }}</span>
           </div>
           <p v-if="row.plugins.length" class="text-muted">
-            {{ row.plugins.map(pluginChange).join(', ') }}
+            {{ row.plugins.map(moduleChange).join(', ') }}
           </p>
           <p class="text-muted">
             {{ t('upgrades.history.migrations', { count: migrationCount(row) }, migrationCount(row)) }}

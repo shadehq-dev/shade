@@ -27,18 +27,18 @@ write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', license: 
 write('shade/blocks.ts', 'import * as z from \'zod\'\nimport { helper } from \'./features/helper\'\n// import nothing from \'left-pad\'\nexport const blocks = [helper, z]\n')
 write('shade/features/helper.ts', 'export const helper = \'import x from "not-a-module"\'\n')
 write('shade/features/unused.ts', 'export const unused = 1\n')
-write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'public' }, dependencies: { tsx: '^4.0.0' } }))
+write('shade/module-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'public' }, dependencies: { tsx: '^4.0.0' } }))
 // What the SDK reaches besides core: core's own entry point, and a repository script (no package's) with its setup.
-write('shade/plugin-sdk/site.ts', 'export { blocks } from \'../blocks\'\n')
-write('shade/plugin-sdk/database.ts', 'import { url } from \'../../scripts/db.mjs\'\nexport const setup = new URL(\'../../scripts/setup.ts\', import.meta.url)\nexport { url }\n')
+write('shade/module-sdk/site.ts', 'export { blocks } from \'../blocks\'\n')
+write('shade/module-sdk/database.ts', 'import { url } from \'../../scripts/db.mjs\'\nexport const setup = new URL(\'../../scripts/setup.ts\', import.meta.url)\nexport { url }\n')
 write('scripts/db.mjs', 'export const url = \'postgres://localhost/test\'\n')
 write('scripts/setup.ts', 'import { url } from \'./db.mjs\'\nexport default () => url\n')
-write('shade/plugin-sdk/server.ts', 'export { helper } from \'../features/helper\'\nexport type { Thing } from \'./types\'\n')
-write('shade/plugin-sdk/types.ts', 'export interface Thing { id: string }\n')
-write('shade/plugin-sdk/bin/x.mjs', 'import { register } from \'tsx/esm/api\'\nregister()\nawait import(\'../cli.ts\')\n')
-write('shade/plugin-sdk/cli.ts', 'import { readFileSync } from \'node:fs\'\nexport const theme = readFileSync(new URL(\'./theme.css\', import.meta.url), \'utf8\')\n')
-write('shade/plugin-sdk/theme.css', ':root { color: red }\n')
-write('shade/plugin-sdk/CHANGELOG.md', '# Changelog\n')
+write('shade/module-sdk/server.ts', 'export { helper } from \'../features/helper\'\nexport type { Thing } from \'./types\'\n')
+write('shade/module-sdk/types.ts', 'export interface Thing { id: string }\n')
+write('shade/module-sdk/bin/x.mjs', 'import { register } from \'tsx/esm/api\'\nregister()\nawait import(\'../cli.ts\')\n')
+write('shade/module-sdk/cli.ts', 'import { readFileSync } from \'node:fs\'\nexport const theme = readFileSync(new URL(\'./theme.css\', import.meta.url), \'utf8\')\n')
+write('shade/module-sdk/theme.css', ':root { color: red }\n')
+write('shade/module-sdk/CHANGELOG.md', '# Changelog\n')
 write('packages/svg/package.json', json({ name: '@x/svg', version: '0.4.0', license: 'Apache-2.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' }, dependencies: { '@x/shade': 'workspace:*' }, devDependencies: { 'left-pad': '^1.0.0' } }))
 write('packages/svg/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport const pad = async () => (await import(\'left-pad\')).default\n')
 write('packages/unpublished/package.json', json({ name: '@x/unpublished', version: '0.0.1', private: true, exports: { '.': './index.ts' } }))
@@ -80,9 +80,9 @@ describe('staging a package to publish', () => {
   })
 
   it('takes exactly the files its entry points reach, with the files they read beside them', () => {
-    const { files, bare } = closureOf([join(repo, 'shade/plugin-sdk/server.ts'), join(repo, 'shade/plugin-sdk/bin/x.mjs')], repo)
+    const { files, bare } = closureOf([join(repo, 'shade/module-sdk/server.ts'), join(repo, 'shade/module-sdk/bin/x.mjs')], repo)
     expect(files.map(file => file.slice(repo.length + 1).replaceAll('\\', '/'))).toEqual([
-      'shade/features/helper.ts', 'shade/plugin-sdk/bin/x.mjs', 'shade/plugin-sdk/cli.ts', 'shade/plugin-sdk/server.ts', 'shade/plugin-sdk/theme.css', 'shade/plugin-sdk/types.ts'
+      'shade/features/helper.ts', 'shade/module-sdk/bin/x.mjs', 'shade/module-sdk/cli.ts', 'shade/module-sdk/server.ts', 'shade/module-sdk/theme.css', 'shade/module-sdk/types.ts'
     ])
     expect([...bare.keys()]).toEqual(['tsx'])
   })
@@ -158,13 +158,13 @@ describe('staging a package to publish', () => {
     const workspace = workspacePackages(shadeRepo)
     const version = shadeVersion(shadeRepo)
     // The SDK and the packages it imports through: reading their files with TypeScript takes seconds.
-    const releasing = workspace.filter(each => ['@shadestack/core', '@shadestack/plugin-sdk'].includes(each.manifest.name as string))
+    const releasing = workspace.filter(each => ['@shadestack/core', '@shadestack/module-sdk'].includes(each.manifest.name as string))
     const plans = stagePlans(releasing, workspace, version, undefined, shadeRepo)
-    const sdk = plans.get('@shadestack/plugin-sdk')!
+    const sdk = plans.get('@shadestack/module-sdk')!
     expect(sdk.problems).toEqual([])
     expect(sdk.packageJson.dependencies).toMatchObject({ '@shadestack/core': version })
     const core = join(shadeRepo, 'shade')
-    const inSdk = join(shadeRepo, 'shade', 'plugin-sdk')
+    const inSdk = join(shadeRepo, 'shade', 'module-sdk')
     expect(sdk.files.filter(file => file.from.startsWith(core) && !file.from.startsWith(inSdk)).map(file => file.to)).toEqual([])
     expect(sdk.files.filter(file => file.to.startsWith('shade/') || file.to.startsWith('packages/'))).toEqual([])
     expect(sdk.imports.filter(entry => entry.provider === '@shadestack/core').length).toBeGreaterThan(20)
@@ -246,13 +246,13 @@ describe('licences (decision 0005)', () => {
   const apache = '                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n'
   const setUp = () => {
     rmSync(licensed, { recursive: true, force: true })
-    put('pnpm-workspace.yaml', 'packages:\n  - apps/*\n  - packages/*\n  - shade\n  - shade/plugin-sdk\n\nonlyBuiltDependencies:\n  - esbuild\n')
+    put('pnpm-workspace.yaml', 'packages:\n  - apps/*\n  - packages/*\n  - shade\n  - shade/module-sdk\n\nonlyBuiltDependencies:\n  - esbuild\n')
     put('package.json', json({ name: 'x', license: 'Apache-2.0' }))
     put('LICENSE', apache.replace(/\n/g, '\r\n'))
     put('NOTICE', 'SHADE\nCopyright 2026 RG Digital (rg-digital.dev)\n')
     put('shade/package.json', json({ name: '@x/shade', license: 'Apache-2.0' }))
     put('apps/api/package.json', json({ name: '@x/api', license: 'Apache-2.0' }))
-    put('shade/plugin-sdk/package.json', json({ name: '@x/sdk', license: 'Apache-2.0' }))
+    put('shade/module-sdk/package.json', json({ name: '@x/sdk', license: 'Apache-2.0' }))
     put('packages/svg/package.json', json({ name: '@x/svg', license: 'Apache-2.0' }))
   }
 
@@ -261,11 +261,11 @@ describe('licences (decision 0005)', () => {
     expect(licenceProblems(licensed)).toEqual([])
     put('packages/svg/package.json', json({ name: '@x/svg', license: 'MIT' }))
     put('shade/package.json', json({ name: '@x/shade' }))
-    put('shade/plugin-sdk/LICENSE.md', 'MIT License\n')
+    put('shade/module-sdk/LICENSE.md', 'MIT License\n')
     expect(licenceProblems(licensed)).toEqual([
       '@x/svg (packages/svg): its package.json says license "MIT", not Apache-2.0',
       '@x/shade (shade): its package.json says license undefined, not Apache-2.0',
-      '@x/sdk (shade/plugin-sdk): it has its own LICENSE.md; packages carry the repository\'s LICENSE and NOTICE'
+      '@x/sdk (shade/module-sdk): it has its own LICENSE.md; packages carry the repository\'s LICENSE and NOTICE'
     ])
     setUp()
     put('LICENSE', 'MIT License\n')
@@ -343,8 +343,8 @@ describe('the contracts before a release (decisions 0003 point 15 and 0012 point
   const site = { 'GET /api/v1/content/site': { auth: 'readToken' } }
   function at(sdkContract: unknown, apiContract: unknown) {
     const folder = mkdtempSync(join(contracts, 'repo-'))
-    mkdirSync(join(folder, 'shade/plugin-sdk'), { recursive: true })
-    writeFileSync(join(folder, 'shade/plugin-sdk/contract.json'), json(sdkContract))
+    mkdirSync(join(folder, 'shade/module-sdk'), { recursive: true })
+    writeFileSync(join(folder, 'shade/module-sdk/contract.json'), json(sdkContract))
     writeFileSync(join(folder, 'api-contract.json'), json(apiContract))
     return folder
   }
@@ -364,11 +364,11 @@ describe('the contracts before a release (decisions 0003 point 15 and 0012 point
   })
 
   it('after a release: the SDK contract and the API snapshot against the release tag\'s', () => {
-    const released = { 'shade/plugin-sdk/contract.json': sdk({ a: { since: '0.1.0', kind: 'value' } }, '2026-12-01'), 'api-contract.json': api(site) }
+    const released = { 'shade/module-sdk/contract.json': sdk({ a: { since: '0.1.0', kind: 'value' } }, '2026-12-01'), 'api-contract.json': api(site) }
     const shown: string[] = []
     // Unchanged, or only added to.
     expect(releaseContractProblems(at(sdk({ a: { since: '0.1.0', kind: 'value' }, b: { since: '0.2.0', kind: 'value' } }, '2026-12-01'), api({ ...site, 'GET /api/v1/content/media': { auth: 'readToken' } })), { show: tagged(released, shown), checkApi: apiMatches })).toEqual([])
-    expect(shown).toEqual(['v0.1.0:shade/plugin-sdk/contract.json', 'v0.1.0:api-contract.json'])
+    expect(shown).toEqual(['v0.1.0:shade/module-sdk/contract.json', 'v0.1.0:api-contract.json'])
     // A name dropped from the SDK's contract, and a route dropped from the snapshot.
     const problems = releaseContractProblems(at(sdk({}, '2026-12-01'), api({})), { show: tagged(released), checkApi: apiMatches })
     expect(problems).toHaveLength(2)
@@ -378,7 +378,7 @@ describe('the contracts before a release (decisions 0003 point 15 and 0012 point
 
   it('refuses to release when the release tag is not there to compare with', () => {
     expect(releaseContractProblems(at(sdk({}, '2026-12-01'), api(site)), { show: tagged({}), checkApi: apiMatches })).toEqual([
-      'SHADE 0.1.0 is released, but v0.1.0:shade/plugin-sdk/contract.json is not here to compare with: fetch the tags (git fetch --tags)',
+      'SHADE 0.1.0 is released, but v0.1.0:shade/module-sdk/contract.json is not here to compare with: fetch the tags (git fetch --tags)',
       'SHADE 0.1.0 is released, but v0.1.0:api-contract.json is not here to compare with: fetch the tags (git fetch --tags)'
     ])
   })

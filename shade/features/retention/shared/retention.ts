@@ -2,7 +2,7 @@ import * as z from 'zod'
 
 /*
  * Retention (decision 0017): personal data is deleted automatically once it is older than a period per kind of
- * data. Core and plugins each register their kinds with a default and a minimum; admins can change the periods in
+ * data. Core and modules each register their kinds with a default and a minimum; admins can change the periods in
  * Settings.
  */
 
@@ -16,7 +16,7 @@ export type UpdateRetentionInput = z.infer<typeof UpdateRetentionInput>
 /** One kind of data as the admin shows it. */
 export interface RetentionKindView {
   key: string
-  /** The plugin whose kind it is; none for SHADE's own. */
+  /** The module whose kind it is; none for SHADE's own. */
   plugin?: string
   /** Admin translation key of the kind's name. */
   label: string

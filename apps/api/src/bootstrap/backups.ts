@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
 import { createDb, type Database, type DbOrTx } from '@shadestack/core/db'
 import { backupSchedules, createS3Objects, log, runBackup, type BackupOptions, type RehearsalOptions, type RestoreSource, type ServiceContext } from '@shadestack/core/services'
-import type { BackgroundSchedule } from '@shadestack/core/plugins'
+import type { BackgroundSchedule } from '@shadestack/core/installed'
 import type { Config } from '../config.ts'
-import { appliedStamps, countPending, pluginMigrationsTable, readJournal, type PendingMigrations, type UpgradeBackup } from '@shadestack/core/upgrades'
+import { appliedStamps, countPending, moduleMigrationsTable, readJournal, type PendingMigrations, type UpgradeBackup } from '@shadestack/core/upgrades'
 
 /*
  * Backups on the worker (decision 0007 point 9): where the settings, the child processes and the files of the instance meet the
@@ -99,7 +99,7 @@ export function pgEnvironment(databaseUrl: string, path = process.env.PATH ?? ''
   }
 }
 
-/** The migrations applied, read inside the backup's snapshot: core's tags from the image's journal, and each plugin's history stamps. */
+/** The migrations applied, read inside the backup's snapshot: core's tags from the image's journal, and each module's history stamps. */
 export async function appliedMigrations(tx: DbOrTx, migrationsDir: string) {
   const stamps = async (table: string) => (await tx.execute<{ created_at: string }>(sql`select created_at from drizzle.${sql.identifier(table)}`)).map(row => Number(row.created_at))
   const core = new Set(await stamps('__drizzle_migrations').catch(() => []))
@@ -212,10 +212,10 @@ export function backupSchedulesFor(config: Config, db: Database, reader: () => D
  * The backup before migrations, the kernel's `UpgradeBackup` port (decision 0004 point 6, decision 0007 point 9.5;
  * `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where backups are set up): taken by the admin container before it
  * applies core's migrations the database lacks, named after the last one the database holds
- * (`backup-<time>-from-0038`), or, when only plugins' migrations are pending, before those (`backup-<time>-plugins`).
- * One per start at most: a backup before core's already holds what the plugins' would change. When it fails it throws,
+ * (`backup-<time>-from-0038`), or, when only modules' migrations are pending, before those (`backup-<time>-modules`).
+ * One per start at most: a backup before core's already holds what the modules' would change. When it fails it throws,
  * so the container stops with the reason and the migrations are not applied. A database with no migrations yet (a new
- * instance), or plugins none of whose migrations ran yet (new installs), have nothing to back up. It keeps no record in
+ * instance), or modules none of whose migrations ran yet (new installs), have nothing to back up. It keeps no record in
  * `backup_runs`: that table may be one of the migrations about to run.
  */
 export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config, config.DATABASE_OWNER_URL)): UpgradeBackup {
@@ -232,7 +232,7 @@ export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceConte
       }
       const plugins = Object.keys(pending.plugins)
       if (!pending.core.length) {
-        const ran = await Promise.all(plugins.map(async name => (await appliedStamps(db, pluginMigrationsTable(name))).size > 0))
+        const ran = await Promise.all(plugins.map(async name => (await appliedStamps(db, moduleMigrationsTable(name))).size > 0))
         if (!ran.some(Boolean)) {
           log.info('new plugins: no backup before their first migrations')
           return

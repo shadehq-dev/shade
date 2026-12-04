@@ -26,15 +26,15 @@ rules apply.
 ## 4. Every place that names it
 - `grep -rn` the old word in code, tests, admin locales (`en` and `nl`), comments and READMEs; leave only migrations
   and History lines.
-- **SDK names** (`shade/plugin-sdk/contract.json`): until 0.1.0 a name is renamed directly in the contract, with a
+- **SDK names** (`shade/module-sdk/contract.json`): until 0.1.0 a name is renamed directly in the contract, with a
   release note in `releases` saying old → new and the decision (decision 0012); then `pnpm sdk:changelog`.
-  `plugin-sdk/test/sdk.test.ts` checks both.
-- **A manifest part**: `CORE_PARTS` or its `manifest.ts`, `kernel/plugins/manifest-parts.ts`,
+  `module-sdk/test/sdk.test.ts` checks both.
+- **A manifest part**: `CORE_PARTS` or its `manifest.ts`, `kernel/modules/manifest-parts.ts`,
   `shade/exports/manifest-parts.ts`.
 - **AGENTS.md** "Glossary" and "Code names", in the same pull request.
 - **The glossary** in shade-docs (`content/1.start/3.glossary.md`) and every docs page using the word: a paired
   shade-docs pull request (AGENTS.md, "Working mode").
-- **Plugins and the site** that use the name: check them from the workspace (AGENTS.md, the change "is also checked
+- **Modules and the site** that use the name: check them from the workspace (AGENTS.md, the change "is also checked
   from the SHADE workspace").
 
 ## 5. Check

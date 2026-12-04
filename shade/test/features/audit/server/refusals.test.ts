@@ -5,7 +5,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { systemActor } from '../../../../kernel/actor.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
-import { recordPluginRefusal, recordRefusal, type RefusalRecord } from '../../../../features/audit/server/refusals.ts'
+import { recordModuleRefusal, recordRefusal, type RefusalRecord } from '../../../../features/audit/server/refusals.ts'
 
 /* Refusals as audit entries (plan F2a): one entry per subject and window, every one without a window, never a throw. */
 describe('recording a refusal', () => {
@@ -67,13 +67,13 @@ describe('recording a refusal', () => {
     const ctx = { db: test.db, counters, actor: systemActor('test'), via: 'api', plugin: 'pay-probe' } as ServiceContext
     const now = Date.UTC(2026, 10, 18, 10, 0, 30)
     const refused = { action: 'pay-probe.webhook-refused', subject: 'provider', summary: 'Refused a webhook', reason: 'unknown-id', windowMs: 60_000 }
-    expect(await recordPluginRefusal(ctx, refused, now)).toBe(true)
-    expect(await recordPluginRefusal(ctx, refused, now + 1000)).toBe(false)
+    expect(await recordModuleRefusal(ctx, refused, now)).toBe(true)
+    expect(await recordModuleRefusal(ctx, refused, now + 1000)).toBe(false)
     const rows = await entries()
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ action: 'pay-probe.webhook-refused', targetType: 'plugin', targetId: 'pay-probe', meta: { reason: 'unknown-id' } })
-    await expect(recordPluginRefusal(ctx, { ...refused, action: 'other-probe.refused' }, now)).rejects.toThrow('own audit action')
-    await expect(recordPluginRefusal({ ...ctx, plugin: undefined } as ServiceContext, refused, now)).rejects.toThrow('context SHADE gave')
-    await expect(recordPluginRefusal(ctx, { ...refused, windowMs: 10 }, now)).rejects.toThrow('at least a minute')
+    await expect(recordModuleRefusal(ctx, { ...refused, action: 'other-probe.refused' }, now)).rejects.toThrow('own audit action')
+    await expect(recordModuleRefusal({ ...ctx, plugin: undefined } as ServiceContext, refused, now)).rejects.toThrow('context SHADE gave')
+    await expect(recordModuleRefusal(ctx, { ...refused, windowMs: 10 }, now)).rejects.toThrow('at least a minute')
   })
 })

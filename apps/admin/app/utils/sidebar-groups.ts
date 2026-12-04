@@ -2,10 +2,10 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 /**
  * The main sidebar's groups, tidied (dashboard polish, 2026-11-14):
- * - one group per name: a plugin whose group has a collection group's name (a shop's orders, beside its products and
+ * - one group per name: a module whose group has a collection group's name (a shop's orders, beside its products and
  *   categories) puts its pages in that group, after the collections, instead of a second group of the same name;
  * - a collection group of one entry is that entry (its name once, not twice over). `onSelect` is what choosing it does (the
- *   phone's menu closes). The plugins' groups stay groups, whatever their size: they head the More view.
+ *   phone's menu closes). The modules' groups stay groups, whatever their size: they head the More view.
  */
 export function arrangeSidebarGroups(collections: NavigationMenuItem[], plugins: NavigationMenuItem[], onSelect?: () => void) {
   const joined = new Set<NavigationMenuItem>()
@@ -36,7 +36,7 @@ export function railAlign(icon: { top: number, bottom: number }, height: number,
 export function currentChain(items: readonly NavigationMenuItem[], path: string): string[] {
   for (const item of items) {
     if (!item.value || !item.children?.length) continue
-    // A heading over links (a plugin's group in More) is no level of its own: its links count as the view's.
+    // A heading over links (a module's group in More) is no level of its own: its links count as the view's.
     const children = item.children.flatMap((child: NavigationMenuItem): readonly NavigationMenuItem[] => {
       const inside = child.children ?? []
       return inside.length && !child.value ? inside : [child]

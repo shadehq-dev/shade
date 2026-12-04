@@ -14,7 +14,7 @@ import { db, own } from './data.ts'
  * itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
-// Their account roles (decision 0009): which roles of which plugins, for which scope, and when. Kept while the
+// Their account roles (decision 0009): which roles of which modules, for which scope, and when. Kept while the
 // account exists (they go with it, on delete cascade); an account can see and download them, and erasing removes them.
 // Registered before the account, so the count says how many went.
 registerPersonalData({
@@ -56,7 +56,7 @@ registerPersonalData({
 registerPersonalData({
   key: 'account-account',
   label: 'privacy.kinds.accountAccount',
-  // Deleting the account cascades to plugins' rows that refer to it: theirs are erased first (review F2).
+  // Deleting the account cascades to modules' rows that refer to it: theirs are erased first (review F2).
   accounts: true,
   find: async (ctx, email) => {
     const rows = await db(ctx).select({ id: accounts.id, name: accounts.name, email: accounts.email, createdAt: accounts.createdAt }).from(accounts).where(eq(accounts.email, email))

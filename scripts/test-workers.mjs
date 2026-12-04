@@ -1,5 +1,5 @@
-// How many test files Vitest runs at once (`maxWorkers`): SHADE's own tests (vitest.config.ts) and the plugins'
-// (`pluginTestConfig`, plugin-sdk/test-database.ts). About half the machine's cores by default, so Docker (the test
+// How many test files Vitest runs at once (`maxWorkers`): SHADE's own tests (vitest.config.ts) and the modules'
+// (`moduleTestConfig`, module-sdk/test-database.ts). About half the machine's cores by default, so Docker (the test
 // Postgres and Redis) and a second session on the same machine keep room; SHADE_TEST_WORKERS sets it instead.
 import { availableParallelism } from 'node:os'
 

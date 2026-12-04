@@ -1,27 +1,27 @@
 import { fileURLToPath } from 'node:url'
-import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
-import { assertCan, definePlugin } from '@shadestack/core/testing'
+import { untrustedModuleOf, type SandboxRouteRequest } from '@shadestack/core/services'
+import { assertCan, defineModule } from '@shadestack/core/testing'
 // The collections with tables beside core's (core has no built-in collections since decision 0002 point 3): the entry-probe fixture's.
-import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { POSTS } from '../../../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
 import type { Actor } from './access-table.ts'
 import { TEST_PASSWORD as PASSWORD } from '../testing/auth.ts'
 
 /*
- * What the route sweep (access-sweep.ts) calls the routes with: its own fixture plugins (a trusted one with an editor
+ * What the route sweep (access-sweep.ts) calls the routes with: its own fixture modules (a trusted one with an editor
  * route, a token route and a signed webhook, and an untrusted one), the values of the path parameters and `INPUT`, the
  * input that passes each route's schema.
  */
 
 export const SITE = 'https://www.example.test'
 export const ADMIN = 'http://localhost:3000'
-export const fixtures = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins', import.meta.url))
+export const fixtures = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/modules', import.meta.url))
 export const ID = '00000000-0000-4000-8000-00000000c0de'
 export { PASSWORD }
 export const WEBHOOK_SECRET = 'the-access-probe-signing-secret'
 export const WEBHOOK_HEADER = 'x-access-probe-signature'
 
-/** A plugin of this test's own: an editor route that needs its permission, a token route, and a signed webhook. */
-export const accessProbe = definePlugin({
+/** A module of this test's own: an editor route that needs its permission, a token route, and a signed webhook. */
+export const accessProbe = defineModule({
   name: 'access-probe',
   version: '1.0.0',
   description: 'Test only',
@@ -42,10 +42,10 @@ export const accessProbe = definePlugin({
   }
 })
 
-/** What the untrusted plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
+/** What the untrusted module's routes passed to the sandbox, for the check that only a session route names its caller. */
 export const passed: SandboxRouteRequest[] = []
-/** An untrusted plugin (decision 0011) whose sandbox answers every route, recording what it was given. */
-export const sandboxProbe = untrustedPluginOf({
+/** An untrusted module (decision 0011) whose sandbox answers every route, recording what it was given. */
+export const sandboxProbe = untrustedModuleOf({
   name: 'sandbox-probe',
   version: '1.0.0',
   createdAt: new Date(),
@@ -208,7 +208,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/v1/account/organisations/:id/invites': { body: { email: 'nobody@example.test' } },
   'PATCH /api/v1/account/organisations/:id/members/:account': { body: { rank: 'member' } },
   'POST /api/v1/account/organisations/:id/roles': { body: { account: ID, role: 'nobody:role' } },
-  // A kind of message, or an event, no plugin sends: refused after the permission check.
+  // A kind of message, or an event, no module sends: refused after the permission check.
   'POST /api/channels': { body: { transport: 'slack', name: 'Sweep', url: 'https://hooks.example.test/in', kinds: ['nobody.sends'] } },
   'PUT /api/channels/:id': { body: { transport: 'slack', name: 'Sweep', kinds: ['nobody.sends'] } },
   'POST /api/webhooks': { body: { url: 'https://hooks.example.test/in', events: ['nobody.sends.this'] } },

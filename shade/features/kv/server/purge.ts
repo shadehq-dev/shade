@@ -4,39 +4,39 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { registerCapabilityPurge } from '../../retention/server/index.ts'
-import { pluginKvData } from './kv.sql.ts'
+import { moduleKvData } from './kv.sql.ts'
 import { ADMIN_KV_PREFIX } from './admin-values.ts'
 import { db, own } from './data.ts'
 
 /*
- * kv's purge (decision 0017; plugin platform design §3.6): a core schedule on the worker container role deletes the
- * keys that expired (`set(…, { ttlMs })`). The keys of each plugin whose kv declares a retention kind
+ * kv's purge (decision 0017; module platform design §3.6): a core schedule on the worker container role deletes the
+ * keys that expired (`set(…, { ttlMs })`). The keys of each module whose kv declares a retention kind
  * (`capabilities.kv.data.retention`), not written within that kind's period (by `updated_at`), go with retention's own
- * purge, also while the plugin is off: switching off keeps the data, so its period still applies.
+ * purge, also while the module is off: switching off keeps the data, so its period still applies.
  */
 
 /**
- * Deletes a plugin's keys not written since `before` (by `updated_at`); returns how many. An admin's own values for the
- * plugin's admin page stay: they are core's, not the plugin's data (review F3).
+ * Deletes a module's keys not written since `before` (by `updated_at`); returns how many. An admin's own values for the
+ * module's admin page stay: they are core's, not the module's data (review F3).
  */
 async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise<number> {
-  return (await db.delete(pluginKvData).where(and(
-    eq(pluginKvData.plugin, plugin),
-    lt(pluginKvData.updatedAt, before),
-    not(like(pluginKvData.key, `${ADMIN_KV_PREFIX}%`))
-  )).returning({ key: pluginKvData.key })).length
+  return (await db.delete(moduleKvData).where(and(
+    eq(moduleKvData.plugin, plugin),
+    lt(moduleKvData.updatedAt, before),
+    not(like(moduleKvData.key, `${ADMIN_KV_PREFIX}%`))
+  )).returning({ key: moduleKvData.key })).length
 }
 
-/** Deletes every plugin's expired keys; returns how many. */
+/** Deletes every module's expired keys; returns how many. */
 async function purgeExpiredKv(db: DbOrTx, now = new Date()): Promise<number> {
-  return (await db.delete(pluginKvData).where(lte(pluginKvData.expiresAt, now)).returning({ key: pluginKvData.key })).length
+  return (await db.delete(moduleKvData).where(lte(moduleKvData.expiresAt, now)).returning({ key: moduleKvData.key })).length
 }
 
-// A plugin's keys under the retention kind its kv declares go with that kind's period, in retention's own purge.
+// A module's keys under the retention kind its kv declares go with that kind's period, in retention's own purge.
 registerCapabilityPurge({ capability: 'kv', noun: count => (count === 1 ? 'kv key' : 'kv keys'), purge: own(purgeKv) })
 
 /**
- * The purge of the keys that expired (`set(…, { ttlMs })`): the plugin's own doing, not audited. Needs
+ * The purge of the keys that expired (`set(…, { ttlMs })`): the module's own doing, not audited. Needs
  * `settings.update` (the system runs it). Returns `{ expired }` when any went. (The keys a retention kind limits go
  * with retention's purge, `registerCapabilityPurge`.)
  */

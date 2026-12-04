@@ -18,7 +18,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 export const AUDIT_EXPORT_PAGE = 500
 
 /** The fields of a file, in their order (decision 0018 point 12.3). */
-const AUDIT_EXPORT_FIELDS = ['id', 'createdAt', 'actorId', 'actorName', 'actorPlugin', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'] as const
+const AUDIT_EXPORT_FIELDS = ['id', 'createdAt', 'actorId', 'actorName', 'actorModule', 'via', 'action', 'targetType', 'targetId', 'summary', 'meta'] as const
 
 /** The entry with its fields in the file's order. */
 function ordered(entry: AuditEntry): Record<(typeof AUDIT_EXPORT_FIELDS)[number], unknown> {

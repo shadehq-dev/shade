@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { pluginActor, programActor, systemActor } from '../../../../kernel/actor.ts'
+import { moduleActor, programActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -33,7 +33,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * The client's programs (decision 0006 point 2; programs host plan step H2): an admin registers a declaration, approves it
  * after signing in again with the password and two-factor, and the program gets a token of its own that does exactly
  * what its declaration uses, audited as `program:<name>`; revoking takes the token away. Real team sign-in (Better
- * Auth) and real two-factor codes, as the plugin approvals' test.
+ * Auth) and real two-factor codes, as the module approvals' test.
  */
 
 const PASSWORD = 'a long enough password'
@@ -117,7 +117,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
       context({ id: ann.id, role: 'editor', name: 'Ed' }),
       context({ id: ann.id, role: 'editor', name: 'Ops', customRole: 'ops' }),
       context({ id: ann.id, role: 'ai', name: 'Robot' }),
-      context(pluginActor('shop')),
+      context(moduleActor('shop')),
       context(systemActor('test')),
       context(programActor('model', ['programs.read', 'programs.manage']))
     ]

@@ -57,7 +57,7 @@ export function fittingLanguage(tag: string | null | undefined, available: reado
 }
 
 /**
- * Which of `available` (the languages there are texts in, such as a plugin's locale files or a site's languages) to
+ * Which of `available` (the languages there are texts in, such as a module's locale files or a site's languages) to
  * use for `wanted`: a page's language (`nl-BE`), an `Accept-Language` header, or a list of either, best first; each
  * as `fittingLanguage` matches it. When none fits, `fallback` when it fits, else `en` when available, else the first
  * available. Throws without any available.

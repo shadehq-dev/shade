@@ -1,18 +1,18 @@
 import type { ServiceContext } from '../context.ts'
-import type { ProcessParams } from '../plugins/capabilities/index.ts'
+import type { ProcessParams } from '../modules/capabilities/index.ts'
 import type { ConnectionStatus, Lease, Leases } from '../ports.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { backoffDelay } from '../backoff.ts'
 import { span } from '../trace.ts'
 
 /*
- * The process supervisor (decision 0013 point 12; plugin platform design §4.4, §4.5): runs plugins' processes on the
+ * The process supervisor (decision 0013 point 12; module platform design §4.4, §4.5): runs modules' processes on the
  * worker container role, each in its own worker thread with a heap limit and a heartbeat, restarts them with
- * exponential backoff, and holds a lease for singleton processes. Kernel, beside the plugin loader; the threads
+ * exponential backoff, and holds a lease for singleton processes. Kernel, beside the module loader; the threads
  * themselves are made by `apps/api` (`ThreadFactory`), and it uses the leases port only. Never "worker" in its name, so
  * it isn't confused with the worker container role or worker threads.
  *
- * Per plugin, process and worker (the holder):
+ * Per module, process and worker (the holder):
  *
  *   stopped --sync wants it--> starting --heartbeat or 'ready'--> running
  *   starting/running --exit, throw, resolve, heartbeat missed--> backoff (restarts + 1)
@@ -28,7 +28,7 @@ import { span } from '../trace.ts'
  *   terminates the thread.
  * - Memory: a process whose `memoryMb` is more than what is left of the worker's budget (`SHADE_PROCESSES_MEMORY_MB`)
  *   is not started: `failed`, with the reason as its last error. Never silent.
- * - Singleton: the lease `process:<plugin>:<process>` (30 s, renewed every 10 s while held). A lost lease stops the
+ * - Singleton: the lease `process:<module>:<process>` (30 s, renewed every 10 s while held). A lost lease stops the
  *   process at once (so at most one TTL of overlap), and the worker waits in standby; it is held through backoff, and
  *   given up when the process fails, is stopped or the worker stops, so another worker may take it at once.
  * - Every change goes to `onStatus`, one at a time and in order (the API writes `plugin_process_status`).
@@ -38,16 +38,16 @@ import { span } from '../trace.ts'
 export type ProcessStatus = 'starting' | 'running' | 'backoff' | 'failed' | 'stopped'
 
 /**
- * A plugin's process: the manifest part `processes` (`ShadePlugin.processes`), trusted plugins only, with its
+ * A module's process: the manifest part `processes` (`ShadeModule.processes`), trusted modules only, with its
  * parameters in the `process` capability under the same name.
  */
-export interface PluginProcess {
-  /** A short name, unique in the plugin: `[a-z][a-z0-9-]*`, the key of its parameters in `capabilities.process.processes`. */
+export interface ModuleProcess {
+  /** A short name, unique in the module: `[a-z][a-z0-9-]*`, the key of its parameters in `capabilities.process.processes`. */
   name: string
   /**
    * Runs until `signal` aborts, then returns within the process's `stopTimeoutMs` (after that its worker thread is
    * terminated). Resolving or throwing before that counts as a crash: it is restarted with backoff. Runs in a worker
-   * thread of the worker container role, as the plugin's own actor (`ctx`), which may do what `uses` lists and
+   * thread of the worker container role, as the module's own actor (`ctx`), which may do what `uses` lists and
    * nothing more. SHADE measures its health from its status and restarts.
    */
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
@@ -110,7 +110,7 @@ export interface ProcessCrash {
   restarts: number
 }
 
-/** What a supervisor should run: a plugin's process with its parameters, defaults filled in. */
+/** What a supervisor should run: a module's process with its parameters, defaults filled in. */
 export interface WantedProcess {
   plugin: string
   process: string
@@ -197,7 +197,7 @@ interface Entry {
   sent?: string
 }
 
-/** Runs the plugins' processes on one worker (the plugin platform design §4.4). */
+/** Runs the modules' processes on one worker (the module platform design §4.4). */
 export class ProcessSupervisor {
   readonly #options: SupervisorOptions
   readonly #clock: CoordinationClock
@@ -214,7 +214,7 @@ export class ProcessSupervisor {
   }
 
   /**
-   * Brings running processes in line with what should run (plugins on, capability active, trusted): starts what is
+   * Brings running processes in line with what should run (modules on, capability active, trusted): starts what is
    * new, stops what is no longer wanted, and starts again with new parameters what changed. A process that failed
    * stays failed while it is still wanted. Resolves once each change was carried out (starts begun, stops ended).
    */

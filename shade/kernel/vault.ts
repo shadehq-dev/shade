@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /**
- * Encrypts secrets stored in the database (plugin API keys, webhook signing secrets; decision 0011), with
+ * Encrypts secrets stored in the database (module API keys, webhook signing secrets; decision 0011), with
  * AES-256-GCM under a key derived from the instance's APP_SECRET.
  *
  * Rotating APP_SECRET (decision 0007 point 12): the vault holds the current key and the previous ones

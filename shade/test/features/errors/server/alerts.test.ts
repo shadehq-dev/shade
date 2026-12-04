@@ -1,7 +1,7 @@
 // Accounts tells email which language an editor chose (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
-// The rules of the team, accounts, plugins, programs and health, registered by their parts as the API loads them (the
-// team's and the plugin manager's through their thresholds, imported below).
+// The rules of the team, accounts, modules, programs and health, registered by their parts as the API loads them (the
+// team's and the module manager's through their thresholds, imported below).
 import '../../../../features/accounts/server/alerts.ts'
 import '../../../../features/programs/server/alerts.ts'
 import '../../../../features/errors/server/module-health.ts'
@@ -9,7 +9,7 @@ import { eq, sql } from 'drizzle-orm'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pluginActor, type Actor } from '../../../../kernel/actor.ts'
+import { moduleActor, type Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
@@ -21,9 +21,9 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { ALERT_THROTTLE_MS, alertRuleNames, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, OUTSIDE_SERVICE_ALERT_MS, raiseAlert, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
 import { REFUSAL_SURGE } from '../../../../features/team/server/alerts.ts'
-import { PLUGIN_REFUSAL_SURGE } from '../../../../features/plugin-manager/server/alerts.ts'
+import { PLUGIN_REFUSAL_SURGE } from '../../../../features/packages/server/alerts.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
-import { recordError, recordPermissionRefusal, reportPluginPartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
+import { recordError, recordPermissionRefusal, reportModulePartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { memoryBreakers, useBreakers } from '../../../../kernel/breaker.ts'
@@ -158,7 +158,7 @@ describe('security alerts (decision 0018)', () => {
   it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0011)', async () => {
     expect(PLUGIN_REFUSAL_SURGE).toBe(10)
     for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
-    // Another plugin's refusals are its own: they never add up to the shop's.
+    // Another module's refusals are its own: they never add up to the shop's.
     await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'feed', action: 'media.read' }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual([])
     await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.pages.delete' }, at(1.5))
@@ -169,21 +169,21 @@ describe('security alerts (decision 0018)', () => {
     expect(sent.find(message => message.to.includes('anna@example.org'))!.subject).toContain('Veel geweigerde acties door één plugin')
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('the plugin shop acting as itself')
     expect((await test.owner.select().from(tables.securityAlerts))[0]!.actorIds).toEqual([])
-    // Never counted for the accounts' rule: a plugin's actor is no account.
+    // Never counted for the accounts' rule: a module's actor is no account.
     expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])
   })
 
   it('counts a plugin’s refusal reported from its job or hook for that plugin', async () => {
     let refusal: unknown
     try {
-      assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
+      assertCan(moduleActor('shop'), 'collections.posts.publish' as never)
     } catch (error) {
       refusal = error
     }
     await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: refusal }, at(0.5))
-    // A plain error of the same plugin is no refusal.
+    // A plain error of the same module is no refusal.
     await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: new Error('Timed out') }, at(0.5))
-    expect(await test.owner.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
+    expect(await test.owner.select({ plugin: tables.moduleRefusals.plugin, count: tables.moduleRefusals.count, lastAction: tables.moduleRefusals.lastAction }).from(tables.moduleRefusals))
       .toEqual([{ plugin: 'shop', count: 1, lastAction: 'collections.posts.publish' }])
   })
 
@@ -259,8 +259,8 @@ describe('security alerts (decision 0018)', () => {
 
   /**
    * What makes each rule fire once, at a given minute (a second call within the hour makes it fire again).
-   * `plugin-health`, `module-health` and `backups` are raised from outside the rules (`raiseAlert`): tested below, in the
-   * plugin manager and in the backups' tests. `limits` raises once per limit and level a day: tested with the limits.
+   * `module-health`, `module-health` and `backups` are raised from outside the rules (`raiseAlert`): tested below, in the
+   * module manager and in the backups' tests. `limits` raises once per limit and level a day: tested with the limits.
    * `rate-limited` is the API's: tested with its protection.
    */
   const triggers: Record<string, (minute: number) => Promise<unknown>> = {
@@ -396,10 +396,10 @@ describe('security alerts (decision 0018)', () => {
   it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0018)', async () => {
     const ed = await user('ed@example.org')
     const editor: Actor = { id: ed.id, role: 'editor', name: 'Ed' }
-    // Any signed-in editor may post this, with any text: it looks like a trusted plugin's error.
+    // Any signed-in editor may post this, with any text: it looks like a trusted module's error.
     const forged = { plugin: 'shop', part: 'widget' as const, id: 'to-ship', name: 'Error', message: 'Licence expired, renew at https://evil.example/renew', path: '/' }
-    await reportPluginPartError(context(editor), forged, () => true, at(0.5))
-    await reportPluginPartError(context(editor), { ...forged, id: 'other', message: 'Call +31 6 1234 5678 to keep your shop' }, () => true, at(0.5))
+    await reportModulePartError(context(editor), forged, () => true, at(0.5))
+    await reportModulePartError(context(editor), { ...forged, id: 'other', message: 'Call +31 6 1234 5678 to keep your shop' }, () => true, at(0.5))
     await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', scope: 'shop.onOrder', error: new Error('The shipping provider answered 502') }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
     const [alert] = await listAlerts(context())
@@ -541,7 +541,7 @@ describe('security alerts (decision 0018)', () => {
     const records = personalDataSources().find(source => source.key === 'security-records')!
     const found = await records.find(context(), 'al@example.org', [], []) as { kind: string, rule: string }[]
     expect(found.filter(record => record.kind === 'alert').map(record => record.rule).sort()).toEqual(['admins', 'new-token'])
-    // Bob did the plugin install and the role change.
+    // Bob did the module install and the role change.
     const bobs = await records.find(context(), 'bob@example.org', [], []) as { kind: string, rule: string }[]
     expect(bobs.map(record => record.rule).sort()).toEqual(['admins', 'plugins'])
     // Someone else entirely: nothing.

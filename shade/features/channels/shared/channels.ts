@@ -3,15 +3,15 @@ import { BaseUpdatedAt } from '../../../kernel/common.ts'
 
 /*
  * Channels (decision 0013): the team's chats an admin adds on the Channels screen (a Slack or Discord channel, a Matrix
- * room, or a generic webhook), the message kinds plugins send there, and each channel's delivery log. Core owns the
- * transport; a plugin owns its message, as a structure core draws in each chat's own way. Browser-safe.
+ * room, or a generic webhook), the message kinds modules send there, and each channel's delivery log. Core owns the
+ * transport; a module owns its message, as a structure core draws in each chat's own way. Browser-safe.
  */
 
 /** How a channel is reached. */
 export const CHANNEL_TRANSPORTS = ['slack', 'discord', 'matrix', 'webhook'] as const
 export type ChannelTransport = typeof CHANNEL_TRANSPORTS[number]
 
-/** A full message kind, `<plugin>.<kind>`, such as `forms.submission`. */
+/** A full message kind, `<module>.<kind>`, such as `forms.submission`. */
 export const ChannelKindKey = z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/).max(81)
 
 const httpsAddress = z.string().trim().url().max(2000).refine(url => url.startsWith('https://'), 'The address must start with https://')
@@ -66,7 +66,7 @@ const ShortText = (max: number) => z.string().trim().min(1).max(max)
 const MessageField = z.strictObject({ label: ShortText(60), value: ShortText(200) })
 
 /**
- * A plugin's message (decision 0013): plain text in parts, which core draws in each chat's syntax (Slack blocks,
+ * A module's message (decision 0013): plain text in parts, which core draws in each chat's syntax (Slack blocks,
  * Discord embeds, Matrix HTML) and sends as it is to a generic webhook. Never markup: core escapes every part.
  */
 export const ChannelMessage = z.strictObject({
@@ -80,12 +80,12 @@ export const ChannelMessage = z.strictObject({
 })
 export type ChannelMessage = z.infer<typeof ChannelMessage>
 
-/** A kind of message a channel can take: one a plugin that is on declares. */
+/** A kind of message a channel can take: one a module that is on declares. */
 export interface ChannelKind {
-  /** Its full name, `<plugin>.<kind>`. */
+  /** Its full name, `<module>.<kind>`. */
   key: string
   plugin: string
-  /** What it is about, in the plugin's words (English). */
+  /** What it is about, in the module's words (English). */
   description: string
 }
 

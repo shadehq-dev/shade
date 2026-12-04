@@ -20,7 +20,7 @@ useSeoMeta({ title: () => t('errors.title') })
 
 const status = ref<ErrorStatus>('open')
 const source = ref('all')
-// The Plugins page's health card links here with `?level=warning`.
+// The Modules page's health card links here with `?level=warning`.
 const route = useRoute()
 const level = ref<ErrorLevel | 'all'>(route.query.level === 'warning' || route.query.level === 'error' ? route.query.level : 'all')
 const search = ref('')

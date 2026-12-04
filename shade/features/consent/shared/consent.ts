@@ -2,19 +2,19 @@ import * as z from 'zod'
 
 /*
  * Consent (decision 0017). SHADE's own parts need no consent: analytics set no cookies and store nothing
- * about a visitor, and the visitor-account cookie is needed for signing in. Plugins that add something needing
+ * about a visitor, and the visitor-account cookie is needed for signing in. Modules that add something needing
  * consent (an embedded map or video, a marketing pixel) declare a category; the site shows its consent banner only
- * while at least one switched-on plugin has one.
+ * while at least one switched-on module has one.
  */
 
 /**
- * A text visitors read, as a key into the declaring plugin's locale files (`locales/<language>.json`, batch ES2):
+ * A text visitors read, as a key into the declaring module's locale files (`locales/<language>.json`, batch ES2):
  * `consent.maps.label`. Letters, digits, `.`, `-` and `_`.
  */
 export const ConsentMessageKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._-]+$/)
 
 /**
- * An outside host a category loads from: `https://` and a host name, as the plugin's site `allowedSources` name it
+ * An outside host a category loads from: `https://` and a host name, as the module's site `allowedSources` name it
  * (`ContentSource`, `kernel/content-sources.ts`); each must be one of them.
  */
 export const ConsentHost = z.string().max(200).regex(/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/)
@@ -32,14 +32,14 @@ export const ConsentCookie = z.object({
 export type ConsentCookie = z.infer<typeof ConsentCookie>
 
 /**
- * What a plugin declares in its manifest (`consent.categories`, decisions 0017 point 6 and 0002 point 9.3): what the
+ * What a module declares in its manifest (`consent.categories`, decisions 0017 point 6 and 0002 point 9.3): what the
  * visitor is asked, why, which outside hosts it loads from, which cookies it sets and for how long, where the outside
  * party's privacy statement is (required once it names hosts), and whether each choice needs a receipt kept as proof.
  */
 export const ConsentCategory = z.object({
-  /** Unique within the plugin; the site sees `<plugin>.<key>`. */
+  /** Unique within the module; the site sees `<module>.<key>`. */
   key: z.string().regex(/^[a-z][a-z0-9-]*$/),
-  /** What the visitor is asked: keys of texts in the plugin's locale files, each in `en.json` at least. */
+  /** What the visitor is asked: keys of texts in the module's locale files, each in `en.json` at least. */
   label: ConsentMessageKey,
   description: ConsentMessageKey,
   /** Why it is needed: what the visitor gets or what is done with it. */
@@ -54,8 +54,8 @@ export const ConsentCategory = z.object({
 export type ConsentCategory = z.input<typeof ConsentCategory>
 
 /**
- * Why a plugin's site parts need no consent (`consent.exempt`): a head part that sets no cookie and sends nothing
- * about the visitor elsewhere. Shown to admins as written, on the consent screen, the Plugins page and the approval.
+ * Why a module's site parts need no consent (`consent.exempt`): a head part that sets no cookie and sends nothing
+ * about the visitor elsewhere. Shown to admins as written, on the consent screen, the Modules page and the approval.
  */
 export const ConsentExemption = z.object({ reason: z.string().trim().min(10).max(300) }).strict()
 export type ConsentExemption = z.infer<typeof ConsentExemption>
@@ -70,9 +70,9 @@ export const PublishedConsentCategory = z.object({
   cookies: z.array(ConsentCookie),
   privacyUrl: z.string().nullable(),
   needsProof: z.boolean(),
-  /** Whether it gates its plugin's site head part (`consent.head`): the site renders that part inert until it is allowed. */
+  /** Whether it gates its module's site head part (`consent.head`): the site renders that part inert until it is allowed. */
   head: z.boolean(),
-  /** A hash of everything the category declares, its texts in every language of its plugin's files: it changes whenever anything does. */
+  /** A hash of everything the category declares, its texts in every language of its module's files: it changes whenever anything does. */
   version: z.string()
 })
 export type PublishedConsentCategory = z.infer<typeof PublishedConsentCategory>

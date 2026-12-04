@@ -1,13 +1,13 @@
 import { ChangeMembershipInput, ChangeOrganisationRoleInput, OrganisationRoles, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, RenameOrganisationInput, ConfirmAccountAddressInput, ConsentReceiptInput, LinkInput, RedeemLinkInput, SiteErrorInput, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSignInInput, AccountSignUpInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
-import { matchPluginRoute, reservedNames, routeAuthKind } from '@shadestack/core/plugins'
+import { matchModuleRoute, reservedNames, routeAuthKind } from '@shadestack/core/installed'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config.ts'
 import * as errors from '../http/controllers/errors.ts'
 import * as email from '../http/controllers/email.ts'
 import * as links from '../http/controllers/links.ts'
-import { pluginDispatcher } from '../http/controllers/plugins.ts'
+import { moduleDispatcher } from '../http/controllers/modules.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import { isUpgrade, socketUpgrade } from '../http/controllers/sockets.ts'
@@ -29,9 +29,9 @@ const ACCOUNT_SEGMENTS = new Set(['session', 'sign-in', 'sign-up', 'sign-out', '
 
 /**
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
- * Browsers on the site call them cross-origin: CORS allows the site's origin only. Accounts and the plugins'
+ * Browsers on the site call them cross-origin: CORS allows the site's origin only. Accounts and the modules'
  * account routes (`auth: 'account'`, decision 0009) send the session cookie (CORS with credentials, for the Site URL's
- * origin only: never another frontend's, decision 0009 point 3). The plugins' public routes take credentialed calls from the site's origin
+ * origin only: never another frontend's, decision 0009 point 3). The modules' public routes take credentialed calls from the site's origin
  * too, since a page's route call sends the cookie whatever the route (decision 0015) and a public route never reads
  * it; other frontends call them without (decision 0009 point 18). Every other route here works without credentials. Each route has its
  * own rate limit.
@@ -51,20 +51,20 @@ export function accountRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
   const visitor = cors({ origin, allowMethods: ['GET', 'POST'], maxAge: 600 })
   // Accounts are the site's (decision 0009 point 3): their cookies go to the Site URL's origin only.
   const account = cors({ origin: siteOnly, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
-  // A plugin's account routes, and its public routes from the site's own origin: with credentials, every method.
-  const pluginRoutes = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
+  // A module's account routes, and its public routes from the site's own origin: with credentials, every method.
+  const moduleRoutes = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
 
   /**
-   * Whose a plugin's route is (`account` or `public`), else null; for a preflight, the route the browser asks to call.
-   * Plugins that could not be read get no credentials (the dispatcher reports the error).
+   * Whose a module's route is (`account` or `public`), else null; for a preflight, the route the browser asks to call.
+   * Modules that could not be read get no credentials (the dispatcher reports the error).
    */
-  const pluginRouteKind = async (c: Context<AppEnv>): Promise<'account' | 'public' | null> => {
+  const moduleRouteKind = async (c: Context<AppEnv>): Promise<'account' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(ACCOUNT_API_PREFIX.length + 1).split('/')
-    // Core's own segments (sign-in, account, errors …) are reserved names no plugin can take.
+    // Core's own segments (sign-in, account, errors …) are reserved names no module can take.
     if (!name || reservedNames().has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
-    const match = loaded ? matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`) : null
+    const match = loaded ? matchModuleRoute(loaded.routes, method, name, `/${rest.join('/')}`) : null
     const kind = match ? routeAuthKind(match.route) : null
     return kind === 'account' || kind === 'public' ? kind : null
   }
@@ -73,14 +73,14 @@ export function accountRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
   // Typed as a context on any path: Hono's own type for it leaves the request's input as `any`.
   app.use(`${ACCOUNT_API_PREFIX}/*`, async (c: Context<AppEnv, string>, next) => {
     if (ACCOUNT_SEGMENTS.has(c.req.path.slice(ACCOUNT_API_PREFIX.length + 1).split('/')[0] ?? '')) return account(c, next)
-    const kind = await pluginRouteKind(c)
-    if (kind === 'account') return pluginRoutes(c, next)
+    const kind = await moduleRouteKind(c)
+    if (kind === 'account') return moduleRoutes(c, next)
     // A public route: with credentials for the site's own origin, without for the other frontends.
-    if (kind === 'public' && await siteOnly(c.req.header('origin') ?? '', c)) return pluginRoutes(c, next)
+    if (kind === 'public' && await siteOnly(c.req.header('origin') ?? '', c)) return moduleRoutes(c, next)
     return visitor(c, next)
   })
 
-  const calls = pluginDispatcher(['public', 'account'], ACCOUNT_API_PREFIX)
+  const calls = moduleDispatcher(['public', 'account'], ACCOUNT_API_PREFIX)
   // In maintenance every route here answers 503 (decision 0004 point 14), after CORS so the page can read why.
   routes(app, { prefix: ACCOUNT_API_PREFIX, middleware: [countRequests(), refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'Account', auth: 'none' } } : {}) })
     // Accounts (decision 0009): the site's own pages only (`siteRule`), limited per action inside (accounts.ts).
@@ -121,7 +121,7 @@ export function accountRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     .post('/links', doc({ summary: 'Uses a signed link from the page SHADE shows (its form), and shows the outcome (text/html)', bodyType: 'application/x-www-form-urlencoded' }), rateLimit(LIMITS.linkUse), links.submit)
     .post('/links/peek', doc({ summary: 'What a signed link shows, without using it, for a page of a frontend', body: LinkInput }), rateLimit(LIMITS.linkView), links.peek)
     .post('/links/redeem', doc({ summary: 'Uses a signed link from a page of a frontend, with the option chosen, and answers what it shows then', body: RedeemLinkInput }), rateLimit(LIMITS.linkUse), links.redeem)
-    // The plugins' public and account routes (`auth: 'public'` and `'account'`); described from the plugins (http/openapi.ts).
+    // The modules' public and account routes (`auth: 'public'` and `'account'`); described from the modules (http/openapi.ts).
     // A WebSocket upgrade (http/sockets.ts, decision 0014 point 15) is checked as a call and answers whether to admit it.
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', (c: Context<AppEnv>) => isUpgrade(c.req.raw) ? socketUpgrade(c, ACCOUNT_API_PREFIX) : calls(c))
 }

@@ -1,38 +1,38 @@
 import {
-  listUntrustedPluginRows,
+  listUntrustedModuleRows,
   log,
-  refreshPluginSwitch,
-  stopUntrustedPlugin,
-  untrustedPluginOf,
-  untrustedPluginsVersion
+  refreshInstalledModuleSwitch,
+  stopUntrustedModule,
+  untrustedModuleOf,
+  untrustedModulesVersion
 } from '@shadestack/core/services'
-import { isPluginOn, setUntrustedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { isInstalledModuleOn, setUntrustedModules, type ShadeModule } from '@shadestack/core/installed'
 import { baseContext } from '../http/context.ts'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host.ts'
 import { reportOnce, reportRecovered, sandboxCrashes, type ReportError } from './capture.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 import type { Runtime } from './runtime.ts'
 
-/** What asked for a reload of the untrusted plugins, and how long its own steps before it took (in milliseconds). */
+/** What asked for a reload of the untrusted modules, and how long its own steps before it took (in milliseconds). */
 export interface ReloadCause {
   action: string
   steps?: Record<string, number>
 }
 
 /**
- * Where a reload of the untrusted plugins is when it tells its listeners: `switched` once the plugins and their
+ * Where a reload of the untrusted modules is when it tells its listeners: `switched` once the modules and their
  * switches are read, before the sandbox stops what is off or gone; `synced` once the sandbox started what is on.
  */
 export type UntrustedReloadStage = 'switched' | 'synced'
 
 /**
- * The untrusted plugins' sync with the sandbox (decision 0011): reads them and the switch from Postgres and brings the
+ * The untrusted modules' sync with the sandbox (decision 0011): reads them and the switch from Postgres and brings the
  * sandbox in line. `runtime` is read when a reload runs, as it is made after this.
  */
 export function createUntrustedSync(runtime: () => Runtime, report: ReportError) {
   let sandbox: SandboxHost | undefined
   let untrustedVersion: string | undefined
-  let untrustedRows: Awaited<ReturnType<typeof listUntrustedPluginRows>> = []
+  let untrustedRows: Awaited<ReturnType<typeof listUntrustedModuleRows>> = []
   const listeners = new Set<(stage: UntrustedReloadStage) => void>()
   const tell = (stage: UntrustedReloadStage) => {
     for (const listener of listeners) {
@@ -44,16 +44,16 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
     }
   }
 
-  /** One reload of the untrusted plugins (`reloadUntrustedPlugins`, which queues them). */
+  /** One reload of the untrusted modules (`reloadUntrustedModules`, which queues them). */
   async function reloadUntrusted(cause?: ReloadCause): Promise<void> {
     const { config, db } = runtime()
-    // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0011).
+    // Over its CPU or memory cap, a module is stopped and switched off for every process (decision 0011).
     sandbox ??= new SandboxHost(baseContext(runtime(), 'api'), {
       limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
       ...(config.SHADE_WORKERD_PATH ? { workerdPath: config.SHADE_WORKERD_PATH } : {}),
       onLimit: async (name, reason) => {
-        await stopUntrustedPlugin(baseContext(runtime(), 'cli'), name, reason)
-        await runtime().reloadUntrustedPlugins({ action: `stopping ${name} over its limits` })
+        await stopUntrustedModule(baseContext(runtime(), 'cli'), name, reason)
+        await runtime().reloadUntrustedModules({ action: `stopping ${name} over its limits` })
       },
       onCrash: sandboxCrashes(report)
     })
@@ -63,16 +63,16 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       steps[name] = Date.now() - at
       at = Date.now()
     }
-    const version = await untrustedPluginsVersion({ db })
+    const version = await untrustedModulesVersion({ db })
     if (version !== untrustedVersion) {
-      const rows = await listUntrustedPluginRows({ db })
-      // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
-      const accepted: ShadePlugin[] = []
+      const rows = await listUntrustedModuleRows({ db })
+      // One module that no longer passes the checks (a trusted module took its name) is left out, not all of them.
+      const accepted: ShadeModule[] = []
       for (const row of rows) {
         try {
           // Throws for a stored package that no longer passes its own checks (a schedule that runs too often).
-          const plugin = untrustedPluginOf(row, sandbox)
-          setUntrustedPlugins([...accepted, plugin])
+          const plugin = untrustedModuleOf(row, sandbox)
+          setUntrustedModules([...accepted, plugin])
           accepted.push(plugin)
           reportRecovered(`untrusted:${row.name}`)
         } catch (error) {
@@ -81,17 +81,17 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
           }
         }
       }
-      setUntrustedPlugins(accepted)
+      setUntrustedModules(accepted)
       untrustedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
       untrustedVersion = version
     }
     step('reading the untrusted plugins')
-    await refreshPluginSwitch({ db })
+    await refreshInstalledModuleSwitch({ db })
     step('reading the switches')
-    // The worker calls off the schedules of plugins switched off or removed before their sandbox stops (decision 0011 point 20).
+    // The worker calls off the schedules of modules switched off or removed before their sandbox stops (decision 0011 point 20).
     tell('switched')
     try {
-      const timing = await sandbox.sync(untrustedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
+      const timing = await sandbox.sync(untrustedRows.filter(row => isInstalledModuleOn(row.name)).map(row => ({ name: row.name, code: row.code })))
       steps['waiting for earlier syncs'] = timing.queuedMs
       steps['stopping processes'] = timing.stopMs
       for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
@@ -106,9 +106,9 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
     if (warning) log.warn(warning)
   }
 
-  // One reload at a time (decision 0011): a reload reads the untrusted plugins and the switch, then syncs the sandbox. Two
+  // One reload at a time (decision 0011): a reload reads the untrusted modules and the switch, then syncs the sandbox. Two
   // at once can finish in the other order, and one that read before a change (the 5-second re-read, a message) would
-  // then undo the one after it: the plugin an admin just switched on stopped again. In turn, each reads after the one
+  // then undo the one after it: the module an admin just switched on stopped again. In turn, each reads after the one
   // before it has synced.
   const reloadInTurn = oneAtATime((cause: ReloadCause | undefined, queuedMs: number) =>
     reloadUntrusted({ action: cause?.action ?? 'the regular re-read of the plugins', steps: { ...cause?.steps, 'waiting for an earlier reload': queuedMs } }))

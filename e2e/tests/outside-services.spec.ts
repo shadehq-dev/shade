@@ -2,7 +2,7 @@ import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The outside services SHADE stopped calling (decision 0018 point 13.10), on the Plugins page: the test instance calls no
+ * The outside services SHADE stopped calling (decision 0018 point 13.10), on the Modules page: the test instance calls no
  * real outside service, so the list is given in the browser; "Try now" is checked to send the breaker's key. The breakers
  * themselves are tested in `shade/test/kernel/breaker.test.ts` and the service in
  * `shade/test/features/health/server/outside-services.test.ts`.
@@ -32,7 +32,7 @@ test('lists the outside services SHADE stopped calling, and lets an admin try on
   await expect(vies).toContainText('ec.europa.eu')
   await expect(vies).toContainText('Last failure: 503.')
   const plugin = page.getByTestId('outside-service-plugin:webhook-probe:crm.example.com')
-  await expect(plugin).toContainText('Plugin webhook-probe')
+  await expect(plugin).toContainText('Module webhook-probe')
   await expect(plugin).toContainText('Trying again since')
   // A call under way as the probe: nothing to try.
   await expect(plugin.getByRole('button', { name: 'Try now: crm.example.com' })).toHaveCount(0)

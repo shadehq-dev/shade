@@ -61,7 +61,7 @@ export async function sendPasswordLink(c: Ctx) {
 
 export const signOut = async (c: Ctx) => c.json(await signOutAccount(c.var.ctx, param(c, 'id')))
 
-// Account roles (decision 0009): the roles plugins declare, an account's, giving and taking one. `accounts.roles`.
+// Account roles (decision 0009): the roles modules declare, an account's, giving and taking one. `accounts.roles`.
 export const roleOptions = async (c: Ctx) => c.json(await listAccountRoleOptions(c.var.ctx))
 /** The account the route is about: its id from the path, or NOT_FOUND. */
 const accountIdOf = (c: Ctx): AccountId => {

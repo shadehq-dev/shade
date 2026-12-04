@@ -1,0 +1,44 @@
+{
+  "name": "@shadestack/module-sdk",
+  "license": "Apache-2.0",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "shade/module-sdk"
+  },
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What a SHADE module may use of core (decision 0012). The only package a module imports from SHADE.",
+  "exports": {
+    "./server": "./server.ts",
+    "./shared": "./shared.ts",
+    "./site": "./site.ts",
+    "./testing": "./testing.ts",
+    "./test-database": "./test-database.ts",
+    "./contract": "./contract.ts",
+    "./contract.json": "./contract.json"
+  },
+  "bin": {
+    "shade-module": "./bin/shade-module.mjs"
+  },
+  "scripts": {
+    "changelog": "node tools/changelog.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.45"
+  }
+}

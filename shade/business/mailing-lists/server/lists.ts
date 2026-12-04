@@ -6,16 +6,16 @@ import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { contactAddresses, contactEmail } from '../../../features/contacts/server/index.ts'
-import { addressBlockedNow, blockedAddressesNow, bulkSentPerPlugin, countObjections } from '../../../features/email/server/index.ts'
+import { addressBlockedNow, blockedAddressesNow, bulkSentPerModule, countObjections } from '../../../features/email/server/index.ts'
 import { BulkListKey, BulkSubscribersQuery, type BulkListsView, type BulkSubscriberStatus, type BulkSubscriberView } from '../shared/mailing-lists.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import { BULK_PER_DAY } from './subscriptions.ts'
 import { db } from './data.ts'
 
 /*
- * The Lists screen (decision 0013 point 24.8): every plugin's lists, who is subscribed, waiting, unsubscribed and
- * suppressed, and each plugin's bulk mail of the last 24 hours against its cap. Read only: people join and leave
- * through the plugin's own routes, and an admin blocks an address on the Email screen. Permission: `private.read`
+ * The Lists screen (decision 0013 point 24.8): every module's lists, who is subscribed, waiting, unsubscribed and
+ * suppressed, and each module's bulk mail of the last 24 hours against its cap. Read only: people join and leave
+ * through the module's own routes, and an admin blocks an address on the Email screen. Permission: `private.read`
  * (admins), as the email log: it shows addresses.
  */
 
@@ -35,7 +35,7 @@ function statusIs(status: BulkSubscriberStatus, blocked: SQL): SQL {
 const shownStatus = (row: { status: string, blocked: boolean }): BulkSubscriberStatus =>
   row.status === 'confirmed' ? (row.blocked ? 'suppressed' : 'subscribed') : row.status === 'pending' || row.status === 'unsubscribed' ? row.status : 'suppressed'
 
-/** Every list with its counts, each plugin's bulk mail of the last 24 hours, and the objections kept. */
+/** Every list with its counts, each module's bulk mail of the last 24 hours, and the objections kept. */
 export async function listBulkLists(ctx: ServiceContext, now = new Date()): Promise<BulkListsView> {
   assertCan(ctx.actor, 'private.read')
   // The contacts and the standing blocks are joined once, not looked up per subscription.
@@ -48,7 +48,7 @@ export async function listBulkLists(ctx: ServiceContext, now = new Date()): Prom
       .from(subs).leftJoin(contact, eq(contact.id, subs.contactId)).leftJoin(blocked, eq(blocked.address, contact.address))
       .groupBy(subs.plugin, subs.list).orderBy(asc(subs.plugin), asc(subs.list)),
     // Counted as the cap counts them (`sendBulkEmail`): a send refused for a block is no send.
-    bulkSentPerPlugin(ctx, now),
+    bulkSentPerModule(ctx, now),
     countObjections(ctx)
   ])
   const plugins = [...new Set([...lists.map(row => row.plugin), ...sent.keys()])].sort()

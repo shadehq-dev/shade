@@ -1,9 +1,9 @@
 // Relative imports name their file, extension included (`./context.ts`, never `./context`): Node runs the TypeScript
-// source itself (type stripping) in development, for the console scripts, the thread entries and plugins loaded from
+// source itself (type stripping) in development, for the console scripts, the thread entries and modules loaded from
 // folders, and Node resolves no extensionless path. Two ways to check it:
 // - `importExtensionsPlugin`, an ESLint rule for this repository (`shade/import-extensions`, eslint.config.mjs);
 // - `node scripts/import-extensions.mjs <folder>…`, the same check for repositories without ESLint (the SHADE
-//   workspace's plugins and site, from the workspace's `pnpm test`), reading the .ts and .tsx files with TypeScript's parser.
+//   workspace's modules and site, from the workspace's `pnpm test`), reading the .ts and .tsx files with TypeScript's parser.
 import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'

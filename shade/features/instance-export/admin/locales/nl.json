@@ -2,7 +2,7 @@
   "instanceExport": {
     "title": "De omgeving exporteren",
     "description": "Alle inhoud in bestanden die elk programma kan lezen, om mee te nemen naar een ander systeem.",
-    "holds": "Eén .tar-bestand: de items van elke collectie met hun velden, de mediabibliotheek met de originelen, het team, accounts, de instellingen en de gegevens van elke plug-in, als JSON en NDJSON. Nooit een wachtwoord, geheim of token.",
+    "holds": "Eén .tar-bestand: de items van elke collectie met hun velden, de mediabibliotheek met de originelen, het team, accounts, de instellingen en de gegevens van elke module, als JSON en NDJSON. Nooit een wachtwoord, geheim of token.",
     "notBackup": "Het is geen back-up: een omgeving komt terug uit haar versleutelde back-up, niet uit dit bestand.",
     "start": "Exporteren",
     "modalTitle": "De omgeving exporteren",

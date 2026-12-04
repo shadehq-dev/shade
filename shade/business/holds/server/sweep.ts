@@ -19,7 +19,7 @@ const ENDED_KEPT_MS = 7 * 24 * 60 * 60_000
 
 /**
  * Marks `held` holds past their expiry as `expired` (they stopped counting at their expiry already) and empties their
- * holders, tells the pages showing their resources and the plugins whose room came free (`holds.hold.freed`), lapses
+ * holders, tells the pages showing their resources and the modules whose room came free (`holds.hold.freed`), lapses
  * the waitlist offers that ran out, and deletes released and expired holds and ended claims a week after they ended. At
  * most `limit` per run, the oldest first.
  */

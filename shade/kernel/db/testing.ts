@@ -205,8 +205,8 @@ export async function copyOfTemplate(server: string, name: string, slot: number)
 const owners = new WeakMap<Database, Database>()
 
 /**
- * The owner's handle of the test database `db` runs on, or undefined for any other handle: so the plugin SDK's testing
- * `loadPlugins` migrates a plugin on `test.db` as the owner, as a plugin's tests have always called it.
+ * The owner's handle of the test database `db` runs on, or undefined for any other handle: so the module SDK's testing
+ * `loadModules` migrates a module on `test.db` as the owner, as a module's tests have always called it.
  */
 export function ownerOfTestDatabase(db: Database): Database | undefined {
   return owners.get(db)

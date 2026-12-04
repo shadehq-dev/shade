@@ -145,7 +145,7 @@ export function exportMapFindings(exportMap: Readonly<Record<string, unknown>>, 
 
 /**
  * Files of core in one of the website's parts, and imports of one (decision 0012): `file` or `from -> to`. Never
- * accepted, never in the baseline: those parts are the website plugin's.
+ * accepted, never in the baseline: those parts are the website module's.
  */
 export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS): string[] {
   const found = new Set<string>()

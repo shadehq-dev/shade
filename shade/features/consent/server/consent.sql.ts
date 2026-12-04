@@ -6,7 +6,7 @@ import { createdAt, id } from '../../../kernel/db/columns.ts'
  * choice for categories that need proof. Neither holds an IP address or a user agent.
  */
 
-/** A category as the configuration log keeps it: everything the plugin declared, both languages, with its version. */
+/** A category as the configuration log keeps it: everything the module declared, both languages, with its version. */
 export interface LoggedConsentCategory {
   key: string
   version: string

@@ -1,16 +1,16 @@
 import { and, inArray, type SQL } from 'drizzle-orm'
 import { PgTransaction, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
-import { pluginDb, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { installedModuleDb, moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { recordAudit, type AuditInput } from '../../../features/audit/server/index.ts'
 import { emit, type EventSubject } from '../../../features/events/server/index.ts'
 
 /*
- * The lifecycle guard (decision 0002 point 21.10): an SDK helper, not a workflow engine. A plugin gives the table of
+ * The lifecycle guard (decision 0002 point 21.10): an SDK helper, not a workflow engine. A module gives the table of
  * where each status may go; a change writes the new status only where the row is still in one of the statuses it may
  * come from (`where status in sources`), with its audit entry and its event in the same transaction, the shape the
  * deliveries keep (`kernel/deliveries.ts`). Two changes that race: the first wins, the second changes nothing and is
- * told (null). The table is the plugin's own, so the move runs as the plugin whose context it is given (`pluginDb`).
+ * told (null). The table is the module's own, so the move runs as the module whose context it is given (`installedModuleDb`).
  */
 
 /** A table whose rows have a `status`. */
@@ -22,7 +22,7 @@ export interface LifecycleMove<Row> {
   set?: Record<string, unknown>
   /** The audit entry, written only when the row moved. */
   audit?: AuditInput | ((row: Row) => AuditInput)
-  /** The event, emitted only when the row moved: its name (the plugin's own, as `emits` declares it), subject and data. */
+  /** The event, emitted only when the row moved: its name (the module's own, as `emits` declares it), subject and data. */
   event?: (row: Row) => Promise<{ name: string, subject: EventSubject, data: unknown }> | { name: string, subject: EventSubject, data: unknown }
 }
 
@@ -62,9 +62,9 @@ export function defineLifecycle<S extends string, T extends LifecycleTable>(tabl
       if (!canMove(from, to)) throw conflict({ key: 'lifecycle.errors.cannotMove', params: { from, to } }, `Something that is ${from} cannot become ${to}`)
     },
     async move(ctx, where, to, options = {}) {
-      const plugin = pluginOfContext(ctx)
+      const plugin = moduleOfContext(ctx)
       if (!plugin) throw new Error('A lifecycle move runs in the context of the plugin whose table it moves a row of')
-      const db = pluginDb(ctx.db, plugin)
+      const db = installedModuleDb(ctx.db, plugin)
       if (!(db instanceof PgTransaction)) throw new Error('A lifecycle move needs a transaction (inTransaction, or withDb on one): its audit entry and event go with it')
       const sources = sourcesOf(to)
       if (!sources.length) return null

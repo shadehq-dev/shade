@@ -24,8 +24,8 @@ describe('the upgrade history (decision 0004 point 6)', () => {
     expect(row).toMatchObject({
       shadeFrom: null,
       shadeTo: '0.1.0',
-      pluginsFrom: {},
-      pluginsTo: { shop: '1.0.0' },
+      modulesFrom: {},
+      modulesTo: { shop: '1.0.0' },
       migrations: { core: ['0000_baseline'], plugins: { shop: ['0000_shop'] } },
       ranBy: 'admin@abc123',
       backupId: null
@@ -48,9 +48,9 @@ describe('the upgrade history (decision 0004 point 6)', () => {
     const shade = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0' }))
     expect(shade).toMatchObject({ shadeFrom: '0.1.0', shadeTo: '0.2.0' })
     const updated = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', plugins: { shop: '1.1.0', forms: '1.0.0' } }))
-    expect(updated).toMatchObject({ pluginsFrom: { shop: '1.0.0' }, pluginsTo: { shop: '1.1.0', forms: '1.0.0' } })
+    expect(updated).toMatchObject({ modulesFrom: { shop: '1.0.0' }, modulesTo: { shop: '1.1.0', forms: '1.0.0' } })
     const removed = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', plugins: { shop: '1.1.0' } }))
-    expect(removed).toMatchObject({ pluginsFrom: { shop: '1.1.0', forms: '1.0.0' }, pluginsTo: { shop: '1.1.0' } })
+    expect(removed).toMatchObject({ modulesFrom: { shop: '1.1.0', forms: '1.0.0' }, modulesTo: { shop: '1.1.0' } })
     const migrated = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', plugins: { shop: '1.1.0' }, migrations: { core: [], plugins: { shop: ['0003_x'], forms: [] } } }))
     expect(migrated?.migrations).toEqual({ core: [], plugins: { shop: ['0003_x'] } })
     // Newest first.
@@ -69,8 +69,8 @@ describe('the rebuild after an update (decision 0004 point 5)', () => {
     id: 'row-1',
     shadeFrom: '0.1.0',
     shadeTo: '0.1.0',
-    pluginsFrom: { shop: '1.0.0' },
-    pluginsTo: { shop: '1.0.0' },
+    modulesFrom: { shop: '1.0.0' },
+    modulesTo: { shop: '1.0.0' },
     migrations: { core: [], plugins: {} },
     ranBy: 'admin@abc123',
     backupId: null,
@@ -83,18 +83,18 @@ describe('the rebuild after an update (decision 0004 point 5)', () => {
   })
 
   it('asks for a rebuild when a plugin was installed, updated or removed', () => {
-    expect(updateRebuildReason(row({ pluginsFrom: { shop: '1.0.0', forms: '1.0.0' }, pluginsTo: { shop: '1.1.0', website: '2.0.0' } })))
+    expect(updateRebuildReason(row({ modulesFrom: { shop: '1.0.0', forms: '1.0.0' }, modulesTo: { shop: '1.1.0', website: '2.0.0' } })))
       .toBe('update: shop 1.0.0 to 1.1.0, website 2.0.0 installed, forms 1.0.0 removed')
   })
 
   it('asks for none on the first start or when only migrations ran', () => {
-    expect(updateRebuildReason(row({ shadeFrom: null, pluginsFrom: {} }))).toBeNull()
+    expect(updateRebuildReason(row({ shadeFrom: null, modulesFrom: {} }))).toBeNull()
     expect(updateRebuildReason(row({ migrations: { core: ['0036_x'], plugins: {} } }))).toBeNull()
   })
 
   it('keeps the reason to one line of at most 200 characters', () => {
     const many = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`plugin-${index}`, '1.0.0']))
-    const reason = updateRebuildReason(row({ pluginsFrom: {}, pluginsTo: many }))
+    const reason = updateRebuildReason(row({ modulesFrom: {}, modulesTo: many }))
     expect(reason?.length).toBeLessThanOrEqual(200)
     expect(reason).toMatch(/^update: plugin-0 1\.0\.0 installed, /)
   })

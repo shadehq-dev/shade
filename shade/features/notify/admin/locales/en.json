@@ -4,8 +4,8 @@
       "attachmentsAtOnce": "Attachments go only with a notification sent at once",
       "noMethod": "No notification method can reach this person now: set up email, or the notification method they chose",
       "notLater": "Not with a later time",
-      "notOffered": "Not a notification method this plugin offers: {methods}",
-      "pluginsOwn": "Notifications are a plugin's own: use the context SHADE gave the plugin's code",
+      "notOffered": "Not a notification method this module offers: {methods}",
+      "modulesOwn": "Notifications are a module's own: use the context SHADE gave the module's code",
       "requestAccountOnly": "Only the signed-in account of this request chooses their notification methods",
       "signedInOnly": "Only a signed-in account chooses their notification methods"
     }

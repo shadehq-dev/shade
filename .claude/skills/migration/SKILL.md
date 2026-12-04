@@ -13,7 +13,7 @@ No instance is live, so there is no data to protect.
 1. **Change the schema**: edit the `*.sql.ts`. A rename is done here, in place: the table, column, type, enum value, or
    a name stored in rows (actions, audit actions, audit target types, settings keys, queue names, feature rows). No
    alias, no kept stored name, no `UPDATE` of old rows.
-2. **Generate**: `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>` (a plugin: `pnpm db:generate`
+2. **Generate**: `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>` (a module: `pnpm db:generate`
    in its folder). When drizzle-kit asks whether a column was renamed or dropped and added, either answer is fine.
 3. **Header comment**: what it does and why (the decision or roadmap step); a row in the README's table; then
    `pnpm migrations:notes`.

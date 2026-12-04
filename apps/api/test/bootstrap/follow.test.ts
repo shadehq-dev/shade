@@ -45,7 +45,7 @@ describe('followChanges', () => {
 
   /** Starts the followers on the memory ports and waits until they are subscribed. */
   async function begin(): Promise<void> {
-    const runtime = { db, redis: { ports }, reloadUntrustedPlugins: reload } as unknown as Runtime
+    const runtime = { db, redis: { ports }, reloadUntrustedModules: reload } as unknown as Runtime
     followers = await followChanges(runtime, { clock, forgetAddresses })
     await Promise.all(followers.map(follower => follower.ready))
     await clock.advance(0)

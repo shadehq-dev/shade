@@ -4,15 +4,15 @@ import { expect, test, type Browser, type Page } from '../test.ts'
 import { createTeamMember, openSection, signIn } from '../helpers.ts'
 
 /*
- * Where plugins appear in the admin (decision 0012), with core's slot-probe fixture installed as a package
+ * Where modules appear in the admin (decision 0012), with core's slot-probe fixture installed as a package
  * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the notes'
  * editor for admins (core's collection; decision 0012: the only built-in one), one of them always throwing; settings sections (admins only, always), one always throwing; its
  * own sidebar group with a page whose form is built from the admin host's field components. Installed switched off,
  * so no other spec sees it: switched on here, and off again at the end.
  */
 
-/** The error log's groups of the plugin, as an admin reads them. */
-async function pluginErrors(page: Page): Promise<{ message: string, scope: string, plugin: string, path: string, reported: string }[]> {
+/** The error log's groups of the module, as an admin reads them. */
+async function moduleErrors(page: Page): Promise<{ message: string, scope: string, plugin: string, path: string, reported: string }[]> {
   return (await (await page.request.get('/api/errors?source=plugin:slot-probe&status=all')).json() as { items: { message: string, scope: string, plugin: string, path: string, reported: string }[] }).items
 }
 
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   expect((await page.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
-test('shows an admin the plugin’s cards, and a widget that throws leaves the dashboard working, its error in the log', async ({ page }) => {
+test('shows an admin the module’s cards, and a widget that throws leaves the dashboard working, its error in the log', async ({ page }) => {
   await page.goto('/')
   const widgets = page.getByTestId('dashboard-cards')
   await expect(widgets.getByTestId('slot-probe-everyone')).toHaveText('Shown to everyone who may read the site.')
@@ -54,10 +54,10 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await page.goBack()
   await expect(page.getByTestId('slot-probe-everyone')).toBeVisible()
 
-  // The error is the plugin's, in the error log, with the part it came from.
+  // The error is the module's, in the error log, with the part it came from.
   // A browser reported it: never quoted in an alert or an email (decision 0018).
   await expect(async () => {
-    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
+    expect(await moduleErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
   }).toPass()
 
   // Its group names the Insights section: its page is a link in that section's view, the group's own name gone.
@@ -70,13 +70,13 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await expectAccessible(page)
 })
 
-test('applies a package’s stylesheet to the plugin’s own markup only, responsive classes and its modals included', async ({ page }) => {
+test('applies a package’s stylesheet to the module’s own markup only, responsive classes and its modals included', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   const widget = page.getByTestId('widget-slot-probe-everyone')
   // `hidden md:block`: shown on a wide screen, although the admin's own stylesheet has `hidden` and not `md:block`.
   await expect(widget.getByTestId('slot-probe-wide')).toBeVisible()
-  // In its modal too, which opens at the end of the page, in the plugin's own container.
+  // In its modal too, which opens at the end of the page, in the module's own container.
   await widget.getByRole('button', { name: 'Details' }).click()
   const dialog = page.getByRole('dialog', { name: 'Probe details' })
   await expect(dialog.getByTestId('slot-probe-modal-wide')).toBeVisible()
@@ -89,7 +89,7 @@ test('applies a package’s stylesheet to the plugin’s own markup only, respon
   await page.goto('/media')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
-  // A plugin page gets it through the layout's scope (by the route's `meta.plugin`), and so does a modal the page
+  // A module page gets it through the layout's scope (by the route's `meta.plugin`), and so does a modal the page
   // opens with `useOverlay().create(…)`, which Nuxt UI mounts at the admin's root (the host wraps it in the scope).
   await page.goto('/plugins/slot-probe/form')
   const scope = page.locator('[data-shade-plugin="slot-probe"]')
@@ -130,7 +130,7 @@ test('puts its panel beside the note editor: it reads the entry, and changes it 
   await expect(broken).toContainText('Always broken panel could not be shown')
   await expect(broken).not.toContainText('on purpose')
   await expect(async () => {
-    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/slot-probe-notes/${id}`, reported: 'browser' })]))
+    expect(await moduleErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/slot-probe-notes/${id}`, reported: 'browser' })]))
   }).toPass()
   await expect(page.getByLabel('Title', { exact: true })).toBeEditable()
 
@@ -141,7 +141,7 @@ test('puts its panel beside the note editor: it reads the entry, and changes it 
 })
 
 test('gives an admin its settings section on the plugin\'s settings page', async ({ page }) => {
-  // In the settings area's Plugins group (navigation rework N1), with its fields above.
+  // In the settings area's Modules group (navigation rework N1), with its fields above.
   await page.goto('/settings')
   await page.getByTestId('settings-nav').getByRole('link', { name: 'Slot probe' }).click()
   await expect(page).toHaveURL(/\/plugin-settings\/slot-probe$/)
@@ -152,7 +152,7 @@ test('gives an admin its settings section on the plugin\'s settings page', async
   await expect(page.getByText('Probe settings saved').first()).toBeVisible()
   const catalog = await (await page.request.get('/api/plugins/catalog')).json() as { name: string, settings: { values: Record<string, unknown> } | null }[]
   expect(catalog.find(plugin => plugin.name === 'slot-probe')?.settings?.values).toEqual({ greeting: `Hallo ${stamp}` })
-  // Its own route, which only admins may call (assertPluginAdmin).
+  // Its own route, which only admins may call (assertModuleAdmin).
   await section.getByRole('button', { name: 'Check the connection' }).click()
   await expect(page.getByText('The connection works').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
@@ -163,13 +163,13 @@ test('gives an admin its settings section on the plugin\'s settings page', async
   await expect(broken).toContainText('Broken settings could not be shown')
   await expect(broken).not.toContainText('on purpose')
   await expect(async () => {
-    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/plugin-settings/slot-probe', reported: 'browser' })]))
+    expect(await moduleErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/plugin-settings/slot-probe', reported: 'browser' })]))
   }).toPass()
   await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
   await expect(page.getByTestId('slot-probe-settings').getByLabel('Greeting')).toHaveValue(`Hallo ${stamp}`)
 })
 
-test('builds a plugin page’s form from the admin host’s field components', async ({ page }) => {
+test('builds a module page’s form from the admin host’s field components', async ({ page }) => {
   await page.goto('/plugins/slot-probe/form')
   const form = page.getByTestId('slot-probe-form')
   await form.getByRole('button', { name: 'Send' }).click()
@@ -183,7 +183,7 @@ test('builds a plugin page’s form from the admin host’s field components', a
   await expectAccessible(page)
 })
 
-test('shows an editor only the parts their role may see, and plugin settings to admins only', async ({ page, browser }) => {
+test('shows an editor only the parts their role may see, and module settings to admins only', async ({ page, browser }) => {
   const id = await newForm(page, `Werkplaats ${stamp} editor`)
   const password = `pw-${crypto.randomUUID()}`
   const email = `slots-editor-${stamp}@shade.test`
@@ -195,7 +195,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await expect(editor.getByTestId('slot-probe-everyone')).toBeVisible()
   await expect(editor.getByTestId('plugin-part-failed-slot-probe-broken')).toBeVisible()
   await expect(editor.getByTestId('widget-slot-probe-admins')).toHaveCount(0)
-  // No panel beside the form: it needs the plugin's own action, which editors don't have.
+  // No panel beside the form: it needs the module's own action, which editors don't have.
   await editor.goto(`/collections/slot-probe-notes/${id}`)
   await expect(editor.getByLabel('Title', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
   await expect(editor.getByTestId('panel-slot-probe-facts')).toHaveCount(0)
@@ -205,8 +205,8 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   expect((await editor.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
   await editor.context().close()
 
-  // A custom role that may read Settings and holds the plugin's own action: the panel shows, the plugin's settings
-  // page never does (plugin configuration stays with admins, whatever the plugin's actions).
+  // A custom role that may read Settings and holds the module's own action: the panel shows, the module's settings
+  // page never does (module configuration stays with admins, whatever the module's actions).
   const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, grants: ['content.read', 'settings.read', 'collections.slot-probe-notes.read', 'slot-probe.read'].map(action => ({ action })) } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
@@ -220,12 +220,12 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await reader.goto('/plugin-settings/slot-probe')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
   expect((await reader.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
-  // Nor the section's own route: the server checks plugins.manage, not the plugin's own action the role holds.
+  // Nor the section's own route: the server checks modules.manage, not the module's own action the role holds.
   expect((await reader.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
   await reader.context().close()
 })
 
-test('shows nothing of the plugin once it is off', async ({ page }) => {
+test('shows nothing of the module once it is off', async ({ page }) => {
   expect((await page.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()

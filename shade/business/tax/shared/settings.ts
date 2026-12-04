@@ -63,7 +63,7 @@ export interface OssLine {
   vatCents: number
 }
 
-/** The One-Stop-Shop report of a quarter, in the business's currency, and the plugins it counted. */
+/** The One-Stop-Shop report of a quarter, in the business's currency, and the modules it counted. */
 export interface OssReport {
   quarter: string
   from: string

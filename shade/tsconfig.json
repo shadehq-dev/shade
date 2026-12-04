@@ -21,7 +21,7 @@
     "test/features/*/admin",
     "test/business/*/admin",
     "test/fields/*/admin",
-    "test/testing/fixtures/plugins/*/site",
-    "plugin-sdk/site.ts"
+    "test/testing/fixtures/modules/*/site",
+    "module-sdk/site.ts"
   ]
 }

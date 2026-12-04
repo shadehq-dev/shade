@@ -61,9 +61,9 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `resetLink(betterAuthLink, token, siteOrigin)` (the same page with `#reset=<token>`),
     `ACCOUNT_AUTH_PATH` (Better Auth's own base path, which its links are built on; nothing is served there),
     `ACCOUNT_SESSION_TTL_SECONDS`, `resolveAccountSession(auth, headers)` (the account `{ id, email }` for
-    plugins' account routes, only with a confirmed address, and Better Auth's renewed cookie).
+    modules' account routes, only with a confirmed address, and Better Auth's renewed cookie).
   - `server/account-table.ts`: registers `accounts` as a table of people's accounts with privacy
-    (`registerAccountTable`), so the loader can refuse a plugin table that refers to it without personal data
+    (`registerAccountTable`), so the loader can refuse a module table that refers to it without personal data
     covering it. Loaded with every feature part (`shade/exports/manifest-parts.ts`).
   - `server/auth-store.ts`: the only other file that uses Better Auth's tables (batch AU1; core's team
     `auth.test.ts` holds it): whether accounts are confirmed (`confirmedAmong`, `isConfirmed`), Better Auth's copy
@@ -90,7 +90,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     path as a router would match it (repeated slashes as one, any case). The routes: `GET /session` (`{ account: { name, email } | null }`, no-store, a renewed cookie
     forwarded), `POST /sign-in`, `/sign-up`, `/sign-out`, `/password-reset`, `/password-reset/confirm` (the token in the
     body only) and `/delete` (the password). Better Auth itself is never served; `/api/v1/account/auth/*` falls to
-    the plugins' dispatcher, where `auth` is a reserved name, and answers 404.
+    the modules' dispatcher, where `auth` is a reserved name, and answers 404.
   - Public role: `POST /api/v1/account/confirm` → `accounts.confirm` (decision 0010): 10 per IP a minute
     (`account.confirm`, refusals audited), 404 while accounts are off, 403 for an `Origin` other than the
     site's or `Sec-Fetch-Site: cross-site`, `ConfirmAccountAddressInput`, 10 per link a quarter hour
@@ -104,21 +104,21 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   - The public role serves only `/health`, `/api/v1/openapi.json` (`routes/web.ts`), the account API:
     `/api/v1/account/*`, account sign-in (`/api/v1/account/session`, `sign-in` …) included, and the content API to read tokens
     (`routes/content.ts`, decision 0004 point 3). `apps/api/src/bootstrap/app.ts` registers no other route group for it.
-- **Site**: the account pages are pages of the site built from the website plugin's account starters (layout plan
+- **Site**: the account pages are pages of the site built from the website module's account starters (layout plan
   step 2). Their interactive parts use the tree's `account` action; shade-frontend's `packages/render/src/account.ts` is its client
   (`accountStep`: SHADE's own routes on a fixed list with the visitor's cookie; `accountLink`: `#confirm=` and
   `#reset=` read once from `location.hash` and cleared with `history.replaceState`, the query left alone, posting to `/confirm` and to Better Auth's `reset-password` with the token in the
   body); shade-frontend's `packages/astro/src/tree/ShadeServerIsland.astro`
   and `visitor.ts` (`visitorProjection`, `accountSessionUrl`: a part per visitor's server island); `site/astro.config.mjs` (`SHADE_ACCOUNT_URL`);
   `site/Caddyfile`.
-- **Plugins' account routes** (decision 0009; [Writing a plugin](https://docs.shadehq.dev/developers/plugins/routes#account-routes)):
-  - `auth: 'account'` on `PluginRoute` (`shade/kernel/plugins/define.ts`, with `PluginAccount` and
-    `DEFAULT_USER_RATE_LIMIT`, `ACCOUNT_ROUTE_IP_LIMIT`); the loader (`loader.ts`, `validatePlugin`) refuses
+- **Modules' account routes** (decision 0009; [Writing a module](https://docs.shadehq.dev/developers/plugins/routes#account-routes)):
+  - `auth: 'account'` on `ModuleRoute` (`shade/kernel/modules/define.ts`, with `ModuleAccount` and
+    `DEFAULT_USER_RATE_LIMIT`, `ACCOUNT_ROUTE_IP_LIMIT`); the loader (`loader.ts`, `validateModule`) refuses
     unknown auth modes, public routes without a rate limit, a rate limit counted by a key the route's callers can
     change (`token` on public and account routes, `account` outside account routes), a limit below 1 or a window
-    under a second, and account webhooks; `setUntrustedPlugins` refuses any route of an untrusted plugin but public and
+    under a second, and account webhooks; `setUntrustedModules` refuses any route of an untrusted module but public and
     session.
-  - The dispatcher (`apps/api/src/http/controllers/plugins.ts`, `pluginDispatcher`): the account mount accepts
+  - The dispatcher (`apps/api/src/http/controllers/modules.ts`, `moduleDispatcher`): the account mount accepts
     `['public', 'account']`, the admin mount `['session', 'token']`. For an account route: the limit per IP
     (`ACCOUNT_ROUTE_IP_LIMIT`, 300 a minute) and any limit the route counts per IP, then `signedInAccount`: a
     request with `Sec-Fetch-Site: cross-site` (403, any method), the `Origin` check on anything but GET and HEAD
@@ -126,70 +126,70 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     in `middleware/protection.ts`), then the handler with `request.account` and `ctx.actor` null;
     `cache-control: no-store`; idempotency keys per account (`withIdempotency`'s `owner`).
   - CORS (`apps/api/src/routes/account.ts`): a request, or a preflight by its `Access-Control-Request-Method`, that
-    matches a plugin's account route gets credentialed CORS for the site's origin only (`pluginAccount`).
-  - The SDK (`shade/plugin-sdk/server.ts`): `accountReference(name)` (an account, on delete cascade),
+    matches a module's account route gets credentialed CORS for the site's origin only (`moduleAccount`).
+  - The SDK (`shade/module-sdk/server.ts`): `accountReference(name)` (an account, on delete cascade),
     `teamMemberReference(name)` (a team member, on delete set null) and `ownedBy(column, account)`. The personal data feature part (`shade/features/privacy/server/manifest.ts`) refuses a
-    plugin table with a foreign key to an account table unless an erasing source lists it in `tables`.
-  - The OpenAPI document (`apps/api/src/http/openapi.ts`, `pluginRoutesDescribed`): the public and account routes of
-    the plugins loaded at start that are on, account ones under `accountSession`. `apiDocument` keeps the document
-    until the plugins or the ones that are on change; `routes/web.ts` describes core's routes alone when the plugins
+    module table with a foreign key to an account table unless an erasing source lists it in `tables`.
+  - The OpenAPI document (`apps/api/src/http/openapi.ts`, `moduleRoutesDescribed`): the public and account routes of
+    the modules loaded at start that are on, account ones under `accountSession`. `apiDocument` keeps the document
+    until the modules or the ones that are on change; `routes/web.ts` describes core's routes alone when the modules
     could not be loaded.
-  - The consent (`shade/kernel/plugins/capabilities/lines.ts`, `ManifestPart.capabilityLines`;
-    `plugin-manager/server/packages.ts`): a package declares its account routes, account roles and accounts' tables under the
-    `accounts` capability (registered by `features/accounts/server/manifest.ts`, trusted plugins only), its routes under
+  - The consent (`shade/kernel/modules/capabilities/lines.ts`, `ManifestPart.capabilityLines`;
+    `packages/server/packages.ts`): a package declares its account routes, account roles and accounts' tables under the
+    `accounts` capability (registered by `features/accounts/server/manifest.ts`, trusted modules only), its routes under
     `http` and its personal data under `personalData`; installing needs consent to what is new, and the API refuses a
     package whose manifest needs more (`unlistedCapabilities`).
-    See *Writing a plugin*, Packaging and signing.
+    See *Writing a module*, Packaging and signing.
   - `callAccountRoute` in `@shadestack/client` (shade-frontend's `packages/client/src/account.ts`), which refuses a path with `..`,
     `%2e%2e`, a backslash or `%5c`.
-  - The appointments plugin's host routes use them, with account roles (below). A part of a page becomes personal as a
+  - The appointments module's host routes use them, with account roles (below). A part of a page becomes personal as a
     server island (a **Part per visitor**, editor plan C4b).
 - **An instance's export** (decision 0007 point 11): `server/export.ts`, `exportedAccounts(db)` (an allow-list: name, address, verified, account roles, created, last seen by a kept session). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Account roles (decision 0009)
 
-- `shade/kernel/plugins/account-roles.ts` (kernel, browser-safe): `PluginAccountRoleDefinition`, the names
+- `shade/kernel/modules/account-roles.ts` (kernel, browser-safe): `ModuleAccountRoleDefinition`, the names
   (`isAccountRoleName`, `isAbilityName`, never a prototype member), `accountRolesOf` (own entries only),
   `includedAccountRoles`, `accountRoleAbilities`, `abilityRef` (`bookings.read` or
   `appointments:bookings.read`), the limits (`ACCOUNT_ROLE_LIMITS`) and the consent lines
   (`accountRoleLines`).
-- `shade/kernel/plugins/define.ts`: `PluginRouteAuth` gains `{ account: '<ability>' }` (`routeAuthKind`,
-  `routeAccountAbility`); `PluginAccount.roles` (`{ role, scope, abilities }`); `shares.accountRoles`. `loader.ts` checks the auth's shape and
-  `shares`; `requires.ts` `sharedAccountAbilityProblems` (another plugin's ability only through a role it shares,
+- `shade/kernel/modules/define.ts`: `ModuleRouteAuth` gains `{ account: '<ability>' }` (`routeAuthKind`,
+  `routeAccountAbility`); `ModuleAccount.roles` (`{ role, scope, abilities }`); `shares.accountRoles`. `loader.ts` checks the auth's shape and
+  `shares`; `requires.ts` `sharedAccountAbilityProblems` (another module's ability only through a role it shares,
   also in `withRequirementsMet`); the `accounts` capability's lines `role …` and `shared role …` (the kinds
   `visitorGroups` and `sharedVisitorGroups` of a package built before).
 - `features/accounts/server/manifest.ts`: the manifest part `accounts` (`roles` with `can`, `includes`, `scope`
-  and `default`; `profile`; a role gives roles with `{ ability: 'accounts.roles.give', roles }` in `can`): its checks (includes, cycles, the give grant below the role, scopes on the plugin's own
+  and `default`; `profile`; a role gives roles with `{ ability: 'accounts.roles.give', roles }` in `can`): its checks (includes, cycles, the give grant below the role, scopes on the module's own
   tables, no roles per different tables including each other or giving one ability, route abilities a role gives,
   shared roles its own; a default role without a scope, giving or a scoped or giving role below it, and given by no
-  role; no scope named `organisation`, core's own scope kind of decision 0009; a profile table of the plugin's own,
+  role; no scope named `organisation`, core's own scope kind of decision 0009; a profile table of the module's own,
   keyed to the account by one unique, required `accountReference` column), registration and consent lines (`role manager
   can give host`, `role customer for every account`; a package signed before says `assigns`, read the same).
-- `features/accounts/server/profiles.ts`: the registry of loaded plugins' profile tables (decision 0009 point 16); the
+- `features/accounts/server/profiles.ts`: the registry of loaded modules' profile tables (decision 0009 point 16); the
   account data kind `account-profiles` finds, exports and erases their rows with the account, and the privacy part's
-  `registerCoveredAccountTables` lets a profile table refer to accounts without a `personalData` source of the plugin's.
+  `registerCoveredAccountTables` lets a profile table refer to accounts without a `personalData` source of the module's.
 - `features/accounts/server/accounts.sql.ts`: `account_roles` (columns `account_id`, `role`, `given_by_team_member`,
   `given_by_account`), with the scope's table name (`scope_table`) beside
   the scope; `membershipFits` in `roles.ts` counts a membership only while it fits its role's scope as declared now (`outdated` for the admin otherwise).
-- `features/accounts/server/roles.ts`: the registry of loaded plugins' roles; `accountRolesFor` (an account's
-  roles as one plugin sees them, read by the dispatcher on every request, with the default roles of a confirmed
+- `features/accounts/server/roles.ts`: the registry of loaded modules' roles; `accountRolesFor` (an account's
+  roles as one module sees them, read by the dispatcher on every request, with the default roles of a confirmed
   account added without a membership); `assignAccountRoleAs` (behind the SDK's
-  `assignAccountRole`: only as the account `bindRequestAccount` recorded on the request's context with the plugin
-  whose route it is (`requestAccountOf` answers only for that plugin's context, never another plugin's hook), in
+  `assignAccountRole`: only as the account `bindRequestAccount` recorded on the request's context with the module
+  whose route it is (`requestAccountOf` answers only for that module's context, never another module's hook), in
   `kernel/context.ts`, with the giver's roles read `FOR SHARE`); the admin's `listAccountRoleOptions`, `listAccountRoleGrants`, `giveAccountRole`,
   `takeAccountRole` (`accounts.roles`); `forgetAccountRolesOf` and `accountRolesBackupOf` for uninstalling
-  (`features/accounts/server/index.ts`, used by plugin-manager's `turn-off.ts`). `kept-data.ts` registers the
+  (`features/accounts/server/index.ts`, used by packages's `turn-off.ts`). `kept-data.ts` registers the
   personal data `account-roles`. Giving a default role is VALIDATION `accounts.errors.defaultRole`, and the admin's
   Roles offer leaves it out. Each change is audited as `accounts.roles` with `change` (`give` or `take`), the role, the
   scope, `givesRoles` (whether the role gives others, which the `account-roles` alert reads) and who gave it; when an
-  account gives it through a plugin, the plugin is the actor and the giving account is in the entry (decision 0010
+  account gives it through a module, the module is the actor and the giving account is in the entry (decision 0010
   point 25).
-- `apps/api/src/http/controllers/plugins.ts`: records the account and the route's plugin on the request's context
+- `apps/api/src/http/controllers/modules.ts`: records the account and the route's module on the request's context
   (`bindRequestAccount`); the ability check before the handler, 403 ("Your account roles do not allow this"), also
   for an ability it cannot read; `controllers/accounts.ts` and `routes/api.ts`: the admin's routes.
-- `shade/plugin-sdk/server.ts`: `inScope(column, account, ability)` and `assignAccountRole(ctx, by, { account, role, scope, take })`.
+- `shade/module-sdk/server.ts`: `inScope(column, account, ability)` and `assignAccountRole(ctx, by, { account, role, scope, take })`.
 - `features/errors/server/alerts.ts`: the rule `account-roles`.
-- The fixture `shade/test/testing/fixtures/plugins/account-probe` (was `visitor-probe`): roles `member`, `helper` and
+- The fixture `shade/test/testing/fixtures/modules/account-probe` (was `visitor-probe`): roles `member`, `helper` and
   `keeper` per place (`account_probe_places`), routes that need their abilities.
 - Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts accounts; a sign-up past the limit is refused in Better Auth's `account.create.before` with 409, `LIMIT_USERS` and `limits.errors.accounts` (a 403 there turns into Better Auth's made-up success). Tested in `accounts.test.ts`.
 
@@ -224,21 +224,21 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   which lends the issuer through `useInviteLinks`: the business layer may use accounts, not the other way round).
   Following it proves the address; pressing its button joins the account with that address, confirmed; without one
   the page says to sign up first and the link keeps working.
-- Roles per organisation (decision 0009 point 25, batch M4b): a plugin's role with `scope: 'organisation'` (core's own
-  scope kind, `ORGANISATION_SCOPE` in `kernel/plugins/account-roles.ts`; its scope table is `organisations`) is given
+- Roles per organisation (decision 0009 point 25, batch M4b): a module's role with `scope: 'organisation'` (core's own
+  scope kind, `ORGANISATION_SCOPE` in `kernel/modules/account-roles.ts`; its scope table is `organisations`) is given
   only to a member of that organisation (`checkedScope`). `givenByRank: 'owner' | 'manager'` lets the organisation's
   owners, or owners and managers, give and take it there (`organisationRoles`, `changeOrganisationRole` in
   `server/roles.ts`; never their own). Leaving ends the roles held there (`onOrganisationLeave`), and deleting an
   organisation has every member leave first (`removeOrganisations`).
-- What plugins keep for an organisation: `server/organisation-tables.ts` finds, as plugins load, their tables with a
+- What modules keep for an organisation: `server/organisation-tables.ts` finds, as modules load, their tables with a
   cascading `organisationReference`, and `organisationKept` counts their rows (labelled by the personal data source
-  that lists the table). Privacy refuses a plugin whose such table no source lists (`registerOrganisationTable`).
-- The SDK (`plugin-sdk/server.ts`, experimental): `organisationReference(name, { keep })` and
+  that lists the table). Privacy refuses a module whose such table no source lists (`registerOrganisationTable`).
+- The SDK (`module-sdk/server.ts`, experimental): `organisationReference(name, { keep })` and
   `ownedByOrganisation(column, account, ability)` (with `{ email }` for a person's export); `organisationsOf(ctx,
   account)` (the account's organisations with its place in each, M4c/M4d) and `accountsWithRole(ctx, role, scope)`
-  (who holds one of the plugin's own roles there, confirmed and, per organisation, still a member: `accountsHoldingRole`
+  (who holds one of the module's own roles there, confirmed and, per organisation, still a member: `accountsHoldingRole`
   in `server/roles.ts`, M4d). The fixture
-  `shade/test/testing/fixtures/plugins/organisation-probe`: a client portal of documents per organisation, roles
+  `shade/test/testing/fixtures/modules/organisation-probe`: a client portal of documents per organisation, roles
   `client` (given by managers) and `editor` (given by owners).
 - The setting: `AccountSettings.createOrganisations` (off by default) in the accounts provider settings,
   `mayAccountsCreateOrganisations(db)`.
@@ -259,12 +259,12 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   members, `ownedByOrganisation` and a forged scope, leaving, what deleting takes with it, the personal data rule) and
   the browser test `e2e/tests/organisations.spec.ts` (the screens, the account API, the setting).
 - Account roles (decision 0009): `shade/test/features/accounts/server/manifest.test.ts` (the manifest's checks and consent
-  lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each plugin
-  sees, `inScope`, the alert, personal data, uninstalling, another plugin's hook in an account's request),
-  `apps/api/test/http/controllers/plugins.account-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
-  session, giving through a route, shared roles), `shade/test/features/plugin-manager/server/packages.test.ts` (the consent asks again),
-  `shade/plugin-sdk/test/tools/package.test.ts` (`shade-plugin build` refuses shipped code that imports the testing entry),
-  `apps/api/test/plugins/plugin-modules.test.ts` (a server package's `import()` of it fails), `shade/test/features/errors/server/alerts.test.ts`, and the browser
+  lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each module
+  sees, `inScope`, the alert, personal data, uninstalling, another module's hook in an account's request),
+  `apps/api/test/http/controllers/modules.account-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
+  session, giving through a route, shared roles), `shade/test/features/packages/server/packages.test.ts` (the consent asks again),
+  `shade/module-sdk/test/tools/package.test.ts` (`shade-module build` refuses shipped code that imports the testing entry),
+  `apps/api/test/installed/package-imports.test.ts` (a server package's `import()` of it fails), `shade/test/features/errors/server/alerts.test.ts`, and the browser
   test `e2e/tests/visitor-account-roles.spec.ts` (the Roles dialog, the route following at once).
 
 - `shade/test/features/accounts/server/export.test.ts` (Postgres): accounts in the instance export: name, address, roles
@@ -326,7 +326,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   `accounts.password-link`; NOT_FOUND for an unknown account), corrects the name and signs the account out
   everywhere; audited without the address; editors are refused. The link an admin sends is a reset email: once used,
   the address is confirmed and the stranger's password no longer works.
-- `site/e2e/site.spec.ts` (Playwright, site, on the account pages the website plugin's site seed builds from its
+- `site/e2e/site.spec.ts` (Playwright, site, on the account pages the website module's site seed builds from its
   starters; it does not open a confirmation link yet, its account is confirmed by `e2e/site-server.ts`): sign-up on
   `/sign-up` asks to confirm, a wrong password is refused on `/account` (and its field emptied), sign-in opens the
   account and survives a reload, their data can be downloaded, and sign-out shows signing in again;
@@ -344,7 +344,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
 - `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app): an account's sign-in whose password
   hash fails answers 500 and is in the error log, a wrong password stays Better Auth's 401; with the accounts' line
   full, 503 `UNAVAILABLE` in the error log while a team member still signs in.
-- `apps/api/test/http/controllers/plugins.account-routes.test.ts` (Postgres, the real app with core's `account-probe` fixture):
+- `apps/api/test/http/controllers/modules.account-routes.test.ts` (Postgres, the real app with core's `account-probe` fixture):
   the handler gets `request.account` and no actor; 401 without a session, with a forged cookie, with an unconfirmed
   address and while accounts are off; 403 for a change from another origin, `null` or none, before anything is
   written; each account only their own notes (another's is not found), audited without an actor; an account route
@@ -352,11 +352,11 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   the route's own limit, another account unaffected; idempotency keys per account; credentialed CORS for the site's
   origin only, not for other frontends; the routes in the OpenAPI document; the notes in the account's own data and
   erased with the account.
-- `shade/test/kernel/plugins/loader.test.ts`: public routes need a rate limit, `key: 'account'` only on account routes,
+- `shade/test/kernel/modules/loader.test.ts`: public routes need a rate limit, `key: 'account'` only on account routes,
   unknown auth modes and account webhooks refused, an account column without an erasing personal data source refused
-  (a `keepReason` source is not enough), untrusted plugins' account routes refused.
+  (a `keepReason` source is not enough), untrusted modules' account routes refused.
 - shade-frontend's `packages/client/test/account.test.ts`: `callAccountRoute` sends credentials, JSON and an idempotency key, throws
-  `ShadeApiError` for a refusal, and refuses a path that would leave the plugin's routes (`..`, `%2e%2e`).
+  `ShadeApiError` for a refusal, and refuses a path that would leave the module's routes (`..`, `%2e%2e`).
 - `e2e/tests/visitor-account-routes.spec.ts` (Playwright, the built API with `account-probe` installed as a signed package by
   `e2e/server.ts`): an account signs up, is confirmed, signs in and keeps notes; another origin is refused; the notes
   are in their own data; a team member's session gets 401, the admin mount 404; the route is in the OpenAPI document.
@@ -382,7 +382,7 @@ Facts the guide used to give, kept here for developers.
   derived from `APP_SECRET` (`sha256("shade:account-auth:" + APP_SECRET)`); an account's session never verifies as a team
   member's, also with the cookie renamed. The endpoints are mounted only on the `public` (or `all`) role; the admin
   role answers 404. CORS allows only the site's origin (Site URL), with credentials, `GET`/`POST`, on these endpoints
-  and on plugins' account routes only; other account API routes never get credentials. Better Auth also trusts only that
+  and on modules' account routes only; other account API routes never get credentials. Better Auth also trusts only that
   origin. Rate limits are SHADE's own limiter in Redis before Better Auth sees the request (Better Auth's is off).
 - Accounts' passwords are hashed with the team's function (`shade/features/team/server/crypto.ts`) in their own waiting
   line behind the team's (at most 50 waiting, 10 s each; past that 503 "Too many passwords are being checked at once.
@@ -393,13 +393,13 @@ Facts the guide used to give, kept here for developers.
   `accounts.delete` on target type `account` with only the id. An account's own delete needs a sign-in younger than an hour or
   the password (`freshAge`).
 - Reserved page slugs `account`, `preview`, `pagefind`, `_astro`, `_server-islands` are `RESERVED_SLUGS` in the website
-  plugin's `server/pages.ts`.
-- Admin's account roles routes: `GET /api/accounts/roles` (the plugins' roles with their places), `GET /api/accounts/:id/roles`,
+  module's `server/pages.ts`.
+- Admin's account roles routes: `GET /api/accounts/roles` (the modules' roles with their places), `GET /api/accounts/:id/roles`,
   `POST /api/accounts/:id/roles` (`{ role, scope }`) and `DELETE /api/accounts/:id/roles/:membership`. A role given per place
-  lists the plugin's table rows by name. A route's role is checked before the plugin's code runs (403 otherwise).
-- Plugins' account routes live at `/api/v1/account/<plugin>/…`; they answer 401 without a signed-in account with a confirmed
+  lists the module's table rows by name. A route's role is checked before the module's code runs (403 otherwise).
+- Modules' account routes live at `/api/v1/account/<plugin>/…`; they answer 401 without a signed-in account with a confirmed
   address or while accounts are off, 403 for a change not from the site's own address; an account's rows are kept in a
-  column that refers to the account, and SHADE loads such a plugin only when its personal data covers that table.
+  column that refers to the account, and SHADE loads such a module only when its personal data covers that table.
 - The account page calls the account auth endpoints at `SHADE_ACCOUNT_URL` (else `SHADE_API_URL`), and the sign-in cookie is
   set on `SHADE_ACCOUNT_URL`, so it must be on the site's host; SHADE warns at start when it is not. With
   `SHADE_ACCOUNT_COOKIE_DOMAIN` (off unless set) the cookie is set for that domain instead (Better Auth's
@@ -416,6 +416,6 @@ Facts the guide used to give, kept here for developers.
   it to the account API only as `X-Shade-Proxy-Secret` with `X-Shade-Client-Ip`, and drops both headers when a visitor
   sends them (the API's side is in `../../kernel/protection/README.md`).
 - The client: `callAccountRoute(plugin, path, options)` is `@shadestack/client/account`; a frontend's server finds the
-  account API at `SHADE_ACCOUNT_URL`. In the OpenAPI document the plugins' account routes are under the `Account` tag's
-  routes with the `accountSession` scheme, one tag per plugin, each with its own `doc` when it gives one. The admin's *Send
+  account API at `SHADE_ACCOUNT_URL`. In the OpenAPI document the modules' account routes are under the `Account` tag's
+  routes with the `accountSession` scheme, one tag per module, each with its own `doc` when it gives one. The admin's *Send
   confirmation email again* on a confirmed address answers CONFLICT.

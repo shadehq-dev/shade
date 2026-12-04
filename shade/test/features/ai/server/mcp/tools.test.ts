@@ -8,10 +8,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import * as z from 'zod'
 import type { Action } from '../../../../../kernel/actions.ts'
 import { listCoreActions } from '../../../../../kernel/permissions.ts'
-import { pluginOfContext, type ServiceContext } from '../../../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext } from '../../../../../kernel/context.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
-import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { getCollection } from '../../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, publishEntry } from '../../../../../features/entries/server/collections.ts'
@@ -25,7 +25,7 @@ import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesToo
 import { handleMcpHttpRequest } from '../../../../../features/ai/server/mcp/http.ts'
 import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } from '../../../../../features/ai/server/mcp/server.ts'
 import { activeMcpTools } from '../../../../../features/ai/server/mcp/manifest.ts'
-import { definePlugin } from '../../../../../kernel/plugins/define.ts'
+import { defineModule } from '../../../../../kernel/modules/define.ts'
 import { defineTool, type McpToolSpec } from '../../../../../features/ai/server/mcp/spec.ts'
 import {
   isMcpForbidden,
@@ -41,7 +41,7 @@ import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 
 /*
- * Core's MCP tools: collections, data sources and media. The page tools are the website plugin's
+ * Core's MCP tools: collections, data sources and media. The page tools are the website module's
  * (decision 0012), registered through the `mcp` feature part; its tests are its own. The collections under test are the
  * entry-probe fixture's:
  * - pages: ai read + write, the ai role reads, creates and updates;
@@ -141,16 +141,16 @@ describe('MCP server (creation)', () => {
   })
 })
 
-/** A plugin with a `safe-for-ai` MCP tool of its own, which the server lists beside core's (`activeMcpTools`). */
-const shelfTools = definePlugin({
+/** A module with a `safe-for-ai` MCP tool of its own, which the server lists beside core's (`activeMcpTools`). */
+const shelfTools = defineModule({
   name: 'shelf-tools',
   version: '0.1.0',
   description: 'Test only: an MCP tool of a plugin',
   permissions: { actions: { 'shelf-tools.items.read': [] } as never, grants: { ai: ['shelf-tools.items.read'] as never[] } },
   mcp: { tools: [
     { spec: defineTool({ name: 'shelf_tools_count', description: 'Counts the shelf', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async () => ({ count: 3 }) }) as McpToolSpec, exposure: 'safe-for-ai' },
-    // Whose context it runs in, and a reach into another plugin's collection that lets the AI delete over MCP.
-    { spec: defineTool({ name: 'shelf_tools_whose', description: 'Says whose context it has', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async ctx => ({ plugin: pluginOfContext(ctx) }) }) as McpToolSpec, exposure: 'safe-for-ai' },
+    // Whose context it runs in, and a reach into another module's collection that lets the AI delete over MCP.
+    { spec: defineTool({ name: 'shelf_tools_whose', description: 'Says whose context it has', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async ctx => ({ plugin: moduleOfContext(ctx) }) }) as McpToolSpec, exposure: 'safe-for-ai' },
     { spec: defineTool({ name: 'shelf_tools_take_note', description: 'Deletes another plugin\'s note', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({ id: z.string() }), handler: async (ctx, input: { id: string }) => deleteEntry(ctx, NOTES, input.id) }) as McpToolSpec, exposure: 'safe-for-ai' }
   ] }
 })
@@ -394,14 +394,14 @@ describe('MCP tools (runtime)', () => {
     })
 
     it('refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing', async () => {
-      // Core's tools and a plugin's, as the route serves them.
+      // Core's tools and a module's, as the route serves them.
       options = { tools: activeMcpTools() }
       const plugins = await callTool('shelf_tools_count')
       expect(plugins.isError).toBeFalsy()
       expect(JSON.parse(plugins.content[0]!.text)).toEqual({ count: 3 })
-      // A plugin's tool runs in the context core made for its plugin (decision 0010 point 4), so what it reaches is its.
+      // A module's tool runs in the context core made for its module (decision 0010 point 4), so what it reaches is its.
       expect(JSON.parse((await callTool('shelf_tools_whose')).content[0]!.text)).toEqual({ plugin: 'shelf-tools' })
-      // Another plugin's collection that lets the AI delete over MCP is not this tool's to delete from.
+      // Another module's collection that lets the AI delete over MCP is not this tool's to delete from.
       const note = await createEntry(admin(), NOTES, { data: { title: 'Kept' } })
       expect((await callTool('shelf_tools_take_note', { id: note.id })).content[0]!.text).toMatch(/^FORBIDDEN.*Only the plugin that owns this collection deletes its entries for the AI/)
       expect((await getEntry(admin(), NOTES, note.id)).id).toBe(note.id)

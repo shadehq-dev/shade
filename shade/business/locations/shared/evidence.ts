@@ -4,7 +4,7 @@ import { isCountry, type Country } from './countries.ts'
  * Where a customer of digital services is (decision 0002 points 21.3 and 21.6): the EU's rule for telecom, broadcasting
  * and electronic services (Implementing Regulation 282/2011, article 24b) lets the seller rely on two pieces of evidence
  * of different kinds that do not contradict each other, such as the billing address and the country of the IP address
- * (`countryOfIp`). Browser-safe. Experimental: its first plugin user is the first digital sale.
+ * (`countryOfIp`). Browser-safe. Experimental: its first module user is the first digital sale.
  */
 
 /** The kinds of evidence the regulation names (article 24f). */

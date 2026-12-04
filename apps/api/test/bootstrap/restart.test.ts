@@ -4,7 +4,7 @@ import { followRestartRequests } from '../../src/bootstrap/restart.ts'
 
 /*
  * Restart requests (decision 0011) through the `restart` message instead of a check every 5 seconds (decision 0007
- * point 3; plugin platform design §4.7): the row stays the request, a message makes each container check it at once,
+ * point 3; module platform design §4.7): the row stays the request, a message makes each container check it at once,
  * a lost one is caught by the 60-second check, and Redis coming back makes it check at once. On a real Redis and
  * Postgres: `apps/api/src/redis/messages.test.ts`.
  */

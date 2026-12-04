@@ -1,4 +1,4 @@
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { and, asc, eq, getTableColumns, getTableName, inArray, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
@@ -8,10 +8,10 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { confirmedAmong, isConfirmed } from './auth-store.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { requiredPlugins } from '../../../kernel/plugins/requires.ts'
-import { snakeName } from '../../../kernel/plugins/names.ts'
-import type { PluginAccountRole } from '../../../kernel/plugins/define.ts'
-import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountRoleAbilities, accountRolesOf, ORGANISATION_SCOPE, type OrganisationGiverRank } from '../../../kernel/plugins/account-roles.ts'
+import { requiredModules } from '../../../kernel/modules/requires.ts'
+import { snakeName } from '../../../kernel/modules/names.ts'
+import type { ModuleAccountRole } from '../../../kernel/modules/define.ts'
+import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountRoleAbilities, accountRolesOf, ORGANISATION_SCOPE, type OrganisationGiverRank } from '../../../kernel/modules/account-roles.ts'
 import { onOrganisationLeave } from './organisation-members.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
@@ -26,18 +26,18 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Account roles (decision 0009): plugins declare them (the accounts feature part registers them here), core keeps who has
- * which (`account_roles`) and checks them before a plugin's code runs. Roles are given and taken in two ways only,
+ * Account roles (decision 0009): modules declare them (the accounts feature part registers them here), core keeps who has
+ * which (`account_roles`) and checks them before a module's code runs. Roles are given and taken in two ways only,
  * both audited: by admins on the account's screen (`accounts.roles`), and by accounts whose role can give lower ones
- * (`accounts.roles.give`, decision 0010 point 9), through the SDK's `assignAccountRole`, in their own scopes and the plugin's own roles only.
+ * (`accounts.roles.give`, decision 0010 point 9), through the SDK's `assignAccountRole`, in their own scopes and the module's own roles only.
  */
 
-/** A role of a loaded plugin, as the feature part registered it. */
+/** A role of a loaded module, as the feature part registered it. */
 interface RegisteredRole {
   plugin: string
   /** Its short name (`host`). */
   name: string
-  /** As stored: `<plugin>:<role>`. */
+  /** As stored: `<module>:<role>`. */
   stored: string
   /** Every ability it gives, those of the roles it includes too, by short name. */
   abilities: string[]
@@ -53,22 +53,22 @@ interface RegisteredRole {
   givenByRank: OrganisationGiverRank | null
 }
 
-/** Every loaded plugin's roles, by stored name, and what each plugin requires and shares. */
+/** Every loaded module's roles, by stored name, and what each module requires and shares. */
 const roles = new Map<string, RegisteredRole>()
 const plugins = new Map<string, { requires: string[], shares: string[] }>()
 
-/** Forgets every plugin's roles (the feature part, before the plugins load again). */
+/** Forgets every module's roles (the feature part, before the modules load again). */
 export function resetAccountRoles(): void {
   roles.clear()
   plugins.clear()
 }
 
-/** Registers a checked plugin's roles (the feature part). `tables` are its tables by SQL name. */
+/** Registers a checked module's roles (the feature part). `tables` are its tables by SQL name. */
 export function registerAccountRoles(plugin: { name: string, accounts?: unknown, requires?: unknown, shares?: unknown }, tables: ReadonlyMap<string, PgTable>): void {
   const declared = accountRolesOf(plugin)
   for (const name of Object.keys(declared)) {
     const scopeName = declared[name]!.scope
-    // Core's own scope kind (decision 0009 point 25): its organisations, not one of the plugin's tables.
+    // Core's own scope kind (decision 0009 point 25): its organisations, not one of the module's tables.
     const table = scopeName === ORGANISATION_SCOPE ? organisations : scopeName ? tables.get(`${snakeName(plugin.name)}_${scopeName}`) : undefined
     const columns = table ? Object.values(getTableColumns(table)) as PgColumn[] : []
     const id = columns.find(column => column.name === 'id')
@@ -84,11 +84,11 @@ export function registerAccountRoles(plugin: { name: string, accounts?: unknown,
       givenByRank: declared[name]!.givenByRank
     })
   }
-  plugins.set(plugin.name, { requires: Object.keys(requiredPlugins(plugin)), shares: sharedAccountRolesOf(plugin) })
+  plugins.set(plugin.name, { requires: Object.keys(requiredModules(plugin)), shares: sharedAccountRolesOf(plugin) })
 }
 
 /**
- * True when a membership fits its role as the plugin declares it now (decision 0009): for a scoped role, a scope given
+ * True when a membership fits its role as the module declares it now (decision 0009): for a scoped role, a scope given
  * for that same table; for a role without one, no scope. One given before the role had a scope, for another table, or
  * before its scope was removed gives nothing (routes, `inScope`, `accounts.roles.give`): an update never widens what an existing
  * member may do. The admin sees it marked, and can take it.
@@ -97,13 +97,13 @@ function membershipFits(role: Pick<RegisteredRole, 'scope'>, row: { scope: strin
   return role.scope ? row.scope !== null && row.scopeTable === role.scope.name : row.scope === null && row.scopeTable === null
 }
 
-/** True when any loaded plugin has roles, or can see another's: otherwise an account route reads no memberships. */
+/** True when any loaded module has roles, or can see another's: otherwise an account route reads no memberships. */
 const seesRoles = (plugin: string) => [...roles.values()].some(role => role.plugin === plugin)
   || (plugins.get(plugin)?.requires ?? []).some(required => (plugins.get(required)?.shares.length ?? 0) > 0)
 
 /**
  * The roles `plugin` can see, by stored name, with the name it knows each by (decision 0009): its own by their short
- * name, and the roles shared by the plugins it requires as `<plugin>:<role>`, their abilities named the same way.
+ * name, and the roles shared by the modules it requires as `<module>:<role>`, their abilities named the same way.
  */
 function visibleRoles(plugin: string): Map<string, { role: string, abilities: string[], source: RegisteredRole }> {
   const visible = new Map<string, { role: string, abilities: string[], source: RegisteredRole }>()
@@ -121,18 +121,18 @@ function visibleRoles(plugin: string): Map<string, { role: string, abilities: st
 
 /**
  * An account's roles as `plugin` sees them (decision 0009), read from the memberships now: what an account route's
- * `request.account.roles` holds, and what its `{ account: '<ability>' }` is checked against. Another plugin's roles only when
- * a plugin it requires shares them. The default roles (`default: true`) come with every account whose address is
+ * `request.account.roles` holds, and what its `{ account: '<ability>' }` is checked against. Another module's roles only when
+ * a module it requires shares them. The default roles (`default: true`) come with every account whose address is
  * confirmed, without a membership: read from the account now too, so an unconfirmed one never has them.
  */
-export async function accountRolesFor(ctx: DataContext, accountId: string, plugin: string): Promise<PluginAccountRole[]> {
+export async function accountRolesFor(ctx: DataContext, accountId: string, plugin: string): Promise<ModuleAccountRole[]> {
   if (!seesRoles(plugin)) return []
   const visible = visibleRoles(plugin)
   if (!visible.size) return []
   const rows = await db(ctx).select({ role: accountRoles.role, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable }).from(accountRoles)
     .where(and(eq(accountRoles.accountId, accountId), inArray(accountRoles.role, [...visible.keys()])))
     .orderBy(asc(accountRoles.role), asc(accountRoles.scope))
-  const held: PluginAccountRole[] = rows.filter(row => membershipFits(visible.get(row.role)!.source, row)).map((row) => {
+  const held: ModuleAccountRole[] = rows.filter(row => membershipFits(visible.get(row.role)!.source, row)).map((row) => {
     const seen = visible.get(row.role)!
     return { role: seen.role, scope: row.scope, abilities: seen.abilities }
   })
@@ -231,7 +231,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
   return changed
 }
 
-/** The change a plugin asks for through `assignAccountRole` (decision 0009). */
+/** The change a module asks for through `assignAccountRole` (decision 0009). */
 const AssignAccountRoleInput = z.strictObject({
   account: z.union([z.strictObject({ id: z.string().max(100) }), z.strictObject({ email: z.string().trim().max(320) })]),
   role: z.string().min(1).max(200),
@@ -241,23 +241,23 @@ const AssignAccountRoleInput = z.strictObject({
 
 /**
  * An account gives or takes a role of `plugin` (decision 0009), as the SDK's `assignAccountRole` asks; core checks, from the
- * memberships now, never from what the plugin hands over:
- * - the role is `plugin`'s own, never another plugin's (shared or not): FORBIDDEN;
- * - the giver has a role of `plugin` that can give it (`accounts.roles.give`), which `validatePlugin` keeps to the roles it
+ * memberships now, never from what the module hands over:
+ * - the role is `plugin`'s own, never another module's (shared or not): FORBIDDEN;
+ * - the giver has a role of `plugin` that can give it (`accounts.roles.give`), which `validateModule` keeps to the roles it
  *   includes, so never their own level or above; for a scoped role, in a scope where they have that role themselves
- *   (or a role without a scope that can give it): FORBIDDEN otherwise, also for a plugin with no `accounts.roles.give` at all;
+ *   (or a role without a scope that can give it): FORBIDDEN otherwise, also for a module with no `accounts.roles.give` at all;
  * - never their own roles, and only an account with a confirmed address (FORBIDDEN, NOT_FOUND for none);
  * - the scope is a row of the role's scope table (VALIDATION);
- * - `byAccountId` is the account of the request `ctx` was made for (`bindRequestAccount`, which only the plugin dispatcher calls
+ * - `byAccountId` is the account of the request `ctx` was made for (`bindRequestAccount`, which only the module dispatcher calls
  *   on an account route): FORBIDDEN in a schedule, on a public or session route, or for anyone else.
- * Audited as `accounts.roles`, by the plugin, naming the account who did it.
+ * Audited as `accounts.roles`, by the module, naming the account who did it.
  */
 export async function assignAccountRoleAs(ctx: ServiceContext, plugin: string, byAccountId: string, input: z.input<typeof AssignAccountRoleInput>): Promise<{ changed: boolean }> {
   const change = parseInput(AssignAccountRoleInput, input)
   const by = normalizeUuid(byAccountId)
   if (!by) throw forbidden({ key: 'accounts.errors.signedInOnly' }, 'Only a signed-in account gives roles')
   // Only the account of the request this context was made for: never a schedule, a public or session route, or an id a
-  // plugin took from a request body (decision 0009).
+  // module took from a request body (decision 0009).
   if (normalizeUuid(requestAccountOf(ctx) ?? '') !== by) throw forbidden({ key: 'accounts.errors.requestAccountOnly' }, 'Only the signed-in account of this request gives roles')
   if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden({ key: 'accounts.errors.ownRolesOnly' }, 'A plugin gives only its own account roles')
   const role = roles.get(change.role.includes(':') ? change.role : storedAccountRole(plugin, change.role))
@@ -267,7 +267,7 @@ export async function assignAccountRoleAs(ctx: ServiceContext, plugin: string, b
     const target = await accountOf(tx, change.account)
     if (!target || !await isConfirmed(tx, target.id)) throw notFound({ key: 'accounts.errors.noConfirmedAccount' }, 'No account with a confirmed address')
     if (target.id === by) throw forbidden({ key: 'accounts.errors.ownRoles' }, 'An account cannot change their own roles')
-    // The giver's roles of this plugin, now: those whose `accounts.roles.give` names the role.
+    // The giver's roles of this module, now: those whose `accounts.roles.give` names the role.
     const givers = new Map([...roles.values()].filter(candidate => candidate.plugin === plugin && candidate.gives.includes(role.name)).map(giver => [giver.stored, giver]))
     // Locked until this change is written, so an admin taking the giver's role meanwhile waits for it, or wins.
     const held = givers.size
@@ -298,7 +298,7 @@ const optionOf = (role: RegisteredRole): Omit<AccountRoleOption, 'scopes'> => ({
 const SCOPE_OPTIONS = 200
 
 /**
- * Every loaded plugin's account roles that can be given (decision 0009; never a default role, which every account has),
+ * Every loaded module's account roles that can be given (decision 0009; never a default role, which every account has),
  * with what each gives and can give, and the rows it can be given for (a location, a team) when it has a scope.
  * Permission `accounts.roles`.
  */
@@ -329,7 +329,7 @@ async function scopeLabels(db: DbOrTx, rows: { role: string, scope: string | nul
 }
 
 /**
- * An account's roles, for the admin (decision 0009): each with its scope and who gave it; one of a plugin that is not
+ * An account's roles, for the admin (decision 0009): each with its scope and who gave it; one of a module that is not
  * loaded any more is marked `known: false`, one whose role's scope changed since `outdated` (both give nothing, and can
  * only be taken). Permission `accounts.roles`.
  * NOT_FOUND.
@@ -367,7 +367,7 @@ export async function listAccountRoleGrants(ctx: ServiceContext, accountId: Acco
 }
 
 /**
- * An admin gives an account a role (decision 0009): any loaded plugin's, for one of its scope rows when it has a scope, to
+ * An admin gives an account a role (decision 0009): any loaded module's, for one of its scope rows when it has a scope, to
  * an account with a confirmed address. Permission `accounts.roles`. NOT_FOUND; VALIDATION for an unknown role or scope,
  * a default role (every confirmed account has it), and when the account has it already. Audited as `accounts.roles`; a role that can give others raises a security alert.
  */
@@ -375,7 +375,7 @@ export async function giveAccountRole(ctx: ServiceContext, accountId: AccountId,
   assertCan(ctx.actor, 'accounts.roles')
   const { role: name, scope } = parseInput(GiveAccountRoleInput, input)
   const role = roles.get(name)
-  if (!role) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'No plugin has this account role', key: 'accounts.errors.noPluginRole' }])
+  if (!role) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'No plugin has this account role', key: 'accounts.errors.noModuleRole' }])
   if (role.isDefault) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Every account with a confirmed address has this role already', key: 'accounts.errors.defaultRole' }])
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
@@ -411,21 +411,21 @@ export async function takeAccountRole(ctx: ServiceContext, accountId: AccountId,
 }
 
 /**
- * Removes every membership of a plugin's roles (uninstalling it, decision 0009): installed again, nobody has its roles
+ * Removes every membership of a module's roles (uninstalling it, decision 0009): installed again, nobody has its roles
  * until they are given again. Returns how many went.
  */
 export async function forgetAccountRolesOf(ctx: DataContext, plugin: string): Promise<number> {
   return (await db(ctx).delete(accountRoles).where(sql`${accountRoles.role} like ${`${plugin}:%`}`).returning({ id: accountRoles.id })).length
 }
 
-/** A plugin's memberships, for the backup an uninstall makes. */
+/** A module's memberships, for the backup an uninstall makes. */
 async function accountRolesBackupOf(db: DbOrTx, plugin: string): Promise<unknown[]> {
   return db.select().from(accountRoles).where(sql`${accountRoles.role} like ${`${plugin}:%`}`)
 }
 
-// Who has a plugin's account roles, backed up and forgotten when it is uninstalled (review foundation 1): installed again,
+// Who has a module's account roles, backed up and forgotten when it is uninstalled (review foundation 1): installed again,
 // nobody has its roles until they are given again.
-registerPluginOwnedData({
+registerModuleOwnedData({
   key: 'account-roles',
   backup: own(async (db, plugin) => ({ [getTableName(accountRoles)]: await accountRolesBackupOf(db, plugin) })),
   forget: own(async (tx, plugin) => ({ accountRoleGrants: await forgetAccountRolesOf({ db: tx }, plugin) }))
@@ -458,7 +458,7 @@ async function giverRank(db: DbOrTx, organisationId: string, by: AccountId, lock
 }
 
 /**
- * The roles an owner or manager may give in their organisation (each plugin's roles per organisation with a
+ * The roles an owner or manager may give in their organisation (each module's roles per organisation with a
  * `givenByRank` their Membership reaches), and which of those every member has. UNAUTHORIZED without an account;
  * NOT_FOUND outside the organisation; FORBIDDEN for a member.
  */
@@ -479,7 +479,7 @@ export async function organisationRoles(ctx: ServiceContext, by: AccountId | nul
 }
 
 /**
- * An owner or manager gives (or takes) a plugin's role per organisation to a member of their own organisation, as far
+ * An owner or manager gives (or takes) a module's role per organisation to a member of their own organisation, as far
  * as the role's `givenByRank` lets their Membership (decision 0009 point 25): never their own roles, never another
  * organisation's. UNAUTHORIZED, NOT_FOUND, FORBIDDEN; VALIDATION for an account outside the organisation. Audited as
  * `accounts.roles`; a role that can give others raises a security alert.

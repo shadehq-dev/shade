@@ -63,7 +63,7 @@ function normaliseFile(file: string): string {
 const LIBRARY = /node_modules|^node:|^internal\//
 
 /**
- * The top frames of a stack, each as `function@file`: SHADE's and the plugin's own code first. Frames of libraries
+ * The top frames of a stack, each as `function@file`: SHADE's and the module's own code first. Frames of libraries
  * and of Node are only used for an error that has no others (it failed inside a library).
  */
 export function topFrames(stack: string | null, count = FINGERPRINT_FRAMES): string[] {
@@ -94,8 +94,8 @@ export function normaliseMessage(message: string): string {
 }
 
 /**
- * The group an error belongs to: a hash of where it came from (source and plugin), its name, and its top frames, or
- * its normalised message when it has none. `group` keeps a kind of report in groups of its own (a plugin's admin part
+ * The group an error belongs to: a hash of where it came from (source and module), its name, and its top frames, or
+ * its normalised message when it has none. `group` keeps a kind of report in groups of its own (a module's admin part
  * reported from a browser, `ErrorReport.group`); without it, the hash is what it always was. A warning is a group of its
  * own too, so it never counts on, or reopens, an error's group; an error's hash is what it always was.
  */

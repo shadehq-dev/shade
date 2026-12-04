@@ -3,10 +3,10 @@ import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { DbOrTx } from './client.ts'
 
 /**
- * Holds a Postgres advisory lock on `key` until `tx` ends (review foundation 4): one plugin's quota, the plugin switch,
+ * Holds a Postgres advisory lock on `key` until `tx` ends (review foundation 4): one module's quota, the module switch,
  * an alert rule. The key is SHADE's (`shade:<key>`), hashed to the lock's number, so features never pick numbers or
  * prefixes of their own. Refused on a handle that is not a transaction: the statement would run in a transaction of
- * its own and release the lock at once, serialising nothing. Keys starting `plugin:` are the plugins' (the SDK's
+ * its own and release the lock at once, serialising nothing. Keys starting `plugin:` are the modules' (the SDK's
  * `lockKey`, `plugin:<name>:<key>`): core never names one.
  */
 export async function advisoryLock(tx: DbOrTx, key: string, options: { shared?: boolean } = {}): Promise<void> {

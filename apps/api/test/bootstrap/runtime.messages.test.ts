@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
-import { createCustomRole, latestRestartRequest, requestRestart, setModule, setPluginEnabled, updateSettings, type ServiceContext } from '@shadestack/core/services'
-import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, definePlugin, setModuleSwitch, setPluginSwitch, roleGrants } from '@shadestack/core/testing'
-import { isModuleOn, isPluginOn, loadPlugins } from '@shadestack/core/plugins'
+import { createCustomRole, latestRestartRequest, requestRestart, setModule, setModuleEnabled, updateSettings, type ServiceContext } from '@shadestack/core/services'
+import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, defineModule, setModuleSwitch, setInstalledModuleSwitch, roleGrants } from '@shadestack/core/testing'
+import { isModuleOn, isInstalledModuleOn, loadModules } from '@shadestack/core/installed'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { eq } from 'drizzle-orm'
@@ -15,7 +15,7 @@ import { testRuntime } from '../testing/runtime.ts'
 import { testActor, testContext } from '../../../../shade/test/testing/context.ts'
 
 /*
- * Messages replacing polling (decision 0007 point 3; plugin platform design §4.7, §8): what one container changes
+ * Messages replacing polling (decision 0007 point 3; module platform design §4.7, §8): what one container changes
  * reaches the others at once, through Redis, and each re-reads it from Postgres. Two runtimes stand for two containers
  * of one instance, on one test database. On the test Redis (SHADE_TEST_REDIS_URL, this slot's database), each case
  * with a prefix of its own (here, beside the driver: the test cuts a connection with a Redis client of its own); the lost message and the 60-second safety re-read on the memory ports, with a test clock.
@@ -79,7 +79,7 @@ function holdingMessages(ctx: ServiceContext) {
   }
 }
 
-const probe = definePlugin({ name: 'message-probe', version: '1.0.0', description: 'Test only' })
+const probe = defineModule({ name: 'message-probe', version: '1.0.0', description: 'Test only' })
 
 describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres', () => {
   let test: TestDatabase
@@ -100,7 +100,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
   afterEach(async () => {
     await Promise.all(open.map(({ runtime }) => runtime.close().catch(() => {})))
     open = []
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     setModuleSwitch([])
     setCustomRoles([])
     resetPermissions()
@@ -155,20 +155,20 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
   })
 
   it('switches a plugin in another container at once', async () => {
-    await loadPlugins([probe], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadModules([probe], { db: test.db, migrate: false, modulesDir: '.' })
     const { a, b } = instance()
     await b.follow()
-    expect(isPluginOn('message-probe')).toBe(false)
+    expect(isInstalledModuleOn('message-probe')).toBe(false)
     // A's announcement is held until B's memory is set back: sent at once, B could re-read before that and the
     // message would be spent.
     const { ctx, held, send } = holdingMessages(adminOn(a))
-    await setPluginEnabled(ctx, 'message-probe', { enabled: true })
+    await setModuleEnabled(ctx, 'message-probe', { enabled: true })
     expect(held).toContainEqual(['plugins', { kind: 'enabled' }])
     // As if B still had the switch from before.
-    setPluginSwitch(['message-probe'], [])
-    expect(isPluginOn('message-probe')).toBe(false)
+    setInstalledModuleSwitch(['message-probe'], [])
+    expect(isInstalledModuleOn('message-probe')).toBe(false)
     await send()
-    await eventually(() => expect(isPluginOn('message-probe')).toBe(true))
+    await eventually(() => expect(isInstalledModuleOn('message-probe')).toBe(true))
   })
 
   it('switches a feature off in another container at once', async () => {
@@ -259,8 +259,8 @@ describe('the 60-second safety re-read', () => {
     const { redis } = inMemory(clock)
     runtime = container(test, redis, clock)
     const reloads: string[] = []
-    Object.assign(runtime, { reloadUntrustedPlugins: async (cause?: { action: string }) => void reloads.push(cause?.action ?? '') })
-    await test.owner.insert(tables.untrustedPlugins).values({ name: 'greeter', version: '1.0.0', manifest: {} as never, code: 'export default {}' })
+    Object.assign(runtime, { reloadUntrustedModules: async (cause?: { action: string }) => void reloads.push(cause?.action ?? '') })
+    await test.owner.insert(tables.untrustedModules).values({ name: 'greeter', version: '1.0.0', manifest: {} as never, code: 'export default {}' })
     await test.owner.insert(tables.plugins).values({ name: 'greeter', enabled: true, settings: {} })
     await runtime.follow()
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
@@ -272,7 +272,7 @@ describe('the 60-second safety re-read', () => {
     expect(reloads).toEqual([])
     // The watchdog in another container stopped it, and the message was lost; the Site URL changed too, also unheard.
     await test.owner.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'greeter'))
-    await test.owner.update(tables.untrustedPlugins).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.untrustedPlugins.name, 'greeter'))
+    await test.owner.update(tables.untrustedModules).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.untrustedModules.name, 'greeter'))
     await updateSettings(lost(adminOn(runtime)), { siteUrl: SITE })
     await clock.advance(UNTRUSTED_SWITCH_REREAD_MS - 1)
     expect(reloads).toEqual([])

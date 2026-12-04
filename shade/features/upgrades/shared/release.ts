@@ -10,14 +10,14 @@ import { z } from 'zod'
 /** The largest release file read, in bytes. */
 export const MAX_RELEASE_FILE_BYTES = 512 * 1024
 
-/** A SHADE or plugin version: 0.2.0, 1.0.0-beta.1. */
+/** A SHADE or module version: 0.2.0, 1.0.0-beta.1. */
 export const Version = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'Use a version such as 0.2.0').max(40)
-const PluginName = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40)
+const ModuleName = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40)
 
 /** One step an operator takes for a release: in English, as the changelog; for every instance, or only those running one of `plugins`. */
 export const OperatorStep = z.object({
   text: z.string().min(1).max(2000),
-  plugins: z.array(PluginName).min(1).max(50).optional()
+  plugins: z.array(ModuleName).min(1).max(50).optional()
 }).strict()
 export type OperatorStep = z.infer<typeof OperatorStep>
 
@@ -60,13 +60,13 @@ export interface UpdatePreview {
   steps: { version: string, text: string, plugins: string[] }[]
   /** Core's migrations the database lacks, with what each changes. */
   migrations: { tag: string, note: string }[]
-  /** Installed plugins that won't run after it, and why (in English, shown as is). */
+  /** Installed modules that won't run after it, and why (in English, shown as is). */
   plugins: { name: string, version: string, problem: string }[]
   /** Background data migrations not done yet. */
   openDataMigrations: { id: string, version: number, state: string | null }[]
-  /** Plugins whose `contractAfter` marks are not met. */
+  /** Modules whose `contractAfter` marks are not met. */
   blocking: { plugin: string, version: string, problem: string }[]
-  /** True when no plugin would be left out and nothing blocks. */
+  /** True when no module would be left out and nothing blocks. */
   ready: boolean
 }
 
@@ -75,7 +75,7 @@ export interface UpgradeView {
   id: string
   shadeFrom: string | null
   shadeTo: string
-  /** Plugins whose version changed: installed (`from` null), updated, or removed (`to` null). */
+  /** Modules whose version changed: installed (`from` null), updated, or removed (`to` null). */
   plugins: { name: string, from: string | null, to: string | null }[]
   migrations: { core: string[], plugins: Record<string, string[]> }
   /** The backup taken before its migrations, or null. */

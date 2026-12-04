@@ -6,7 +6,7 @@ import { findOrAddContact } from '../../../../features/contacts/server/contacts.
 import { acceptTerms, termsVersion } from '../../../../business/terms/server/terms.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
@@ -24,7 +24,7 @@ describe('terms acceptance (decision 0002 point 21.11)', () => {
   })
 
   const base = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
-  const ctx = () => forPlugin(base(), 'shop')
+  const ctx = () => forModule(base(), 'shop')
   const text = 'Ik ga akkoord met de algemene voorwaarden.'
 
   it('keeps who accepted which version of which terms, for what and when', async () => {

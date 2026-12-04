@@ -31,7 +31,7 @@
       "links": "Links op {path}"
     },
     "errors": {
-      "buildHookNeedsPlugin": "De build hook van een plugin wordt aangeroepen met de context die SHADE de plugin gaf",
+      "buildHookNeedsModule": "De build hook van een module wordt aangeroepen met de context die SHADE de module gaf",
       "frontendListed": "Deze frontend staat er al",
       "frontendNotFound": "Frontend niet gevonden",
       "buildHookHttps": "Een build-hook begint met https://",
@@ -47,7 +47,7 @@
       "noPreviewFrontend": "Geen frontend heeft een voorbeeldroute: voeg er een toe onder Instellingen, Andere frontends",
       "choosePreviewFrontend": "Kies een frontend met een voorbeeldroute",
       "notPreviewable": "Alleen items van een collectie met een publieke API en concepten hebben een voorbeeld",
-      "noPreviewSets": "Deze plugin geeft geen sets van versies om te bekijken",
+      "noPreviewSets": "Deze module geeft geen sets van versies om te bekijken",
       "previewSetGone": "Er is niets te bekijken: het is weg",
       "previewShareNotFound": "Deellink niet gevonden",
       "previewExpired": "Deze voorbeeldlink is verlopen. Open het voorbeeld opnieuw vanuit de beheeromgeving.",

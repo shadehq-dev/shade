@@ -3,12 +3,12 @@ import { getTableColumns } from 'drizzle-orm'
 import '../../../../features/team/server/kept-data.ts'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
-import { loadDevPlugins, loadPlugins } from '../../../../exports/plugins-all.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import type { PluginRequest, PluginRoute } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+// The capability check the API runs (a module without `email` is refused), as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
+import { loadDevModules, loadModules } from '../../../../exports/installed-all.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
+import type { ModuleRequest, ModuleRoute } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail } from '../../../../features/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -23,30 +23,30 @@ const subs = tables.mailingListSubscriptions
 const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
- * The `newsletter-probe` fixture (decision 0013 point 24, batch C4): the newsletter plugin's planned flow, written against
- * the public plugin SDK only, run end to end through its own routes: double opt-in, one-click unsubscribe, suppression
+ * The `newsletter-probe` fixture (decision 0013 point 24, batch C4): the newsletter module's planned flow, written against
+ * the public module SDK only, run end to end through its own routes: double opt-in, one-click unsubscribe, suppression
  * per list. The routes' handlers are called as the dispatcher calls them; the mail goes to a recording driver.
  */
 
-const fixtures = fileURLToPath(new URL('../../../testing/fixtures/plugins', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../testing/fixtures/modules', import.meta.url))
 
 describe('newsletter-probe: a plugin\'s mailing list through the public SDK', () => {
   let test: TestDatabase
-  let routes: PluginRoute[]
+  let routes: ModuleRoute[]
   let sent: Parameters<EmailDriver['send']>[0][]
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const [probe] = await loadDevPlugins([`${fixtures}/newsletter-probe`])
-    await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
-    setPluginSwitch(['newsletter-probe'], ['newsletter-probe'])
+    const [probe] = await loadDevModules([`${fixtures}/newsletter-probe`])
+    await loadModules([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, modulesDir: fixtures })
+    setInstalledModuleSwitch(['newsletter-probe'], ['newsletter-probe'])
     routes = probe!.plugin.server?.routes ?? []
     await updateEmailSettings(admin(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })
   })
   afterAll(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch([], [])
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch([], [])
     await test.drop()
   })
 
@@ -57,10 +57,10 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
       mail: { send: async message => void sent.push(message) }
     })
   }
-  /** Calls one of the probe's routes as the dispatcher does: as the plugin. */
-  async function call(method: string, path: string, request: Partial<PluginRequest> = {}) {
+  /** Calls one of the probe's routes as the dispatcher does: as the module. */
+  async function call(method: string, path: string, request: Partial<ModuleRequest> = {}) {
     const route = routes.find(entry => entry.method === method && entry.path === path)!
-    return route.handler(asPlugin(admin(), 'newsletter-probe'), { params: {}, query: {}, body: undefined, headers: {}, ip: '203.0.113.9', ...request }) as Promise<unknown>
+    return route.handler(asModule(admin(), 'newsletter-probe'), { params: {}, query: {}, body: undefined, headers: {}, ip: '203.0.113.9', ...request }) as Promise<unknown>
   }
   const tokenIn = (link: string) => new URL(link).searchParams.get('token')!
   const rowOf = async (address: string) => (await test.owner.select(withAddress).from(subs)).find(row => row.address === address)!

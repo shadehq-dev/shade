@@ -1,7 +1,7 @@
 import { backgroundWorkStatus, relayOutbox, type ServiceContext } from '@shadestack/core/services'
 import { manualClock, type ManualClock } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import type { LoadedPlugins } from '@shadestack/core/plugins'
+import type { LoadedModules } from '@shadestack/core/installed'
 import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'
@@ -19,7 +19,7 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
 })
 
 /*
- * The worker container role's background work (decision 0004 point 3, decision 0018; plugin platform design §4.1, §8):
+ * The worker container role's background work (decision 0004 point 3, decision 0018; module platform design §4.1, §8):
  * the heartbeat it writes, and the admin's clear error, on every screen and once an hour in the error log, when none
  * came in for two minutes. Each container is a runtime on the same memory ports and test clock.
  */
@@ -29,10 +29,10 @@ function instance(clock: ManualClock): RedisPorts {
   return memoryRedis(clock)
 }
 
-/** A container of `role` on the instance's Redis, without plugins. */
+/** A container of `role` on the instance's Redis, without modules. */
 function container(role: 'admin' | 'worker' | 'all', redis: RedisPorts, clock: ManualClock): Runtime {
   const runtime = roleRuntime(role, { redis, clock })
-  const loaded: LoadedPlugins = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
+  const loaded: LoadedModules = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
   return Object.assign(runtime, { plugins: async () => loaded })
 }
 
@@ -98,7 +98,7 @@ describe('startBackground', () => {
     const record = (what: string) => async () => {
       ran.push(`${what} ${new Date(clock.now()).toISOString().slice(11, 16)}`)
     }
-    const loaded: LoadedPlugins = { plugins: [], routes: new Map(), migrated: {}, schedules: [
+    const loaded: LoadedModules = { plugins: [], routes: new Map(), migrated: {}, schedules: [
       { name: 'demo.amsterdam', plugin: 'demo', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: record('amsterdam') },
       { name: 'demo.site', plugin: 'demo', cron: '0 3 * * *', run: record('site') }
     ] }

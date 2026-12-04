@@ -93,7 +93,7 @@ tests run against the API serving the admin, as in production.
 - **The snapshot**: `api-contract.json`, at the root of the repository, is what clients of v1 rely on, taken from the
   OpenAPI document of core's routes (`/api/v1/content`, `/api/v1/account` and `/api/v1/data`): per operation its auth,
   parameters, request body and described answer, as JSON Schema without summaries, descriptions or tags, keys sorted so
-  a diff reads well (`http/api-contract.ts`). Plugins' routes and the admin API are not in it.
+  a diff reads well (`http/api-contract.ts`). Modules' routes and the admin API are not in it.
 - **What breaks**: a route or method removed; a required request field or parameter added, or an optional one made
   required; a request field removed or its type narrowed (another type, a tighter limit, a pattern or format added,
   fewer values); a response field removed, made optional or its type changed; an enum value removed; auth tightened,
@@ -110,8 +110,8 @@ tests run against the API serving the admin, as in production.
 - Served at `/api/v1/openapi.json` by every container role, without a token. Each described route carries
   `doc({ summary, query, body })` with the Zod schemas its controller parses with, turned into JSON Schema by Zod
   (`z.toJSONSchema`). A `RouteGroup` records its described routes when given the `document` option (`http/router.ts`),
-  and `http/openapi.ts` builds the document. The public and account routes of enabled trusted plugins are in it;
-  untrusted plugins' routes stay out. Responses are described in words until their types become Zod schemas.
+  and `http/openapi.ts` builds the document. The public and account routes of enabled trusted modules are in it;
+  untrusted modules' routes stay out. Responses are described in words until their types become Zod schemas.
 - **With a token** the content API takes (on the `public` container role a read token only), the document also gives
   the answers of the collection reads (`/api/v1/content/collections/{slug}` and `/{slug}/{idOrSlug}`): the published
   entry of each collection with a public API that token may read, from the schema its data is checked with
@@ -131,7 +131,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
   own route groups (`src/bootstrap/app.ts`, `src/routes/`).
 - **`admin`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
   builds and previews, the data API (`/api/v1/data`), MCP and uploads.
-- **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment webhooks, plugins'
+- **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment webhooks, modules'
   user and public routes), the health checks, `/.well-known/security.txt`, `/api/v1/openapi.json`, and the content API
   with its search for read tokens only (`readTokenOnly`). It answers media as addresses and reads no session. A build
   token, a program's token and the build's `/api/v1/content/plugin-sites` stay on `admin`, as the data API (writes) and
@@ -145,7 +145,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
   process on a lease, a `per-instance` one on every worker) and the queues (`startQueues`), and writes the heartbeat: a
   Redis key with a time to live. The `admin` role watches for it (`watchForWorker`): with none for two minutes the admin
   shows "Background work is not running" on every screen (never on `all`), and the error log gets an entry once an
-  hour. The untrusted plugins' sandbox and its 5-second re-read run in every role (`src/sandbox/`,
+  hour. The untrusted modules' sandbox and its 5-second re-read run in every role (`src/sandbox/`,
   `src/bootstrap/untrusted.ts`).
 - **`all`**: everything in one process, for development and the small profile (`deploy/compose.small.yml`).
 - **Keep-alive** (`src/bootstrap/listen.ts`): every role listens with a keep-alive timeout of 125 seconds and a headers
@@ -157,11 +157,11 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 
 - The thread factory `src/threads/thread-factory.ts`. Processes: `src/threads/process-thread.ts` (`process-thread.mjs`
   beside the built server), one per process with its heap limit, at most `SHADE_PROCESSES_MEMORY_MB` together (192 by
-  default). Trusted plugins' thread tasks: `src/threads/task-thread.ts` (`task-thread.mjs`) and `task-threads.ts`.
+  default). Trusted modules' thread tasks: `src/threads/task-thread.ts` (`task-thread.mjs`) and `task-threads.ts`.
 
 ## The image (decision 0004 point 5)
 
-- `apps/api/Dockerfile`: the API's bundle, the admin's built static files, core's and the official plugins'
+- `apps/api/Dockerfile`: the API's bundle, the admin's built static files, core's and the official modules'
   migrations; a Debian slim base pinned to a digest; `USER node`; a `HEALTHCHECK` on `/health` every 30 seconds after a
   15-second start period. The site's Dockerfile pins its bases to digests the same way.
 - Pushed to GitHub Container Registry with a version tag (`1.4.0`) and a channel tag (`stable`) (decision 0005). An
@@ -172,7 +172,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 - `GET /health/live` answers `{ ok: true, role }` and checks nothing outside the process.
 - `GET /health` is the readiness answer: `{ ok, role, checks: { redis, database, started, migrations, running,
   maintenance } }`, each `up` or `down` (`maintenance` `on` or `off`), 200 only when every check is up, else 503.
-  `database` is Postgres answering `select 1` within a second; `started` is start-up done (the plugins and the content
+  `database` is Postgres answering `select 1` within a second; `started` is start-up done (the modules and the content
   model); `running` is not stopping. The Redis and Postgres answers are kept for 2 seconds once start-up is done
   (`src/bootstrap/readiness.ts`); the rest are read fresh from the container's lifecycle (`src/bootstrap/lifecycle.ts`).
 - The server listens before start-up and, until it is done, answers only the two health checks, and 503
@@ -185,7 +185,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
   (`waitForMigrations`, `src/bootstrap/migrations.ts`), on the kernel's `pendingMigrations`
   (`shade/kernel/upgrades/README.md`): not ready, checking every 5 seconds, for at most `SHADE_MIGRATION_WAIT_MS`
   (5 minutes by default), then it stops with an error naming the first missing migration. It waits for core's first,
-  then, once it has read its plugins, for theirs and for the staged packages (`waitForStagedPackages`).
+  then, once it has read its modules, for theirs and for the staged packages (`waitForStagedPackages`).
 
 ## Listening when ready (decision 0004 points 13.3 and 13.4)
 

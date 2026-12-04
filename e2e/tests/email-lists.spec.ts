@@ -3,9 +3,9 @@ import { setUpEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The Lists tab of the Email screen (decision 0013 point 24.8): every plugin's mailing lists with who is subscribed,
- * waiting, unsubscribed and suppressed, the sends against the plugin's cap, and one list's subscribers by status. A sign-up
- * through core's fixture plugin newsletter-probe makes the list; its confirmation mail goes nowhere, so the person waits.
+ * The Lists tab of the Email screen (decision 0013 point 24.8): every module's mailing lists with who is subscribed,
+ * waiting, unsubscribed and suppressed, the sends against the module's cap, and one list's subscribers by status. A sign-up
+ * through core's fixture module newsletter-probe makes the list; its confirmation mail goes nowhere, so the person waits.
  */
 test('shows a plugin\'s list with its counts, and who is on it by status', async ({ page }) => {
   await setUpEmail(page.request)
@@ -21,7 +21,7 @@ test('shows a plugin\'s list with its counts, and who is on it by status', async
     await expect(page.getByRole('heading', { name: 'Mailing lists' })).toBeVisible()
     await expect(page.getByTestId('email-lists-totals')).toContainText('Waiting for confirmation')
     const row = page.getByTestId('email-lists-table').getByRole('row', { name: /launch/ })
-    await expect(row).toContainText('Plugin newsletter-probe')
+    await expect(row).toContainText('Module newsletter-probe')
     await expect(page.getByTestId('email-lists-objections')).toBeVisible()
     await expectAccessible(page)
 

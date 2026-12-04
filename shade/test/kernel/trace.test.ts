@@ -4,7 +4,7 @@ import { recordSpans } from '../testing/trace.ts'
 
 /*
  * The trace port (decision 0018 point 11.3): nothing without a driver; with one, spans nest, `traceparent` is honoured only
- * where the operator trusts the proxy, and a plugin's attributes are scrubbed.
+ * where the operator trusts the proxy, and a module's attributes are scrubbed.
  */
 
 const VALID = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'

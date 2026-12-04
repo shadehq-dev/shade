@@ -2,7 +2,7 @@
   "realtime": {
     "errors": {
       "topic": "Een realtime onderwerp is 1 tot 200 letters, cijfers en :._-",
-      "pluginsOwn": "Realtime updates horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "modulesOwn": "Realtime updates horen bij een module: gebruik de context die SHADE de code van de module gaf",
       "notATopic": "Geen realtime onderwerp",
       "socketType": "Een socketbericht heeft een type van 1 tot 40 letters, cijfers en _.:-, beginnend met een letter",
       "socketData": "Een socketbericht is JSON",

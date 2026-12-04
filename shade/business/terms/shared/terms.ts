@@ -3,7 +3,7 @@
  * with its exceptions (Directive 2011/83/EU, articles 9 and 16). Browser-safe.
  */
 
-/** A text the business offers to accept, per language (`nl`, `en`), as a plugin's settings keep them. */
+/** A text the business offers to accept, per language (`nl`, `en`), as a module's settings keep them. */
 export interface OfferedTerms {
   language?: string
   text: string

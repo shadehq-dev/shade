@@ -19,9 +19,9 @@ const { data: organisation, error, refresh } = await useFetch<Organisation>(() =
 useSeoMeta({ title: () => organisation.value?.name ?? t('accounts.organisations.title') })
 const manages = computed(() => can('accounts.organisations.manage'))
 
-// What each plugin keeps for the organisation (decision 0009 point 28), a panel per plugin, each shown only to whom may
+// What each module keeps for the organisation (decision 0009 point 28), a panel per module, each shown only to whom may
 // perform its `requires` and in its own error boundary. Read-only all the way down.
-const { organisationPanels } = usePluginParts()
+const { organisationPanels } = useModuleParts()
 const shown = computed(() => organisation.value ? readonly({ id: organisation.value.id, name: organisation.value.name }) : null)
 
 const RANKS: OrganisationRank[] = ['owner', 'manager', 'member']
@@ -223,7 +223,7 @@ const inviteColumns = computed<TableColumn<OrganisationInvite>[]>(() => [
               variant="subtle"
               :data-testid="`organisation-panel-${panel.plugin}-${panel.id}`"
             >
-              <PluginPart :part="panel" :attrs="{ organisation: shown }" />
+              <ModulePart :part="panel" :attrs="{ organisation: shown }" />
             </UPageCard>
           </template>
 

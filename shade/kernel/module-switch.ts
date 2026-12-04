@@ -5,11 +5,11 @@ import { notFound, serviceUnavailable } from './errors.ts'
  * Which core modules are on (decision 0003, point 20.5; decision 0019, point 3). Every module stays loaded; this switch
  * decides which of the switchable ones (`switch: true` in their manifest in `shade/exports/modules.ts`, never one that is
  * `always` on) are reachable. Off means: its routes answer NOT_FOUND, its admin screens are hidden, its schedules and
- * queues do not run, its listeners of core events skip, and a plugin that calls into it (`requireCapability`) is refused
+ * queues do not run, its listeners of core events skip, and a module that calls into it (`requireCapability`) is refused
  * with NOT_FOUND. Its tables and rows stay.
  *
  * A module that keeps failing is paused (point 6): the worker's health round stores it, every container follows it as
- * it follows the switch, and it differs from off in two ways only: its routes (and a plugin's call into it) answer
+ * it follows the switch, and it differs from off in two ways only: its routes (and a module's call into it) answer
  * UNAVAILABLE (503, try again later) instead of NOT_FOUND, and its admin screens stay, so an admin can resume it. Its
  * background work stops the same way, so every gate that asks `isModuleOn` covers both.
  *
@@ -27,7 +27,7 @@ export type ModuleProblem
     | { kind: 'errors', count: number }
     | { kind: 'jobs', count: number }
 
-/** One module's health (decision 0003, point 20.6), from `GET /api/modules/health`: measured as a plugin's is, from its parts' schedules, queued jobs and errors. */
+/** One module's health (decision 0003, point 20.6), from `GET /api/modules/health`: measured as a module's is, from its parts' schedules, queued jobs and errors. */
 export interface ModuleHealth {
   module: string
   /** Only a module with a switch is paused; one without is reported. */
@@ -110,7 +110,7 @@ export function isModuleOn(name: string): boolean {
 }
 
 /**
- * Refuses what belongs to a module that is not on: a route, a plugin's call into it. NOT_FOUND while it is off,
+ * Refuses what belongs to a module that is not on: a route, a module's call into it. NOT_FOUND while it is off,
  * UNAVAILABLE (503, try again later) while it is paused.
  */
 export function assertModuleOn(name: string): void {

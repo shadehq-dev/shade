@@ -8,7 +8,7 @@ import { secondFactorsOf } from './auth-store.ts'
 export { secondFactorsOf }
 
 /*
- * Signing in again for one step that needs it (decision 0010; the plugin approval flow of decision 0011 point 6): the
+ * Signing in again for one step that needs it (decision 0010; the module approval flow of decision 0011 point 6): the
  * signed-in team member gives their password and a second factor, a two-factor (or backup) code or a passkey, never the
  * password alone. Nothing here makes or changes a session: it only answers whether the person at this session is the
  * team member, now.

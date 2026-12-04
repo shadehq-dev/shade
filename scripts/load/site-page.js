@@ -1,6 +1,6 @@
 /* global __ENV */
-// A site page as a server-rendered frontend or the site build asks for it: a plugin's read model of one page (the
-// website plugin's `/api/v1/content/<plugin>/pages/by-slug`, README.md), its tree of elements with the data it needs.
+// A site page as a server-rendered frontend or the site build asks for it: a module's read model of one page (the
+// website module's `/api/v1/content/<module>/pages/by-slug`, README.md), its tree of elements with the data it needs.
 // With SITE_URL, the built page as the site serves it too.
 import http from 'k6/http'
 import { check } from 'k6'

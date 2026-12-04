@@ -27,7 +27,7 @@ export function actionWords(text: string): string {
  * reads it (UI review 5c):
  * - a collection's actions by the collection's name and `app.permissions.verbs.<verb>`;
  * - SHADE's own areas by `app.permissions.areas.<area>` and `app.permissions.verbs.<rest>`;
- * - a plugin's by its title (`<camelName>.plugin.title`) and its own text `<camelName>.actions.<rest>`;
+ * - a module's by its title (`<camelName>.plugin.title`) and its own text `<camelName>.actions.<rest>`;
  * - anything without a text as words ("Orders refund"), so a new action still reads as language, never as its id.
  */
 export function nameAction(action: string, texts: ActionTexts): ActionName {

@@ -3,7 +3,7 @@
 // SHADE_TEST_PACKAGE. So `pnpm --filter "...[origin/main]" test` runs the tests of the packages a branch changed and of
 // the packages that depend on them (pnpm's own filter; `pnpm test:affected`). The root's `pnpm test` stays the full
 // run, and the root's own tests (the scripts', `test/`) are `pnpm test:scripts`. Arguments go on to Vitest
-// (`pnpm --filter @shadestack/plugin-sdk test -t "contract"`).
+// (`pnpm --filter @shadestack/module-sdk test -t "contract"`).
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'

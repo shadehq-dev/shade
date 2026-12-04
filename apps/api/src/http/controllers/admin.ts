@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
-import { pluginContentSources } from '@shadestack/core/plugins'
+import { moduleContentSources } from '@shadestack/core/installed'
 import type { Config } from '../../config.ts'
 import { adminPolicy } from '../csp.ts'
 import type { Ctx } from '../env.ts'
@@ -55,7 +55,7 @@ async function fileAt(root: string, path: string): Promise<string | null> {
 export function screens(config: Config) {
   const root = normalize(config.ADMIN_DIST)
 
-  // Kept per file and framed origins: the policy lets the admin frame what plugins' screens frame (a preview server),
+  // Kept per file and framed origins: the policy lets the admin frame what modules' screens frame (a preview server),
   // whose address is a setting.
   async function page(file: string, frameOrigins: readonly string[]): Promise<Page> {
     const key = `${file} ${frameOrigins.join(' ')}`
@@ -63,7 +63,7 @@ export function screens(config: Config) {
     if (cached) return cached
     const body = new Uint8Array(await readFile(file))
     const html = new TextDecoder().decode(body)
-    const policy = adminPolicy({ html, mediaBaseUrl: config.storageBaseUrl, frameOrigins, sources: pluginContentSources('admin') })
+    const policy = adminPolicy({ html, mediaBaseUrl: config.storageBaseUrl, frameOrigins, sources: moduleContentSources('admin') })
     const result = { body, policy }
     pages.set(key, result)
     return result

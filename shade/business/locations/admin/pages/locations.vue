@@ -5,7 +5,7 @@ import type { Location } from '../../shared/index'
 
 /**
  * Locations (decision 0002 point 21.3): the places of the business, each with its address. One is the main location,
- * the business's own address, which plugins use (a shop's invoices name it as the seller). The team reads them
+ * the business's own address, which modules use (a shop's invoices name it as the seller). The team reads them
  * (`settings.read`); admins add, change and remove them (`settings.update`).
  */
 

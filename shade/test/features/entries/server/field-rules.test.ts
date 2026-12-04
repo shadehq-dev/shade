@@ -18,7 +18,7 @@ import {
   saveEntry,
   unpublishEntry
 } from '../../../../features/entries/server/collections.ts'
-import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 // Field rules of custom roles (decision 0010 point 18), enforced by the entry services. Integration tests against

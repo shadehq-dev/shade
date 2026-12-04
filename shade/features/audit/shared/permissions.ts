@@ -7,7 +7,7 @@ export const auditPermissions = defineModulePermissions('audit', {
     'audit.read': ['admin'],
     /**
      * Export the audit log as CSV or NDJSON after signing in again (decision 0018 point 12). The admin role only:
-     * never a custom role's, a token's, a plugin's or MCP's.
+     * never a custom role's, a token's, a module's or MCP's.
      */
     'audit.export': ['admin', 'in-person', 'reauth']
   }

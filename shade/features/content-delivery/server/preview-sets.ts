@@ -2,8 +2,8 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 
 /*
- * Version sets a preview link can show (E4 point 4; experimental): what a plugin would publish together (a release's
- * items), read at every read of the link as its maker. A trusted plugin gives them through its manifest's
+ * Version sets a preview link can show (E4 point 4; experimental): what a module would publish together (a release's
+ * items), read at every read of the link as its maker. A trusted module gives them through its manifest's
  * `previewSets`.
  */
 
@@ -23,7 +23,7 @@ export interface PreviewSet {
 
 /**
  * The manifest's `previewSets` (experimental): the set a subject names (a release's id), run as the link's maker in the
- * plugin's context, so the plugin checks its own read action; null when it is gone (the link then shows nothing).
+ * module's context, so the module checks its own read action; null when it is gone (the link then shows nothing).
  */
 export type PreviewSets = (ctx: ServiceContext, subject: string) => Promise<PreviewSet | null>
 

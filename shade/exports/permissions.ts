@@ -1,8 +1,8 @@
 /*
  * Every module's permissions (decision 0010, decision 0019 point 1.3), gathered from the browser-safe
  * `shared/permissions.ts` each module declares them in (`defineModulePermissions`, `kernel/module.ts`). The server
- * registers them at start with the modules (`register-modules.ts`), before any plugin loads; the admin registers them
- * beside the plugins' (`apps/admin/app/plugins/plugin-permissions.ts`), as `@shadestack/core/module-permissions`.
+ * registers them at start with the modules (`register-modules.ts`), before any module loads; the admin registers them
+ * beside the modules' (`apps/admin/app/plugins/module-permissions.ts`), as `@shadestack/core/module-permissions`.
  * Browser-safe: no server code.
  */
 import { accountsPermissions } from '../features/accounts/shared/permissions.ts'
@@ -15,7 +15,7 @@ import { contentPermissions } from '../features/entries/shared/permissions.ts'
 import { errorsPermissions } from '../features/errors/shared/permissions.ts'
 import { exportPermissions } from '../features/instance-export/shared/permissions.ts'
 import { mediaPermissions } from '../features/media/shared/permissions.ts'
-import { pluginsPermissions } from '../features/plugin-manager/shared/permissions.ts'
+import { modulesPermissions } from '../features/packages/shared/permissions.ts'
 import { privacyPermissions } from '../features/privacy/shared/permissions.ts'
 import { programsPermissions } from '../features/programs/shared/permissions.ts'
 import { settingsPermissions } from '../features/settings/shared/permissions.ts'
@@ -34,7 +34,7 @@ export const MODULE_PERMISSIONS = [
   errorsPermissions,
   deliveryPermissions,
   emailPermissions,
-  pluginsPermissions,
+  modulesPermissions,
   operationsPermissions,
   programsPermissions,
   backupsPermissions,
@@ -52,7 +52,7 @@ export type CoreAction = ActionsOf<Declared>
 /** Every step a module declares. */
 export type CoreStep = StepsOf<Declared>
 
-/** Registers collections' actions as content declares them, beside the modules' (the admin, `plugin-permissions.ts`). */
+/** Registers collections' actions as content declares them, beside the modules' (the admin, `module-permissions.ts`). */
 export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
 
 declare module '../kernel/actions.ts' {

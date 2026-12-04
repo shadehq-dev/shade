@@ -1,5 +1,5 @@
 import { openBreakerIn } from '../breaker.ts'
-import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { asModule, inTransaction, type ServiceContext } from '../context.ts'
 import { isPartOn } from '../module-switch.ts'
 import { isMaintenanceOn } from '../maintenance.ts'
 import { metrics } from '../metrics.ts'
@@ -10,11 +10,11 @@ import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
 
 /*
- * The scheduler (decision 0013 points 12 and 13; plugin platform design §4.5, §4.8): runs core's and plugins' schedules
+ * The scheduler (decision 0013 points 12 and 13; module platform design §4.5, §4.8): runs core's and modules' schedules
  * on the worker container role (and `all`), one run per due time across workers, each run holding the schedule's
- * lease. It replaced `startSchedules`' timers and advisory locks (kernel/plugins/loader.ts) and keeps their behaviour:
- * a due time is skipped while the previous run goes on, plugins that are off skip (and so do schedules of a core feature
- * an admin switched off, decision 0003 point 20.5), errors go to `onError`, a plugin's schedule runs as the plugin's own
+ * lease. It replaced `startSchedules`' timers and advisory locks (kernel/modules/loader.ts) and keeps their behaviour:
+ * a due time is skipped while the previous run goes on, modules that are off skip (and so do schedules of a core feature
+ * an admin switched off, decision 0003 point 20.5), errors go to `onError`, a module's schedule runs as the module's own
  * actor, and a run is one transaction.
  *
  * - Due times are the multiples of a schedule's interval since the epoch (`dueTime`), the same on every worker. Each
@@ -30,7 +30,7 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
  *   interval schedules'. Its timer wakes at least once a minute and works the next due time out again from where it
  *   last looked: a change of the instance's time zone applies from the next due time on, and a far due time (a yearly
  *   schedule) never overflows a timer. Several due times missed at once run once, the latest.
- * - Schedules come and go while it runs (`start` again, `remove`): untrusted plugins are installed, switched and
+ * - Schedules come and go while it runs (`start` again, `remove`): untrusted modules are installed, switched and
  *   removed without a restart (decision 0011 point 20). A schedule removed sets no new timer, and its run in progress
  *   here is called off: its signal aborts, its transaction rolls back, and it is neither an error nor a run.
  */
@@ -47,9 +47,9 @@ export interface ScheduleRun {
 }
 
 export interface ScheduledWork {
-  /** Prefixed with the plugin's name for a plugin's schedule (`commerce.release-reservations`). */
+  /** Prefixed with the module's name for a module's schedule (`commerce.release-reservations`). */
   name: string
-  /** The plugin it belongs to; none for core's schedules. */
+  /** The module it belongs to; none for core's schedules. */
   plugin?: string | undefined
   /** The core feature it belongs to; its due times are skipped while that feature is switched off (decision 0003 point 20.5). */
   feature?: string | undefined
@@ -64,15 +64,15 @@ export interface ScheduledWork {
 
 export interface SchedulerOptions {
   leases: Leases
-  /** A context per run: the system's for core's schedules; the scheduler makes a plugin's its own actor. */
+  /** A context per run: the system's for core's schedules; the scheduler makes a module's its own actor. */
   contextFactory: (name: string) => ServiceContext
-  /** Whether a plugin is switched on (`isPluginOn`). */
-  isPluginOn: (plugin: string) => boolean
+  /** Whether a module is switched on (`isModuleOn`). */
+  isInstalledModuleOn: (plugin: string) => boolean
   /** This worker's id: the lease's holder. */
   holder: string
   onError: (name: string, error: unknown) => void
   /**
-   * Called after each run on this worker, with whether it committed (a plugin's health, decision 0013 point 19). A
+   * Called after each run on this worker, with whether it committed (a module's health, decision 0013 point 19). A
    * due time skipped, or a run cut short because the worker stopped, is no run. Must not throw.
    */
   onRun?: (name: string, run: ScheduleRun) => void
@@ -129,7 +129,7 @@ const runsTotal = metrics.counter({
   labels: { schedule: STARTED, outcome: ['ok', 'waited', 'failed'] }
 })
 
-/** Runs schedules at their due times (the plugin platform design §4.8). */
+/** Runs schedules at their due times (the module platform design §4.8). */
 export class Scheduler {
   readonly #options: SchedulerOptions
   readonly #clock: CoordinationClock
@@ -274,7 +274,7 @@ export class Scheduler {
     const { leases, holder, onError } = this.#options
     // Still running here: this due time is skipped, wherever it would run.
     if (!this.#current(schedule) || this.#running.has(schedule.name)) return
-    if (schedule.plugin && !this.#options.isPluginOn(schedule.plugin)) return
+    if (schedule.plugin && !this.#options.isInstalledModuleOn(schedule.plugin)) return
     if (schedule.feature && !isPartOn(schedule.feature)) return
     // In maintenance every due time is skipped, not caught up (decision 0004 point 14.8).
     if (isMaintenanceOn()) return
@@ -304,7 +304,7 @@ export class Scheduler {
     } catch (error) {
       if (started && openBreakerIn(error)) {
         // An outside service's breaker was open (decision 0018 point 13.8): the run waited, it did not fail. Not an error,
-        // and not counted against its feature or plugin; the next due time tries again.
+        // and not counted against its feature or module; the next due time tries again.
         runsTotal.inc({ schedule: schedule.name, outcome: 'waited' })
         this.#options.onRun?.(schedule.name, { ok: true, waited: true, at: this.#clock.now() })
       } else if (!(error instanceof SchedulerStopped)) {
@@ -333,8 +333,8 @@ export class Scheduler {
     // In a transaction SHADE runs, so what the run tells others (`afterCommit`) waits for its commit.
     // A span of its own, a trace of its own (decision 0018 point 11.3).
     await runWithRequestId(requestId, () => span(`schedule ${schedule.name}`, { schedule: schedule.name, plugin: schedule.plugin }, () => inTransaction(ctx, async (run) => {
-      // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
-      await schedule.run(schedule.plugin ? asPlugin(run, schedule.plugin) : run, signal)
+      // A module's schedule: a context core made for the module, acting as itself (so `actAsModule` takes it too).
+      await schedule.run(schedule.plugin ? asModule(run, schedule.plugin) : run, signal)
       // Lost meanwhile (another worker may run it now), or the worker stopped: nothing of this run is kept.
       signal.throwIfAborted()
     }), { root: true }))

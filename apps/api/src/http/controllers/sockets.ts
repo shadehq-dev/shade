@@ -1,29 +1,29 @@
 import { UNREADY_HEADER } from '../../bootstrap/lifecycle.ts'
 import { baseContext } from '../context.ts'
-import { bindPrincipal, bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
+import { bindPrincipal, bindRequestAccount, capabilityActive, forbidden, notFound, moduleActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forModule, type ModuleSocket, type SocketRequest } from '@shadestack/core/services'
+import { DEFAULT_USER_RATE_LIMIT, installedModules, isModuleOn, isInstalledModuleOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type ModuleAccount } from '@shadestack/core/installed'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 import { requestMeta } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
-import { requireAccountAbility, signedInAccount } from './plugins.ts'
+import { requireAccountAbility, signedInAccount } from './modules.ts'
 
 /**
- * The checks before a plugin's socket opens (decision 0014 point 15.2): the same as for a call to an account route, in this
- * order, so a refused upgrade is an ordinary HTTP answer the page can read: the socket exists and its plugin, the live
+ * The checks before a module's socket opens (decision 0014 point 15.2): the same as for a call to an account route, in this
+ * order, so a refused upgrade is an ordinary HTTP answer the page can read: the socket exists and its module, the live
  * feature and capability are on; the page's origin is the site's or another frontend's; the upgrade's rate limits; the
- * signed-in account and their ability; the plugin's own `topics`; and the open connections of this address. Only then the
+ * signed-in account and their ability; the module's own `topics`; and the open connections of this address. Only then the
  * answer is 204 and the connection is admitted (`admissionOf`): the WebSocket library (http/sockets.ts) accepts it.
  */
 
 /** What an admitted upgrade may do: who, where, and the topics it listens to. */
 export interface SocketAdmission {
   plugin: string
-  socket: PluginSocket
+  socket: ModuleSocket
   params: Record<string, string>
   topics: string[]
-  account?: PluginAccount
+  account?: ModuleAccount
   ip: string
   /** The upgrade's cookie, to ask again whether the account is still signed in. */
   headers: Headers
@@ -72,24 +72,24 @@ async function fromOurFrontend(c: Context<AppEnv>): Promise<boolean> {
 /** The account API's handler for an upgrade request: 204 with the request admitted, or the refusal's ordinary answer. */
 export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Promise<Response> {
   const { runtime } = c.var
-  c.set('pluginAnswer', { auth: null, method: null })
+  c.set('moduleAnswer', { auth: null, method: null })
   if (runtime.lifecycle.stopping) {
     // Nothing was done, so a proxy may try another container (bootstrap/lifecycle.ts).
     c.header(UNREADY_HEADER, 'stopping')
     throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Two-way connections are not available just now')
   }
   const name = c.req.param('name') ?? ''
-  const unknown = () => notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
-  const plugin = installedPlugins().find(candidate => candidate.name === name)
+  const unknown = () => notFound({ key: 'api.errors.unknownModuleRoute' }, 'Unknown plugin route')
+  const plugin = installedModules().find(candidate => candidate.name === name)
   const match = plugin ? matchSocket(plugin, c.req.path.slice(`${mountPrefix}/${name}`.length) || '/') : null
-  if (!plugin || !match || !isPluginOn(name) || !isModuleOn('realtime')) throw unknown()
+  if (!plugin || !match || !isInstalledModuleOn(name) || !isModuleOn('realtime')) throw unknown()
   const { socket, params } = match
   const auth = routeAuthKind(socket)
   // Sockets are the realtime capability, account ones the accounts capability too: while an optional one is skipped, not there.
   const declared = plugin.capabilities
   if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime, name, 'realtime')) throw unknown()
   if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(runtime, name, 'accounts')) throw unknown()
-  c.set('pluginAnswer', { auth, method: 'GET', plugin: name })
+  c.set('moduleAnswer', { auth, method: 'GET', plugin: name })
 
   // Another site's page with a visitor's cookie must not open a connection (cross-site WebSocket hijacking).
   if (!await fromOurFrontend(c)) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
@@ -100,8 +100,8 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   if (limit && limit.key !== 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
 
   // The connection outlives this request: no step, so what it reads later is read again (decision 0019 point 8.3).
-  const ctx = bindPrincipal(baseContext(runtime, 'api'), pluginActor(name))
-  let account: PluginAccount | undefined
+  const ctx = bindPrincipal(baseContext(runtime, 'api'), moduleActor(name))
+  let account: ModuleAccount | undefined
   if (auth === 'account') {
     account = await signedInAccount(c)
     bindRequestAccount(ctx, account.id, name)
@@ -118,7 +118,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
     ip
   }
   if (account) request.account = account
-  const topics = [...await socket.topics(forPlugin(ctx, name), request)]
+  const topics = [...await socket.topics(forModule(ctx, name), request)]
   if (topics.length > SOCKET_LIMITS.topics || new Set(topics).size !== topics.length || topics.some(topic => typeof topic !== 'string' || !REALTIME_TOPIC.test(topic))) {
     throw new Error(`The plugin socket ${limitName} gave topics that are not at most ${SOCKET_LIMITS.topics} different ones of 1 to 200 letters, digits and :._-`)
   }

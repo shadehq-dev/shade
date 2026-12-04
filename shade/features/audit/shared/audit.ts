@@ -8,10 +8,10 @@ export const AuditEntry = z.object({
   /** Denormalised so entries stay readable after a user is deleted. */
   actorName: z.string().nullable(),
   /**
-   * The plugin that acted as itself (decision 0011): its schedules, its public and user routes, the events it hears
+   * The module that acted as itself (decision 0011): its schedules, its public and user routes, the events it hears
    * (`on`). Null for people, tokens and the system, whatever their name.
    */
-  actorPlugin: z.string().nullable(),
+  actorModule: z.string().nullable(),
   action: z.string(),
   targetType: z.string(),
   targetId: z.string().nullable(),

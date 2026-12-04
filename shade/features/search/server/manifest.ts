@@ -1,14 +1,14 @@
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
 import { registerSearchText, unregisterSearchTexts, type SearchText } from './search-text.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * The text of json fields in search (decision 0008 point 12), by the name of one of the plugin's `fieldChecks`: `(value,
+     * The text of json fields in search (decision 0008 point 12), by the name of one of the module's `fieldChecks`: `(value,
      * { language }) => string`, the words of the field's value in that language. It runs in a worker thread with a time
      * and a memory budget, so it gets plain data and no context. Without one a json field is not searched. Trusted
-     * plugins only.
+     * modules only.
      */
     searchText?: Record<string, SearchText>
   }

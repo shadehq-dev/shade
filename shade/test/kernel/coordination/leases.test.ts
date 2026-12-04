@@ -3,7 +3,7 @@ import { coordinationContract } from '../../../kernel/coordination/contract.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 
 /*
- * The ports' contract (decision 0007 point 3; plugin platform design §4.5, §8) on the memory ports, with a test clock.
+ * The ports' contract (decision 0007 point 3; module platform design §4.5, §8) on the memory ports, with a test clock.
  * The same suite runs on the Redis driver in the db project (`apps/api/src/redis/driver.test.ts`).
  */
 

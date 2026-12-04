@@ -9,7 +9,7 @@ import { createMessages } from './messages.ts'
 import { createQueue } from './queue.ts'
 
 /*
- * The Redis driver (decision 0007 point 3; plugin platform design §4.2, §4.5): builds the kernel's six ports for work
+ * The Redis driver (decision 0007 point 3; module platform design §4.2, §4.5): builds the kernel's six ports for work
  * in flight from one Redis client, plus a second connection for subscriptions: one module per port (leases, queue,
  * messages, counters, cache, breakers), composed here. With them, the only place a Redis client is imported (`pnpm lint` keeps
  * `ioredis` out of everything else).

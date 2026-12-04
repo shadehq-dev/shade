@@ -3,7 +3,7 @@ import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { openSnapshot, type Snapshot } from '../../../kernel/db/snapshot.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { composeEmail } from '../../email/server/index.ts'
-import { exportedPlugins, type ExportedPlugin } from '../../plugin-manager/server/index.ts'
+import { exportedModules, type ExportedModule } from '../../packages/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import type { DataProducer } from '../../team/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT, type InstanceExportFile, type InstanceExportManifest, type InstanceExportScope } from '../shared/instance-export.ts'
@@ -14,7 +14,7 @@ import { db } from './data.ts'
 /*
  * Exporting an instance (decision 0007, points 11.1 to 11.6): the producer `instance` of the one way a copy of the
  * instance's data leaves it (the team's `take-data.ts`: signing in again, the ticket, the limits, the audit entry and the
- * email). An admin (`instance.export`, the admin role only, never a custom role's, a token's, a plugin's or MCP's) takes
+ * email). An admin (`instance.export`, the admin role only, never a custom role's, a token's, a module's or MCP's) takes
  * it. The export reads the instance in one snapshot (a read-only transaction in `repeatable read`): once to measure
  * every file, then again as the `.tar` the browser saves, each file checked against the first pass. The audit entry
  * holds which parts it has. The file is not encrypted and holds personal data: the screen and the email say so.
@@ -56,7 +56,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
     try {
       snapshot = await openSnapshot(db(ctx), 'an instance export')
       const inSnapshot = withDb(ctx, snapshot.tx)
-      const plugins = await exportedPlugins(inSnapshot)
+      const plugins = await exportedModules(inSnapshot)
       const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins)
       const plan = await measure(write)
 
@@ -92,7 +92,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
  * The export's `manifest.json`, made from the files' hashes once they are streamed, and its size, known before: a hash
  * is always 64 characters. Read in the export's snapshot.
  */
-export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExportScope, plugins: readonly ExportedPlugin[], plan: ExportPlan) {
+export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExportScope, plugins: readonly ExportedModule[], plan: ExportPlan) {
   const createdAt = new Date().toISOString()
   const site = await readSiteSettings(inSnapshot)
   const address = inSnapshot.adminUrl ?? inSnapshot.apiUrl ?? null
@@ -122,7 +122,7 @@ export function hostOf(address: string | null): string {
 }
 
 /** The counts of what the export holds, from the first pass. */
-function partsOf(plan: ExportPlan, plugins: readonly ExportedPlugin[]): InstanceExportParts {
+function partsOf(plan: ExportPlan, plugins: readonly ExportedModule[]): InstanceExportParts {
   const rowsIn = (match: (path: string) => boolean) => plan.files.filter(file => match(file.path)).reduce((total, file) => total + (file.rows ?? 0), 0)
   return {
     files: plan.files.length + 2,

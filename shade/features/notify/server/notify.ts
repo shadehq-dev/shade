@@ -1,11 +1,11 @@
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { and, eq, getTableName, inArray, like, lt, lte, or } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, parseInput, refusedAction, ShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { requireCapability, requireModuleCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { EmailMessage, EmailSubject } from '../../email/server/index.ts'
 import { accountIdsOf } from '../../privacy/server/index.ts'
 import { cancelJob, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
@@ -18,20 +18,20 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Notify (decision 0013 point 20; decision 0002 point 9.6): one way for a plugin to tell a person something, through
+ * Notify (decision 0013 point 20; decision 0002 point 9.6): one way for a module to tell a person something, through
  * notification methods (`methods.ts`); email is the first (SMTP or Brevo, the email service's). Which notification methods a message takes is
  * decided when it goes (`routeFor`): the ones the person chose (their opt-in, kept with their account,
- * `preferences.ts`; email when they chose nothing) that the plugin declares and whose provider is ready. When none of
+ * `preferences.ts`; email when they chose nothing) that the module declares and whose provider is ready. When none of
  * their chosen notification methods can take it, it falls back to email; when email can't either, it fails visibly (a CONFLICT at
  * once, `failed` with the reason when planned), never quietly. A message goes at once, or at a set time (`at`): then it is
- * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
+ * kept in Postgres under the module's own key, can be moved (the same key again) or called off (`cancelNotification`),
  * and a job on the queue sends it when it is due (`notifyQueue`, decision 0007 point 8: the job waits in Postgres with the
- * notification's time and key, no poller). The appointments plugin's booking reminders are the first.
+ * notification's time and key, no poller). The appointments module's booking reminders are the first.
  *
- * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
+ * - Only from the module's own context, with the `notify` capability (`requireCapability`), as kv and files.
  * - Plan a message in the transaction of the change it is about (`withDb(ctx, tx)`): a
  *   booking that rolls back plans nothing, and calling it off with the cancellation is kept exactly when that is.
- * - When it is due, it goes only while the plugin is on and still has the capability; otherwise it is `skipped`.
+ * - When it is due, it goes only while the module is on and still has the capability; otherwise it is `skipped`.
  */
 
 /** What a notification says, and to whom. */
@@ -51,13 +51,13 @@ const NotificationKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/, 
 /** How many due notifications one run of the worker sends. */
 const BATCH = 50
 
-/** The plugin whose context this is, with the `notify` capability, and the notification methods it declares. */
+/** The module whose context this is, with the `notify` capability, and the notification methods it declares. */
 async function checkedWith(ctx: ServiceContext): Promise<{ plugin: string, declared: string[] }> {
-  const { plugin, params } = await requirePluginCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.pluginsOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { plugin, params } = await requireModuleCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.modulesOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   return { plugin, declared: declaredMethods(params) }
 }
 
-/** The plugin whose context this is, with the `notify` capability. */
+/** The module whose context this is, with the `notify` capability. */
 async function checked(ctx: ServiceContext): Promise<string> {
   return (await checkedWith(ctx)).plugin
 }
@@ -67,7 +67,7 @@ interface Leg { method: NotificationMethod, address: string }
 
 /**
  * The notification methods a message to `person` takes now (decision 0002 point 9.6): those the person chose, in their order (email
- * when they chose nothing), each only when the plugin declares it, a provider gives it and is ready, it has the
+ * when they chose nothing), each only when the module declares it, a provider gives it and is ready, it has the
  * person's address, and the person opted into it (every notification method but email). None of them: email, as the fallback
  * (`fellBack`). Empty when email can't take it either: the caller fails visibly.
  */
@@ -143,7 +143,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   await enqueue(db(ctx), notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
 }
 
-/** A notification's job key: the plugin's own key, under the plugin. */
+/** A notification's job key: the module's own key, under the module. */
 const jobKey = (plugin: string, key: string) => `${plugin}:${key}`
 
 /** Calls off a planned notification by its key; whether one was waiting. One already sent stays sent. */
@@ -157,8 +157,8 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
 }
 
 /**
- * Calls off the plugin's planned notifications under `key`: the one with that key and those under `<key>:` (the
- * admins' copies an untrusted plugin plans, decision 0011 point 21). How many were waiting.
+ * Calls off the module's planned notifications under `key`: the one with that key and those under `<key>:` (the
+ * admins' copies an untrusted module plans, decision 0011 point 21). How many were waiting.
  */
 export async function cancelNotificationsUnder(ctx: ServiceContext, key: string): Promise<number> {
   const plugin = await checked(ctx)
@@ -179,11 +179,11 @@ const SENDING_GIVES_UP_MS = 5 * 60_000
 /**
  * Sends one planned notification, by id, if it still waits: it is claimed first (`scheduled` → `sending`, `sent_at`
  * the claim time), so it goes once whoever runs it; then sent through its notification method, and only then `sent`. One whose
- * plugin is off or lost the capability is `skipped`; one the notification method refuses (a ShadeError: not set up, an odd message)
+ * module is off or lost the capability is `skipped`; one the notification method refuses (a ShadeError: not set up, an odd message)
  * is `failed` with the reason (email that fails to arrive is the email service's to try again). Any other failure (the
  * database) puts it back to `scheduled` and throws, so its job tries again; a claim left `sending` by a try that was
  * cut off is taken over after `SENDING_GIVES_UP_MS`. How it went, or null when it no longer waited (sent, called off,
- * deleted with its plugin). Throws when another try is still sending it, so the job tries later.
+ * deleted with its module). Throws when another try is still sending it, so the job tries later.
  */
 async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sent' | 'skipped' | 'failed' | null> {
   const [row] = await db(ctx).update(notifications).set({ status: 'sending', sentAt: new Date() })
@@ -199,9 +199,9 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
   const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
   let went: { methods: string[], note: string | null }
   try {
-    if (!isPluginOn(row.plugin)) throw new Skipped('The plugin is off')
+    if (!isInstalledModuleOn(row.plugin)) throw new Skipped('The plugin is off')
     // Only the capability's own refusal skips it; a check that fails otherwise (the database) is tried again.
-    const params = await requireCapability(asPlugin(ctx, row.plugin), 'notify').catch((error: unknown) => {
+    const params = await requireCapability(asModule(ctx, row.plugin), 'notify').catch((error: unknown) => {
       throw refusedAction(error) === 'capability.notify' ? new Skipped('The plugin no longer has the notify capability') : error
     })
     // Routed when it goes, not when it was planned: the person's choice and the providers as they are now.
@@ -252,7 +252,7 @@ class Skipped extends Error {}
 class StillSending extends Error {}
 
 /**
- * Sends the notifications that are due by `now`, at most `BATCH`, at once (tests, and plugins' tests through the SDK's
+ * Sends the notifications that are due by `now`, at most `BATCH`, at once (tests, and modules' tests through the SDK's
  * testing entry; the worker sends them through their jobs): each goes once (`deliver`), and its job is taken back. One
  * that another run is sending at the same moment is left to it.
  * Needs `settings.update` (the system). Returns the counts.
@@ -274,21 +274,21 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
   return result
 }
 
-/** Deletes every notification of a plugin (uninstalling it); returns how many. */
+/** Deletes every notification of a module (uninstalling it); returns how many. */
 export async function forgetNotifications(ctx: DataContext, plugin: string): Promise<number> {
   return (await db(ctx).delete(notifications).where(eq(notifications.plugin, plugin)).returning({ id: notifications.id })).length
 }
 
-/** A plugin's planned notifications not sent yet, by send time (tests, and the plugin's own screens). */
+/** A module's planned notifications not sent yet, by send time (tests, and the module's own screens). */
 export async function scheduledNotifications(ctx: DataContext, plugin: string, before?: Date): Promise<(typeof notifications.$inferSelect)[]> {
   return db(ctx).select().from(notifications)
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
 
-// A plugin's notifications, planned ones too, backed up and forgotten when it is uninstalled, so nothing more is sent
+// A module's notifications, planned ones too, backed up and forgotten when it is uninstalled, so nothing more is sent
 // for it (review foundation 1).
-registerPluginOwnedData({
+registerModuleOwnedData({
   key: 'notifications',
   backup: own(async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) })),
   forget: own(async (tx, plugin) => ({ notifications: await forgetNotifications({ db: tx }, plugin) }))

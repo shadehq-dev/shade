@@ -4,9 +4,9 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 VAT for the EU's 27 (decision 0002 point 21.6, batch EB4; decision 0002 point 25): the
-[VAT rates](https://docs.shadehq.dev/guide/services/vat-rates) screen in the docs, and the plugin SDK's VAT names.
+[VAT rates](https://docs.shadehq.dev/guide/services/vat-rates) screen in the docs, and the module SDK's VAT names.
 Moved out of commerce (K3, V1) and out of money (its VAT helpers). No product decisions: prices, shipping and which
-customers may order without VAT stay with the plugin that sells.
+customers may order without VAT stay with the module that sells.
 
 ## Code
 
@@ -23,7 +23,7 @@ customers may order without VAT stay with the plugin that sells.
 - Tables (`server/tax.sql.ts`): `vat_rates` (the business's own rate per country and kind, and one pending rate from a
   date; no row: the default) and `tax_settings` (one row: `vies`).
 - Services:
-  - `server/rates.ts`: `vatRatesAt(ctx, at)` (the rates in force, for plugins; a pending rate from 00:00 on its date
+  - `server/rates.ts`: `vatRatesAt(ctx, at)` (the rates in force, for modules; a pending rate from 00:00 on its date
     in the site's time zone), `listVatRates` (`settings.read`), `setVatRate` (`settings.update`, audited
     `tax.vat-rates.update`).
   - `server/vies.ts`: `setVatNumberCheck` (`settings.update`, audited `tax.vies.update`) and
@@ -32,13 +32,13 @@ customers may order without VAT stay with the plugin that sells.
     `{ valid, checkedBy: 'vies' | 'format' | 'format-vies-unanswered' }`. It never throws for VIES's failures.
     `setTaxSeams` is the tests' stand-in (the SDK's testing `stubVies`).
   - `server/oss.ts` and `server/manifest.ts`: the manifest part `taxSales` (`(ctx, { from, to }) => TaxSale[]`, a
-    trusted plugin's sales and refunds at another EU country's VAT), and `ossReport(ctx, quarter)` (`settings.read`):
+    trusted module's sales and refunds at another EU country's VAT), and `ossReport(ctx, quarter)` (`settings.read`):
     per EU country and rate the taxable amount and the VAT of the quarter (from 00:00 on its first day in the site's
-    time zone), from every plugin that is on; `ossCsv` writes it for the bookkeeper.
+    time zone), from every module that is on; `ossCsv` writes it for the bookkeeper.
 - API: `GET /api/tax/rates`, `PUT /api/tax/rates`, `PUT /api/tax/vies`, `GET /api/tax/oss?quarter=2026-Q4`
   (`&format=csv`) (`apps/api/src/http/controllers/tax.ts`).
 - Admin: `admin/pages/vat-rates.vue` (Settings → VAT rates): the VIES switch, the rates, the One-Stop-Shop report.
-- SDK (experimental): the shared names in `@shadestack/plugin-sdk/shared`; `vatRatesAt`, `checkVatNumber`, `TaxSale`,
+- SDK (experimental): the shared names in `@shadestack/module-sdk/shared`; `vatRatesAt`, `checkVatNumber`, `TaxSale`,
   `TaxSalesSource` in `/server`; the manifest part `taxSales`; `stubVies` in `/testing`.
 - Before a release: `pnpm vat-rates:check` (`scripts/vat-rates-check.ts`) says how old `EU_VAT_RATES_AS_OF` is and
   warns past 12 months. Then compare `EU_VAT_RATES` with the European Commission's "VAT rates in the EU" list and
@@ -50,7 +50,7 @@ customers may order without VAT stay with the plugin that sells.
 - `shade/test/business/tax/shared/`: the VAT arithmetic, categories, rates, reverse charge, exports and the breakdown.
 - `shade/test/business/tax/server/tax.test.ts` (Postgres): the rates screen's permissions, audit, validation and
   pending rates; VIES off, on (what is sent), saying no and not answering; the report's sums per country and rate,
-  its quarter in the site's time zone, its CSV, and only plugins that are on.
+  its quarter in the site's time zone, its CSV, and only modules that are on.
 - `shade/test/scripts/vat-rates-check.test.ts`: the warning past 12 months.
 - `e2e/tests/vat-rates.spec.ts`: a rate of the business's own, a pending one, back to the default; the VIES switch;
   an empty quarter.

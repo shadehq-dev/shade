@@ -21,7 +21,7 @@ export function readMap(file = fileURLToPath(new URL('decisions-map.json', impor
 }
 
 const SEPARATOR = /(, and |, | and | to | or )/
-// A path into a plugin's repository: its own records, numbered on their own.
+// A path into a module's repository: its own records, numbered on their own.
 const IN_PLUGIN = /shade-plugin-[a-z0-9-]+\/blob\/[^/\s]+\/docs\/$/
 // A record, in one pass so nothing is rewritten twice: a path (`decisions/0007-….md`, in a link or a URL too), or a
 // link (`[0007](0007-….md#x)`) or a number standing alone, then maybe its points.
@@ -39,7 +39,7 @@ function mapLabel(map, old, label) {
   return { record, label: [point, ...rest].join('.') }
 }
 
-/** Where a new record lives, as a link from `file` (a path inside the records' folder, or the plugin's repository). */
+/** Where a new record lives, as a link from `file` (a path inside the records' folder, or the module's repository). */
 function href(map, record, from) {
   const target = map.records[record]
   if (target.repository) return `https://github.com/shadehq-dev/${target.repository}/blob/main/docs/decisions/${target.file}`
@@ -122,7 +122,7 @@ export function renumberLine(line, map, mains = {}) {
 
 /**
  * Where a file's split records cited without a point go: to the one record its own point citations of that record lead
- * to, or else, in a plugin's repository (`plugin`), to that plugin's record when the old record has one.
+ * to, or else, in a module's repository (`plugin`), to that module's record when the old record has one.
  */
 export function mainsOf(text, map, plugin) {
   const mains = {}
@@ -148,7 +148,7 @@ const ENDS_IN_RECORD = /(?:\[00\d\d\]\([^)\s]*\)|(?<![\w.#:/\\-])00\d\d)(?:'s)?,
 const STARTS_WITH_POINTS = new RegExp(String.raw`^([ \t]*(?:\/\/+|\*|#+|--)?[ \t]*)(points? ${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*)`)
 const TRAILING_POINTS = new RegExp(String.raw` (points? ${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*)$`)
 
-/** A text rewritten, only on the lines `only` holds (1-based) when given; `plugin` names the plugin whose repository it is. */
+/** A text rewritten, only on the lines `only` holds (1-based) when given; `plugin` names the module whose repository it is. */
 export function renumberText(file, text, map, only, plugin) {
   const review = []
   let changed = 0
@@ -186,7 +186,7 @@ export function renumberText(file, text, map, only, plugin) {
 
 /**
  * Files the renumbering skips: the map, the decisions scripts, the records themselves (the fold writes them renumbered), and the
- * checks' tests, whose examples name records on purpose, and signed plugin packages, whose bytes are signed.
+ * checks' tests, whose examples name records on purpose, and signed module packages, whose bytes are signed.
  */
 export function isRenumbered(file) {
   return isChecked(file)
@@ -225,7 +225,7 @@ export function renumberCheckout(checkout, map, { dryRun = false, since } = {}) 
   try {
     remote = execFileSync('git', ['-C', checkout, 'remote', 'get-url', 'origin'], { encoding: 'utf8' })
   } catch {
-    // no remote: not a plugin's repository
+    // no remote: not a module's repository
   }
   const plugin = /shade-plugin-([a-z0-9-]+?)(?:\.git)?\s*$/.exec(remote)?.[1]
   const result = { files: 0, changed: 0, review: [] }

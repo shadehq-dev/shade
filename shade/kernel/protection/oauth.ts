@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 /*
  * The OAuth2 client's protocol parts (decision 0002 point 9.9, batch C2): the authorization code flow with PKCE
  * (RFC 7636, `S256` only) and the token endpoint's answers (RFC 6749 section 5). Pure: no database, no network. The
- * service that keeps and refreshes the tokens is the plugin manager's (`features/plugin-manager/server/oauth.ts`).
+ * service that keeps and refreshes the tokens is the module manager's (`features/packages/server/oauth.ts`).
  */
 
 /** How long a started connection waits for the provider to send the person back. */

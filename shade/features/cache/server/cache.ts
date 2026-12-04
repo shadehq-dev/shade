@@ -2,35 +2,35 @@ import { randomUUID } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
-import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { installedModuleOf, requireCapability } from '../../../kernel/modules/capabilities/index.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { isTracing, span } from '../../../kernel/trace.ts'
 
 /*
- * The plugins' cache (decision 0007 point 3): values a trusted plugin can rebuild, kept in Redis behind the kernel's
+ * The modules' cache (decision 0007 point 3): values a trusted module can rebuild, kept in Redis behind the kernel's
  * cache port, for every container alike, behind the `cache` capability.
  *
- * - The plugin is the one core made the context for (`pluginOf`), never `ctx.plugin`: its keys and its own tags are
- *   its own (`plugin:<plugin>:<key>`, `plugin-tag:<plugin>:<tag>`), so it can never read or clear another's.
+ * - The module is the one core made the context for (`installedModuleOf`), never `ctx.plugin`: its keys and its own tags are
+ *   its own (`plugin:<module>:<key>`, `module-tag:<module>:<tag>`), so it can never read or clear another's.
  * - Every value has an expiry: an hour by default, a day at most. Values are JSON, at most `maxValueBytes`; at most
- *   `maxKeys` of them per plugin (a cache group: past it, the oldest written goes).
+ *   `maxKeys` of them per module (a cache group: past it, the oldest written goes).
  * - Tags say what a value depends on. Core's content tags (`collection:<slug>`, `entry:<slug>:<id>`, `media`, `site`)
- *   are cleared by core when that content changes (`clearContentTags`); a plugin clears its own tags (`clearTag`).
+ *   are cleared by core when that content changes (`clearContentTags`); a module clears its own tags (`clearTag`).
  * - A tag is a version: clearing it sets a new random version (one Redis write, seen by every container at once).
  *   A value keeps the versions of its tags as they were when it was read; it is a miss once one differs. A version
  *   lives as long as the longest-lived value (a day), so a tag that expired never makes an older value valid again.
  * - When Redis does not answer, a read is a miss (`wrap` runs its function), a write and a clear do nothing, and it is
- *   logged: the cache never breaks a plugin.
+ *   logged: the cache never breaks a module.
  * - A content clear a container could not make (Redis down) is owed: before its next call to the cache, and every 5
  *   seconds (`settleContentClears`, its follower), it moves the content epoch on, which every value keeps, so every
- *   plugin's cached values read as a miss once. Simpler than remembering which tags it missed, and as safe.
+ *   module's cached values read as a miss once. Simpler than remembering which tags it missed, and as safe.
  */
 
 /** A cached value: anything JSON can hold. */
 export type CacheValue = string | number | boolean | null | CacheValue[] | { [key: string]: CacheValue }
 
 /**
- * What a value depends on: core's content tags, cleared by core when that content changes, or a tag of the plugin's
+ * What a value depends on: core's content tags, cleared by core when that content changes, or a tag of the module's
  * own (any other text), cleared with `clearTag`.
  */
 export type CacheTag = `collection:${string}` | `entry:${string}:${string}` | 'media' | 'site' | (string & {})
@@ -43,8 +43,8 @@ export interface CacheOptions {
   tags?: readonly CacheTag[]
 }
 
-/** One plugin's cache, as `pluginCache(ctx)` gives it (the SDK's `PluginCache`). */
-export interface PluginCache {
+/** One module's cache, as `moduleCache(ctx)` gives it (the SDK's `ModuleCache`). */
+export interface ModuleCache {
   /** The value; null when it is not there, expired, one of its tags was cleared, or Redis does not answer. */
   get<T extends CacheValue = CacheValue>(key: string): Promise<T | null>
   /**
@@ -53,7 +53,7 @@ export interface PluginCache {
    */
   set(key: string, value: CacheValue, options?: CacheOptions): Promise<void>
   delete(key: string): Promise<void>
-  /** Clears one of the plugin's own tags: every value tagged with it is a miss from now on, in every container. */
+  /** Clears one of the module's own tags: every value tagged with it is a miss from now on, in every container. */
   clearTag(tag: string): Promise<void>
   /**
    * The cached value, or `read()`'s, kept for next time (null too). A value larger than `maxValueBytes` is given but
@@ -72,7 +72,7 @@ export const CACHE_MAX_MAX_VALUE_BYTES = 1024 * 1024
 const MAX_KEY_LENGTH = 200
 const MAX_TAGS = 20
 
-/** A plugin's cache quotas, from its declaration. */
+/** A module's cache quotas, from its declaration. */
 interface CacheLimits {
   maxKeys: number
   maxValueBytes: number
@@ -166,7 +166,7 @@ function current(stored: Stored, now: ReadUnder): boolean {
 /** Sets a new version of a tag: every value that kept the old one is a miss from now on. */
 const bump = (port: Cache, key: string) => port.set(key, randomUUID(), CACHE_MAX_TTL_MS)
 
-/** The last time a plugin's cache call was logged as failing, so a Redis that is down doesn't flood the log. */
+/** The last time a module's cache call was logged as failing, so a Redis that is down doesn't flood the log. */
 let lastWarned = 0
 const WARN_EVERY_MS = 10_000
 
@@ -178,12 +178,12 @@ function warn(plugin: string | null, message: string, error: unknown): void {
 }
 
 /**
- * The cache of the plugin core made `ctx` for (`pluginOfContext`; FORBIDDEN for core's own contexts and contexts a
- * plugin made up). The first call checks the `cache` capability (FORBIDDEN without it, counted for the plugin), whose
+ * The cache of the module core made `ctx` for (`moduleOfContext`; FORBIDDEN for core's own contexts and contexts a
+ * module made up). The first call checks the `cache` capability (FORBIDDEN without it, counted for the module), whose
  * parameters give the quotas; the check holds for this handle, so take one per request or run.
  */
-export function pluginCache(ctx: ServiceContext): PluginCache {
-  const plugin = pluginOf(ctx, () => forbidden({ key: 'cache.errors.pluginsOwn' }, 'The cache is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+export function moduleCache(ctx: ServiceContext): ModuleCache {
+  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'cache.errors.modulesOwn' }, 'The cache is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const port = ctx.cache
   let checked: Promise<CacheLimits> | undefined
   const check = () => (checked ??= requireCapability(ctx, 'cache').then(limitsOf))
@@ -209,7 +209,7 @@ export function pluginCache(ctx: ServiceContext): PluginCache {
     return current(stored, await readUnder(port, plugin, Object.keys(stored.t ?? {}))) ? { value: stored.v } : null
   })
 
-  const cache: PluginCache = {
+  const cache: ModuleCache = {
     async get<T extends CacheValue = CacheValue>(key: string): Promise<T | null> {
       const name = checkedText(key, 'key')
       await check()
@@ -262,8 +262,8 @@ export function pluginCache(ctx: ServiceContext): PluginCache {
   return isTracing() ? traced(cache, plugin) : cache
 }
 
-/** The plugin's cache with each call a span (decision 0018 point 11.3): `ctx.cache <call>` with `plugin`, never the key or the value. */
-function traced(cache: PluginCache, plugin: string): PluginCache {
+/** The module's cache with each call a span (decision 0018 point 11.3): `ctx.cache <call>` with `plugin`, never the key or the value. */
+function traced(cache: ModuleCache, plugin: string): ModuleCache {
   const call = <T>(name: string, work: () => Promise<T>) => span(`ctx.cache ${name}`, { plugin }, work)
   return {
     get: <T extends CacheValue = CacheValue>(key: string) => call('get', () => cache.get<T>(key)),
@@ -283,7 +283,7 @@ export type ContentTag = `collection:${string}` | `entry:${string}:${string}` | 
 export const entryTags = (collection: string, id: string): ContentTag[] => [`collection:${collection}`, `entry:${collection}:${id}`]
 
 /**
- * Clears content tags for every plugin, after the change committed (entries, media, the site settings): one Redis write
+ * Clears content tags for every module, after the change committed (entries, media, the site settings): one Redis write
  * per tag, seen by every container. Never throws into the change: a failure is logged and owed (`settleContentClears`).
  */
 export async function clearContentTags(ctx: Pick<ServiceContext, 'cache'>, tags: readonly ContentTag[]): Promise<void> {
@@ -299,11 +299,11 @@ export async function clearContentTags(ctx: Pick<ServiceContext, 'cache'>, tags:
 }
 
 /**
- * Clears every plugin's cached values at once, for every container: moves the content epoch on, so each reads as a miss.
+ * Clears every module's cached values at once, for every container: moves the content epoch on, so each reads as a miss.
  * For what replaces the content underneath them all, a restore or a content import, run from the console once the data is
  * back. Throws when Redis does not answer, so the command can say the values were not cleared.
  */
-export async function clearEveryPluginCache(port: Cache): Promise<void> {
+export async function clearEveryModuleCache(port: Cache): Promise<void> {
   await bump(port, EPOCH_KEY)
 }
 
@@ -312,7 +312,7 @@ const owing = new WeakSet<Cache>()
 
 /**
  * Makes good a content clear this container could not make (Redis down): moves the content epoch on, so every
- * plugin's cached value reads as a miss, since which tags it missed may be more than one change. Runs before the
+ * module's cached value reads as a miss, since which tags it missed may be more than one change. Runs before the
  * container's next call to the cache and every few seconds (`apps/api/src/bootstrap/follow.ts`); throws while Redis
  * still does not answer, and the container keeps owing it.
  */

@@ -1,41 +1,41 @@
-// The capability check the API runs (a plugin without `files` is refused), as the plugin manager registers it.
+// The capability check the API runs (a module without `files` is refused), as the module manager registers it.
 import { FilesParamsSchema, PLUGIN_FILES_TOTAL_MAX_BYTES } from '../../../../features/files/shared/capability.ts'
-import '../../../../features/plugin-manager/server/capabilities.ts'
+import '../../../../features/packages/server/capabilities.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { fileRowsOf, forgetFiles, pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../../../../features/files/server/files.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
+import { fileRowsOf, forgetFiles, moduleFiles, PLUGIN_FILE_MAX_BYTES } from '../../../../features/files/server/files.ts'
 // The purge of files by retention kind, as the API loads it.
 import '../../../../features/files/server/purge.ts'
 import { previewPurge, purgeExpired } from '../../../../features/retention/server/retention.ts'
 
 /*
- * Private files (decision 0013 point 17: in Postgres, never served): a plugin keeps its own
+ * Private files (decision 0013 point 17: in Postgres, never served): a module keeps its own
  * files, within its declared total, and reads only its own.
  */
 
-const shop = definePlugin({
+const shop = defineModule({
   name: 'shop',
   version: '1.0.0',
   description: 'Test only',
   retention: [{ key: 'invoices', label: 'labels.invoices', defaultDays: 30, minDays: 1 }],
   capabilities: { files: { maxBytes: 1000, data: { purpose: 'labels.invoices', personal: 'none', retention: 'invoices' } } }
 })
-/** Another plugin with files: it never sees the shop's. */
-const other = definePlugin({
+/** Another module with files: it never sees the shop's. */
+const other = defineModule({
   name: 'other',
   version: '1.0.0',
   description: 'Test only',
   capabilities: { files: { maxBytes: 1000, data: { purpose: 'labels.notes', personal: 'none' } } }
 })
 /** Without the capability. */
-const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+const quiet = defineModule({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 const pdf = { contentType: 'application/pdf' }
@@ -44,22 +44,22 @@ describe('private files of plugins (decision 0013 point 17)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadPlugins([shop, other, quiet], { db: test.db, migrate: false })
+    await loadModules([shop, other, quiet], { db: test.db, migrate: false })
   })
   afterAll(async () => {
-    await loadPlugins([], { db: undefined as never, migrate: false })
-    setPluginSwitch([], [])
+    await loadModules([], { db: undefined as never, migrate: false })
+    setInstalledModuleSwitch([], [])
     resetPermissions()
     await test.drop()
   })
   beforeEach(async () => {
-    setPluginSwitch(['shop', 'other', 'quiet'], ['shop', 'other', 'quiet'])
-    for (const table of [tables.pluginFileData, tables.auditLog]) await test.owner.delete(table)
+    setInstalledModuleSwitch(['shop', 'other', 'quiet'], ['shop', 'other', 'quiet'])
+    for (const table of [tables.moduleFileData, tables.auditLog]) await test.owner.delete(table)
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   const ctx = (actor: Actor | null = null): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api' } as ServiceContext)
-  const files = (plugin: string) => pluginFiles(asPlugin(ctx(), plugin))
+  const files = (plugin: string) => moduleFiles(asModule(ctx(), plugin))
 
   it('keeps a plugin\'s files, replaces one by its key, lists them by prefix, and gives each plugin only its own', async () => {
     await files('shop').put('invoices/2026-0001.pdf', bytes('%PDF one'), pdf)
@@ -75,7 +75,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
     const page = await files('shop').list({ prefix: 'invoices/', limit: 1 })
     expect(page.files.map(file => file.key)).toEqual(['invoices/2026-0001.pdf'])
     expect((await files('shop').list({ prefix: 'invoices/', cursor: page.cursor! })).files.map(file => file.key)).toEqual(['invoices/2026-0002.pdf'])
-    // Another plugin's keys are its own: the same key is another file, and the shop's are out of reach.
+    // Another module's keys are its own: the same key is another file, and the shop's are out of reach.
     expect(await files('other').get('invoices/2026-0001.pdf')).toBeNull()
     expect((await files('other').list()).files).toEqual([])
     // A page is 1 to 1000 keys, as kv's: more is refused, not quietly cut (review foundation 11).
@@ -86,7 +86,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
 
   it('refuses a plugin without the capability, core\'s own contexts, odd keys, and files past the plugin\'s total', async () => {
     await expect(files('quiet').put('a.pdf', bytes('x'), pdf)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(pluginFiles(ctx(system)).get('a.pdf')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(moduleFiles(ctx(system)).get('a.pdf')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     for (const key of ['', '../a.pdf', 'a/../b', '/a.pdf', 'a b.pdf', 'a//b', 'x'.repeat(201)]) {
       await expect(files('shop').put(key, bytes('x'), pdf), key).rejects.toMatchObject({ code: 'VALIDATION' })
     }
@@ -104,7 +104,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
 
   it('is kept with the change it belongs to: none when that rolls back', async () => {
     await expect(test.db.transaction(async (tx) => {
-      await pluginFiles(Object.create(asPlugin(ctx(), 'shop'), { db: { value: tx } }) as ServiceContext).put('invoices/x.pdf', bytes('%PDF'), pdf)
+      await moduleFiles(Object.create(asModule(ctx(), 'shop'), { db: { value: tx } }) as ServiceContext).put('invoices/x.pdf', bytes('%PDF'), pdf)
       throw new Error('the order could not be paid')
     })).rejects.toThrow('the order could not be paid')
     expect(await files('shop').get('invoices/x.pdf')).toBeNull()
@@ -114,7 +114,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
     await files('shop').put('invoices/old.pdf', bytes('%PDF'), pdf)
     await files('other').put('notes.txt', bytes('kept'), { contentType: 'text/plain' })
     expect(await purgeExpired(ctx(system))).not.toHaveProperty('shop.invoices')
-    // 31 days later: past the shop's 30 days, in retention's own purge and its preview; the other plugin declares no
+    // 31 days later: past the shop's 30 days, in retention's own purge and its preview; the other module declares no
     // retention, so keeps its own.
     const later = new Date(Date.now() + 31 * 86_400_000)
     expect(await previewPurge(ctx(system), later)).toMatchObject({ 'shop.invoices': 1 })

@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { RebuildTrigger } from '../../../../kernel/ports.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
-import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
@@ -20,7 +20,7 @@ import { testContext } from '../../../testing/context.ts'
 /** What the redirects listener wrote, and what the build saw of it. */
 const redirects: string[] = []
 const builds: { reasons: string[], redirectsSeen: string[] }[] = []
-const listener = definePlugin({
+const listener = defineModule({
   name: 'redirects-probe',
   version: '0.1.0',
   description: 'Test only: writes redirects for moves, and builds',

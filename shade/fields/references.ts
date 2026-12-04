@@ -1,7 +1,7 @@
 /*
  * References in stored values (trees, layout, SEO): links to entries and media library items, wherever they stand in
  * the JSON, with a dotted location for each. A json field's references are found with these (`json/server.ts`), and
- * so are a website page's media and links when it is read (the website plugin).
+ * so are a website page's media and links when it is read (the website module).
  */
 
 /**

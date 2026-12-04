@@ -1,5 +1,5 @@
 import type { Database } from '../db/index.ts'
-import type { BackgroundSchedule } from '../plugins/loader.ts'
+import type { BackgroundSchedule } from '../modules/loader.ts'
 
 /*
  * Core's own timed work (review kernel 3): each feature registers its schedule where it lives, at import

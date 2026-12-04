@@ -1,6 +1,6 @@
 // The events entries sends (decision 0014): `entries.entry.*`, written in the change's transaction. The parts above it
 // subscribe instead of being called (decision 0003: entries never imports them): search indexes, paths follow moved
-// addresses, plugins keep their own records of an entry, editors who have the entry open hear of a save.
+// addresses, modules keep their own records of an entry, editors who have the entry open hear of a save.
 import * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -101,7 +101,7 @@ export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, 
   await emitEvent(ctx, `entries.entry.${verb}`, { type: model.slug, id: entry.id }, data)
 }
 
-// The plugins' cache drops what it kept of the entry and its collection (decision 0007 point 3: its tags
+// The modules' cache drops what it kept of the entry and its collection (decision 0007 point 3: its tags
 // `entry:<slug>:<id>` and `collection:<slug>`) before the answer. Lost, it is repaired: a clear that could not be made
 // is owed, and every cached value reads as a miss once Redis answers again (`clearContentTags`).
 for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {

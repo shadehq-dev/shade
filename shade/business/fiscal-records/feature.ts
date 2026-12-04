@@ -4,6 +4,6 @@ import { defineFeature } from '../../kernel/feature.ts'
 export default defineFeature({
   needs: ['contacts', 'numbering', 'privacy', 'retention', 'settings'],
   tables: ['fiscalRecords'],
-  // Plugins' tables refer to the record they issued (`fiscalRecordReference`).
+  // Modules' tables refer to the record they issued (`fiscalRecordReference`).
   referenceable: ['fiscalRecords']
 })

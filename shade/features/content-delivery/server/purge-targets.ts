@@ -183,7 +183,7 @@ declare module '../../events/shared' {
 }
 
 // A build that worked (point 11.2; 0002's extension point D5, decision 0014): SHADE's own site (`{ type: 'site' }`) or a
-// listed frontend (`{ type: 'frontend', id }`). The caches in front of it are purged; plugins may hear it too.
+// listed frontend (`{ type: 'frontend', id }`). The caches in front of it are purged; modules may hear it too.
 defineEvent({
   name: 'content-delivery.build.succeeded',
   source: 'content-delivery',
@@ -194,8 +194,8 @@ defineEvent({
 
 /**
  * SHADE's own site was built (point 11.2): its builder reported `succeeded`, so `content-delivery.build.succeeded` is
- * written, and every target in front of the site is purged whole. Called by the plugin that keeps the site's builds
- * (the website plugin's report route), with the builder's context. Permission `build.report`.
+ * written, and every target in front of the site is purged whole. Called by the module that keeps the site's builds
+ * (the website module's report route), with the builder's context. Permission `build.report`.
  */
 export async function purgeSiteCaches(ctx: ServiceContext): Promise<void> {
   assertCan(ctx.actor, 'build.report')

@@ -4,8 +4,8 @@
       "attachmentsAtOnce": "Bijlagen gaan alleen mee met een melding die meteen verstuurd wordt",
       "noMethod": "Geen meldingsmethode kan deze persoon nu bereiken: stel e-mail in, of de meldingsmethode die ze kozen",
       "notLater": "Niet met een later tijdstip",
-      "notOffered": "Geen meldingsmethode die deze plugin aanbiedt: {methods}",
-      "pluginsOwn": "Meldingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "notOffered": "Geen meldingsmethode die deze module aanbiedt: {methods}",
+      "modulesOwn": "Meldingen horen bij een module: gebruik de context die SHADE de code van de module gaf",
       "requestAccountOnly": "Alleen de ingelogde gebruiker van dit verzoek kiest hun meldingsmethoden",
       "signedInOnly": "Alleen een ingelogde gebruiker kiest hun meldingsmethoden"
     }

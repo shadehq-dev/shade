@@ -12,7 +12,7 @@ interface VersionSummary {
 
 /**
  * Version history slide-over for collection entries: newest first, an outline of what each version's json fields hold
- * (as the plugins checking them describe it, when they do) and "Restore", which copies that version into a new one
+ * (as the modules checking them describe it, when they do) and "Restore", which copies that version into a new one
  * (history is never rewritten). Uses the editor's `baseVersionId` for the conflict guard; without it, the newest
  * version in the list.
  *
@@ -103,7 +103,7 @@ async function toggle(version: VersionSummary) {
   }
 }
 
-/** An outlined part as its plugin names it (decision 0003 point 19: by its key when the admin has it). */
+/** An outlined part as its module names it (decision 0003 point 19: by its key when the admin has it). */
 const labelOf = (part: ValueChange) => keyedServerMessage(part.label.message, part.label)
 
 async function restore(version: VersionSummary) {

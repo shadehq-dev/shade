@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { coreRowTables, CROSS_OWNER, FEATURES } from '../../../exports/row-security.ts'
 import { MAIN_TENANT, scopedDb } from '../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
-import type { AnyPlugin } from '../../../kernel/plugins/define.ts'
-import { pluginRowTables, pluginViewReaders } from '../../../kernel/plugins/row-tables.ts'
+import type { AnyModule } from '../../../kernel/modules/define.ts'
+import { moduleRowTables, moduleViewReaders } from '../../../kernel/modules/row-tables.ts'
 import { ACCOUNT_ADDRESSES, NARROW_VIEWS, narrowViewSql } from '../../../kernel/upgrades/narrow-views.ts'
 import { applyRowSecurity, assertRowSecurity, registeredCoreTables, ROW_VERBS, rowSecurityProblems, tablePolicySql, type RowTable } from '../../../kernel/upgrades/row-security.ts'
 
@@ -216,16 +216,16 @@ describe('row-level security', () => {
     }, 30_000)
   })
 
-  // The plugin SDK's contactEmail, contactConfirmed and ownedByContact read `contacts` inside a plugin's statement: open
-  // for select to a plugin whose tables refer to contacts, and to no other plugin.
+  // The module SDK's contactEmail, contactConfirmed and ownedByContact read `contacts` inside a module's statement: open
+  // for select to a module whose tables refer to contacts, and to no other module.
   it('lets a plugin whose tables refer to contacts read them, and refuses one whose tables do not', async () => {
     const all = await import('../../../exports/tables-all.ts')
     const plugin = (name: string, refers: boolean) => ({
       name,
       db: { tables: { notes: pgTable(`${name.replaceAll('-', '_')}_notes`, { id: uuid('id').primaryKey(), ...(refers ? { contactId: uuid('contact_id').references(() => all.contacts.id) } : {}) }) } }
-    }) as unknown as AnyPlugin
-    const referring = pluginRowTables(plugin('rls-referring', true))
-    const other = pluginRowTables(plugin('rls-other', false))
+    }) as unknown as AnyModule
+    const referring = moduleRowTables(plugin('rls-referring', true))
+    const other = moduleRowTables(plugin('rls-other', false))
     expect(referring.find(row => row.table === 'contacts')).toMatchObject({ owner: 'contacts', opened: [{ to: 'plugin:rls-referring', verbs: ['select'] }] })
     expect(other.find(row => row.table === 'contacts')).toBeUndefined()
     await test.owner.insert(all.contacts).values({ email: 'plugin-reads@example.org' })
@@ -248,12 +248,12 @@ describe('row-level security', () => {
     }
   })
 
-  // The plugin SDK's ownedBy(column, { email }) and ownedByOrganisation read an account's id and an organisation's members
-  // inside a plugin's statement, through two narrow views: rows for a plugin whose tables refer to accounts or
+  // The module SDK's ownedBy(column, { email }) and ownedByOrganisation read an account's id and an organisation's members
+  // inside a module's statement, through two narrow views: rows for a module whose tables refer to accounts or
   // organisations, none for any other owner, and never `accounts` or `organisation_members` themselves.
   it('shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone', async () => {
     const all = await import('../../../exports/tables-all.ts')
-    const { notInTrash, ownedBy, ownedByOrganisation } = await import('../../../plugin-sdk/server.ts')
+    const { notInTrash, ownedBy, ownedByOrganisation } = await import('../../../module-sdk/server.ts')
     const plugin = (name: string, refers: 'account' | 'organisation' | null) => ({
       name,
       db: {
@@ -265,17 +265,17 @@ describe('row-level security', () => {
           })
         }
       }
-    }) as unknown as AnyPlugin
-    const withPages = { name: 'rls-pages', db: { collectionTables: { pages: { main: pgTable('rls_pages_main', { id: uuid('id').primaryKey() }) } } } } as unknown as AnyPlugin
-    expect(pluginViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_plugins', reader: 'plugin:rls-accounts' }, { view: 'organisation_members_for_plugins', reader: 'plugin:rls-accounts' }])
-    expect(pluginViewReaders(plugin('rls-organisations', 'organisation')).map(each => each.reader)).toEqual(['plugin:rls-organisations', 'plugin:rls-organisations'])
-    expect(pluginViewReaders(plugin('rls-none', null))).toEqual([])
-    expect(pluginViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_plugins', reader: 'plugin:rls-pages' }])
-    // No policy on the tables themselves for any plugin.
+    }) as unknown as AnyModule
+    const withPages = { name: 'rls-pages', db: { collectionTables: { pages: { main: pgTable('rls_pages_main', { id: uuid('id').primaryKey() }) } } } } as unknown as AnyModule
+    expect(moduleViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_plugins', reader: 'plugin:rls-accounts' }, { view: 'organisation_members_for_plugins', reader: 'plugin:rls-accounts' }])
+    expect(moduleViewReaders(plugin('rls-organisations', 'organisation')).map(each => each.reader)).toEqual(['plugin:rls-organisations', 'plugin:rls-organisations'])
+    expect(moduleViewReaders(plugin('rls-none', null))).toEqual([])
+    expect(moduleViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_plugins', reader: 'plugin:rls-pages' }])
+    // No policy on the tables themselves for any module.
     for (const name of ['rls-accounts', 'rls-organisations', 'rls-none']) {
       const refers = name === 'rls-none' ? null : name === 'rls-accounts' ? 'account' : 'organisation'
-      expect(pluginRowTables(plugin(name, refers)).map(row => row.table)).not.toEqual(expect.arrayContaining(['accounts']))
-      expect(pluginRowTables(plugin(name, refers)).map(row => row.table)).not.toEqual(expect.arrayContaining(['organisation_members']))
+      expect(moduleRowTables(plugin(name, refers)).map(row => row.table)).not.toEqual(expect.arrayContaining(['accounts']))
+      expect(moduleRowTables(plugin(name, refers)).map(row => row.table)).not.toEqual(expect.arrayContaining(['organisation_members']))
     }
     const [account] = await test.owner.insert(all.accounts).values({ email: 'narrow-view@example.org', name: 'Narrow' }).returning({ id: all.accounts.id })
     const [organisation] = await test.owner.insert(all.organisations).values({ name: 'Narrow view' }).returning({ id: all.organisations.id })
@@ -287,21 +287,21 @@ describe('row-level security', () => {
     const count = async (owner: string, query: ReturnType<typeof sql>) => (await as(owner).execute<{ count: number }>(query))[0]!.count
     const probe = pgTable('rls_probe_owned', { ownerId: column })
     try {
-      await applyRowSecurity(test.owner, registeredCoreTables(), [plugin('rls-accounts', 'account'), plugin('rls-organisations', 'organisation'), withPages].flatMap(pluginViewReaders))
-      // A referring plugin's conditions work.
+      await applyRowSecurity(test.owner, registeredCoreTables(), [plugin('rls-accounts', 'account'), plugin('rls-organisations', 'organisation'), withPages].flatMap(moduleViewReaders))
+      // A referring module's conditions work.
       expect(await count('plugin:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'Narrow-View@example.org' })))).toBe(1)
       expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(1)
       expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { id: account!.id, roles: [{ role: 'x', abilities: ['notes.read'], scope: organisation!.id }] }, 'notes.read')))).toBe(1)
-      // A plugin whose tables don't refer to them, and core's other owners, see no rows.
+      // A module whose tables don't refer to them, and core's other owners, see no rows.
       for (const owner of ['plugin:rls-none', 'content', 'business']) {
         expect(await count(owner, condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' }))), owner).toBe(0)
         expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_plugins`), owner).toBe(0)
       }
-      // A plugin with collections sees the trash's ids through its view, and leaves trashed entries out; one without sees none.
+      // A module with collections sees the trash's ids through its view, and leaves trashed entries out; one without sees none.
       expect(await count('plugin:rls-pages', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(1)
       expect(await count('plugin:rls-accounts', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(2)
       expect(await count('plugin:rls-pages', sql`select count(*)::int as count from entry_trash`)).toBe(0)
-      // The tables themselves stay closed to every plugin.
+      // The tables themselves stay closed to every module.
       for (const owner of ['plugin:rls-accounts', 'plugin:rls-organisations']) {
         expect(await count(owner, sql`select count(*)::int as count from accounts`), owner).toBe(0)
         expect(await count(owner, sql`select count(*)::int as count from organisation_members`), owner).toBe(0)
@@ -330,8 +330,8 @@ describe('row-level security', () => {
     }
   })
 
-  // The versions' purge runs a plugin's keptVersions query as content inside its DELETE: content reads the tables the
-  // part names, for select, and none of a plugin without it.
+  // The versions' purge runs a module's keptVersions query as content inside its DELETE: content reads the tables the
+  // part names, for select, and none of a module without it.
   it('lets content read the tables a plugin names in its keptVersions, and refuses them without the declaration', async () => {
     const kept = pgTable('rls_kept_versions', { id: uuid('id').primaryKey() })
     const other = pgTable('rls_kept_other', { id: uuid('id').primaryKey() })
@@ -339,11 +339,11 @@ describe('row-level security', () => {
       name: 'rls-kept',
       db: { tables: { kept, other } },
       ...(declares ? { keptVersions: { tables: [kept], versions: () => sql`select null::text` } } : {})
-    }) as unknown as AnyPlugin
-    const declaring = pluginRowTables(plugin(true))
+    }) as unknown as AnyModule
+    const declaring = moduleRowTables(plugin(true))
     expect(declaring.find(row => row.table === 'rls_kept_versions')!.opened).toContainEqual(expect.objectContaining({ to: 'content', verbs: ['select'] }))
     expect(declaring.find(row => row.table === 'rls_kept_other')!.opened.map(opening => opening.to)).toEqual(['plugins'])
-    expect(pluginRowTables(plugin(false)).find(row => row.table === 'rls_kept_versions')!.opened.map(opening => opening.to)).toEqual(['plugins'])
+    expect(moduleRowTables(plugin(false)).find(row => row.table === 'rls_kept_versions')!.opened.map(opening => opening.to)).toEqual(['plugins'])
     await test.owner.execute(sql`create table rls_kept_versions (id uuid primary key); create table rls_kept_other (id uuid primary key)`)
     await test.owner.execute(sql`insert into rls_kept_versions values (gen_random_uuid()); insert into rls_kept_other values (gen_random_uuid())`)
     const seen = async (table: string) => (await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute<{ count: number }>(sql`select count(*)::int as count from ${sql.identifier(table)}`))[0]!.count
@@ -352,7 +352,7 @@ describe('row-level security', () => {
       expect(await seen('rls_kept_versions')).toBe(1)
       expect(await seen('rls_kept_other')).toBe(0)
       expect(await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute(sql`delete from rls_kept_versions returning id`)).toHaveLength(0)
-      await applyRowSecurity(test.owner, [...registeredCoreTables(), ...pluginRowTables(plugin(false))])
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), ...moduleRowTables(plugin(false))])
       expect(await seen('rls_kept_versions')).toBe(0)
     } finally {
       await test.owner.execute(sql`drop table if exists rls_kept_versions; drop table if exists rls_kept_other`)

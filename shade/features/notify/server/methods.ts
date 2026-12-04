@@ -8,19 +8,19 @@ import { providerStatus } from '../../../kernel/providers/index.ts'
 /*
  * Notify's notification methods (decision 0002 point 9.6): the ways a notification reaches a person. Each notification method names the
  * provider behind it in the provider registry (`registerProviderSetup`: email, later an SMS or WhatsApp provider with
- * its first plugin), and is usable only while that provider is ready (configured and on). Email is the first notification method
- * (`email-method.ts`), the one a person needs no opt-in for: the plugin writes to the address they gave it. Every other
+ * its first module), and is usable only while that provider is ready (configured and on). Email is the first notification method
+ * (`email-method.ts`), the one a person needs no opt-in for: the module writes to the address they gave it. Every other
  * notification method needs the person's own opt-in (`preferences.ts`), and is used only for a person who chose it.
  */
 
-/** Whom a notification method reaches: the person a plugin addressed, by the address they gave it. */
+/** Whom a notification method reaches: the person a module addressed, by the address they gave it. */
 export interface NotifyPerson {
   email: string
 }
 
 /** One message on its way through one notification method. */
 export interface MethodDelivery {
-  /** The plugin the message is from (its source in the notification method's log). */
+  /** The module the message is from (its source in the notification method's log). */
   plugin: string
   /** The person's address on this notification method (`NotificationMethod.addressOf`). */
   to: string
@@ -35,7 +35,7 @@ export interface MethodDelivery {
 export type MethodOutcome = 'sent' | 'suppressed' | 'limited'
 
 export interface NotificationMethod {
-  /** `email`; a plugin's capability names it in `notify.methods`. Lowercase letters, digits and `-`. */
+  /** `email`; a module's capability names it in `notify.methods`. Lowercase letters, digits and `-`. */
   name: string
   /** The provider behind it, by its name in the provider registry: the notification method is usable while that one is ready. */
   provider: string

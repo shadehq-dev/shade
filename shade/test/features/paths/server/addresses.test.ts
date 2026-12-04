@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase } from '../../../../kernel/db/testing.ts'
-import { addressTitles, clearPluginAddresses, entryPaths, hasAddresses, itemPathsOf, pathOf, registerAddressSource, registerItemPaths, sourceAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { addressTitles, clearModuleAddresses, entryPaths, hasAddresses, itemPathsOf, pathOf, registerAddressSource, registerItemPaths, sourceAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 import { scopeOf } from '../../../../kernel/data/scoped.ts'
 import { publicPaths } from '../../../../features/paths/server/paths.sql.ts'
 
@@ -47,7 +47,7 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
       expect(await itemPathsOf({ db: test.db }, 'products')).toBeNull()
       expect(owner).toBe('plugin:shop')
     } finally {
-      clearPluginAddresses()
+      clearModuleAddresses()
       await test.drop()
     }
   })

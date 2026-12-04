@@ -2,13 +2,13 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { IP_COUNTRY_DATA } from './ip-countries.data.ts'
 
 /*
- * Country from an IP address, looked up on the instance (decision 0002 point 21.3; moved from the analytics plugin, AN5,
+ * Country from an IP address, looked up on the instance (decision 0002 point 21.3; moved from the analytics module, AN5,
  * in EB4): DB-IP's "IP to Country Lite" (https://db-ip.com, CC BY 4.0), shipped with SHADE in `ip-countries.data.ts`,
  * which `pnpm data:countries` writes from the month's file. No outside service is asked, and only the two-letter code
  * leaves this module: the address is never kept. Analytics counts visits per country with it; a sale of digital
  * services can take it as a piece of evidence of where the customer is.
  *
- * The data is compact so the plugin's package stays small: the ranges' starts in order, adjacent ranges of one country
+ * The data is compact so the module's package stays small: the ranges' starts in order, adjacent ranges of one country
  * merged and gaps (and what follows the last) filled with `ZZ` (unknown), so each start runs to the next. IPv4 starts
  * are kept whole, IPv6 starts by their first 64 bits (a /64 network), enough for a country. Each list is its starts as
  * differences (LEB128 varints), then one byte per range naming its country in `countries`, gzipped and in base64.
@@ -18,7 +18,7 @@ import { IP_COUNTRY_DATA } from './ip-countries.data.ts'
 export interface IpCountryData { month: string | null, countries: string, v4: string, v6: string }
 
 /** The country's code, such as `NL`, or null where the address is unknown, reserved or not an address. */
-/** The data the lookup reads: what SHADE ships, or a test's own (`stubIpCountries` in the plugin SDK's testing entry). */
+/** The data the lookup reads: what SHADE ships, or a test's own (`stubIpCountries` in the module SDK's testing entry). */
 let current: IpCountryData = IP_COUNTRY_DATA
 
 /** Makes the lookup read `data` instead of the shipped data, or the shipped data again with null. For tests. */

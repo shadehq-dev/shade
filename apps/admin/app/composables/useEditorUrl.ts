@@ -13,7 +13,7 @@ export function editorPath(config: Pick<CollectionConfig, 'singleton' | 'admin'>
 
 /**
  * Where an entry is edited in the admin (cleanup step 4): one rule for every screen that links to an entry: AI
- * changes, the dashboard, media usage, a plugin's turn-off report.
+ * changes, the dashboard, media usage, a module's turn-off report.
  */
 export function useEditorUrl() {
   const { bySlug } = useCollections()

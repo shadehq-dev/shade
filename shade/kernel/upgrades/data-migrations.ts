@@ -7,13 +7,13 @@ import { createRegistry } from '../registry.ts'
  * (`data-migration-runner.ts`, on the kernel's queue); it and the stored names keep "data migration" (the part
  * `data-migrations` with Settings' card, the table `data_migrations`, the queue `data-migrations.run`, audit actions, the ids).
  *
- * - A task is registered in code: core's with `registerDataMigration` (id `core:<name>`), a trusted plugin's through its
- *   manifest part `dataMigrations` (id `<plugin>:<name>`). Each has a whole-number `version` and a `run` that does
+ * - A task is registered in code: core's with `registerDataMigration` (id `core:<name>`), a trusted module's through its
+ *   manifest part `dataMigrations` (id `<module>:<name>`). Each has a whole-number `version` and a `run` that does
  *   one batch.
  * - The version rule (`queuesAgain`, `batchVersion`): a task the database has not seen, or holds at a lower version,
  *   runs (again, from the beginning); a database holding a higher version (an older image beside a newer one) is left
  *   alone, and a batch queued for another version than this image's waits or is skipped.
- * - A plugin's later version may require one of its data migrations done first (`contractAfter`, `contractProblems`).
+ * - A module's later version may require one of its data migrations done first (`contractAfter`, `contractProblems`).
  */
 
 /** What one batch did: where it ended, whether the task is done, how many rows it did and, if it knows, how many there are. */
@@ -31,7 +31,7 @@ export interface DataMigrationInput {
   signal: AbortSignal
 }
 
-/** A data migration: core's (`registerDataMigration`) or a trusted plugin's (manifest part `dataMigrations`). */
+/** A data migration: core's (`registerDataMigration`) or a trusted module's (manifest part `dataMigrations`). */
 export interface DataMigration {
   /** A whole number from 1. A higher one runs the task again from the beginning. */
   version: number
@@ -41,7 +41,7 @@ export interface DataMigration {
   pauseMs?: number
 }
 
-/** A registered task and the plugin it belongs to (null for core's). */
+/** A registered task and the module it belongs to (null for core's). */
 export interface RegisteredDataMigration {
   plugin: string | null
   task: DataMigration
@@ -49,7 +49,7 @@ export interface RegisteredDataMigration {
 
 const tasks = createRegistry<RegisteredDataMigration>('data migration', 'refuse')
 
-/** The task's id for core's own (`core:<name>`) or a plugin's (`<plugin>:<name>`). */
+/** The task's id for core's own (`core:<name>`) or a module's (`<module>:<name>`). */
 export const dataMigrationId = (owner: string | null, name: string) => `${owner ?? 'core'}:${name}`
 
 /** Registers one of core's tasks (at import, beside the migration it follows). */
@@ -57,12 +57,12 @@ export function registerDataMigration(name: string, task: DataMigration): void {
   tasks.register(dataMigrationId(null, name), { plugin: null, task })
 }
 
-/** Registers a plugin's task (the `dataMigrations` manifest part). */
-export function registerPluginDataMigration(plugin: string, name: string, task: DataMigration): void {
+/** Registers a module's task (the `dataMigrations` manifest part). */
+export function registerModuleDataMigration(plugin: string, name: string, task: DataMigration): void {
   tasks.register(dataMigrationId(plugin, name), { plugin, task })
 }
 
-/** Forgets a task: the plugins' when the catalog loads again, a test's own. */
+/** Forgets a task: the modules' when the catalog loads again, a test's own. */
 export function unregisterDataMigration(id: string): void {
   tasks.unregister(id)
 }
@@ -113,8 +113,8 @@ export interface ContractProblem {
 }
 
 /**
- * Which of a plugin's `contractAfter` marks (its own data migrations by short name → the version that must be done)
- * are not met by `records`: a mark is met when its row is `done` at that version or a higher one. A plugin none of
+ * Which of a module's `contractAfter` marks (its own data migrations by short name → the version that must be done)
+ * are not met by `records`: a mark is met when its row is `done` at that version or a higher one. A module none of
  * whose schema migrations ran yet (`firstInstall`) has no data of its own to wait for. The words name the migration,
  * the version it needs and what the database holds.
  */

@@ -1,7 +1,7 @@
 // The decision records and the files that cite them (docs/decisions/index.md, "How records change"): every decision a
 // file cites has a record in docs/decisions, every record has a row in the index, and every link between records
 // leads to one. `node scripts/decisions.mjs [--submodules] [folder…]` checks other checkouts too (the docs, the site,
-// the plugins); a folder that is not there is skipped. A plugin's own records (`docs/decisions` in its repository) are
+// the modules); a folder that is not there is skipped. A module's own records (`docs/decisions` in its repository) are
 // cited as `website:0001 point 5` and checked the same way.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -30,17 +30,17 @@ const NUMBER = /(?<![\w.#:/\\])(?:(?<!-)|(?<=(?<![\w.\-#:/\\])00\d\d-))(00\d\d)(
 const PATH = /decisions\/(\d{4}-[a-z0-9-]+\.md)/g
 // A link between records, inside docs/decisions: `[0007](0007-….md)`.
 const LINK = /\]\((\d{4}-[a-z0-9-]+\.md)(?:#[^)]*)?\)/g
-// A path into a plugin's repository, which the plugin pass checks: `shade-plugin-website/blob/main/docs/`.
+// A path into a module's repository, which the module pass checks: `shade-plugin-website/blob/main/docs/`.
 const IN_PLUGIN = /shade-plugin-[a-z0-9-]+\/blob\/[^/\s]+\/docs\/$/
-// A plugin's record: `website:0001`, `[website:0001](…)`, then maybe its points.
+// A module's record: `website:0001`, `[website:0001](…)`, then maybe its points.
 const PLUGIN_CITATION = new RegExp(String.raw`(?<![\w.#:/\\-])([a-z][a-z0-9-]*):(\d{4})(?![\w])(?:\]\([^)\s]*\))?`
   + String.raw`(?:(?:'s)?,? points? (${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*))?`, 'g')
 
 /**
- * The official plugins beside a checkout (`plugins/<name>` in the SHADE workspace): name → its records (number →
+ * The official modules beside a checkout (`plugins/<name>` in the SHADE workspace): name → its records (number →
  * `{ file, points }`), empty when it has none.
  */
-export function pluginRecords(folders) {
+export function moduleRecords(folders) {
   const plugins = new Map()
   for (const folder of folders) {
     const dir = join(folder, 'plugins')
@@ -55,8 +55,8 @@ export function pluginRecords(folders) {
   return plugins
 }
 
-/** What a file cites of a plugin's records that is not there: `file:line: website:0001` or `… point 5`. */
-export function unknownPluginCitations(file, text, plugins) {
+/** What a file cites of a module's records that is not there: `file:line: website:0001` or `… point 5`. */
+export function unknownModuleCitations(file, text, plugins) {
   const found = []
   for (const match of text.matchAll(PLUGIN_CITATION)) {
     const [, plugin, number, points] = match
@@ -98,7 +98,7 @@ export function isChecked(file) {
 
 /**
  * What a file cites that has no record: `file:line: NNNN`. In docs/decisions, links between records are checked
- * (a record names the earlier, replaced records' numbers in plain text, and the index maps them). In a plugin's
+ * (a record names the earlier, replaced records' numbers in plain text, and the index maps them). In a module's
  * checkout, `own` holds its own records: its docs/decisions links between them, and a path may lead to one.
  */
 export function unknownCitations(file, text, known, own = new Map()) {
@@ -140,18 +140,18 @@ function* checkedFiles(checkout) {
   }
 }
 
-/** A checkout's own records, when it is not SHADE's: a plugin's `docs/decisions`. */
+/** A checkout's own records, when it is not SHADE's: a module's `docs/decisions`. */
 export function ownRecords(checkout) {
   const dir = join(checkout, DECISIONS)
   return resolve(checkout) !== resolve(root) && existsSync(dir) ? records(dir) : new Map()
 }
 
-/** Every unknown citation in a checkout, SHADE's records and the plugins' (`plugins`, from `pluginRecords`). */
+/** Every unknown citation in a checkout, SHADE's records and the modules' (`plugins`, from `moduleRecords`). */
 export function unknownCitationsIn(checkout = root, known = records(), plugins = new Map()) {
   const found = []
   const own = ownRecords(checkout)
   for (const [file, text] of checkedFiles(checkout)) {
-    found.push(...unknownCitations(file, text, known, own), ...unknownPluginCitations(file, text, plugins))
+    found.push(...unknownCitations(file, text, known, own), ...unknownModuleCitations(file, text, plugins))
   }
   return found
 }
@@ -171,7 +171,7 @@ export function missingPointsIn(checkout = root, points = recordPoints()) {
   return found
 }
 
-/** A checkout's submodules, as paths inside it (the SHADE workspace's `shade`, `docs`, `site`, `plugins/…`). */
+/** A checkout's submodules, as paths inside it (the SHADE workspace's `shade`, `docs`, `site`, `modules/…`). */
 export function submodulesOf(checkout = root) {
   return execFileSync('git', ['-C', checkout, 'ls-files', '-s'], { encoding: 'utf8' })
     .split('\n').filter(entry => entry.startsWith('160000')).map(entry => entry.split('\t')[1])
@@ -186,11 +186,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const checkouts = (folders.length ? folders : [root]).filter(folder => existsSync(folder)).flatMap(folder => args.includes('--submodules')
     ? [folder, ...submodulesOf(folder).map(path => join(folder, path))]
     : [folder])
-  const plugins = pluginRecords(folders.filter(folder => existsSync(folder)))
-  const pluginIndexes = checkouts.filter(checkout => ownRecords(checkout).size && existsSync(join(checkout, DECISIONS, 'index.md')))
+  const plugins = moduleRecords(folders.filter(folder => existsSync(folder)))
+  const moduleIndexes = checkouts.filter(checkout => ownRecords(checkout).size && existsSync(join(checkout, DECISIONS, 'index.md')))
   const problems = [
     ...missingFromIndex().map(file => `${DECISIONS}/${file}: no row in ${DECISIONS}/index.md`),
-    ...pluginIndexes.flatMap(checkout => missingFromIndex(join(checkout, DECISIONS)).map(file => `${checkout}: ${DECISIONS}/${file}: no row in ${DECISIONS}/index.md`)),
+    ...moduleIndexes.flatMap(checkout => missingFromIndex(join(checkout, DECISIONS)).map(file => `${checkout}: ${DECISIONS}/${file}: no row in ${DECISIONS}/index.md`)),
     ...checkouts.flatMap(checkout => unknownCitationsIn(checkout, records(), plugins).map(entry => `${checkout}: ${entry}`)),
     ...checkouts.flatMap(checkout => missingPointsIn(checkout).map(entry => `${checkout}: ${entry}: no such point`))
   ]

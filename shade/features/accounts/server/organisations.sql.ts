@@ -7,7 +7,7 @@ import { accounts } from './accounts.sql.ts'
 
 /*
  * Organisations (decision 0009): accounts bundled together, a customer company, club or school of the instance's business.
- * Never a tenant: it has a name and members, nothing of its own outside plugins' tables.
+ * Never a tenant: it has a name and members, nothing of its own outside modules' tables.
  */
 
 /** An organisation: a name, and the accounts that belong to it (`organisation_members`). */

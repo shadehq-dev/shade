@@ -1,27 +1,27 @@
-// Every feature's manifest part, so plugins load with all their parts (decision 0003).
+// Every feature's manifest part, so modules load with all their parts (decision 0003).
 import './manifest-parts.ts'
 // The alert rules of the team and accounts (review foundation 9): registered with the errors part, from here so their
 // front doors don't import errors (settings leads back to the team).
 import '../features/team/server/alerts.ts'
-// Work a member starts in a trusted plugin (decision 0010 point 11): its uninstall forgets the plugin's runs.
+// Work a member starts in a trusted module (decision 0010 point 11): its uninstall forgets the module's runs.
 import '../features/team/server/member-runs.ts'
 import '../features/accounts/server/alerts.ts'
 
 /*
  * `@shadestack/core/services`: exactly the names something outside core imports through this entry point (step 4 of the
  * inventory refactor, batch C4): the API, the admin's server parts, the browser tests' servers and the scripts. Core's own
- * files and the plugin SDK reach what they need by path. A name nothing outside imports stays out; a new import from
+ * files and the module SDK reach what they need by path. A name nothing outside imports stays out; a new import from
  * outside core adds its line here. What only tests use is in `./testing.ts`, and the permissions are in
  * `@shadestack/core/permissions`.
  */
 export {
   actingAs,
-  asPlugin,
+  asModule,
   bindPrincipal,
   closeStep,
   bindRequestAccount,
   bindRequestMember,
-  forPlugin,
+  forModule,
   inReadOnlyTransaction,
   openStep,
   systemContext,
@@ -43,8 +43,8 @@ export {
   type TraceLevel
 } from '../kernel/trace.ts'
 export { acceptRequestId, currentRequestId, newRequestId, runWithRequestId } from '../kernel/log-context.ts'
-// The actor a plugin acts as when no editor started its work (decision 0011).
-export { pluginActor } from '../kernel/actor.ts'
+// The actor a module acts as when no editor started its work (decision 0011).
+export { moduleActor } from '../kernel/actor.ts'
 // The actor of core's own work that no person started (decision 0010 point 16); contexts come from `systemContext`.
 export { systemActor } from '../kernel/actor.ts'
 export {
@@ -69,7 +69,7 @@ export {
   parseInput,
   rateLimited,
   refusedAction,
-  refusedPlugin,
+  refusedModule,
   refusedReason,
   serviceUnavailable,
   ShadeError,
@@ -77,10 +77,10 @@ export {
   validation
 } from '../kernel/errors.ts'
 export { readCapped } from '../kernel/read-capped.ts'
-// One way out for plugins (decision 0011 point 13): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
+// One way out for modules (decision 0011 point 13): `moduleFetch`'s rules, which the sandbox's `/egress` uses too.
 export { isOwnNetwork } from '../kernel/internal-networks.ts'
 export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundVerdict } from '../kernel/outbound.ts'
-export { networkRefusal } from '../kernel/plugins/capabilities/index.ts'
+export { networkRefusal } from '../kernel/modules/capabilities/index.ts'
 
 export {
   abandonIdempotent,
@@ -93,7 +93,7 @@ export {
 export { verifyWebhook, type WebhookScheme } from '../kernel/protection/webhooks.ts'
 export { createPreviewTokens } from '../features/preview/server/index.ts'
 export type { ErrorReporter, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTasks } from '../kernel/ports.ts'
-// The plugin platform's ports and the supervisor's thread types (decisions 0007, 0013), for the API's drivers. Its
+// The module platform's ports and the supervisor's thread types (decisions 0007, 0013), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
 export type { ConnectionStatus } from '../kernel/ports.ts'
@@ -103,7 +103,7 @@ export {
   type WebSocketConnector,
   type WebSocketPeer
 } from '../kernel/connections.ts'
-export { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
+export { withProcessConnections } from '../features/packages/server/connections.ts'
 export type {
   Breakers,
   BreakerState,
@@ -117,8 +117,8 @@ export type {
   ShadeMessage,
   WorkQueue
 } from '../kernel/ports.ts'
-// The plugins' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
-export { clearEveryPluginCache, settleContentClears } from '../features/cache/server/index.ts'
+// The modules' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
+export { clearEveryModuleCache, settleContentClears } from '../features/cache/server/index.ts'
 export { useOutboundCounters } from '../kernel/outbound-limit.ts'
 // Circuit breakers for outside services (decision 0018 point 13).
 export {
@@ -141,8 +141,8 @@ export { follow, type Follower, type RereadCause } from '../kernel/coordination/
 // The worker container role's scheduler (decision 0013 points 12 and 13): schedules on leases, one run per due time.
 export { Scheduler, type ScheduledWork } from '../kernel/schedules/scheduler.ts'
 export { parseCron, timeZoneProblem } from '../kernel/schedules/cron.ts'
-// Plugins' processes (decision 0013 point 12): the worker container role's supervisor, and their status for the
-// Plugins page with an admin's Restart.
+// Modules' processes (decision 0013 point 12): the worker container role's supervisor, and their status for the
+// Modules page with an admin's Restart.
 export {
   ProcessSupervisor,
   withProcessDefaults,
@@ -152,7 +152,7 @@ export {
   type ThreadFactory,
   type WantedProcess
 } from '../kernel/processes/supervisor.ts'
-export type { ProcessParams } from '../kernel/plugins/capabilities/index.ts'
+export type { ProcessParams } from '../kernel/modules/capabilities/index.ts'
 export {
   listProcessStatus,
   PROCESS_STATUS_TOUCH_MS,
@@ -160,21 +160,21 @@ export {
   recordProcessStatus,
   requestProcessRestart,
   touchProcessStatus
-} from '../features/plugin-manager/server/process-status.ts'
-export { listPluginHealth, pluginHealthSchedule } from '../features/plugin-manager/server/health.ts'
+} from '../features/packages/server/process-status.ts'
+export { listInstalledModuleHealth, installedModuleHealthSchedule } from '../features/packages/server/health.ts'
 // The modules' health (the kernel's fault boundary) and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { recordScheduleRun } from '../kernel/modules/measures.ts'
 export { moduleHealthSchedule } from '../kernel/modules/fault-boundary.ts'
 export { listModuleHealth } from '../features/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
-export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/plugin-manager/server/oauth.ts'
+export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/packages/server/oauth.ts'
 export {
   rotateSecrets,
   secretsRotationStatus,
   RESEAL_BATCH_SIZE,
   sampleSealedValues,
   type RotateSecretsResult
-} from '../features/plugin-manager/server/secrets-rotation.ts'
+} from '../features/packages/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
@@ -246,11 +246,11 @@ export {
   uploadMedia
 } from '../features/media/server/media.ts'
 export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
-export { getPublicMedia, getPublicSite, readPluginModel } from '../features/content-delivery/server/public.ts'
+export { getPublicMedia, getPublicSite, readModuleModel } from '../features/content-delivery/server/public.ts'
 export {
-  matchPluginRead,
-  pluginReadPath,
-  pluginReadRoutes,
+  matchModuleRead,
+  moduleReadPath,
+  moduleReadRoutes,
   READ_CONTENT_TYPES
 } from '../features/content-delivery/server/read-api.ts'
 
@@ -316,7 +316,7 @@ export {
   listCustomRoles,
   listGivableRoles,
   loadCustomRoles,
-  syncPluginRoles,
+  syncModuleRoles,
   updateCustomRole
 } from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
@@ -340,103 +340,103 @@ export {
 } from '../features/team/server/take-data.ts'
 export { auditDataProducer } from '../features/team/server/audit-export.ts'
 export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../features/media/server/files/index.ts'
-export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/plugin-manager/server/outbound-limits.ts'
+export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/packages/server/outbound-limits.ts'
 export {
   getSwitches,
-  listPlugins,
-  readPluginSettings,
-  refreshPluginSwitch,
-  updatePluginSettings
-} from '../features/plugin-manager/server/plugins.ts'
+  listInstalledModules,
+  readModuleSettings,
+  refreshInstalledModuleSwitch,
+  updateModuleSettings
+} from '../features/packages/server/modules.ts'
 export { createVault, openSealed, type Vault } from '../kernel/vault.ts'
 export {
-  deletePluginBackup,
-  exportPluginData,
-  getPluginBackup,
-  getPluginImpact,
-  listPluginBackups,
-  setPluginEnabled,
-  turnOffPlugin,
-  uninstallPlugin
-} from '../features/plugin-manager/server/turn-off.ts'
+  deleteModuleBackup,
+  exportModuleData,
+  getModuleBackup,
+  getModuleImpact,
+  listModuleBackups,
+  setModuleEnabled,
+  turnOffModule,
+  uninstallModule
+} from '../features/packages/server/turn-off.ts'
 export {
   allowedHostsOf,
   checkSandboxPackage,
-  exportUntrustedPluginData,
-  getUntrustedPluginSettings,
+  exportUntrustedModuleData,
+  getUntrustedModuleSettings,
   installSandboxPackage,
-  listUntrustedPluginRows,
-  removeUntrustedPlugin,
+  listUntrustedModuleRows,
+  removeUntrustedModule,
   sandboxCall,
-  stopUntrustedPlugin,
-  untrustedPluginOf,
-  untrustedPluginsVersion,
+  stopUntrustedModule,
+  untrustedModuleOf,
+  untrustedModulesVersion,
   untrustedSwitchState,
-  updateUntrustedPluginSettings,
+  updateUntrustedModuleSettings,
   type BridgeContext,
   type SandboxCaller,
   type SandboxRouteRequest
-} from '../features/plugin-manager/server/untrusted.ts'
+} from '../features/packages/server/untrusted.ts'
 export {
-  generatePluginKeys,
+  generateModuleKeys,
   parseTrustedKeys,
-  signPluginFile,
-  type TrustedPluginKey
-} from '../features/plugin-manager/server/signatures.ts'
+  signModuleFile,
+  type TrustedModuleKey
+} from '../features/packages/server/signatures.ts'
 export {
   describeUnlisted,
   hasUnlistedCapabilities,
-  inspectPluginPackage,
-  inspectPluginPackages,
-  installPluginPackage,
-  installPluginPackages,
+  inspectModulePackage,
+  inspectModulePackages,
+  installModulePackage,
+  installModulePackages,
   latestRestartRequest,
-  pluginPackageFile,
-  pluginPackagesAdmin,
-  pluginPackagesForStart,
-  pluginPackagesSite,
-  removePluginPackage,
+  modulePackageFile,
+  modulePackagesAdmin,
+  modulePackagesForStart,
+  modulePackagesSite,
+  removeModulePackage,
   requestRestart,
   unlistedAdminPlaces,
   unlistedCapabilities,
-  type LoadedPluginPackage
-} from '../features/plugin-manager/server/packages.ts'
+  type LoadedModulePackage
+} from '../features/packages/server/packages.ts'
 export {
   keptPackageSwitch,
-  listPluginPackages,
+  listModulePackages,
   stagedToSwitchIn,
   switchInStagedPackages,
   switchToKeptPackage,
   type PackageTrustSettings
-} from '../features/plugin-manager/server/package-versions.ts'
+} from '../features/packages/server/package-versions.ts'
 export {
-  getUntrustedPluginPage,
-  listUntrustedPluginPages,
-  saveUntrustedPluginPage
-} from '../features/plugin-manager/server/plugin-pages.ts'
-export { adminFrameOrigins, pluginHasAdminPart } from '../features/plugin-manager/server/admin-parts.ts'
-export { cataloguePackageFile, finishPluginSetup, pluginSetupCatalogue } from '../features/plugin-manager/server/catalogue.ts'
-export { instanceTrust } from '../features/plugin-manager/server/trust-info.ts'
+  getUntrustedModulePage,
+  listUntrustedModulePages,
+  saveUntrustedModulePage
+} from '../features/packages/server/module-pages.ts'
+export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/server/admin-parts.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue } from '../features/packages/server/catalogue.ts'
+export { instanceTrust } from '../features/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
 export {
   approvalPasskeyOptions,
   approvalReview,
-  approvePluginPackage,
+  approveModulePackage,
   discardPendingApproval,
   listPendingApprovals,
   reauthenticateForApproval,
-  revokePluginApproval,
+  revokeModuleApproval,
   submitForApproval,
   teamIdentity
-} from '../features/plugin-manager/server/approvals.ts'
+} from '../features/packages/server/approvals.ts'
 
-// Each plugin's capabilities on this instance (decision 0011): their states, the optional switch, and the refusals.
+// Each module's capabilities on this instance (decision 0011): their states, the optional switch, and the refusals.
 export {
   capabilityActive,
   capabilityStates,
   declaredCapabilities,
   setOptionalCapability
-} from '../features/plugin-manager/server/capabilities.ts'
+} from '../features/packages/server/capabilities.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
 export { countRequest, getUsage, setLimits, usageForMetrics } from '../features/limits/server/index.ts'
 // The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.
@@ -553,14 +553,14 @@ export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus
 export { dataMigrationRecords, queueDataMigrations } from '../kernel/upgrades/data-migration-runner.ts'
 export { applyRowSecurity, assertRowSecurity, registeredCoreTables, rowSecurityProblems } from '../kernel/upgrades/row-security.ts'
 export { narrowViewProblems } from '../kernel/upgrades/narrow-views.ts'
-export { guardedTableNames } from '../kernel/plugins/loader.ts'
+export { guardedTableNames } from '../kernel/modules/loader.ts'
 export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../kernel/queue/queue.ts'
-export { pluginOfJobQueue } from '../kernel/queue/plugin-jobs.ts'
+export { moduleOfJobQueue } from '../kernel/queue/module-jobs.ts'
 export { cancelQueuedJob, type QueueReport, readQueueReport } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
-// Channels (decision 0013): the Channels screen's services, and a plugin's messages to the team's chats.
+// Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
 export {
   createChannel,
   deleteChannel,
@@ -571,7 +571,7 @@ export {
   sendTestMessage,
   updateChannel
 } from '../features/channels/server/index.ts'
-// Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a plugin's events.
+// Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a module's events.
 export {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
@@ -605,7 +605,7 @@ export {
   type ProgramHostErrorCode,
   type ProgramMetricSample
 } from '../kernel/ports.ts'
-// Realtime updates (decision 0014 point 11): a plugin says a route's answer changed; the API streams it to the pages.
+// Realtime updates (decision 0014 point 11): a module says a route's answer changed; the API streams it to the pages.
 export {
   matchSocket,
   realtimeChannel,
@@ -613,7 +613,7 @@ export {
   socketEnvelope,
   SOCKET_CLOSE,
   SOCKET_LIMITS,
-  type PluginSocket,
+  type ModuleSocket,
   type SocketConnection,
   type SocketRequest
 } from '../features/realtime/server/index.ts'
@@ -634,7 +634,7 @@ export {
   listErrors,
   recordError,
   recordPermissionRefusal,
-  reportPluginPartError,
+  reportModulePartError,
   reportSiteError,
   setErrorResolved,
   type ErrorReport

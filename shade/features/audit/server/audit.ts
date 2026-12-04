@@ -15,7 +15,7 @@ import { db } from './data.ts'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
- * core's jobs and by plugins acting as themselves (decision 0011). Kept in the kernel (`kernel/actor.ts`).
+ * core's jobs and by modules acting as themselves (decision 0011). Kept in the kernel (`kernel/actor.ts`).
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
 export { SYSTEM_ACTOR_ID }
@@ -50,7 +50,7 @@ export async function recordAudit(
     actorId: teamMemberIdOf(by),
     actorName: by.actor?.name ?? null,
     // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0011).
-    actorPlugin: by.actor?.role === 'plugin' ? by.actor.plugin ?? null : null,
+    actorModule: by.actor?.role === 'plugin' ? by.actor.plugin ?? null : null,
     action: entry.action,
     targetType: entry.targetType,
     targetId: entry.targetId ?? null,
@@ -70,7 +70,7 @@ setModuleSwitchAudit(recordAudit)
  *   sign-out, an address confirmed with the link);
  * - an email that went (an invitation, a password or address link), or a call that was made (a breaker reset in Redis,
  *   a program stopped on its host, a token a provider would not revoke);
- * - a read or an export, where the entry is the only write (a look-up of personal data, a plugin's data, an update
+ * - a read or an export, where the entry is the only write (a look-up of personal data, a module's data, an update
  *   preview, a content export read in its read-only snapshot);
  * - a refusal, where nothing changed;
  * - the summary of work done in transactions of its own on purpose (a personal data erase kind by kind, cache purges
@@ -128,7 +128,7 @@ export function toAuditEntry(row: typeof auditLog.$inferSelect): AuditEntry {
     id: row.id,
     actorId: row.actorId,
     actorName: row.actorName,
-    actorPlugin: row.actorPlugin,
+    actorModule: row.actorModule,
     action: row.action,
     targetType: row.targetType,
     targetId: row.targetId,

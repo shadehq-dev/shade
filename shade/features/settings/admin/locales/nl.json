@@ -11,7 +11,7 @@
         "siteUrl": "Site-URL",
         "siteUrlHelp": "Het adres van de website, zonder slash aan het eind. Links, de sitemap en de volgende build gebruiken het, en alleen de website op dit adres mag formulieren versturen en bezoekers laten inloggen.",
         "timeZone": "Tijdzone",
-        "timeZoneHelp": "De admin toont elke datum en tijd in deze tijdzone. Openingstijden en afspraken staan er ook in, de statistieken tellen dagen erin, en de planningen van plugins lopen erin als ze geen eigen tijdzone noemen."
+        "timeZoneHelp": "De admin toont elke datum en tijd in deze tijdzone. Openingstijden en afspraken staan er ook in, de statistieken tellen dagen erin, en de planningen van modules lopen erin als ze geen eigen tijdzone noemen."
       },
       "seo": {
         "title": "Standaard-SEO",
@@ -82,27 +82,27 @@
         "forms": {
           "title": "Formulieren",
           "description": "Inzendingen van de site en waar ze naartoe gaan.",
-          "stops": "De inbox met inzendingen en de formulierroutes stoppen, dus bezoekers kunnen geen formulier versturen. Bezorging aan plug-ins wacht."
+          "stops": "De inbox met inzendingen en de formulierroutes stoppen, dus bezoekers kunnen geen formulier versturen. Bezorging aan modules wacht."
         },
         "webhooks": {
           "title": "Webhooks",
           "description": "Ondertekende berichten naar andere systemen als er iets gebeurt.",
-          "stops": "Het scherm Webhooks stopt, plug-ins kunnen geen gebeurtenissen versturen en bezorgingen wachten."
+          "stops": "Het scherm Webhooks stopt, modules kunnen geen gebeurtenissen versturen en bezorgingen wachten."
         },
         "realtime": {
           "title": "Realtime",
-          "description": "Pagina's die direct verversen als een plug-in iets wijzigt, en wie een item ook open heeft.",
-          "stops": "Pagina's luisteren niet meer naar updates en vragen zelf opnieuw; plug-ins kunnen geen updates sturen; de editor van een item toont niet meer wie het ook open heeft."
+          "description": "Pagina's die direct verversen als een module iets wijzigt, en wie een item ook open heeft.",
+          "stops": "Pagina's luisteren niet meer naar updates en vragen zelf opnieuw; modules kunnen geen updates sturen; de editor van een item toont niet meer wie het ook open heeft."
         },
         "notify": {
           "title": "Meldingen",
-          "description": "Berichten die plug-ins op een ingesteld moment versturen, zoals herinneringen.",
-          "stops": "Plug-ins kunnen geen meldingen meer plannen, en de al geplande wachten."
+          "description": "Berichten die modules op een ingesteld moment versturen, zoals herinneringen.",
+          "stops": "Modules kunnen geen meldingen meer plannen, en de al geplande wachten."
         },
         "files": {
           "title": "Privébestanden",
-          "description": "Bestanden die plug-ins in de database bewaren, zoals facturen.",
-          "stops": "Plug-ins kunnen hun privébestanden niet meer lezen of schrijven."
+          "description": "Bestanden die modules in de database bewaren, zoals facturen.",
+          "stops": "Modules kunnen hun privébestanden niet meer lezen of schrijven."
         },
         "search": {
           "title": "Zoeken",

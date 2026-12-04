@@ -1,5 +1,5 @@
 /**
- * Field descriptors: how the admin renders a form (collection entries, plugin settings) and, for collections,
+ * Field descriptors: how the admin renders a form (collection entries, module settings) and, for collections,
  * how values are stored (see shade-docs: content/4.developers/2.collections.md). Validation comes from Zod schemas — the block's props
  * schema, or the one built from a collection's fields. Plain data (no functions) so definitions serialize.
  */

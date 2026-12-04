@@ -1,7 +1,7 @@
 {
   "dataMigrations": {
     "title": "Background tasks",
-    "description": "Work on stored data that an update or a plugin needs done once, such as filling in a new field. SHADE does it in small steps in the background, so your setup stays available.",
+    "description": "Work on stored data that an update or a module needs done once, such as filling in a new field. SHADE does it in small steps in the background, so your setup stays available.",
     "none": "No background tasks.",
     "version": "version {version}",
     "states": {

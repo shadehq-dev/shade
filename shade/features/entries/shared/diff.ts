@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { MessageParams } from '../../../kernel/common.ts'
 
 /**
- * A text the admin shows of a change: by its translation key (decision 0003 point 19, a plugin's under its own name) with its
+ * A text the admin shows of a change: by its translation key (decision 0003 point 19, a module's under its own name) with its
  * values when the admin has it, else `message` as it is (an element's tag, a component's name, an English word).
  */
 export const ChangeText = z.object({
@@ -16,7 +16,7 @@ export type ChangeText = z.infer<typeof ChangeText>
 export const MAX_VALUE_CHANGES = 200
 
 /**
- * One change inside a json field's value, as the plugin checking the field describes it (its check's `changes`): a
+ * One change inside a json field's value, as the module checking the field describes it (its check's `changes`): a
  * part added, removed, moved or changed, what the part is (`label`), a few of its words (`excerpt`) and, for a change,
  * what changed in it (`details`). Plain data: core shows it as it is.
  */

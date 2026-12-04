@@ -5,7 +5,7 @@ export interface PickerAction {
 }
 
 export interface PickerGroup {
-  /** The area keys that stand in this group (a plugin and its collection with the same name share one). */
+  /** The area keys that stand in this group (a module and its collection with the same name share one). */
   areas: string[]
   label: string
   /** The heading it stands under: a collection's own group (Website, Content), so related collections sit together. */
@@ -23,9 +23,9 @@ export interface NamedAction {
 }
 
 /**
- * Groups actions by the name of their area, so a plugin and its collection that share a name (Forms) are one group, and
+ * Groups actions by the name of their area, so a module and its collection that share a name (Forms) are one group, and
  * orders them by section. Two actions of a group that would read the same ("View" of the collection and "View" of the
- * plugin) get their kind added, so a checkbox always says whose right it grants.
+ * module) get their kind added, so a checkbox always says whose right it grants.
  */
 export function groupActions(
   actions: readonly string[],

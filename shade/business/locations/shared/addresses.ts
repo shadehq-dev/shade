@@ -4,7 +4,7 @@ import { countryName, isCountry, type Country } from './countries.ts'
 /*
  * Postal addresses (decision 0002 point 21.3): postcode checks and address formats per country. A postcode is checked
  * where its country's format is known (the EU's 27 and the countries shops most often ship to) and only measured
- * elsewhere. Browser-safe: the admin, a plugin's checkout and its invoices use the same rules.
+ * elsewhere. Browser-safe: the admin, a module's checkout and its invoices use the same rules.
  */
 
 interface PostcodeRule {

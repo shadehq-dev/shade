@@ -150,7 +150,7 @@
       "aiChanges": "AI changes",
       "collections": "Collections",
       "content": "Content",
-      "plugins": "Plugins",
+      "plugins": "Modules",
       "programs": "Programs",
       "email": "Email",
       "webhooks": "Webhooks",
@@ -184,7 +184,7 @@
         "business": "Your business",
         "team": "Team and access",
         "connections": "Connections",
-        "plugins": "Plugins",
+        "plugins": "Modules",
         "records": "Records and safety"
       },
       "trash": "Trash",
@@ -249,7 +249,7 @@
     "error": {
       "title": "Page not found",
       "description": "We are sorry but this page could not be found.",
-      "pluginOff": "This plugin is switched off.",
+      "installedModuleOff": "This module is switched off.",
       "moduleOff": "This module is switched off.",
       "forbidden": "You do not have access to this page.",
       "toDashboard": "Back to the dashboard"
@@ -330,14 +330,14 @@
       },
       "lineTranslation": "Translation of {line}"
     },
-    "pluginPart": {
+    "modulePart": {
       "failed": "{name} could not be shown",
-      "failedHelp": "Something in the {plugin} plugin went wrong. The rest of this screen works; the error is in the error log.",
-      "widgets": "From your plugins"
+      "failedHelp": "Something in the {plugin} module went wrong. The rest of this screen works; the error is in the error log.",
+      "widgets": "From your modules"
     },
     "backgroundWork": {
       "title": "Background work is not running: no worker container answers",
-      "description": "Retention, email retries, the plugins' schedules and their jobs, scheduled publishes among them, wait until a worker runs. Ask whoever runs your setup to start one.",
+      "description": "Retention, email retries, the modules' schedules and their jobs, scheduled publishes among them, wait until a worker runs. Ask whoever runs your setup to start one.",
       "lastSeen": "The last heartbeat came in at {at}, from {worker}.",
       "technical": "A worker is a container with the worker container role: SHADE_API_ROLE=worker."
     },
@@ -350,7 +350,7 @@
         "rebuild": "Rebuilds",
         "build": "Builds",
         "redirects": "Redirects",
-        "plugins": "Plugins",
+        "plugins": "Modules",
         "audit": "Audit log",
         "errors": "Error log",
         "private": "Personal data",
@@ -433,7 +433,7 @@
         },
         "reset": "Try again",
         "permission": "Permission",
-        "plugin": "Plugin"
+        "plugin": "Module"
       }
     },
     "session": {
@@ -556,7 +556,7 @@
       "databaseBackupUrl": "DATABASE_BACKUP_URL is required with SHADE_BACKUP_URL: backups read the database as the backup role",
       "appSecretPrevious": "Each secret in APP_SECRET_PREVIOUS must be at least 32 characters",
       "appSecretPreviousCurrent": "APP_SECRET_PREVIOUS holds APP_SECRET itself: list only the secrets before it",
-      "providerUrls": "SHADE_PROVIDER_URLS is plugin.provider=address pairs separated by commas, each an http or https address without a user or password, such as shop.mollie=http://localhost:4343/v2",
+      "providerUrls": "SHADE_PROVIDER_URLS is module.provider=address pairs separated by commas, each an http or https address without a user or password, such as shop.mollie=http://localhost:4343/v2",
       "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc",
       "errorReportingDsn": "SHADE_ERROR_REPORTING_DSN is not a Sentry DSN: it looks like https://KEY{'@'}HOST/PROJECT",
       "metricsPort": "SHADE_METRICS_PORT is a port number from 1 to 65535",
@@ -567,12 +567,12 @@
       "metricsTokenUnused": "SHADE_METRICS_TOKEN is set without SHADE_METRICS_PORT: set the port to serve the metrics, or leave the token out",
       "idempotencyKeyFormat": "Send an Idempotency-Key header of 8–128 printable characters",
       "sendEmailAddress": "Send an email address",
-      "pluginNotRunning": "The plugin is not running",
+      "moduleNotRunning": "The module is not running",
       "sandboxPackageTooLarge": "The sandbox package is larger than 1 MB",
       "serverPackageTooLarge": "The server package is larger than 10 MB",
       "serverPackagesTooLarge": "Too much at once: up to five server packages of 10 MB each",
       "idempotencyKeyReused": "This Idempotency-Key was used for a different request",
-      "unknownPluginRoute": "Unknown plugin route",
+      "unknownModuleRoute": "Unknown module route",
       "unknownReadRoute": "Unknown read route",
       "uploadTooLarge": "Upload too large",
       "accountRolesRefuse": "Your user roles do not allow this",

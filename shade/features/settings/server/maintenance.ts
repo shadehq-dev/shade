@@ -79,7 +79,7 @@ async function write(ctx: ServiceContext, on: boolean, message: string | null): 
 
 /**
  * Switches maintenance mode on or off, or changes its message while it is on.
- * - Permission: `maintenance.manage` (the admin role only, never a custom role's, a token's, a plugin's or MCP's).
+ * - Permission: `maintenance.manage` (the admin role only, never a custom role's, a token's, a module's or MCP's).
  * - The message is plain text, at most 200 characters, one line, without `<` or `>`; it is dropped when switching off.
  * - Audit `maintenance.on` (also for a new message) / `maintenance.off`; nothing is written when nothing changes.
  * - Then this container reads it again and the others hear it (`maintenance` message).
@@ -93,7 +93,7 @@ export async function setMaintenanceMode(ctx: ServiceContext, input: SetMaintena
 
 /**
  * The same switch for the console command (`node console/maintenance.mjs on|off`) and a restore (decision 0004 points 14.4
- * and 5): as the system, never a person or a plugin (FORBIDDEN otherwise). Returns whether anything changed.
+ * and 5): as the system, never a person or a module (FORBIDDEN otherwise). Returns whether anything changed.
  */
 export async function switchMaintenanceAsSystem(ctx: ServiceContext, on: boolean, message: string | null = null): Promise<boolean> {
   if (ctx.actor?.role !== 'system') throw forbidden({ key: 'common.errors.forbidden' }, 'Only the console switches maintenance mode as the system')

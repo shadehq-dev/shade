@@ -1,7 +1,7 @@
 /**
  * A core feature's manifest (decision 0003, point 20.4): what it needs of other parts and which tables it owns. Each
  * feature declares it in `feature.ts` at the root of its folder (`export default defineFeature({ … })`), apart from
- * the plugin manifest part in `server/manifest.ts`. Pure data: the architecture test reads the file statically
+ * the module manifest part in `server/manifest.ts`. Pure data: the architecture test reads the file statically
  * (`scripts/architecture/features.ts`), it never imports it.
  */
 export interface FeatureManifest {

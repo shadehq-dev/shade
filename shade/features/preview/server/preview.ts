@@ -1,6 +1,6 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { requirePluginOfContext } from '../../../kernel/context.ts'
+import { requireModuleOfContext } from '../../../kernel/context.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { CorePreviewClaims, PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports.ts'
@@ -9,12 +9,12 @@ import { CorePreviewPayload, PreviewTokenPayload } from '../shared/index.ts'
 /** Preview links are valid for 10 minutes. */
 export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60
 
-/** A core share link lives at most 7 days (C14); a plain core preview as long as a plugin's, 10 minutes. */
+/** A core share link lives at most 7 days (C14); a plain core preview as long as a module's, 10 minutes. */
 export const PREVIEW_SHARE_MAX_SECONDS = 7 * 24 * 60 * 60
 
 /**
  * The keys preview tokens are signed with: derived from the secret for each purpose only (HKDF, as kernel/vault.ts
- * does). Plugins' tokens and core's own (C14) have a key each, so neither is ever read as the other.
+ * does). Modules' tokens and core's own (C14) have a key each, so neither is ever read as the other.
  */
 const PURPOSES = { plugin: 'shade:preview-tokens', core: 'shade:preview-tokens:core' } as const
 type Purpose = keyof typeof PURPOSES
@@ -42,7 +42,7 @@ function verifySigned<T extends { exp: number }>(secret: string, token: string, 
 
 /**
  * Signs a core preview token (C14) valid until `expiresAt`, after `now` and at most `PREVIEW_SHARE_MAX_SECONDS` from
- * it, with core's own key. The same format as a plugin's token.
+ * it, with core's own key. The same format as a module's token.
  */
 export function signCorePreviewToken(secret: string, claims: CorePreviewClaims, expiresAt: Date, now: Date = new Date()): { token: string, expiresAt: Date } {
   if (secret.length < 32) throw new Error('The preview secret must be at least 32 characters')
@@ -59,10 +59,10 @@ export function verifyCorePreviewToken(secret: string, token: string, now: Date 
 }
 
 /**
- * Signs a preview token for one version of a plugin's record (decision 0012).
+ * Signs a preview token for one version of a module's record (decision 0012).
  *
  * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(key, that first part))`,
- * payload = `{ plugin, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
+ * payload = `{ module, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
  * `secret` is the app secret (APP_SECRET), passed in by the caller — core never reads env; the key is derived from it
  * (HKDF, purpose `shade:preview-tokens`), never the secret as is.
  * Throws if the secret is shorter than 32 characters (misconfiguration).
@@ -116,9 +116,9 @@ export function createPreviewTokens(secret: string, previous: readonly string[] 
   }
 }
 
-/** The plugin core made `ctx` for, or an error: preview tokens are always a plugin's own. */
+/** The module core made `ctx` for, or an error: preview tokens are always a module's own. */
 function issuerOf(ctx: ServiceContext): string {
-  return requirePluginOfContext(ctx, 'Preview tokens')
+  return requireModuleOfContext(ctx, 'Preview tokens')
 }
 
 const previewsOf = (ctx: ServiceContext): PreviewTokens => {
@@ -127,10 +127,10 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
 }
 
 /**
- * Signs a preview token for the plugin whose code calls it (decision 0012; `@shadestack/plugin-sdk/server`): `subject`
- * names the record in the plugin's terms (a page's id), `versionId` the version to show. Valid 10 minutes. The token
- * names its plugin, which only the context SHADE gave that plugin's code can set, and `readPreviewToken` gives it back
- * to that plugin only. Permission: the caller needs `content.read`; the plugin decides what else the record needs (its
+ * Signs a preview token for the module whose code calls it (decision 0012; `@shadestack/module-sdk/server`): `subject`
+ * names the record in the module's terms (a page's id), `versionId` the version to show. Valid 10 minutes. The token
+ * names its module, which only the context SHADE gave that module's code can set, and `readPreviewToken` gives it back
+ * to that module only. Permission: the caller needs `content.read`; the module decides what else the record needs (its
  * read action) before it calls this.
  */
 export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewTokenClaims, 'plugin'>): { token: string, expiresAt: Date } {
@@ -141,14 +141,14 @@ export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewToke
 }
 
 /**
- * Marks a reader that may see only what is published (an untrusted plugin's `content` capability): no preview token
+ * Marks a reader that may see only what is published (an untrusted module's `content` capability): no preview token
  * opens a draft for it, whatever it passes.
  */
 export const PUBLISHED_ONLY = Symbol('shade.publishedOnly')
 
 /**
- * The claims of a preview token this plugin issued (decision 0012), or null: expired, forged, or another plugin's
- * (a token one plugin signed never opens another's preview). Never throws for a bad token.
+ * The claims of a preview token this module issued (decision 0012), or null: expired, forged, or another module's
+ * (a token one module signed never opens another's preview). Never throws for a bad token.
  */
 export function readPreviewToken(ctx: ServiceContext, token: string): Omit<PreviewTokenPayload, 'exp'> | null {
   if ((ctx as { [PUBLISHED_ONLY]?: boolean })[PUBLISHED_ONLY]) return null

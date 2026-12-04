@@ -5,8 +5,8 @@ import { PublishedMedia } from '../../media/shared/index.ts'
 
 /*
  * Data sources (decision 0008): named providers of published items that a page's loops (Each nodes, a component's
- * source property) show. Core registers one per public collection (`collection:<slug>`); plugins add theirs
- * (`<plugin>.<name>`). Editors change a source's parameters, never its query.
+ * source property) show. Core registers one per public collection (`collection:<slug>`); modules add theirs
+ * (`<module>.<name>`). Editors change a source's parameters, never its query.
  */
 
 /** `collection:team-members`, `commerce.products`. */

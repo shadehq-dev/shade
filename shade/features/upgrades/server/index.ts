@@ -4,5 +4,5 @@
  */
 export { buildReleaseFile, migrationNotes, readReleaseFile } from './release-file.ts'
 export { planUpdate, previewUpdate, stepsBetween, upgradeState } from './preview.ts'
-export { changedPlugins, listUpgradeHistory } from './history.ts'
+export { changedModules, listUpgradeHistory } from './history.ts'
 export { setUpdateFeedSeams, updateNotice } from './notice.ts'

@@ -6,12 +6,12 @@ import { db } from './data.ts'
 
 /*
  * The update history on Settings, Updates (decision 0004 point 6, batch UP1): the kernel's `upgrade_history`, newest
- * first. Each row: SHADE's version before and after, the plugins that changed, the migrations applied, the backup
+ * first. Each row: SHADE's version before and after, the modules that changed, the migrations applied, the backup
  * taken before them, and the container that ran it.
  */
 
-/** The plugins whose version differs between two rows' maps, by name. */
-export function changedPlugins(from: Readonly<Record<string, string>>, to: Readonly<Record<string, string>>): UpgradeView['plugins'] {
+/** The modules whose version differs between two rows' maps, by name. */
+export function changedModules(from: Readonly<Record<string, string>>, to: Readonly<Record<string, string>>): UpgradeView['plugins'] {
   const names = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort()
   return names.filter(name => from[name] !== to[name]).map(name => ({ name, from: from[name] ?? null, to: to[name] ?? null }))
 }
@@ -20,7 +20,7 @@ const viewOf = (row: UpgradeRecord): UpgradeView => ({
   id: row.id,
   shadeFrom: row.shadeFrom,
   shadeTo: row.shadeTo,
-  plugins: changedPlugins(row.pluginsFrom, row.pluginsTo),
+  plugins: changedModules(row.modulesFrom, row.modulesTo),
   migrations: row.migrations,
   backupId: row.backupId,
   ranBy: row.ranBy,

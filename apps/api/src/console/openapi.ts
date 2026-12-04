@@ -4,9 +4,9 @@ import { loadConfig } from '../config.ts'
 import { apiDocument } from '../http/openapi.ts'
 
 /**
- * The OpenAPI document of the versioned API, core's routes only (no plugins), as the docs site publishes it:
+ * The OpenAPI document of the versioned API, core's routes only (no modules), as the docs site publishes it:
  *   pnpm openapi:export [file]        writes the file, or prints the document without one
- * An instance serves its own at `/api/v1/openapi.json`, with the routes of the plugins it has switched on.
+ * An instance serves its own at `/api/v1/openapi.json`, with the routes of the modules it has switched on.
  */
 export function openApiJson(): string {
   // Only so the config loads: the document names no address, database or secret.

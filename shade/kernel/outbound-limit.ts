@@ -5,26 +5,26 @@ import { hostOf, OUTBOUND_LIMIT_DEFAULT, OutboundFailure } from './outbound-erro
 import type { Counters } from './ports.ts'
 
 /*
- * The outbound rate limit (decision 0011 point 13; beside the breaker, decision 0018 point 13): every call a plugin, trusted or
- * untrusted, makes out through `guardedFetch` counts against a limit per plugin and per destination host, so one plugin
- * cannot flood a host or use SHADE to attack a third party, and a loop in a plugin cannot spend the instance's name.
+ * The outbound rate limit (decision 0011 point 13; beside the breaker, decision 0018 point 13): every call a module, trusted or
+ * untrusted, makes out through `guardedFetch` counts against a limit per module and per destination host, so one module
+ * cannot flood a host or use SHADE to attack a third party, and a loop in a module cannot spend the instance's name.
  *
  * - One counter per `plugin:<name>` and host (with its port), in a fixed window of one minute, on the instance's
  *   counters (Redis, shared by every container; decision 0007 point 3).
  * - Over the limit the call is refused at once, never queued: `OutboundFailure` with reason `throttled` and `retryAt`,
  *   the time the window ends. The breaker never sees it (nothing was sent, nothing failed).
- * - The default is 120 calls per minute per host. A plugin may declare a lower limit in its `network` capability
+ * - The default is 120 calls per minute per host. A module may declare a lower limit in its `network` capability
  *   (`callsPerMinute`) and an admin may set a lower one still; neither may go above the default.
- * - Only plugins are limited here: core's own callers (webhooks, publishing, email) keep their breakers and their own
+ * - Only modules are limited here: core's own callers (webhooks, publishing, email) keep their breakers and their own
  *   retry rules.
  * - When Redis does not answer, the container's own counters stand in, as the breaker's do: the call is not stopped by
  *   an outage (decision 0018 point 13.6).
- * - Throttled calls are counted for the Plugins page in a second counter over an hour.
+ * - Throttled calls are counted for the Modules page in a second counter over an hour.
  */
 
 export { OUTBOUND_LIMIT_DEFAULT }
 export const OUTBOUND_LIMIT_WINDOW_MS = 60_000
-/** How long throttled calls are counted for the Plugins page. */
+/** How long throttled calls are counted for the Modules page. */
 export const OUTBOUND_THROTTLED_WINDOW_MS = 3_600_000
 
 const CALLS = 'outbound'
@@ -44,16 +44,16 @@ export function useOutboundCounters(counters: Counters | null): void {
   fallback = memoryCoordination().counters
 }
 
-/** The lower of what a plugin declared and an admin set, never above the default. */
+/** The lower of what a module declared and an admin set, never above the default. */
 export function effectiveOutboundLimit(declared?: number | null, admin?: number | null): number {
   return Math.max(1, Math.min(OUTBOUND_LIMIT_DEFAULT, declared ?? OUTBOUND_LIMIT_DEFAULT, admin ?? OUTBOUND_LIMIT_DEFAULT))
 }
 
-/** The counter's key for a plugin's calls to a host. */
+/** The counter's key for a module's calls to a host. */
 const outboundKey = (plugin: string, host: string) => `${plugin}:${host}`
 
-/** A plugin's name from an owner (`plugin:shop`), or null for a core caller. */
-const pluginOfOwner = (owner: string) => owner.startsWith('plugin:') ? owner.slice('plugin:'.length) : null
+/** A module's name from an owner (`plugin:shop`), or null for a core caller. */
+const moduleOfOwner = (owner: string) => owner.startsWith('plugin:') ? owner.slice('plugin:'.length) : null
 
 async function step<T>(work: (counters: Counters) => Promise<T>): Promise<T> {
   if (shared) {
@@ -74,7 +74,7 @@ async function step<T>(work: (counters: Counters) => Promise<T>): Promise<T> {
  * limit): throws `OutboundFailure('throttled')`. Does nothing for a core caller.
  */
 export async function countOutboundCall(owner: string, target: string | URL, limit: number = OUTBOUND_LIMIT_DEFAULT): Promise<void> {
-  const plugin = pluginOfOwner(owner)
+  const plugin = moduleOfOwner(owner)
   if (!plugin) return
   const host = target instanceof URL ? target.host : hostWithPort(target)
   const key = outboundKey(plugin, host)
@@ -85,7 +85,7 @@ export async function countOutboundCall(owner: string, target: string | URL, lim
   throw new OutboundFailure('throttled', host, `The ${plugin} plugin made more than ${limit} calls to ${host} in a minute; SHADE does not send more until ${clockTime(hit.resetAt)}`, hit.resetAt)
 }
 
-/** What the Plugins page shows for one plugin and host: calls in the last window, throttled calls in the last hour. */
+/** What the Modules page shows for one module and host: calls in the last window, throttled calls in the last hour. */
 export interface OutboundUse {
   plugin: string
   host: string
@@ -93,7 +93,7 @@ export interface OutboundUse {
   throttled: number
 }
 
-/** The plugins' counters as the instance holds them now, most throttled first. */
+/** The modules' counters as the instance holds them now, most throttled first. */
 export async function listOutboundUse(): Promise<OutboundUse[]> {
   const keys = await step(async counters => [...await counters.keys(`${CALLS}:`), ...await counters.keys(`${THROTTLED}:`)])
   const pairs = new Set(keys.map(key => key.slice(key.indexOf(':') + 1)))

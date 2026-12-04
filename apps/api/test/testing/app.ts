@@ -1,7 +1,7 @@
 import { createTeamAuth, createAccountAuth } from '@shadestack/core/services'
 import type { AccountMail } from '@shadestack/core/testing'
 import type { TestDatabase } from '@shadestack/core/db/testing'
-import type { LoadedPlugins } from '@shadestack/core/plugins'
+import type { LoadedModules } from '@shadestack/core/installed'
 import { createApp } from '../../src/bootstrap/app.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
@@ -18,8 +18,8 @@ export interface TestAppOptions {
   redis?: RedisPorts
   /** The Site URL; `https://www.example.test` without. */
   site?: string
-  /** The loaded plugins, or `'none'`; without, the runtime's own. */
-  plugins?: LoadedPlugins | 'none'
+  /** The loaded modules, or `'none'`; without, the runtime's own. */
+  plugins?: LoadedModules | 'none'
   /** The origins of the frontends and the admin's frames, when the test needs them to be none. */
   frontendOrigins?: string[]
   adminFrames?: string[]

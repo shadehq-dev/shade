@@ -7,7 +7,7 @@ import { check, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
  * the number back: no gaps and no duplicates, as Dutch invoice law asks. A Postgres sequence leaves gaps and is not used.
  */
 export const numberSeries = pgTable('number_series', {
-  /** Whose series: the plugin's name. A plugin only ever takes from its own. */
+  /** Whose series: the module's name. A module only ever takes from its own. */
   owner: text('owner').notNull(),
   /** The series' name within its owner (`invoices`, `orders`). */
   series: text('series').notNull(),

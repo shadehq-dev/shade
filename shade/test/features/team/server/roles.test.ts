@@ -10,13 +10,13 @@ import { roleGrants, roleView, isAssignable } from '../../../../features/team/sh
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 // Collections with a site's pages and posts (decision 0012: no longer built in): the entry-probe fixture's.
-import { probeCollections } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
+import { probeCollections } from '../../../testing/fixtures/modules/entry-probe/shared/collections.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { createCustomRole, deleteCustomRole, explainPermission, listAssignableActions, listBuiltInRoles, listCustomRoles, loadCustomRoles, removePluginRoles, syncPluginRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
-import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import { createCustomRole, deleteCustomRole, explainPermission, listAssignableActions, listBuiltInRoles, listCustomRoles, loadCustomRoles, removeModuleRoles, syncModuleRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
+import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createTeamMember, getCurrentTeamMember, listTeamMembers, resolveSession, signIn, updateTeamMember } from '../../../../features/team/server/team.ts'
 import { testContext } from '../../../testing/context.ts'
 
@@ -276,8 +276,8 @@ describe('plugin roles', () => {
     manager: { label: 'myShop.roles.manager', description: 'Runs the shop', required: ['my-shop.orders.read', 'my-shop.orders.refund', { action: 'team.roles.give', roles: ['manager', 'clerk'] }], actions: ['my-shop.orders.manage'] },
     clerk: { label: 'myShop.roles.clerk', required: ['my-shop.stock.manage'] }
   }
-  /** A plugin with team roles; tests change one part of a role at a time. */
-  const shop = (roles: Record<string, unknown> = ROLES, name = 'my-shop', actions = ACTIONS): ShadePlugin => ({
+  /** A module with team roles; tests change one part of a role at a time. */
+  const shop = (roles: Record<string, unknown> = ROLES, name = 'my-shop', actions = ACTIONS): ShadeModule => ({
     name,
     version: '1.0.0',
     description: 'Test shop',
@@ -288,8 +288,8 @@ describe('plugin roles', () => {
     test = await createTestDatabase()
   })
   afterEach(async () => {
-    await loadPlugins([], { db: unusedDb, migrate: false })
-    setPluginSwitch([], [])
+    await loadModules([], { db: unusedDb, migrate: false })
+    setInstalledModuleSwitch([], [])
     resetPermissions()
     await test.drop()
   })
@@ -301,10 +301,10 @@ describe('plugin roles', () => {
     }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
-  /** Loads the plugins, as the API does at start, then keeps their roles. */
-  async function start(...plugins: ShadePlugin[]) {
-    const loaded = await loadPlugins(plugins, { db: unusedDb, migrate: false })
-    await syncPluginRoles(test, loaded.plugins)
+  /** Loads the modules, as the API does at start, then keeps their roles. */
+  async function start(...plugins: ShadeModule[]) {
+    const loaded = await loadModules(plugins, { db: unusedDb, migrate: false })
+    await syncModuleRoles(test, loaded.plugins)
     await loadCustomRoles(test)
   }
   const roleOf = async (key: string) => (await listCustomRoles(admin())).find(role => role.key === key)
@@ -318,7 +318,7 @@ describe('plugin roles', () => {
     const manager = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Mia', customRole: 'my-shop.manager' }
     expect(can(manager, 'my-shop.orders.refund' as Action)).toBe(true)
     expect(can(manager, 'my-shop.stock.manage' as Action)).toBe(false)
-    // An admin's own roles keep none of a plugin's parts.
+    // An admin's own roles keep none of a module's parts.
     await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: roleGrants({ actions: ['my-shop.orders.read'] }) })
     expect(await roleOf('office')).toMatchObject({ plugin: null, required: [] })
     expect(roleView((await roleOf('office'))!.grants).gives).toEqual([])
@@ -331,14 +331,14 @@ describe('plugin roles', () => {
     expect(roleView(changed.grants)).toMatchObject({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'], gives: ['my-shop.clerk', 'my-shop.manager'] })
     // A required action can't be taken off, even by a request the screen never makes.
     await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read'] }) })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'actions', message: expect.stringContaining('my-shop.orders.refund') }] })
-    // Core's actions, the team's and another plugin's never join a plugin role.
+    // Core's actions, the team's and another module's never join a module role.
     for (const action of ['media.read', 'content.read', 'team.manage', 'other-shop.orders.read']) {
       await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', action] }) }), action).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     expect(roleView((await roleOf('my-shop.manager'))!.grants).actions).toEqual(['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'])
     // It holds no collection's actions, so no field rules either (decision 0010 point 18).
     await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: [{ action: 'my-shop.orders.read', fields: { excerpt: 'hidden' } }, { action: 'my-shop.orders.refund' }] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'grants' }] })
-    // Only a plugin makes its roles: an admin can't make one in its name.
+    // Only a module makes its roles: an admin can't make one in its name.
     await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', grants: [] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
@@ -371,8 +371,8 @@ describe('plugin roles', () => {
     await start(shop())
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
-    await loadPlugins([], { db: unusedDb, migrate: false })
-    expect(await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
+    await loadModules([], { db: unusedDb, migrate: false })
+    expect(await test.db.transaction(tx => removeModuleRoles({ db: tx }, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
     expect(await listCustomRoles(admin())).toEqual([])
     const rows = await test.owner.select().from(tables.teamMembers)
     expect(rows.find(row => row.id === mia.id)).toMatchObject({ active: false, customRole: null, role: 'editor', needsRole: true })
@@ -386,8 +386,8 @@ describe('plugin roles', () => {
     await start(shop())
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
-    await loadPlugins([], { db: unusedDb, migrate: false })
-    await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))
+    await loadModules([], { db: unusedDb, migrate: false })
+    await test.db.transaction(tx => removeModuleRoles({ db: tx }, admin(), 'my-shop'))
     expect((await listTeamMembers(admin(), { role: 'editor' })).items.find(item => item.id === mia.id)).toMatchObject({ active: false, needsRole: true })
     // Without a role she would fall back to the editor defaults: refused, also with the role alone.
     await expect(updateTeamMember(admin(), mia.id, { active: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'customRole', key: 'team.errors.needsRole' }] })
@@ -402,7 +402,7 @@ describe('plugin roles', () => {
   it('turning the plugin off changes nothing: the roles and their members stay', async () => {
     await start(shop())
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
-    setPluginSwitch(['my-shop'], [])
+    setInstalledModuleSwitch(['my-shop'], [])
     await start(shop())
     expect((await roleOf('my-shop.manager'))?.teamMembers).toBe(1)
     expect((await test.owner.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })

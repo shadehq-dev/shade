@@ -11,7 +11,7 @@ import { log, loggerFor } from '@shadestack/core/services'
 export type ReportError = (report: ErrorReport) => Promise<void>
 
 /**
- * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0003 point 20.6).
+ * The `Scheduler`'s `onError` (bootstrap/worker.ts): a module's schedule or a core job that failed, with its module (none for core's jobs) or the core feature it belongs to (decision 0003 point 20.6).
  * The error log keeps `source: 'job'` for both.
  */
 export function jobFailures(report: ReportError, scheduleOf: (name: string) => { plugin?: string | undefined, feature?: string | undefined } | undefined): (name: string, error: unknown) => void {
@@ -23,7 +23,7 @@ export function jobFailures(report: ReportError, scheduleOf: (name: string) => {
   }
 }
 
-/** The sandbox's `onCrash`: an untrusted plugin's process that stopped by itself (`source: 'sandbox'`). */
+/** The sandbox's `onCrash`: an untrusted module's process that stopped by itself (`source: 'sandbox'`). */
 export function sandboxCrashes(report: ReportError): (plugin: string, code: number | null) => void {
   return (plugin, code) => {
     const crash = Object.assign(new Error(`The untrusted ${plugin} plugin stopped (exit code ${code ?? 'none'})`), { name: 'SandboxCrash' })

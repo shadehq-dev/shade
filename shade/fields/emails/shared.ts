@@ -3,7 +3,7 @@ import type { BaseField } from '../base.ts'
 import type { SharedFieldType } from '../types.ts'
 
 /**
- * A list of email addresses (the review's plugins 4): who a plugin notifies, the addresses a form's submissions go to.
+ * A list of email addresses (the review's modules 4): who a module notifies, the addresses a form's submissions go to.
  * Each is checked, trimmed and lowercased; the same address twice is kept once. Stored as one JSON list.
  */
 export interface EmailsField<N extends string = string> extends BaseField<N> {

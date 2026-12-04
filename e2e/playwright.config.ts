@@ -7,7 +7,7 @@ process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
 process.env.E2E_ADMIN_PASSWORD ??= randomBytes(18).toString('base64url')
 
 /**
- * The specs by area, so CI runs the areas side by side (E2E_AREA; .github/workflows/ci.yml): `plugins` (installing, approving and running plugins, their places in the admin) and `admin`, every
+ * The specs by area, so CI runs the areas side by side (E2E_AREA; .github/workflows/ci.yml): `plugins` (installing, approving and running modules, their places in the admin) and `admin`, every
  * other spec. Each spec is in exactly one area; without E2E_AREA every spec runs.
  */
 const AREAS: Record<string, RegExp> = {

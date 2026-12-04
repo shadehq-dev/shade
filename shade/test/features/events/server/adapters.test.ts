@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { recordError } from '../../../../features/errors/server/index.ts'
 import type { ErrorGroup } from '../../../../features/errors/shared/index.ts'
@@ -21,7 +21,7 @@ import { realtimeChannel } from '../../../../features/realtime/server/updates.ts
  * events, the error log's immediate event, and what the events keep of a person.
  */
 
-const shop = definePlugin({
+const shop = defineModule({
   name: 'shop',
   version: '1.0.0',
   description: 'Test only',
@@ -32,7 +32,7 @@ const shop = definePlugin({
 
 const forwarded: string[] = []
 /** An error forwarder that fails: it must never report itself again. */
-const forwarder = definePlugin({
+const forwarder = defineModule({
   name: 'forwarder',
   version: '1.0.0',
   description: 'Test only',
@@ -55,34 +55,34 @@ describe('the bus\'s adapters (decision 0014)', () => {
   const heard: string[] = []
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadPlugins([shop, forwarder], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadModules([shop, forwarder], { db: test.db, migrate: false, modulesDir: '.' })
     await coordination.messages.subscribe(realtimeChannel('shop', 'order:A-1'), message => void heard.push(message.kind))
   })
   afterAll(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch([], [])
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch([], [])
     await test.drop()
   })
   beforeEach(async () => {
     heard.length = 0
-    setPluginSwitch(['shop', 'forwarder'], ['shop', 'forwarder'])
+    setInstalledModuleSwitch(['shop', 'forwarder'], ['shop', 'forwarder'])
     await test.owner.delete(tables.events)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', log, messages: coordination.messages } as unknown as ServiceContext, 'test')
-  const pay = () => inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'Klant@Example.org' }))
+  const pay = () => inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'Klant@Example.org' }))
 
   it('tells the pages of a topic an event maps to that it changed, right after the commit', async () => {
     await pay()
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(heard).toEqual(['changed'])
-    expect(() => validatePlugin({ ...shop, realtime: { events: { orderPaid: 'order' } } } as never)).toThrow(/is not an event's full name|must be a function/)
+    expect(() => validateModule({ ...shop, realtime: { events: { orderPaid: 'order' } } } as never)).toThrow(/is not an event's full name|must be a function/)
   })
 
   it('writes errors.error.reported for each record, heard immediately only, outside any chain of events', async () => {
     const reported: string[] = []
     subscribe('errors.error.reported', 'test.adapters', (_ctx, event) => void reported.push((event.data as { occurrence: string }).occurrence), { delivery: 'immediate', repair: 'a test: nothing to repair' })
     expect(() => subscribe('errors.error.reported', 'test.durable', async () => {})).toThrow('heard immediately only')
-    expect(() => validatePlugin({ name: 'odd', version: '1.0.0', description: 'Odd', capabilities: { subscribe: {} }, on: { 'errors.error.reported': async () => {} } } as never)).toThrow('heard immediately only')
+    expect(() => validateModule({ name: 'odd', version: '1.0.0', description: 'Odd', capabilities: { subscribe: {} }, on: { 'errors.error.reported': async () => {} } } as never)).toThrow('heard immediately only')
     // Recorded while a subscriber handles the eighth event of a chain: still recorded, as a chain of its own.
     await runInEvent({ id: '00000000-0000-4000-8000-000000000001', depth: 7 }, () => recordError(ctx(), { source: 'job', scope: 'test', error: new Error('Deep in a chain') }))
     expect(reported).toEqual(['new'])

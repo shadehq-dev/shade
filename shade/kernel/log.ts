@@ -6,13 +6,13 @@ import { SHADE_VERSION } from './version.ts'
 /*
  * The logger (decision 0018 point 11.2): one JSON object per line, on stdout (`debug`, `info`) or stderr (`warn`, `error`),
  * with `time`, `level`, `msg`, `role` (the container role), `version`, `requestId` (of what is running,
- * `log-context.ts`), `plugin` when the code runs for a plugin, and the fields the call gives. No dependency: a log
+ * `log-context.ts`), `plugin` when the code runs for a module, and the fields the call gives. No dependency: a log
  * collector reads the lines as they are.
  *
  * Privacy (decision 0018 point 11.6, 11.0018 point 3): the message and every text in the fields go through `scrub`
  * (email addresses, IP addresses, query strings, tokens, credentials), and a field named like something personal or
  * secret (a body, headers, a cookie, a token, a password, an email address, an IP address, a user) is never printed.
- * Plugins' lines pass the same rules (`ctx.log`). The writer is a port: the API sets it at start (`configureLog`),
+ * Modules' lines pass the same rules (`ctx.log`). The writer is a port: the API sets it at start (`configureLog`),
  * tests read what is written.
  */
 
@@ -21,7 +21,7 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 /** Fields of a line: plain data. An error is written as its name, message and stack. */
 export type LogFields = Readonly<Record<string, unknown>>
 
-/** What a plugin gets as `ctx.log` (the plugin SDK's `PluginLogger`): the same logger, with the plugin's name on every line. */
+/** What a module gets as `ctx.log` (the module SDK's `ModuleLogger`): the same logger, with the module's name on every line. */
 export interface Logger {
   debug(message: string, fields?: LogFields): void
   info(message: string, fields?: LogFields): void
@@ -135,7 +135,7 @@ function record(level: LogLevel, message: string, fields: LogFields | undefined,
   }
 }
 
-/** A line for reading in development: `time LEVEL [role] [plugin] (request id) message key=value …`. */
+/** A line for reading in development: `time LEVEL [role] [module] (request id) message key=value …`. */
 function readable(line: Record<string, unknown>): string {
   const { time, level, msg, role, version: _version, requestId, plugin, ...rest } = line
   const head = [String(time), String(level).toUpperCase().padEnd(5), role ? `[${String(role)}]` : '', plugin ? `[${String(plugin)}]` : '', requestId ? `(${String(requestId)})` : '', String(msg)].filter(Boolean).join(' ')
@@ -168,7 +168,7 @@ export function loggerFor(plugin?: string): Logger {
   }
 }
 
-/** SHADE's own logger: core's and the API's lines, with no plugin. */
+/** SHADE's own logger: core's and the API's lines, with no module. */
 export const log: Logger = loggerFor()
 
 /**

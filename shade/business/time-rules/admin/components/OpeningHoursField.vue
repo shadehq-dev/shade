@@ -2,9 +2,9 @@
 import { RECURRENCES, type OpeningPeriod, type TimeException, type TimeRules } from '../../shared/time-rules'
 
 /**
- * The opening-hours field (decision 0002 point 21.4), for plugins' admin screens: opening periods per weekday and the
+ * The opening-hours field (decision 0002 point 21.4), for modules' admin screens: opening periods per weekday and the
  * exceptions that close a day or open it at other times, once or recurring. Edits the rules in place (`v-model`);
- * the plugin's screen saves them through its own route. Times are in the site's time zone (`timeZone`).
+ * the module's screen saves them through its own route. Times are in the site's time zone (`timeZone`).
  */
 const rules = defineModel<TimeRules>({ required: true })
 defineProps<{ timeZone?: string, disabled?: boolean }>()

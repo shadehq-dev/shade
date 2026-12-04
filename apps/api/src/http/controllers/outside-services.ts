@@ -5,7 +5,7 @@ import { body } from '../input.ts'
 
 /*
  * The outside services SHADE stopped calling for a while (routes/api.ts: /api/outside-services; decision 0018 point 13 point
- * 10): their breakers that are not closed (`plugins.read`), and "Try now" (`modules.manage`).
+ * 10): their breakers that are not closed (`modules.read`), and "Try now" (`modules.manage`).
  */
 
 /** The breakers that are not closed. */

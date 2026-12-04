@@ -1,16 +1,16 @@
 /**
  * Says whether an instance is ready, from its database and Redis, without asking the API: whether the database answers,
- * the migrations it lacks (core's and the installed plugins'), whether a worker wrote its heartbeat in the last two
- * minutes, and which plugins load. For a deploy script, a monitor or Shade Desk waiting for an instance to come up.
- * It writes nothing to the database or Redis; the plugins are loaded as `export` loads them.
+ * the migrations it lacks (core's and the installed modules'), whether a worker wrote its heartbeat in the last two
+ * minutes, and which modules load. For a deploy script, a monitor or Shade Desk waiting for an instance to come up.
+ * It writes nothing to the database or Redis; the modules are loaded as `export` loads them.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/status.mjs`):
  *   status [--json]
  *
  * One line per part, `ok` or `failed` with the reason. `--json` prints one object on stdout instead:
  *   { ok, database: { ok, message }, migrations: { ok, core, plugins } | { ok: false, message },
- *     worker: { ok, lastSeenAt, worker } | { ok: false, message }, plugins: { ok, loaded, leftOut } | { ok: false, message } }
- * `core` lists core's pending migrations, `plugins` each plugin's (by name); `leftOut` names the plugins that are
+ *     worker: { ok, lastSeenAt, worker } | { ok: false, message }, modules: { ok, loaded, leftOut } | { ok: false, message } }
+ * `core` lists core's pending migrations, `plugins` each module's (by name); `leftOut` names the modules that are
  * installed or switched on but could not be loaded. The log goes to stderr, so stdout holds the report only.
  *
  * Exit code: 0 every part ok, 1 a part is not (the report is printed all the same) or the usage was wrong.
@@ -24,7 +24,7 @@ import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
-import { loadConsolePlugins } from './plugins.ts'
+import { loadConsoleModules } from './modules.ts'
 
 const USAGE = 'usage: status [--json]'
 
@@ -44,9 +44,9 @@ export interface StatusReport {
 export interface StatusDeps {
   /** Connects once; throws with why, never with the password. */
   database: () => Promise<void>
-  /** The migrations the database lacks: core's, and those of the plugins given. */
+  /** The migrations the database lacks: core's, and those of the modules given. */
   pending: (plugins: NonNullable<MigrationSources['plugins']>) => Promise<PendingMigrations>
-  /** Loads the installed plugins as the console does: their names, those left out, and where they keep their migrations. */
+  /** Loads the installed modules as the console does: their names, those left out, and where they keep their migrations. */
   plugins: () => Promise<{ loaded: string[], leftOut: string[], migrations: NonNullable<MigrationSources['plugins']> }>
   /** The last worker heartbeat, or null when none came in for a day; throws when Redis does not answer. */
   heartbeat: () => Promise<{ worker: string, at: number } | null>
@@ -67,7 +67,7 @@ export async function readStatus(deps: StatusDeps): Promise<StatusReport> {
     try {
       const core = await deps.pending([])
       if (core.core.length) {
-        // A plugin's code reads core's tables, so the plugins are not loaded on a database that lacks core's migrations.
+        // A module's code reads core's tables, so the modules are not loaded on a database that lacks core's migrations.
         migrations = { ok: false, core: core.core, plugins: {} }
         plugins = said(false, 'Not read: core\'s migrations are pending.')
       } else {
@@ -124,7 +124,7 @@ export async function runStatus(argv: string[], deps: StatusDeps & { err: (line:
 
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  // The plugins' loading logs; stdout holds the report only.
+  // The modules' loading logs; stdout holds the report only.
   configureLog({ write: line => process.stderr.write(`${line}\n`) })
   const config = loadConfig()
   const db = createDb(config.DATABASE_URL, { max: 1 })
@@ -134,7 +134,7 @@ async function main(argv: string[]): Promise<number> {
       database: () => checkDatabase(db, config.DATABASE_URL),
       pending: plugins => pendingMigrations(db, { core: config.MIGRATIONS_DIR, plugins }),
       plugins: async () => {
-        const { loaded, leftOut, migrations } = await loadConsolePlugins(config, db)
+        const { loaded, leftOut, migrations } = await loadConsoleModules(config, db)
         return { loaded: loaded.map(plugin => plugin.name), leftOut, migrations }
       },
       heartbeat: async () => {

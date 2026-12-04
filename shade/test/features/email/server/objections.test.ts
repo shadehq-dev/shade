@@ -1,10 +1,10 @@
 import { eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+// The capability check the API runs (a module without `email` is refused), as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail, contactIdOf, findOrAddContacts } from '../../../../features/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -14,7 +14,7 @@ import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription
 import { objectedAmong, OBJECTIONS_ROW } from '../../../../features/email/server/objections.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
+import { rotateSecrets } from '../../../../features/packages/server/secrets-rotation.ts'
 import { testContext } from '../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions
@@ -41,16 +41,16 @@ describe('erased people\'s objections to list mail', () => {
     test = await createTestDatabase()
     sent = []
     vault = createVault(OLD_SECRET, 'shade:plugin-settings')
-    await loadPlugins([
+    await loadModules([
       { name: 'news', version: '1.0.0', description: 'Has a list', capabilities: { email: {} } },
       { name: 'other', version: '1.0.0', description: 'Has a list too', capabilities: { email: {} } }
-    ], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch(['news', 'other'], ['news', 'other'])
+    ], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch(['news', 'other'], ['news', 'other'])
     await updateEmailSettings(base(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })
   })
   afterEach(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch([], [])
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch([], [])
     await test.drop()
   })
 
@@ -60,7 +60,7 @@ describe('erased people\'s objections to list mail', () => {
       sent.push(message)
     } }
   })
-  const news = () => asPlugin(base(), 'news')
+  const news = () => asModule(base(), 'news')
   const signUp = (address: string, ctx = news()) => requestBulkSubscription(ctx, {
     list: 'launch', address, consentText: CONSENT, confirmUrl: URLS.confirmUrl, subject: 'Please confirm', text: 'Confirm here: {confirmUrl}\n'
   })
@@ -83,7 +83,7 @@ describe('erased people\'s objections to list mail', () => {
     expect(await contactIdOf(test, 'ann@example.org')).toBeNull()
     expect(await test.owner.select(withAddress).from(subs)).toEqual([])
 
-    // One row, a 64-character hash and a time: no address, list or plugin, in any form.
+    // One row, a 64-character hash and a time: no address, list or module, in any form.
     const rows = await objections()
     expect(rows).toHaveLength(1)
     expect(rows[0]!.addressHash).toMatch(/^[0-9a-f]{64}$/)
@@ -152,7 +152,7 @@ describe('erased people\'s objections to list mail', () => {
     expect(await contactIdOf(test, 'bob@example.org')).toBeNull()
     // No confirmation mail for an import.
     expect(sent).toEqual([])
-    // Only the plugin's own list, and only with the email capability.
+    // Only the module's own list, and only with the email capability.
     await expect(importBulkSubscribers(base(), { list: 'launch', addresses: ['x@example.org'], consentText: CONSENT, source: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(importing(Array.from({ length: 1001 }, (_, index) => `p${index}@example.org`))).rejects.toMatchObject({ code: 'VALIDATION' })
   })

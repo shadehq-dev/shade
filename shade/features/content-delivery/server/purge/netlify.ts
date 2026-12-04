@@ -11,7 +11,7 @@ import { postPurge, type PurgeDriver } from './send.ts'
  *   minute).
  *
  * Netlify purges a whole site or cache tags, never a single URL. A site is purged whole (`site_id` alone), the API by
- * the tag `shade-routes` (Netlify reads `Cache-Tag`, which SHADE sets on every cacheable plugin answer), and a deleted
+ * the tag `shade-routes` (Netlify reads `Cache-Tag`, which SHADE sets on every cacheable module answer), and a deleted
  * file's URL, which Netlify can't purge alone, by purging the site whole: erasure (point 11.3) needs it gone. A whole
  * purge clears the tags too, so it goes alone. Any 2xx answer is done (Netlify answers 202 and purges in the
  * background).

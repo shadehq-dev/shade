@@ -26,7 +26,7 @@ export async function getPinnedPages(ctx: ServiceContext): Promise<PinnedPages> 
 
 /**
  * Saves the signed-in team member's pinned pages (any role; it is their own preference, as their theme is): well-formed
- * admin paths, none twice, at most `MAX_PINNED_PAGES`. A page that no longer opens for them (a role change, a plugin
+ * admin paths, none twice, at most `MAX_PINNED_PAGES`. A page that no longer opens for them (a role change, a module
  * switched off) stays stored and is left out of the sidebar when it is built. The whole list is saved at once, so with
  * two browsers open the last save wins. Answers the list now stored.
  */

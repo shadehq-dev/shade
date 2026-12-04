@@ -6,7 +6,7 @@ import type { Config, SentryDsn } from '../config.ts'
  * The error reporting port's sender (decision 0018 point 11.5): one Sentry envelope with one `event` item, posted with
  * `fetch` to a Sentry-compatible endpoint (a self-hosted GlitchTip or Sentry) the operator named in
  * SHADE_ERROR_REPORTING_DSN. No Sentry package. Only the scrubbed fields of the error group go: name, message, stack,
- * source, plugin, request id and version, and the container role; no user, request, server name or breadcrumbs.
+ * source, module, request id and version, and the container role; no user, request, server name or breadcrumbs.
  */
 
 /** How long one send may take. */
