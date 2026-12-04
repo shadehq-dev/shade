@@ -3,7 +3,7 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { db, own } from './data.ts'
 import * as z from 'zod'
-import { inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
@@ -280,7 +280,7 @@ export async function switchPlugin(
     // Every other container re-reads the switch and brings its sandbox in line (decision 0007 point 3).
     announce(ctx, 'plugins', enabled ? 'enabled' : 'disabled')
     try {
-      await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
+      await (enabled ? plugin.onEnable : plugin.onDisable)?.(forPlugin(ctx, name))
     } catch (error) {
       log.error(`${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, { error })
     }

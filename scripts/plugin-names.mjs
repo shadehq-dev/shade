@@ -34,11 +34,12 @@ export const EVERYDAY_WORDS = new Set(['website', 'forms', 'payments', 'editoria
  * language, and core's `import-rows.ts`, `instance.import` and import scripts): flagged only in the plugin's paths, its
  * folder (`plugins/import`), its API (`/api/plugins/import`) and its admin pages (`/plugins/import/…`); and `nl`
  * (batch NL1, the Dutch services plugin), which is also the Dutch language code core writes everywhere (`nl`, `nl-NL`,
- * `nl.json`, "only" and "online" contain it). Two plugins in the workspace are words of core's too: `discord`, one of
- * core's own channel kinds by the service's name (decision 0013: `discordBody`, "a Slack or Discord address"), and
- * `project`, a word of Docker Compose (`COMPOSE_PROJECT_NAME`, its `project` labels) and of CDNs (a project id).
+ * `nl.json`, "only" and "online" contain it). Some plugins in the workspace are words of core's too: `discord`, one of
+ * core's own channel kinds by the service's name (decision 0013: `discordBody`, "a Slack or Discord address");
+ * `project`, a word of Docker Compose (`COMPOSE_PROJECT_NAME`, its `project` labels) and of CDNs (a project id); and
+ * `example`, the complete example's folder, a word core writes wherever it shows one (`example.org`).
  */
-export const PATH_ONLY_WORDS = new Set(['import', 'nl', 'discord', 'project'])
+export const PATH_ONLY_WORDS = new Set(['import', 'nl', 'discord', 'project', 'example'])
 
 const escaped = name => name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')
 const pattern = () => new RegExp(pluginNames().map(name => PATH_ONLY_WORDS.has(name)
