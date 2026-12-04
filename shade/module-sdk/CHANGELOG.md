@@ -51,3 +51,7 @@ components. An experimental name may change in a minor version. Written from `co
 - @shadestack/module-sdk/testing: `IpCountryData`, `createChannel`, `followLink`, `openLink`, `packIpCountries`, `setChannelSeams`, `setModuleLocales`, `stubIpCountries`, `stubVies`
 - manifest: `alerts`, `consent`, `contractAfter`, `dataMigrations`, `emits`, `export`, `keptVersions`, `links`, `oauth`, `on`, `previewSets`, `processes`, `provides`, `requires`, `sandbox`, `searchText`, `shares`, `taxSales`
 - admin host components: `BarChart`, `ConnectionCard`, `CopyField`, `ModuleEntrySlots`, `RankList`, `SettingRow`, `StatCard`, `StatRow`
+
+## 0.1.0-next.0 (2026-12-04)
+
+- The first pre-release, published to npm under the `next` tag. It offers the contract of 0.1.0 as it stands: the names above are listed under 0.1.0, which is not released yet, and may still change before it.

@@ -8,8 +8,10 @@ export function parseVersion(version: string): Version | null {
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null
 }
 
+/** Compares by version number: a pre-release (0.1.0-next.0) offers the contract of the version it leads to (0.1.0), so it equals it. */
 export function compareVersions(a: string, b: string): number {
-  const [x, y] = [parseVersion(a) ?? [0, 0, 0], parseVersion(b) ?? [0, 0, 0]]
+  const core = (version: string) => parseVersion(version.split('-')[0]!) ?? [0, 0, 0]
+  const [x, y] = [core(a), core(b)]
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! - y[i]!
   return 0
 }

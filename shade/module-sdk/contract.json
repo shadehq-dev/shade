@@ -1113,6 +1113,12 @@
     }
   },
   "releases": {
+    "0.1.0-next.0": {
+      "date": "2026-12-04",
+      "notes": [
+        "The first pre-release, published to npm under the `next` tag. It offers the contract of 0.1.0 as it stands: the names above are listed under 0.1.0, which is not released yet, and may still change before it."
+      ]
+    },
     "0.1.0": {
       "date": null,
       "notes": [
