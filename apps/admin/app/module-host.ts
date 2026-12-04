@@ -1,6 +1,6 @@
 import { ADMIN_HOST_GLOBAL, slugify } from '@shadestack/core/schema'
 import * as Vue from 'vue'
-import { components } from '#build/shade-plugin-components.mjs'
+import { components } from '#build/shade-module-components.mjs'
 import ModuleScope from '~/components/module/ModuleScope.vue'
 
 /*

@@ -19,7 +19,7 @@ afterAll(() => {
 })
 
 mkdirSync(join(packages, 'notes'))
-writeFileSync(join(packages, 'notes', 'plugin.mjs'), [
+writeFileSync(join(packages, 'notes', 'module.mjs'), [
   'import { assertCan } from \'@shadestack/module-sdk/server\'',
   'import { defineCollection } from \'@shadestack/module-sdk/shared\'',
   'import { sql } from \'drizzle-orm\'',
@@ -72,7 +72,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
     const inside = inRepository('test-entries')
     mkdirSync(join(inside, 'helper'), { recursive: true })
     try {
-      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+      writeFileSync(join(inside, 'helper', 'module.mjs'), [
         'const name = [\'@shadestack/module-sdk\', \'testing\'].join(\'/\')',
         'const testing = await import(name)',
         'export default { loaded: typeof testing.accountRouteContext }'
@@ -82,7 +82,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
       // Without the hooks it would load.
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
       // Nor by its path, built from a module's address.
-      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+      writeFileSync(join(inside, 'helper', 'module.mjs'), [
         'const file = new URL(\'../../../../../shade/module-sdk/testing.ts\', import.meta.url).href',
         'const testing = await import(file)',
         'export default { loaded: typeof testing.accountRouteContext }'
@@ -90,7 +90,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
       expect(helper()).toEqual({ error: expect.stringContaining('may not import') })
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
       // Nor through `require`: the hook runs in the thread, for `require` as for `import`.
-      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+      writeFileSync(join(inside, 'helper', 'module.mjs'), [
         'import { createRequire } from \'node:module\'',
         'const require = createRequire(import.meta.url)',
         'let loaded',

@@ -9,7 +9,7 @@ describe('where an entry is edited', () => {
   })
 
   it('opens the collection\'s own editor when it names one, with the entry\'s id where the route asks for it', () => {
-    expect(editorPath({ singleton: true, admin: { editorRoute: '/plugins/shop/settings' } }, 'shop-settings', '1')).toBe('/plugins/shop/settings')
-    expect(editorPath({ admin: { editorRoute: '/plugins/shop/products/:id' } }, 'products', 'abc')).toBe('/plugins/shop/products/abc')
+    expect(editorPath({ singleton: true, admin: { editorRoute: '/modules/shop/settings' } }, 'shop-settings', '1')).toBe('/modules/shop/settings')
+    expect(editorPath({ admin: { editorRoute: '/modules/shop/products/:id' } }, 'products', 'abc')).toBe('/modules/shop/products/abc')
   })
 })

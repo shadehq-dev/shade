@@ -26,7 +26,7 @@ import { PREVIEW_FILE } from '../../e2e/site-paths.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 
 /** The folders of the packages the instance has, in the order they are installed (commerce needs payments). */
-export const PLUGIN_FOLDERS = ['website', 'payments', 'commerce', 'appointments'].map(name => `/work/plugins/${name}`)
+export const PLUGIN_FOLDERS = ['website', 'payments', 'commerce', 'appointments'].map(name => `/work/modules/${name}`)
 /** Fixture modules that keep files and kv, so the measurement of their quotas has a module that has them. */
 export const FIXTURE_PLUGINS = ['files-probe', 'queue-probe'].map(name => `/work/shade/shade/test/testing/fixtures/modules/${name}`)
 const SHADE = '/work/shade/'
@@ -76,7 +76,7 @@ export function apiEnvironment(info: InstanceInfo, port: number, role: string, e
     STORAGE_LOCAL_ROOT: UPLOADS,
     MIGRATE_ON_START: 'true',
     SHADE_TRUSTED_MODULE_KEYS: [PACKAGE_TEST_KEY, info.trustedKey].join(','),
-    MODULE_PACKAGES_DIR: '/work/plugin-packages',
+    MODULE_PACKAGES_DIR: '/work/module-packages',
     NODE_ENV: 'production',
     ...extra
   }

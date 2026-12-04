@@ -17,7 +17,7 @@ import { db } from './data.ts'
 /*
  * Modules' processes as each worker runs them (`module_process_status`, decision 0013 point 12; module platform design
  * §4.4, §5 item 5): written by the worker's supervisor at every change (`onStatus`), listed on the Modules page, and
- * restarted by an admin. A Restart is asked for in Postgres, then announced on the `plugins` channel: every worker
+ * restarted by an admin. A Restart is asked for in Postgres, then announced on the `packages` channel: every worker
  * re-reads the requests at once (or at its next re-read, if the message is lost) and restarts the processes it has.
  */
 
@@ -106,7 +106,7 @@ export async function listProcessStatus(ctx: ServiceContext, plugin?: string, no
 /**
  * An admin's Restart of a process (`packages.manage`), on every worker that has it: a failed one starts again with its
  * restarts at 0, a running one is stopped gracefully and started again. Asked for in Postgres (`restart_requested_at`),
- * audited `packages.process-restart`, then announced on the `plugins` channel, which makes every worker re-read the
+ * audited `packages.process-restart`, then announced on the `packages` channel, which makes every worker re-read the
  * requests. NOT_FOUND when no worker has (or had) the process.
  */
 export async function requestProcessRestart(ctx: ServiceContext, plugin: string, process: string): Promise<void> {
@@ -126,7 +126,7 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
     })
   })
   // The workers follow it at once; their 60-second re-read catches a lost message.
-  announce(ctx, 'plugins', 'process-restart')
+  announce(ctx, 'packages', 'process-restart')
 }
 
 /**

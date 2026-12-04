@@ -8,7 +8,7 @@ import { e2eDatabaseName, e2eRedisPrefix } from '../servers.ts'
 
 /**
  * What the sandbox's watchdog leaves when a module used too much CPU (decision 0011): switched off, with the reason,
- * announced to every container (the `plugins` message, decision 0007 point 3), as `stopUntrustedModule` does. Written
+ * announced to every container (the `packages` message, decision 0007 point 3), as `stopUntrustedModule` does. Written
  * to the e2e database directly and announced on the run's Redis; `stopUntrustedModule` itself is tested in
  * untrusted.test.ts.
  */
@@ -26,7 +26,7 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
   // The server's Redis and its keys' prefix, as server.ts chose them: without the prefix the message reaches no server.
   const redis = createRedisPorts(process.env.E2E_REDIS_URL ?? testRedisUrl(), { prefix: e2eRedisPrefix(test.info().parallelIndex), name: 'shade-e2e-watchdog' })
   try {
-    await redis.ports.messages.publish('plugins', { kind: 'disabled' })
+    await redis.ports.messages.publish('packages', { kind: 'disabled' })
   } finally {
     await redis.close()
   }
@@ -42,14 +42,14 @@ test('uploads a module, consents, runs it in the sandbox and removes it', async 
   await page.request.post('/api/packages/untrusted/greeter/remove', { data: { confirm: 'greeter' } })
   await page.request.put('/api/packages/untrusted/settings', { data: { allowUntrusted: false } })
 
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const uploads = page.getByTestId('plugin-uploads')
   await expect(uploads.getByRole('button', { name: 'Upload a module' })).toHaveCount(0)
   await uploads.getByRole('switch', { name: 'Allow untrusted modules' }).click()
   await expect(uploads.getByText('Only upload modules you trust')).toBeVisible()
 
   // The file is checked, then the consent shows what it asks for.
-  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-plugin.json')
+  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-module.json')
   const consent = page.getByRole('dialog', { name: 'Install greeter?' })
   await expect(consent.getByText('Nobody has checked this module\'s code.')).toBeVisible()
   await expect(consent.getByText('Keep its own data')).toBeVisible()
@@ -72,11 +72,11 @@ test('uploads a module, consents, runs it in the sandbox and removes it', async 
 
   // Its settings page (navigation rework N1), then back to the Modules screen.
   await card.getByRole('link', { name: 'Settings' }).click()
-  const settings = page.getByTestId('plugin-settings-form')
+  const settings = page.getByTestId('module-settings-form')
   await settings.getByLabel('Greeting').fill('Hoi')
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Settings saved').first()).toBeVisible()
-  await page.goto('/plugins')
+  await page.goto('/modules')
   await expect(card.getByText('Needs setup')).toHaveCount(0)
   await card.getByRole('switch', { name: 'Greeter on' }).click()
   await expect(card.getByText('On', { exact: true })).toBeVisible()
@@ -129,14 +129,14 @@ test('installs a module signed with a trusted key while uploads are off', async 
   await page.request.post('/api/packages/untrusted/greeter-signed/remove', { data: { confirm: 'greeter-signed' } })
   await page.request.put('/api/packages/untrusted/settings', { data: { allowUntrusted: false } })
 
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const uploads = page.getByTestId('plugin-uploads')
   await expect(uploads.getByTestId('plugin-uploads-signed')).toContainText('shade-tests')
   // An unsigned file is refused while untrusted modules are off.
-  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-plugin.json')
+  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-module.json')
   await expect(page.getByText('Untrusted modules are not allowed on this setup', { exact: true })).toBeVisible()
 
-  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter-signed.shade-plugin.json')
+  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter-signed.shade-module.json')
   const consent = page.getByRole('dialog', { name: 'Install greeter-signed?' })
   await expect(consent.getByTestId('plugin-install-signature')).toContainText('Signed by shade-tests, a key this setup trusts.')
   await consent.getByTestId('plugin-install-accept').click()
@@ -182,9 +182,9 @@ test('shows the admin page of an uploaded module and keeps what is saved for the
   expect((await page.request.post('/api/packages/untrusted', { data: { file: plugin, confirm: 'stations' } })).status()).toBe(201)
   expect((await page.request.put('/api/packages/catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
-  await page.goto('/plugins')
+  await page.goto('/modules')
   await page.getByRole('navigation').getByRole('link', { name: 'Weather stations' }).click()
-  await expect(page).toHaveURL(/\/plugin-pages\/stations\/settings$/)
+  await expect(page).toHaveURL(/\/module-pages\/stations\/settings$/)
   const form = page.getByTestId('plugin-page')
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(toasts(page).getByText('Could not save', { exact: true })).toBeVisible()

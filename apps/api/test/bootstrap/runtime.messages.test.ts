@@ -163,7 +163,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     // message would be spent.
     const { ctx, held, send } = holdingMessages(adminOn(a))
     await setModuleEnabled(ctx, 'message-probe', { enabled: true })
-    expect(held).toContainEqual(['plugins', { kind: 'enabled' }])
+    expect(held).toContainEqual(['packages', { kind: 'enabled' }])
     // As if B still had the switch from before.
     setInstalledModuleSwitch(['message-probe'], [])
     expect(isInstalledModuleOn('message-probe')).toBe(false)

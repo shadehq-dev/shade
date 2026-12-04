@@ -4,7 +4,7 @@
  * its files). For a module's developer, and Shade Desk's modules page, to see every problem at once instead of a site
  * that fails to start. It loads nothing into an instance and needs no database.
  *
- * Usage (from the repository root or apps/api; in a container: `node console/plugin.mjs`):
+ * Usage (from the repository root or apps/api; in a container: `node console/module.mjs`):
  *   module check [<folder>…] [--json]
  *
  * Without folders it checks those SHADE_DEV_MODULES names. One line per problem, or with `--json` one object on stdout:
@@ -93,7 +93,7 @@ async function main(argv: string[]): Promise<number> {
   })
 }
 
-// Run only when executed directly (the source or the bundled console/plugin.mjs), not when imported by tests.
+// Run only when executed directly (the source or the bundled console/module.mjs), not when imported by tests.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(code => process.exit(code), (error: unknown) => {
     console.error(error instanceof Error ? error.message : error)

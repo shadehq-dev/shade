@@ -23,7 +23,7 @@ test('lists the outside services SHADE stopped calling, and lets an admin try on
     await route.fulfill({ json: [{ ...SERVICES[0], state: 'half-open' }, SERVICES[1]] })
   })
 
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const card = page.getByTestId('outside-services')
   await expect(card).toContainText('Outside services SHADE stopped calling')
   await expect(card).toContainText('30 seconds at first, at most 5 minutes')
@@ -50,6 +50,6 @@ test('the server refuses Try now for a breaker that is not open, and the card sh
   const listed = await (await page.request.get('/api/outside-services')).json() as { key: string }[]
   expect(listed.map(service => service.key)).not.toContain('tax:ec.europa.eu')
   expect((await page.request.post('/api/outside-services/retry', { data: { key: 'tax:ec.europa.eu' } })).status()).toBe(404)
-  await page.goto('/plugins')
+  await page.goto('/modules')
   await expect(page.getByTestId('outside-services')).toHaveCount(listed.length ? 1 : 0)
 })

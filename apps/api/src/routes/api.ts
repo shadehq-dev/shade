@@ -218,7 +218,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('', untrustedModules.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedModules.install)
 
   // Server packages (up to 10 MB; decision 0011): the same checks, with their own size limit.
-  routes(app, { prefix: '/api/packages/packages', middleware: [browser, withSession()] })
+  routes(app, { prefix: '/api/packages/server', middleware: [browser, withSession()] })
     .post('/check', modulePackages.fileLimit, modulePackages.check)
     .post('', modulePackages.fileLimit, modulePackages.install)
     // Several at once, under one consent and one restart (batch UP2).
@@ -290,7 +290,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:plugin/:provider/:account', moduleOAuth.disconnect))
 
   // Server packages (decision 0011), the restart they need and their compiled admin files (roadmap 15.3).
-  personal.group({ prefix: '/packages/packages' }, group => group
+  personal.group({ prefix: '/packages/server' }, group => group
     .get('', modulePackages.index)
     .get('/admin', modulePackages.admin)
     .post('/restart', modulePackages.restart)

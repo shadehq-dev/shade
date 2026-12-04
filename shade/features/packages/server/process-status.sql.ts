@@ -8,7 +8,7 @@ import type { ConnectionStatus } from '../../../kernel/ports.ts'
  * page. One row per module, process and worker (`holder`), written by the worker's supervisor at every change and
  * touched every minute while the worker runs; rows of workers not seen for 24 hours are deleted by a core schedule
  * (`PROCESS_STATUS_PURGE_SCHEDULE`). An admin's Restart is asked for here (`restart_requested_at`), and the workers follow it
- * at the `plugins` message or their next re-read: the row is the truth, the message only says "re-read".
+ * at the `packages` message or their next re-read: the row is the truth, the message only says "re-read".
  */
 export const moduleProcessStatus = pgTable('module_process_status', {
   plugin: text('module').notNull(),

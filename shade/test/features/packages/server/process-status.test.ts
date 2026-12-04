@@ -12,7 +12,7 @@ import { testContext } from '../../../testing/context.ts'
 /*
  * Modules' processes as the workers run them (`module_process_status`, decision 0013 point 12; module platform design
  * §4.4, §5 item 5): written per worker with errors scrubbed, listed for `packages.read`, restarted for `packages.manage`
- * through the `plugins` message, and purged a day after a worker is gone.
+ * through the `packages` message, and purged a day after a worker is gone.
  */
 
 describe('process status (decision 0013 point 12)', () => {
@@ -97,7 +97,7 @@ describe('process status (decision 0013 point 12)', () => {
     expect(await processRestartRequests(test)).toEqual(new Map())
 
     const heard: string[] = []
-    const unsubscribe = await coordination.messages.subscribe('plugins', message => heard.push(message.kind))
+    const unsubscribe = await coordination.messages.subscribe('packages', message => heard.push(message.kind))
     await requestProcessRestart(as(), 'readme-cards', 'presence')
     // Asked for in Postgres, on every worker's row; the message only says "re-read".
     const requests = await processRestartRequests(test)

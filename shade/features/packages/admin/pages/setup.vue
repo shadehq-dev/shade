@@ -19,7 +19,7 @@ const toast = useToast()
 useSeoMeta({ title: () => t('packages.setup.title') })
 
 const { data: catalogue } = await useFetch<ModuleCatalogue | null>('/api/packages/setup')
-if (!catalogue.value) await navigateTo('/plugins', { replace: true })
+if (!catalogue.value) await navigateTo('/modules', { replace: true })
 
 const text = (value: { en: string, nl?: string } | undefined) => (value ? (locale.value === 'nl' ? value.nl ?? value.en : value.en) : '')
 
@@ -106,7 +106,7 @@ async function next() {
     }
     const consent = item.path === 'sandbox'
       ? sandboxInstallConsent(await $fetch<ModuleConsent>('/api/packages/untrusted/check', { method: 'POST', body: { file } }))
-      : packageInstallConsent(await $fetch<ModulePackageSummary>('/api/packages/packages/check', { method: 'POST', body: { file } }), 'package')
+      : packageInstallConsent(await $fetch<ModulePackageSummary>('/api/packages/server/check', { method: 'POST', body: { file } }), 'package')
     pending.value = { item, file, consent }
   } catch (error) {
     record(item.name, 'failed', apiErrorMessage(error))
@@ -121,7 +121,7 @@ async function install(accepted: Record<string, { on: boolean }>) {
   installing.value = true
   try {
     if (item.path === 'sandbox') await $fetch('/api/packages/untrusted', { method: 'POST', body: { file, confirm: consent.name, accepted } })
-    else await $fetch('/api/packages/packages', { method: 'POST', body: { file, acceptTrusted: true, accepted: { capabilities: accepted, uses: consent.uses } } })
+    else await $fetch('/api/packages/server', { method: 'POST', body: { file, acceptTrusted: true, accepted: { capabilities: accepted, uses: consent.uses } } })
     record(item.name, 'installed')
   } catch (error) {
     record(item.name, 'failed', apiErrorMessage(error))
@@ -238,7 +238,7 @@ const outcomeColor = { installed: 'success', approval: 'warning', left: 'neutral
           :title="t('packages.setup.done')"
           :description="t('packages.setup.doneHelp')"
           data-testid="setup-done"
-          :actions="[{ label: t('packages.setup.toModules'), to: '/plugins' }]"
+          :actions="[{ label: t('packages.setup.toModules'), to: '/modules' }]"
         />
       </AdminPage>
 

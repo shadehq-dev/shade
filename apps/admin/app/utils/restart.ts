@@ -55,7 +55,7 @@ export async function checkHealth(): Promise<HealthAnswer> {
   try {
     const health = await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     if (!health.ok) return health.headers.get('X-Shade-Unready') === 'stopping' ? 'stopping' : 'starting'
-    const packages = await fetch('/api/packages/packages', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    const packages = await fetch('/api/packages/server', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     if (!packages.ok) return 'starting'
     return (await packages.json() as { restartPending?: boolean }).restartPending ? 'stopping' : 'ready'
   } catch {

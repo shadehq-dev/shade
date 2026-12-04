@@ -16,10 +16,10 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const plugin = { name: 'probe', admin: { pages: [{ path: '/plugins/probe', file: 'admin/index.vue' }] } }
+const plugin = { name: 'probe', admin: { pages: [{ path: '/modules/probe', file: 'admin/index.vue' }] } }
 
 /** A module folder whose module.ts imports another file, cached as the module does. */
-function cacheProbe(setting = 'plugins/probe'): { cacheFile: string, moduleFile: string, imported: string } {
+function cacheProbe(setting = 'modules/probe'): { cacheFile: string, moduleFile: string, imported: string } {
   const folder = join(dir, 'probe')
   mkdirSync(folder, { recursive: true })
   const moduleFile = join(folder, 'module.ts')
@@ -35,14 +35,14 @@ function cacheProbe(setting = 'plugins/probe'): { cacheFile: string, moduleFile:
 describe('the development plugins cache', () => {
   it('gives the plugins back while nothing changed', () => {
     const { cacheFile } = cacheProbe()
-    expect(readDevModulesCache(cacheFile, 'plugins/probe')).toEqual([{ plugin, dir: join(dir, 'probe') }])
+    expect(readDevModulesCache(cacheFile, 'modules/probe')).toEqual([{ plugin, dir: join(dir, 'probe') }])
   })
 
   it('is given up when a file module.ts imports changes, even keeping its size', () => {
     const { cacheFile, imported } = cacheProbe()
     writeFileSync(imported, 'export const x = 2\n')
     utimesSync(imported, new Date(), new Date(Date.now() + 5000))
-    expect(readDevModulesCache(cacheFile, 'plugins/probe')).toBeNull()
+    expect(readDevModulesCache(cacheFile, 'modules/probe')).toBeNull()
   })
 
   it('is given up when a file changes size within the same time stamp', () => {
@@ -50,28 +50,28 @@ describe('the development plugins cache', () => {
     const { mtime } = statSync(moduleFile)
     writeFileSync(moduleFile, 'import { x } from \'./shared\'\nexport default x\n')
     utimesSync(moduleFile, mtime, mtime)
-    expect(readDevModulesCache(cacheFile, 'plugins/probe')).toBeNull()
+    expect(readDevModulesCache(cacheFile, 'modules/probe')).toBeNull()
   })
 
   it('is given up when a file it was made from is gone', () => {
     const { cacheFile, imported } = cacheProbe()
     rmSync(imported)
-    expect(readDevModulesCache(cacheFile, 'plugins/probe')).toBeNull()
+    expect(readDevModulesCache(cacheFile, 'modules/probe')).toBeNull()
   })
 
   it('is given up when SHADE_DEV_MODULES names other folders', () => {
     const { cacheFile } = cacheProbe()
-    expect(readDevModulesCache(cacheFile, 'plugins/probe,plugins/other')).toBeNull()
+    expect(readDevModulesCache(cacheFile, 'modules/probe,modules/other')).toBeNull()
   })
 
   it('is given up when it was written by another version, or is not JSON, or missing', () => {
     const { cacheFile } = cacheProbe()
-    const other: DevModulesCache = { version: DEV_PLUGINS_CACHE_VERSION + 1, setting: 'plugins/probe', files: [], plugins: [] }
+    const other: DevModulesCache = { version: DEV_PLUGINS_CACHE_VERSION + 1, setting: 'modules/probe', files: [], plugins: [] }
     writeDevModulesCache(cacheFile, other)
-    expect(readDevModulesCache(cacheFile, 'plugins/probe')).toBeNull()
+    expect(readDevModulesCache(cacheFile, 'modules/probe')).toBeNull()
     writeFileSync(cacheFile, '{')
-    expect(readDevModulesCache(cacheFile, 'plugins/probe')).toBeNull()
-    expect(readDevModulesCache(join(dir, 'none.json'), 'plugins/probe')).toBeNull()
+    expect(readDevModulesCache(cacheFile, 'modules/probe')).toBeNull()
+    expect(readDevModulesCache(join(dir, 'none.json'), 'modules/probe')).toBeNull()
   })
 
   it('is not made when a module.ts is not among the loaded files: nothing would tell when it changes', () => {

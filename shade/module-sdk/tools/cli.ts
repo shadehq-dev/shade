@@ -8,10 +8,10 @@ import { createModuleRepository } from './template.ts'
 
 /*
  * `shade-module`, the module SDK's command (decision 0011):
- *   shade-module build [folder] [--out <folder>] [--release] → <name>-<version>.shade-plugin.json (--release: a direct fetch is an error)
+ *   shade-module build [folder] [--out <folder>] [--release] → <name>-<version>.shade-module.json (--release: a direct fetch is an error)
  *   shade-module sign <package> --name <key name> [--key <private key file>]
  *   shade-module keys --out <private key file>              → prints the public key for SHADE_TRUSTED_MODULE_KEYS
- *   shade-module init <name> [--out <folder>]               → a new module repository, ./shade-plugin-<name>
+ *   shade-module init <name> [--out <folder>]               → a new module repository, ./shade-module-<name>
  *   shade-module collections [folder]                       → server/collections.generated.sql.ts
  *   shade-module capabilities [folder]                      → prints the capabilities declaration its manifest needs
  * `sign` reads the private key from --key, else from SHADE_MODULE_SIGNING_KEY (CI keeps it as a secret).
@@ -48,7 +48,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
         return 1
       }
       const pkg = JSON.parse(readFileSync(file, 'utf8')) as ModulePackage
-      if (pkg.format !== 2) throw new Error(`${file} is not a server package (format 2); sandbox packages are signed with pnpm --filter @shadestack/api plugin:sign`)
+      if (pkg.format !== 2) throw new Error(`${file} is not a server package (format 2); sandbox packages are signed with pnpm --filter @shadestack/api module:sign`)
       writeFileSync(file, `${JSON.stringify(signModulePackage(pkg, pem, values.name), null, 2)}\n`)
       log(`Signed ${file} as ${values.name}.`)
       return 0
@@ -85,9 +85,9 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
         fail(`${USAGE}\ninit needs the plugin's name, in kebab-case (opening-times).`)
         return 1
       }
-      const dir = values.out ? resolve(values.out) : resolve(`shade-plugin-${name}`)
+      const dir = values.out ? resolve(values.out) : resolve(`shade-module-${name}`)
       const written = createModuleRepository(name, dir)
-      log(`Created ${dir} (${written.length} files). Next: put it in the workspace's plugins/ folder, list it in SHADE_DEV_MODULES, pnpm install, pnpm dev.`)
+      log(`Created ${dir} (${written.length} files). Next: put it in the workspace's modules/ folder, list it in SHADE_DEV_MODULES, pnpm install, pnpm dev.`)
       return 0
     }
     fail(USAGE)

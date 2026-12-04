@@ -48,7 +48,7 @@ export type { ModulePackageSummary } from '../shared/packages.ts'
  */
 
 /**
- * The bare modules a bundled plugin.mjs imports: statements starting a line (`import … from "x"`, `import "x"`,
+ * The bare modules a bundled module.mjs imports: statements starting a line (`import … from "x"`, `import "x"`,
  * `export … from "x"`, as esbuild writes them) and `import("x")` with a literal. Text in strings ("from here") is
  * not an import.
  */
@@ -161,9 +161,9 @@ export function packageProblems(file: unknown, options: { later?: boolean } = {}
     if (options.later && onlyLaterThan(pkg.shade, SHADE_VERSION)) return { pkg, later: true }
     return { reason: 'shade', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
-  const foreign = importedModules(pkg.files['plugin.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
+  const foreign = importedModules(pkg.files['module.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
   if (foreign.length) {
-    return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
+    return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.module.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
   }
   return { pkg }
 }
@@ -430,7 +430,7 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     // One install at a time, so the version consented against is the one replaced.
-    await advisoryLock(tx, 'plugin-packages')
+    await advisoryLock(tx, 'module-packages')
     const summaries: ModulePackageSummary[] = []
     for (const [at, { pkg, signedBy, staged }] of checked.entries()) {
       const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
@@ -492,7 +492,7 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
 }
 
 /**
- * Stores a checked package as the installed one, inside the caller's transaction under the `shade:plugin-packages`
+ * Stores a checked package as the installed one, inside the caller's transaction under the `shade:module-packages`
  * lock: the consent checked against what is installed (every capability that asks again, the new uses), the row
  * written (signed, or with its approval) and the capabilities' states recorded. Install and approval alike. The
  * version it replaces is kept, with its states, to switch back to (`keepReplaced`); a package staged for its module
@@ -557,7 +557,7 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
     const tx = db(inTx)
     // Not while an install is in flight (its lock first, as an install takes it): the install read what was agreed to
     // for the version this removes, and would ask consent only for what is new against it.
-    await advisoryLock(tx, 'plugin-packages')
+    await advisoryLock(tx, 'module-packages')
     // One switch at a time (switchModule's lock): a module that builds on it (decision 0012) is not switched on meanwhile.
     await advisoryLock(tx, 'packages')
     const dependents = enabledDependents(name, new Map((await tx.select().from(modulesTable)).map(row => [row.name, row])))
@@ -578,7 +578,7 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
   await refreshInstalledModuleSwitch(ctx)
   // Switched off in every container at once (decision 0007 point 3).
   forgetCapabilityStates(ctx)
-  announce(ctx, 'plugins', 'removed')
+  announce(ctx, 'packages', 'removed')
 }
 
 /**
@@ -740,7 +740,7 @@ export interface LoadedModulePackage {
 }
 
 /** Where the admin fetches a loaded package's files (`modulePackageFile`). */
-const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/packages/${pkg.name}/${pkg.version}/${path}`
+const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/server/${pkg.name}/${pkg.version}/${path}`
 
 /**
  * A package's texts per language, from its `admin.locales` folder: its admin texts (`<language>.json`), or with a

@@ -103,7 +103,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
 
   it('connects an account with PKCE, reads the provider with it, and keeps its tokens sealed', async () => {
     const response = await connect()
-    expect(response.headers.get('location')).toBe('/plugins?oauth=connected')
+    expect(response.headers.get('location')).toBe('/modules?oauth=connected')
     expect(mock.calls.exchanges).toBe(1)
     const row = await grant()
     expect(row).toMatchObject({ plugin: 'oauth-probe', provider: 'mock', account: 'default', status: 'connected', scope: 'profile.read' })

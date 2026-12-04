@@ -19,7 +19,7 @@ import { roleRuntime } from '../testing/runtime.ts'
  * admins, which it did not ask for, so the bridge refuses and the run fails: recorded in the error log and on its
  * health card. Switched off, then removed, nothing of it runs any more.
  */
-const TICKER = JSON.parse(readFileSync(new URL('../testing/fixtures/ticker.shade-plugin.json', import.meta.url), 'utf8')) as Record<string, unknown>
+const TICKER = JSON.parse(readFileSync(new URL('../testing/fixtures/ticker.shade-module.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
 describe('an untrusted plugin\'s schedules (decision 0011 point 20)', () => {
   let test: TestDatabase

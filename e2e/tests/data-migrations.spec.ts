@@ -52,7 +52,7 @@ test('shows each background task\'s progress, pauses and resumes one, and retrie
     expect(audit.items[0]).toMatchObject({ action: 'data-migrations.retry', summary: 'Retried the background task backfill-probe:flaky' })
 
     // The failed task, retried, no longer counts against its module's health.
-    await page.goto('/plugins')
+    await page.goto('/modules')
     await expect(page.getByTestId('module-health-operations')).toHaveCount(0)
   } finally {
     expect((await page.request.put('/api/packages/catalog/backfill-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)

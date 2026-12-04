@@ -5,13 +5,13 @@ import type { InboxSource, InboxSourceView } from '../../../app/utils/build-admi
 
 const view = (source: InboxSource): InboxSourceView => ({ ...source, name: source.label, waiting: 1 })
 const ai: InboxSource = { key: 'core:ai-changes', plugin: null, label: 'AI changes', icon: 'i-lucide-sparkles', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes' }
-const greeter: InboxSource = { key: 'greeter:submissions', plugin: 'greeter', label: 'Form submissions', icon: 'i-lucide-inbox', count: '/api/packages/greeter/unread-count', items: '/api/packages/greeter/inbox', to: '/plugins/greeter/submissions' }
+const greeter: InboxSource = { key: 'greeter:submissions', plugin: 'greeter', label: 'Form submissions', icon: 'i-lucide-inbox', count: '/api/packages/greeter/unread-count', items: '/api/packages/greeter/inbox', to: '/modules/greeter/submissions' }
 const item = (id: string, at: string): ModuleInboxItem => ({ id, title: id, at, to: '/x' })
 
 describe('the Inbox’s sources', () => {
   const plugins: ModuleInboxSourceItem[] = [
-    { plugin: 'greeter', id: 'submissions', label: 'greeter.sidebar', icon: 'i-lucide-inbox', requires: 'greeter.submissions.read', count: '/unread-count', items: '/inbox', to: '/plugins/greeter/submissions' },
-    { plugin: 'ledger', id: 'orders-to-ship', label: 'ledger.widgets.toShip', icon: 'i-lucide-package', requires: 'ledger.orders.read', count: '/orders/to-ship-count', items: '/orders/to-ship/inbox', to: '/plugins/ledger/orders' }
+    { plugin: 'greeter', id: 'submissions', label: 'greeter.sidebar', icon: 'i-lucide-inbox', requires: 'greeter.submissions.read', count: '/unread-count', items: '/inbox', to: '/modules/greeter/submissions' },
+    { plugin: 'ledger', id: 'orders-to-ship', label: 'ledger.widgets.toShip', icon: 'i-lucide-package', requires: 'ledger.orders.read', count: '/orders/to-ship-count', items: '/orders/to-ship/inbox', to: '/modules/ledger/orders' }
   ]
   const core = [{ id: 'ai-changes', label: 'app.nav.aiChanges', icon: 'i-lucide-sparkles', requires: 'content.read', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes', feature: 'ai' }]
 
@@ -19,7 +19,7 @@ describe('the Inbox’s sources', () => {
     const sources = inboxSourcesOf(core, plugins, ['greeter'])
     expect(sources.map(source => source.key)).toEqual(['core:ai-changes', 'greeter:submissions'])
     expect(sources[0]).toMatchObject({ plugin: null, count: '/api/ai-changes/count', feature: 'ai' })
-    expect(sources[1]).toMatchObject({ plugin: 'greeter', count: '/api/packages/greeter/unread-count', items: '/api/packages/greeter/inbox', to: '/plugins/greeter/submissions' })
+    expect(sources[1]).toMatchObject({ plugin: 'greeter', count: '/api/packages/greeter/unread-count', items: '/api/packages/greeter/inbox', to: '/modules/greeter/submissions' })
   })
 
   it('drop a plugin’s source once it is switched off, and every plugin’s until the switch is read', () => {

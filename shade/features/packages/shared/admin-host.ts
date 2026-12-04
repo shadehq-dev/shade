@@ -87,17 +87,17 @@ export const ADMIN_STYLE_PATH = 'admin-dist/style.css'
 /**
  * The attribute on the element around a module's own markup in the admin (decision 0012): its pages, widgets, panels
  * and settings sections, and the container its overlays open in (`modulePortalId`). Every style rule of a package's
- * stylesheet matches inside it only (`shade-module build` puts each under `:where([data-shade-plugin="<name>"])`). What
+ * stylesheet matches inside it only (`shade-module build` puts each under `:where([data-shade-module="<name>"])`). What
  * cannot be scoped applies to the whole admin, so the build allows only names that cannot clash with the admin's: a
  * module's own `@keyframes`, `@property` and `@font-face` family names start with `<name>-` (Tailwind's, the same as
  * the admin's, excepted), and `@scope`, `@import` and other global at-rules are refused (`module-sdk/tools/scope-css.ts`).
  * That keeps a package's mistakes off the admin's own screens; a module's code, which runs in the admin, can still add
  * styles of its own at runtime (decision 0012, "What this is not").
  */
-export const PLUGIN_ROOT_ATTRIBUTE = 'data-shade-plugin'
+export const MODULE_ROOT_ATTRIBUTE = 'data-shade-module'
 
 /** The id of the container at the end of the page where a module's modals, menus and popovers open. */
-export const modulePortalId = (plugin: string) => `shade-plugin-portal-${plugin}`
+export const modulePortalId = (plugin: string) => `shade-module-portal-${plugin}`
 
 /**
  * What the admin needs of a server package to show its screens: read at start from the API. Its places on the

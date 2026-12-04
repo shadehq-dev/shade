@@ -55,7 +55,7 @@ const fitsRunning = (stored: Record<string, unknown>) => typeof stored.shade ===
 export async function switchInStagedPackages(ctx: ServiceContext): Promise<{ switched: { name: string, from: string, to: string }[], dropped: { name: string, version: string, problem: string }[] }> {
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
-    await advisoryLock(tx, 'plugin-packages')
+    await advisoryLock(tx, 'module-packages')
     const switched: { name: string, from: string, to: string }[] = []
     const dropped: { name: string, version: string, problem: string }[] = []
     for (const row of await tx.select().from(moduleStagedPackages).orderBy(moduleStagedPackages.name)) {
@@ -213,7 +213,7 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
   const direction = directionOf(before.kept.version, before.installed.version)
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
-    await advisoryLock(tx, 'plugin-packages')
+    await advisoryLock(tx, 'module-packages')
     // What was checked is still what is stored: another switch or an update meanwhile is refused, to be looked at again.
     const { kept, installed } = await rowsOf(tx, name)
     if (kept.version !== before.kept.version || installed.version !== before.installed.version || installed.updatedAt.getTime() !== before.installed.updatedAt.getTime()) {

@@ -348,14 +348,14 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       const first: ShadeMessage[] = []
       const second: ShadeMessage[] = []
       const roles: ShadeMessage[] = []
-      const stopFirst = await messages.subscribe('plugins', message => first.push(message))
-      await messages.subscribe('plugins', message => second.push(message))
+      const stopFirst = await messages.subscribe('packages', message => first.push(message))
+      await messages.subscribe('packages', message => second.push(message))
       await messages.subscribe('roles', message => roles.push(message))
-      await messages.publish('plugins', { kind: 'switched', version: '3' })
+      await messages.publish('packages', { kind: 'switched', version: '3' })
       await eventually(() => expect([first, second]).toEqual([[{ kind: 'switched', version: '3' }], [{ kind: 'switched', version: '3' }]]))
       expect(roles).toEqual([])
       await stopFirst()
-      await messages.publish('plugins', { kind: 'installed' })
+      await messages.publish('packages', { kind: 'installed' })
       await eventually(() => expect(second).toHaveLength(2))
       expect(second[1]).toEqual({ kind: 'installed' })
       expect(first).toHaveLength(1)

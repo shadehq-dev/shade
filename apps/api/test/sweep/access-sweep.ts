@@ -91,7 +91,7 @@ export function accessSweep(file: string): void {
         SHADE_API_URL: ADMIN,
         ADMIN_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
-        MODULE_PACKAGES_DIR: join(scratch, 'plugin-packages'),
+        MODULE_PACKAGES_DIR: join(scratch, 'module-packages'),
         // The approval flow's routes are served too (decision 0011 point 6): only admins reach them.
         SHADE_PACKAGE_APPROVAL: 'true'
       }, { redis: memoryRedis() })
@@ -314,7 +314,7 @@ export function accessSweep(file: string): void {
     })
 
     it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0004 point 3)', async () => {
-      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), MODULE_PACKAGES_DIR: join(scratch, 'plugin-packages') }, { redis: memoryRedis() })
+      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), MODULE_PACKAGES_DIR: join(scratch, 'module-packages') }, { redis: memoryRedis() })
       Object.assign(publicRuntime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
       const publicApp = createApp(publicRuntime)
       const content = (routes: string[]) => routes.filter(route => route.includes(' /api/v1/content'))

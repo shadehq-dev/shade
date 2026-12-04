@@ -34,8 +34,8 @@ for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
   if (version === '0.0.3') manifest = manifest.replace('routes: [', accountRoute).replace('shade: \'*\',', uses).replace('capabilities: { http: {},', 'capabilities: { http: {}, accounts: {},')
   writeFileSync(join(dir, 'module.ts'), manifest)
   const pkg = signModulePackage(await buildModulePackage(dir), keys.privateKeyPem, 'shade-tests-packages')
-  writeFileSync(join(repo, `e2e/fixtures/dev-probe-${version}.shade-plugin.json`), `${JSON.stringify(pkg, null, 2)}\n`)
-  console.info(`e2e/fixtures/dev-probe-${version}.shade-plugin.json: ${Object.keys(pkg.files).join(', ')}`)
+  writeFileSync(join(repo, `e2e/fixtures/dev-probe-${version}.shade-module.json`), `${JSON.stringify(pkg, null, 2)}\n`)
+  console.info(`e2e/fixtures/dev-probe-${version}.shade-module.json: ${Object.keys(pkg.files).join(', ')}`)
 }
 rmSync(scratch, { recursive: true, force: true })
 console.info(`For e2e/fixtures/trusted-keys.ts: PACKAGE_TEST_KEY = 'shade-tests-packages=${keys.publicKey}'`)

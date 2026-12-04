@@ -105,7 +105,7 @@ export function valkeyQueue(ports: RedisPorts): Queue {
     async complete(job) {
       await queue.ack(QUEUE, job.id)
     },
-    wake: () => messages.publish('plugins', { kind: 'queue' } as never)
+    wake: () => messages.publish('packages', { kind: 'queue' } as never)
   }
 }
 
@@ -147,7 +147,7 @@ export function outboxQueue(sql: Sql, ports: RedisPorts): Queue {
       await sql`update queue_outbox set finished_at = now(), outcome = 'done', attempts = 1, payload = '{}'::jsonb where id = ${outbox} and finished_at is null`
       await queue.ack(QUEUE, job.id)
     },
-    wake: () => messages.publish('plugins', { kind: 'queue' } as never)
+    wake: () => messages.publish('packages', { kind: 'queue' } as never)
   }
 }
 

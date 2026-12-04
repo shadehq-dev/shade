@@ -88,7 +88,7 @@ describe('the token endpoint\'s answers (RFC 6749 section 5)', () => {
 
 describe('where the callback may lead', () => {
   it('takes only paths on the admin\'s own origin', () => {
-    for (const path of ['/plugins', '/plugins/calendars?tab=accounts', '/']) expect(isLocalPath(path), path).toBe(true)
-    for (const path of ['https://evil.example/', '//evil.example/', '/\\evil.example', 'plugins', '/\tevil', ' /plugins', 'javascript:alert(1)']) expect(isLocalPath(path), path).toBe(false)
+    for (const path of ['/modules', '/modules/calendars?tab=accounts', '/']) expect(isLocalPath(path), path).toBe(true)
+    for (const path of ['https://evil.example/', '//evil.example/', '/\\evil.example', 'plugins', '/\tevil', ' /modules', 'javascript:alert(1)']) expect(isLocalPath(path), path).toBe(false)
   })
 })

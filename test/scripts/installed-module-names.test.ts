@@ -50,13 +50,13 @@ describe('the plugin names rule', () => {
       { code: `const slug = '${word}-pages'`, errors: [{ messageId: 'named' }] },
       { code: `const table = '${word}_redirects'`, errors: [{ messageId: 'named' }] },
       { code: `const action = '${word}.theme.read'`, errors: [{ messageId: 'named' }] },
-      { code: `const dir = '../plugins/${word}'`, errors: [{ messageId: 'named' }] },
+      { code: `const dir = '../modules/${word}'`, errors: [{ messageId: 'named' }] },
       // Its paths: its folder, its API and its admin pages.
-      { code: `const dir = '../plugins/${keyword}'`, errors: [{ messageId: 'named' }] },
-      { code: `const dir = '../plugins/${dutch}'`, errors: [{ messageId: 'named' }] },
+      { code: `const dir = '../modules/${keyword}'`, errors: [{ messageId: 'named' }] },
+      { code: `const dir = '../modules/${dutch}'`, errors: [{ messageId: 'named' }] },
       { code: `const url = '/api/packages/${keyword}/check'`, errors: [{ messageId: 'named' }] },
       // The workspace's own modules that are words too, when they are beside it.
-      ...pathOnlyHere.map(each => ({ code: `const dir = '../plugins/${each}'`, errors: [{ messageId: 'named' }] }))
+      ...pathOnlyHere.map(each => ({ code: `const dir = '../modules/${each}'`, errors: [{ messageId: 'named' }] }))
     ]
   })
 
@@ -74,7 +74,7 @@ describe('the plugin names rule', () => {
       execFileSync('git', ['init', '-q'], { cwd: dir })
       mkdirSync(join(dir, 'css'))
       writeFileSync(join(dir, '.gitignore'), 'css/generated.css\n')
-      writeFileSync(join(dir, 'css', 'generated.css'), `@source "../plugins/${name}";\n`)
+      writeFileSync(join(dir, 'css', 'generated.css'), `@source "../modules/${name}";\n`)
       writeFileSync(join(dir, 'css', 'main.css'), 'body {}\n')
       writeFileSync(join(dir, 'tracked.yml'), 'a: 1\n')
       execFileSync('git', ['add', 'tracked.yml'], { cwd: dir })

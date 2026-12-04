@@ -187,9 +187,9 @@ describe('which migrations are read, and since which tag', () => {
     const shade = join(workspace, 'shade')
     const migrations = join(shade, 'shade', 'kernel', 'db', 'migrations')
     mkdirSync(migrations, { recursive: true })
-    const plugin = join(workspace, 'plugins', 'shop')
+    const plugin = join(workspace, 'modules', 'shop')
     mkdirSync(join(plugin, 'migrations'), { recursive: true })
-    mkdirSync(join(workspace, 'plugins', 'no-migrations'))
+    mkdirSync(join(workspace, 'modules', 'no-migrations'))
     expect(migrationFolders(shade)).toEqual([{ name: 'core', dir: migrations }, { name: 'shop', dir: join(plugin, 'migrations') }])
 
     git(plugin, 'init', '-q')
@@ -226,7 +226,7 @@ describe('the migrations that exist', () => {
     expect(risky.filter(problem => !REVIEWED.has(problem.file) && !/published_read_indexes\.sql$/.test(problem.file)).map(problem => `${problem.file}: ${problem.reason}: ${problem.statement}`)).toEqual([])
   })
 
-  it.skipIf(!existsSync(join(migrationFolders()[0]!.dir, '../../../../../plugins')))('let the relation migrations of the plugins through', () => {
+  it.skipIf(!existsSync(join(migrationFolders()[0]!.dir, '../../../../../modules')))('let the relation migrations of the plugins through', () => {
     const names = new Set(folders.flatMap(flagged).map(problem => problem.file))
     for (const file of ['0012_organisations.sql', '0002_tracking.sql', '0004_services.sql']) {
       expect(names.has(file), file).toBe(false)

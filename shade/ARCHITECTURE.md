@@ -352,3 +352,13 @@ On 4 December 2026 the runtime names followed: the installed modules' API is `/a
 `SHADE_MODULE_CATALOGUE`, `SHADE_MODULE_SIGNING_KEY`, `SHADE_DEV_MODULES`, `SHADE_E2E_MODULES` and
 `MODULE_PACKAGES_DIR` (its default folder is `.data/module-packages`). The admin's own screens (`/plugins/<name>/…`)
 keep their paths.
+
+On 4 December 2026 the files and the rest followed: a package is `<name>-<version>.shade-module.json` (was
+`.shade-plugin.json`) and its manifest and server code `module.mjs` (was `plugin.mjs`), so the signed test packages were
+made and signed again; the console's command is `module` (`console/module.mjs`, the API's scripts `module`,
+`module:keys` and `module:sign`); the admin's screens are `/modules`, `/module-settings/<name>`,
+`/module-pages/<name>/<slug>` and a module's own `/modules/<name>/…` (were `/plugins…`); the server packages' area is
+`/api/packages/server` (was `/api/packages/packages`); the messages channel is `packages` (was `plugins`), the advisory
+lock `shade:module-packages`, the admin's root attribute `data-shade-module`; the frontend kit's option is
+`shade({ modules })` with `devModules`, its virtual module `virtual:shade/module-sites` (`moduleSites`), and the
+workspace's folder of modules `modules/` (was `plugins/`).

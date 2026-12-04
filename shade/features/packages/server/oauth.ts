@@ -187,7 +187,7 @@ export async function startOAuth(ctx: ServiceContext, sessionId: string | null, 
     verifierSealed: vault.seal(pkce.verifier),
     sessionHash: vault.hash(sessionId),
     teamMemberId,
-    returnTo: returnTo ?? `/plugins`,
+    returnTo: returnTo ?? `/modules`,
     expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_MS)
   })
   return {

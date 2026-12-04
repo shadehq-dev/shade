@@ -34,7 +34,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
     (`DataQuery`, tested in `content.test.ts`); a source's `resolve` gets it with the language
     (`DataSourceOptions`), so the website module's menu marks its `current` item.
 - Modules add sources through `dataSources` in their manifest (`shade/kernel/modules/define.ts`, registered by
-  `shade/kernel/modules/loader.ts`). Example: `commerce.products` in `plugins/commerce/server/products.ts`,
+  `shade/kernel/modules/loader.ts`). Example: `commerce.products` in `modules/commerce/server/products.ts`,
   which reads published products as the system actor and hands pages a ready price (lowest variant, "vanaf" / "from"
   when variants differ), the first image and the SKU of single-variant products. See [Writing a
   module](https://docs.shadehq.dev/developers/plugins).

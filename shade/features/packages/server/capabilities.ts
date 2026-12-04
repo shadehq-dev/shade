@@ -155,7 +155,7 @@ interface Declared {
 
 /**
  * The declaration of a trusted module loaded at start, worked out once per loaded module (a restart loads new ones).
- * A server package's manifest declares what was signed: the loader refuses a package whose plugin.mjs needs more.
+ * A server package's manifest declares what was signed: the loader refuses a package whose module.mjs needs more.
  */
 const loadedDeclarations = new WeakMap<ShadeModule, ResolvedCapabilities>()
 function loadedDeclaration(loaded: ShadeModule): ResolvedCapabilities {
@@ -268,8 +268,8 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     return { name: name.data, need: entry.need, state: on ? 'active' : 'skipped', reason: on ? null : 'admin', needsSetup: false, lines: entry.lines, words: capabilityWords(name.data, entry.params), data: dataOf(entry), agreedAt: values.agreedAt.toISOString() }
   })
   forgetCapabilityStates(ctx)
-  // What runs on a capability follows it in every container (module platform design §4.4: the `plugins` message).
-  announce(ctx, 'plugins', 'capability')
+  // What runs on a capability follows it in every container (module platform design §4.4: the `packages` message).
+  announce(ctx, 'packages', 'capability')
   return view
 }
 

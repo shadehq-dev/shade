@@ -14,7 +14,7 @@ import { SHADE_VERSION } from '../../kernel/version.ts'
 
 const FILES: Record<string, string> = {
   'package.json': `{
-  "name": "shade-plugin-__NAME__",
+  "name": "shade-module-__NAME__",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -69,16 +69,16 @@ the workspace's own instead (\`"workspace:^"\`), so it follows SHADE as you chan
 (decision 0012): its \`CHANGELOG.md\` says what each SHADE version added, deprecated or removed.
 
 ## Working on it
-In the SHADE workspace (\`shade-workspace\`, with this repository under \`plugins/\`), list its folder in SHADE's
+In the SHADE workspace (\`shade-workspace\`, with this repository under \`modules/\`), list its folder in SHADE's
 \`.env\` and start SHADE:
 
 \`\`\`
-SHADE_DEV_MODULES=../plugins/__NAME__
+SHADE_DEV_MODULES=../modules/__NAME__
 pnpm dev
 \`\`\`
 
 SHADE loads it as if it were installed: its routes, permissions, admin page and texts. Switch it on under
-*Modules* in the admin. Its admin page is at \`/plugins/__NAME__/__NAME__\`.
+*Modules* in the admin. Its admin page is at \`/modules/__NAME__/__NAME__\`.
 
 \`\`\`
 pnpm test        # its tests
@@ -87,8 +87,8 @@ pnpm typecheck
 
 ## Releasing it
 \`\`\`
-pnpm package                                           # dist/__NAME__-<version>.shade-plugin.json
-pnpm exec shade-module sign dist/__NAME__-<version>.shade-plugin.json --name <key name> --key <private key file>
+pnpm package                                           # dist/__NAME__-<version>.shade-module.json
+pnpm exec shade-module sign dist/__NAME__-<version>.shade-module.json --name <key name> --key <private key file>
 \`\`\`
 
 An instance installs the signed package when it trusts the key (\`SHADE_TRUSTED_MODULE_KEYS\`). Keep the private key
@@ -125,10 +125,10 @@ export default defineModule({
   admin: {
     locales: 'admin/locales',
     pages: [
-      { path: '/plugins/__NAME__/__NAME__', name: '__NAME__', file: 'admin/__PASCAL__Page.vue' }
+      { path: '/modules/__NAME__/__NAME__', name: '__NAME__', file: 'admin/__PASCAL__Page.vue' }
     ],
     sidebar: [
-      { label: '__CAMEL__.sidebar', icon: 'i-lucide-puzzle', to: '/plugins/__NAME__/__NAME__', requires: '__NAME__.read' }
+      { label: '__CAMEL__.sidebar', icon: 'i-lucide-puzzle', to: '/modules/__NAME__/__NAME__', requires: '__NAME__.read' }
     ]
   },
 

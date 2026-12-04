@@ -74,7 +74,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 - **Payment webhook**: the payments module's (`shadehq-dev/shade-plugin-payments`, `server/service.ts`), verified by
   fetching back (`verifyByFetchingBack`) with Mollie's id (`MOLLIE_WEBHOOK_ID` in its `server/mollie.ts`).
 - **Spam checks**: `isSpam` (`shade/kernel/spam.ts`), used by the forms module's submit and by `book` in
-  `plugins/appointments/server/service.ts`.
+  `modules/appointments/server/service.ts`.
 
 ## Tests
 
@@ -227,7 +227,7 @@ Facts the guide used to give, kept here for developers.
   (`IDEMPOTENCY_TTL_MS`), then the key counts as new; the commerce checkout also refuses a second order for the same
   key in its own table. Answers: missing/malformed key 422 VALIDATION (issue on `Idempotency-Key`); same key other
   body 422 "This Idempotency-Key was used for a different request"; same key while running 409 CONFLICT "A request
-  with this Idempotency-Key is still running". The site's cart (`plugins/commerce/site/Cart.astro`) sends the key with
+  with this Idempotency-Key is still running". The site's cart (`modules/commerce/site/Cart.astro`) sends the key with
   each checkout attempt and keeps it for retries of that attempt.
 - An idempotent request first deletes its own key when it is older than 24 hours; the hourly retention kind
   `request-protection` removes the other keys older than a day using the `created_at` index. A key's `created_at` is

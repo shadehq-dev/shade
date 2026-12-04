@@ -79,7 +79,7 @@ describe('validateModule', () => {
       .toThrow(/table "items" must start with "my_shop_"/)
   })
 
-  it('rejects admin pages outside /plugins/<name>/', () => {
+  it('rejects admin pages outside /modules/<name>/', () => {
     expect(() => validateModule(testModule('my-shop', { admin: { pages: [{ path: '/orders', file: 'src/admin/Orders.vue' }] } })))
       .toThrow(/admin page "\/orders"/)
   })
@@ -456,7 +456,7 @@ describe('loadModules', () => {
   })
 
   it('refuses a server package whose manifest sets sandbox: it runs in the API\'s process, so it may not show as untrusted', async () => {
-    // What a server package's plugin.mjs exports, as the start hands it over: `sandbox` is SHADE's to set, for sandbox
+    // What a server package's module.mjs exports, as the start hands it over: `sandbox` is SHADE's to set, for sandbox
     // packages only. Judged by it, this one would pass as untrusted and show as one on the Modules screen.
     const sandbox = { author: null, capabilities: [], hosts: [], installedAt: '2026-11-26T10:00:00.000Z' }
     const claiming: ShadeModule = { name: 'claims-sandbox', version: '1.0.0', description: 'Test plugin', shade: '*', sandbox }

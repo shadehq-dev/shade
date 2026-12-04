@@ -107,8 +107,8 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     expect(modulePackagesAdmin(as('editor'), loaded)).toEqual([{
       name: 'dev-probe',
       version: '0.0.1',
-      pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/packages/packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
-      sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
+      pages: [{ path: '/modules/dev-probe/probe', name: 'dev-probe', module: '/api/packages/server/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
+      sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/modules/dev-probe/probe', requires: 'dev-probe.read' }],
       // Its places on the dashboard, in the entry editor and on Settings (decision 0012): none.
       sidebarGroup: null,
       widgets: [],
@@ -127,14 +127,14 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
       labels: { nl: expect.objectContaining({ 'Probe': 'Proef', 'Probe items': 'Proefitems' }) },
       errors: {},
-      style: '/api/packages/packages/dev-probe/0.0.1/admin-dist/style.css'
+      style: '/api/packages/server/dev-probe/0.0.1/admin-dist/style.css'
     }])
   })
 
   it('serves only the compiled admin files of the version this process runs', () => {
     expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'admin-dist/admin/ProbePage.mjs')).toMatchObject({ type: 'text/javascript; charset=utf-8', contents: expect.stringContaining('__shadeAdmin') })
     expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css').type).toBe('text/css; charset=utf-8')
-    for (const [version, path] of [['0.0.2', 'admin-dist/style.css'], ['0.0.1', 'plugin.mjs'], ['0.0.1', 'admin-dist/missing.mjs']] as const) {
+    for (const [version, path] of [['0.0.2', 'admin-dist/style.css'], ['0.0.1', 'module.mjs'], ['0.0.1', 'admin-dist/missing.mjs']] as const) {
       expect(() => modulePackageFile(as('admin'), loaded, 'dev-probe', version, path)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
     }
     expect(() => modulePackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
@@ -177,7 +177,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(inspectModulePackage(ctx(), signed({ shade: '<0.1.0' }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'shade', message: expect.stringMatching(/works with SHADE <0\.1\.0/) }] })
     // Made for a later SHADE: staged only as an update of an installed module (batch UP2, package-versions.test.ts).
     await expect(inspectModulePackage(ctx(), signed({ shade: '^99.0.0' }))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/install it once SHADE runs a version it works with/) })
-    const leftPad = signed({ files: { ...pkg.files, 'plugin.mjs': `import pad from "left-pad";\n${pkg.files['plugin.mjs']}` } })
+    const leftPad = signed({ files: { ...pkg.files, 'module.mjs': `import pad from "left-pad";\n${pkg.files['module.mjs']}` } })
     await expect(inspectModulePackage(ctx(), leftPad)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: expect.stringMatching(/doesn't share: left-pad/) }] })
     const tampered = { ...signed(), description: 'Changed after signing' }
     await expect(inspectModulePackage(ctx(), tampered)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/changed after it was signed/) })
@@ -234,7 +234,7 @@ describe('plugin packages with full access (decision 0011)', () => {
   it('waits with a removal for an install in flight, so the install never asks consent against a version removed meanwhile (the concurrency pass)', async () => {
     await installModulePackage(ctx(), signed(), trusting({ capabilities: { http: { on: true } } }))
     // An install holds the packages' lock: it read what was agreed to for the installed version.
-    const lock = await holdLock(test.db, 'plugin-packages')
+    const lock = await holdLock(test.db, 'module-packages')
     let removed = false
     const removing = removeModulePackage(ctx(), 'dev-probe').then(() => {
       removed = true
@@ -484,7 +484,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     // Stored as they would be by an older SHADE or by hand: each fails one check.
     const broken = {
       'old-shade': signed({ name: 'old-shade', shade: '^99.0.0' }),
-      'pads-left': signed({ name: 'pads-left', files: { ...pkg.files, 'plugin.mjs': `import pad from "left-pad";\n${pkg.files['plugin.mjs']}` } }),
+      'pads-left': signed({ name: 'pads-left', files: { ...pkg.files, 'module.mjs': `import pad from "left-pad";\n${pkg.files['module.mjs']}` } }),
       'not-signed': { ...pkg, name: 'not-signed' },
       'not-a-package': { format: 2, name: 'not-a-package' }
     }
@@ -499,8 +499,8 @@ describe('plugin packages with full access (decision 0011)', () => {
         { name: 'pads-left', version: '0.0.1', reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' }
       ])
 
-      // The API passes them on as it left them out (the capabilities check is its own: apps/api/src/plugin-packages.ts).
-      const leftOut = { ...Object.fromEntries(skipped.map(({ name, ...why }) => [name, why])), 'dev-probe': { version: '0.0.2', reason: 'capabilities' as const, detail: 'its plugin.mjs can do more' } }
+      // The API passes them on as it left them out (the capabilities check is its own: apps/api/src/module-packages.ts).
+      const leftOut = { ...Object.fromEntries(skipped.map(({ name, ...why }) => [name, why])), 'dev-probe': { version: '0.0.2', reason: 'capabilities' as const, detail: 'its module.mjs can do more' } }
       const listed = await listModulePackages(ctx(), {}, leftOut)
       expect(listed.packages.map(item => [item.name, item.active, item.leftOut?.reason ?? null])).toEqual([
         ['dev-probe', false, 'capabilities'],

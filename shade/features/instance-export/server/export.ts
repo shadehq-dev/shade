@@ -160,7 +160,7 @@ instance comes back from its encrypted backup, not from this file.
 - \`team.ndjson\` and \`accounts.ndjson\`: name, email address, roles, created and last seen.
 - \`settings.json\`: the site's settings and those of email and accounts, and the wording admins gave
   SHADE's emails (\`emailTemplates\`).
-- \`plugins/<plugin>/\`: each plugin's data, in its own shape or as its settings and its tables.
+- \`modules/<plugin>/\`: each plugin's data, in its own shape or as its settings and its tables.
 
 NDJSON is JSON with one value a line. Every time is in UTC.
 

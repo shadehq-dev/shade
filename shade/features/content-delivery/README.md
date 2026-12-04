@@ -298,7 +298,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   `sitemap.xml.ts`, `sitemap-[lang].xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
 - **Helpers**: `src/lib/shade.ts` (`shade` client, `getSiteData`), `src/lib/page.ts` (a page's tree, its components,
   sources and styles resolved by `resolvePage`); `src/installed.ts` (server packages' head parts, from
-  `virtual:shade/plugin-sites`).
+  `virtual:shade/module-sites`).
 - **Integrations**: shade-frontend's `packages/astro/src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
   shade-frontend's `packages/astro/src/integrations/search-index.ts` (`searchIndex`, dependency `pagefind`).
 - **Rendering**: `@shadestack/render` and `@shadestack/astro/tree` (`ShadeTree`, `ShadeServerIsland.astro` for

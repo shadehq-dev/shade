@@ -49,7 +49,7 @@ export {
   MAX_PACKAGES_AT_ONCE,
   MAX_PLUGIN_PACKAGE_BYTES,
   MAX_SANDBOX_PACKAGE_BYTES,
-  PLUGIN_ROOT_ATTRIBUTE,
+  MODULE_ROOT_ATTRIBUTE,
   type ModuleAdmin,
   type ModuleEntryColumnView,
   type ModuleEntrySlotProps,

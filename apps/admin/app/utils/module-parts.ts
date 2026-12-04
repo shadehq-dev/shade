@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue'
-import { PLUGIN_ROOT_ATTRIBUTE, modulePortalId, type AdminPartKind } from '@shadestack/core/schema'
+import { MODULE_ROOT_ATTRIBUTE, modulePortalId, type AdminPartKind } from '@shadestack/core/schema'
 
 /** Parts whose error was reported while the admin is open, with its message: each is reported once. */
 const reported = new Set<string>()
@@ -30,7 +30,7 @@ export function reportModulePartError(part: { plugin: string, kind: AdminPartKin
 }
 
 /** The module whose markup a component is in (ModuleScope), or null in the admin's own screens. */
-export const PLUGIN_SCOPE_KEY: InjectionKey<ComputedRef<string | null>> = Symbol('shade-plugin-scope')
+export const PLUGIN_SCOPE_KEY: InjectionKey<ComputedRef<string | null>> = Symbol('shade-module-scope')
 
 /**
  * The container at the end of the page where a module's modals, menus and popovers open, marked as the module's
@@ -42,7 +42,7 @@ export function modulePortal(plugin: string): HTMLElement {
   if (found) return found
   const container = document.createElement('div')
   container.id = id
-  container.setAttribute(PLUGIN_ROOT_ATTRIBUTE, plugin)
+  container.setAttribute(MODULE_ROOT_ATTRIBUTE, plugin)
   document.body.append(container)
   return container
 }

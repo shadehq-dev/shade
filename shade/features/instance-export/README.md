@@ -20,7 +20,7 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
     body gives the snapshot back when it ends, fails or is dropped. `exportReadme` is the tar's `README.md`.
   - `server/layout.ts` — `writeExport(ctx, sink, plugins)`: what goes where, in a fixed order, read only through
     `ctx.db`, so a second run writes the same files. `collections/`, `media/`, `team.ndjson`,
-    `accounts.ndjson`, `settings.json`, `plugins/<name>/`. `mediaFileName` (safe, at most 100 bytes) and
+    `accounts.ndjson`, `settings.json`, `modules/<name>/`. `mediaFileName` (safe, at most 100 bytes) and
     `modulePathProblem` (a module's own paths).
   - `server/stream.ts` — `measure` (the first pass: bytes, NDJSON rows and SHA-256 of every file, nothing kept; a media
     original's existence only), `streamExport` (the second pass as tar entries through SHADE's tar writer,
@@ -96,7 +96,7 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
   `accounts.ndjson` (`id`, `name`, `email`, `emailVerified`, `roles` with their scope, `createdAt`, `lastSeenAt` from a
   session still kept, so it can be null). `settings.json`: the site's settings and each registered provider's without
   secrets; core's own rows (alerts, retention, backups) left out. No `forms/` section: a form's submissions are the forms
-  module's own table and travel as a module's data does (its inbox has its own CSV export). `plugins/<name>/` for every
+  module's own table and travel as a module's data does (its inbox has its own CSV export). `modules/<name>/` for every
   installed module, on or off. `manifest.json`, last: format `shade-export/1`, its `scope`, SHADE's version, the admin's
   address (or the API's) with the site's `siteUrl`, the language codes and the default, when it was made, each module
   with its version, whether it is trusted and whether it is on, every file with its rows (null for non-NDJSON) and

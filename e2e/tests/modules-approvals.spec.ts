@@ -18,7 +18,7 @@ const SIGNED_OUT = { cookies: [], origins: [] }
  * it bundles, so the review says that is unknown.
  */
 function unsignedPackage(): Record<string, unknown> {
-  const { signature: _signature, bundled: _bundled, ...file } = JSON.parse(readFileSync('fixtures/dev-probe-0.0.2.shade-plugin.json', 'utf8')) as Record<string, unknown>
+  const { signature: _signature, bundled: _bundled, ...file } = JSON.parse(readFileSync('fixtures/dev-probe-0.0.2.shade-module.json', 'utf8')) as Record<string, unknown>
   return { ...file, name: 'approve-probe', description: 'A package nobody signed' }
 }
 
@@ -40,7 +40,7 @@ test('approves a server package nobody signed after signing in again with a pass
     await signIn(admin, email, password)
 
     // The trust card says approvals are on.
-    await admin.goto('/plugins')
+    await admin.goto('/modules')
     const trust = admin.getByTestId('instance-trust')
     await trust.getByRole('button', { name: 'Technical details' }).click()
     await expect(trust.getByTestId('instance-trust-approvals')).toContainText('On')
@@ -48,7 +48,7 @@ test('approves a server package nobody signed after signing in again with a pass
     // Upload: it waits for approval, nothing runs.
     const file = unsignedPackage()
     const panel = admin.getByTestId('plugin-approvals')
-    await panel.getByTestId('plugin-approvals-file').setInputFiles({ name: 'approve-probe.shade-plugin.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+    await panel.getByTestId('plugin-approvals-file').setInputFiles({ name: 'approve-probe.shade-module.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
     await expect(toasts(admin).getByText('approve-probe 0.0.2 is waiting for approval.', { exact: true })).toBeVisible()
     // SHA-256 of the package's canonical JSON: what an approval is for.
     const [waiting] = await (await admin.request.get('/api/packages/approvals')).json() as { name: string, hash: string }[]
@@ -73,7 +73,7 @@ test('approves a server package nobody signed after signing in again with a pass
     await expect(admin.getByText('Approval key')).toBeVisible()
 
     // Review: the warning, the checks, each finding ticked, the consent; then the password, the passkey and the name.
-    await admin.goto('/plugins')
+    await admin.goto('/modules')
     await admin.getByTestId('plugin-approval-review-approve-probe').click()
     // The one install screen (batch B4b): the approval's checks and signing in again around the same consent.
     const review = admin.getByTestId('plugin-install')
@@ -111,7 +111,7 @@ test('approves a server package nobody signed after signing in again with a pass
     await expect(admin.getByTestId('plugin-package-approve-probe')).toContainText('Approval revoked')
   } finally {
     // Leave the instance as it was for the other tests on this server: no package waiting for a restart.
-    await page.request.delete('/api/packages/packages/approve-probe')
+    await page.request.delete('/api/packages/server/approve-probe')
     await page.request.post('/api/packages/approvals/approve-probe/discard')
     await context.close()
   }

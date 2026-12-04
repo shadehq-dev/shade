@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "name": "reader",
+  "version": "0.1.0",
+  "shade": "*",
+  "description": "For the e2e tests of decision 0012",
+  "requires": {
+    "shelf": "^1.0.0"
+  },
+  "capabilities": {},
+  "uses": [
+    "collections.shelf-items.create",
+    "collections.shelf-items.read"
+  ],
+  "adminPlaces": {},
+  "files": {
+    "module.mjs": "export default {\"description\":\"For the e2e tests of decision 0012\",\"shade\":\"*\",\"name\":\"reader\",\"version\":\"0.1.0\",\"requires\":{\"shelf\":\"^1.0.0\"}}\n"
+  },
+  "signature": {
+    "key": "shade-tests-requires",
+    "value": "cNVQYelp0fknuO47XH5ICtlxcbtislUplxdif7HYThO8qMrhoZsERvN44+TuLALtRj4dcN9jWwktGR2nMuKtCw=="
+  }
+}

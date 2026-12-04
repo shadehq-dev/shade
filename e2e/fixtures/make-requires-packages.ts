@@ -13,7 +13,7 @@ import { signModulePackage } from '../../shade/module-sdk/tools/package.ts'
  * - `shelf` 1.2.0 shares its collection `shelf-items`;
  * - `reader` 0.1.0 requires shelf ^1.0.0, and its own actor reads and adds shelf items;
  * - `needs-probe` 0.1.0 requires a module that is never installed: the seed installs it, and the API leaves it out.
- * Their plugin.mjs imports nothing: these are for the install consent and the start, not to run.
+ * Their module.mjs imports nothing: these are for the install consent and the start, not to run.
  */
 const repo = fileURLToPath(new URL('../../', import.meta.url))
 const keys = generateModuleKeys()
@@ -35,9 +35,9 @@ for (const { name, version, requires, capabilities = {}, uses = [] } of packages
     capabilities,
     uses,
     adminPlaces: {},
-    files: { 'plugin.mjs': manifest({ name, version, ...(requires ? { requires } : {}) }) }
+    files: { 'module.mjs': manifest({ name, version, ...(requires ? { requires } : {}) }) }
   })
-  const file = join(repo, `e2e/fixtures/${name}-${version}.shade-plugin.json`)
+  const file = join(repo, `e2e/fixtures/${name}-${version}.shade-module.json`)
   writeFileSync(file, `${JSON.stringify(signModulePackage(pkg, keys.privateKeyPem, 'shade-tests-requires'), null, 2)}\n`)
   console.info(file)
 }

@@ -47,9 +47,9 @@ const pkg = (changes: Record<string, unknown> = {}) => ({
   adminPlaces: { widgets: ['now'] },
   bundled: ['lodash@4.17.20', '@scope/left-pad@1.1.0', '@scope/left-pad@1.2.0', 'zod-extra@1.0.0'],
   files: {
-    'plugin.mjs': code,
+    'module.mjs': code,
     'admin-dist/pages/index.js': 'import "@shadestack/module-sdk/test-database"',
-    [ADMIN_STYLE_PATH]: ':where([data-shade-plugin="weather"]) .flex{display:flex}body{margin:0}@keyframes weather-spin{from{opacity:0}to{opacity:1}}'
+    [ADMIN_STYLE_PATH]: ':where([data-shade-module="weather"]) .flex{display:flex}body{margin:0}@keyframes weather-spin{from{opacity:0}to{opacity:1}}'
   },
   ...changes
 })
@@ -110,7 +110,7 @@ describe('approvalChecks', () => {
     const quiet = approvalChecks(pkg({
       bundled: undefined,
       capabilities: { network: { need: 'required', params: { hosts: ['*.weather.example', 'docs.other.example'] }, lines: [] } },
-      files: { 'plugin.mjs': 'export default {}\nconst a = "https://api.weather.example"' }
+      files: { 'module.mjs': 'export default {}\nconst a = "https://api.weather.example"' }
     }), advisories)
     expect(quiet).toMatchObject({ vulnerable: null, hosts: { undeclared: [] }, testEntries: [], environmentReads: 0, stylesheetScoped: null })
     expect(quiet.findings).toEqual([{ id: 'bundled-unknown:', kind: 'bundled-unknown', subject: '' }])
@@ -123,7 +123,7 @@ describe('approvalChecks', () => {
   it('flags calls of the global fetch and node network modules, past moduleFetch (decision 0011 point 13), not a method named fetch', () => {
     const calling = approvalChecks(pkg({
       files: {
-        'plugin.mjs': [
+        'module.mjs': [
           'import { moduleFetch } from "@shadestack/module-sdk/server"',
           'import { connect } from "node:tls"',
           'await moduleFetch(ctx, "https://api.weather.example/v1")',
@@ -154,9 +154,9 @@ describe('approvalChecks', () => {
   })
 
   it('finds style rules outside the plugin’s own markup, and passes a stylesheet `shade-module build` scoped', async () => {
-    expect(unscopedRules(':where([data-shade-plugin="weather"]) .a, :where([data-shade-plugin="weather"]) :is(.b, .c){color:red}', 'weather')).toEqual([])
-    expect(unscopedRules('@media (min-width:640px){:where([data-shade-plugin="weather"]) .sm\\:flex{display:flex}.card{color:red}}', 'weather')).toEqual(['.card'])
-    expect(unscopedRules(':where([data-shade-plugin="other"]) .a{color:red}', 'weather')).toEqual([':where([data-shade-plugin="other"]) .a'])
+    expect(unscopedRules(':where([data-shade-module="weather"]) .a, :where([data-shade-module="weather"]) :is(.b, .c){color:red}', 'weather')).toEqual([])
+    expect(unscopedRules('@media (min-width:640px){:where([data-shade-module="weather"]) .sm\\:flex{display:flex}.card{color:red}}', 'weather')).toEqual(['.card'])
+    expect(unscopedRules(':where([data-shade-module="other"]) .a{color:red}', 'weather')).toEqual([':where([data-shade-module="other"]) .a'])
     expect(unscopedRules('@import url("x.css");@scope (body){.a{color:red}}', 'weather')).toEqual(['@import url("x.css")', '@scope (body)'])
     expect(unscopedRules('/* body{} */@font-face{font-family:weather-sans}@keyframes weather-x{from{opacity:0}}', 'weather')).toEqual([])
     // What the build makes of a real module's stylesheet (Tailwind's output included) keeps to its own markup.

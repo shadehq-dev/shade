@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { checkModuleFolder, runModule, type CheckedModule, type ModuleDeps } from '../../src/console/module.ts'
 
-/* `node console/plugin.mjs check`: a module under development checked as the loader checks it, every problem at once. */
+/* `node console/module.mjs check`: a module under development checked as the loader checks it, every problem at once. */
 
 const devProbe = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/modules/dev-probe', import.meta.url))
-const scratch = mkdtempSync(join(tmpdir(), 'shade-plugin-check-'))
+const scratch = mkdtempSync(join(tmpdir(), 'shade-module-check-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 /** A folder whose module.ts default-exports `source`: a plain object, so the folder needs no node_modules. */
@@ -44,17 +44,17 @@ describe('plugin check', () => {
     const deps: ModuleDeps = { linked: () => linked, check: async folder => results[folder]!, out: line => out.push(line), err: line => err.push(line) }
     return { code: await runModule(argv, deps), out, err }
   }
-  const good: CheckedModule = { folder: '/plugins/good', name: 'good', problems: [] }
-  const bad: CheckedModule = { folder: '/plugins/bad', name: 'bad', problems: ['capabilities.telepathy is not a capability this SHADE knows'] }
+  const good: CheckedModule = { folder: '/modules/good', name: 'good', problems: [] }
+  const bad: CheckedModule = { folder: '/modules/bad', name: 'bad', problems: ['capabilities.telepathy is not a capability this SHADE knows'] }
 
   it('checks the linked plugins when no folder is given, and fails when one has a problem', async () => {
-    const { code, out } = await run(['check', '--json'], { '/plugins/good': good, '/plugins/bad': bad }, ['/plugins/good', '/plugins/bad'])
+    const { code, out } = await run(['check', '--json'], { '/modules/good': good, '/modules/bad': bad }, ['/modules/good', '/modules/bad'])
     expect(code).toBe(1)
     expect(JSON.parse(out[0]!)).toEqual({ ok: false, plugins: [good, bad] })
   })
 
   it('prints one line per plugin, and one per problem', async () => {
-    const { code, out } = await run(['check'], { '/plugins/good': good, '/plugins/bad': bad }, ['/plugins/good', '/plugins/bad'])
+    const { code, out } = await run(['check'], { '/modules/good': good, '/modules/bad': bad }, ['/modules/good', '/modules/bad'])
     expect(code).toBe(1)
     expect(out).toEqual(['ok       good', 'failed   bad: capabilities.telepathy is not a capability this SHADE knows'])
   })

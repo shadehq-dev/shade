@@ -26,14 +26,14 @@ function standardHeaders(id: string, body: string): Record<string, string> {
 test('takes a plugin\'s signed webhooks once each with the secrets an admin entered, and audits a forged one', async ({ page }) => {
   // Installed switched off (e2e/server.ts), so no other screen has it.
   expect((await page.request.put('/api/packages/catalog/webhook-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
-  await page.goto('/plugin-settings/webhook-probe')
-  const form = page.getByTestId('plugin-settings-form')
+  await page.goto('/module-settings/webhook-probe')
+  const form = page.getByTestId('module-settings-form')
   await form.getByLabel('Stripe signing secret', { exact: true }).fill(STRIPE)
   await form.getByLabel('Standard Webhooks signing secret', { exact: true }).fill(STANDARD)
   await form.getByRole('button', { name: 'Save' }).click()
   // Sealed: the form never shows a secret again.
   await page.reload()
-  await expect(page.getByTestId('plugin-settings-form').getByLabel('Stripe signing secret', { exact: true })).toHaveValue('')
+  await expect(page.getByTestId('module-settings-form').getByLabel('Stripe signing secret', { exact: true })).toHaveValue('')
 
   const base = '/api/v1/account/webhook-probe'
   const before = await (await page.request.get(`${base}/received`)).json() as { stripe: number, standard: number }

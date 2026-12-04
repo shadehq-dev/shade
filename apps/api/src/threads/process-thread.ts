@@ -131,11 +131,11 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     })
     await refreshInstalledModuleSwitch({ db })
     await refreshModuleSwitch(db)
-    // A process runs for days: the switches follow the admin's changes as the worker's do (the `plugins` and
+    // A process runs for days: the switches follow the admin's changes as the worker's do (the `packages` and
     // `modules` messages, and the 60-second safety re-read), so hooks fired here stop reaching a module switched off.
     switches = follow({
       messages: given.messages ?? redisPorts().messages,
-      channels: ['plugins', 'modules'],
+      channels: ['packages', 'modules'],
       reread: async () => {
         await refreshInstalledModuleSwitch({ db })
         await refreshModuleSwitch(db)

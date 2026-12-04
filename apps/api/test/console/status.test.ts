@@ -8,7 +8,7 @@ const NOW = Date.parse('2026-11-26T12:00:00Z')
 const ready = (parts: Partial<StatusDeps> = {}): StatusDeps => ({
   database: async () => {},
   pending: async (): Promise<PendingMigrations> => ({ core: [], plugins: {} }),
-  plugins: async () => ({ loaded: ['shop'], leftOut: [], migrations: [{ name: 'shop', folder: '/plugins/shop/migrations' }] }),
+  plugins: async () => ({ loaded: ['shop'], leftOut: [], migrations: [{ name: 'shop', folder: '/modules/shop/migrations' }] }),
   heartbeat: async () => ({ worker: 'worker-1', at: NOW - 5000 }),
   now: () => NOW,
   out: () => {},

@@ -3,10 +3,10 @@ import { moduleRootSelector, scopeStylesheet, topLevelRules } from '../../tools/
 
 /*
  * A package's stylesheet applies to the module's own markup only (decision 0012): every style rule under
- * `:where([data-shade-plugin="<name>"])`, at the specificity it had, in the layer it had.
+ * `:where([data-shade-module="<name>"])`, at the specificity it had, in the layer it had.
  */
 
-const root = ':where([data-shade-plugin=shop])'
+const root = ':where([data-shade-module=shop])'
 
 /** The selectors of every style rule in a minified stylesheet (inside at-rule blocks too), with what they set. */
 function styleRules(css: string): string[] {
@@ -107,7 +107,7 @@ describe('a package’s stylesheet, scoped to the plugin’s markup', () => {
   })
 
   it('takes plugin names only', () => {
-    expect(moduleRootSelector('shop-extra')).toBe(':where([data-shade-plugin="shop-extra"])')
+    expect(moduleRootSelector('shop-extra')).toBe(':where([data-shade-module="shop-extra"])')
     expect(() => moduleRootSelector('x"]) , body {')).toThrow(/not a plugin name/)
   })
 })

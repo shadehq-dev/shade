@@ -5,7 +5,7 @@ import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
 export type ModuleExportBody = string | Uint8Array | Iterable<string | Uint8Array> | AsyncIterable<string | Uint8Array>
 
 /**
- * Writes one file under the module's folder of an instance's export (`plugins/<name>/<path>`). `path` is relative:
+ * Writes one file under the module's folder of an instance's export (`modules/<name>/<path>`). `path` is relative:
  * letters, digits, `.`, `_` and `-` in parts split by `/`, at most 120 characters. Await each write before the next.
  */
 export type ModuleExportWrite = (path: string, body: ModuleExportBody) => Promise<void>

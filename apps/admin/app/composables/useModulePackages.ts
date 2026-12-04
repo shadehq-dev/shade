@@ -27,7 +27,7 @@ export function useModulePackages() {
    */
   async function load(): Promise<boolean> {
     if (packages.value) return false
-    const list = await $fetch<ModulePackageAdmin[]>('/api/packages/packages/admin')
+    const list = await $fetch<ModulePackageAdmin[]>('/api/packages/server/admin')
     packages.value = list
     if (!list.length) return false
 

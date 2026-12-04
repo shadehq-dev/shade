@@ -87,7 +87,7 @@ describe('the renumbering of the decision records', () => {
     expect(isRenumbered('docs/decisions/index.md')).toBe(false)
     expect(isRenumbered(`docs/decisions/${n(1)}-one.md`)).toBe(false)
     expect(isRenumbered('test/scripts/decisions.test.ts')).toBe(false)
-    expect(isRenumbered('e2e/fixtures/dev-probe-0.0.1.shade-plugin.json')).toBe(false)
+    expect(isRenumbered('e2e/fixtures/dev-probe-0.0.1.shade-module.json')).toBe(false)
     expect(isRenumbered('shade/features/team/README.md')).toBe(true)
   })
 

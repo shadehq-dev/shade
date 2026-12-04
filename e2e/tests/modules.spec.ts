@@ -92,7 +92,7 @@ test('shows a paused module with its reason and Resume on the Settings card, and
     expect(health.find(row => row.module === 'webhooks')).toMatchObject({ state: 'paused', healthy: false })
     expect(health.find(row => row.module === 'realtime')).toMatchObject({ state: 'on', healthy: true })
 
-    await page.goto('/plugins')
+    await page.goto('/modules')
     await expect(page.getByTestId('module-health-webhooks')).toContainText('Webhooks')
     await expect(page.getByTestId('module-health-webhooks')).toContainText('paused after repeated failures')
 

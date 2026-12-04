@@ -39,8 +39,8 @@ const keep = args.includes('--keep')
 const runs = Number(option('--runs', '3'))
 const queueOnly = args.includes('--queue-only')
 
-if (!existsSync(join(workspace, 'pnpm-workspace.yaml')) || !existsSync(join(workspace, 'plugins', 'website', 'module.ts'))) {
-  console.error('This runs inside the SHADE workspace: the load part installs the website, payments, commerce and appointments plugins, the neighbours of shade/ (plugins/).')
+if (!existsSync(join(workspace, 'pnpm-workspace.yaml')) || !existsSync(join(workspace, 'modules', 'website', 'module.ts'))) {
+  console.error('This runs inside the SHADE workspace: the load part installs the website, payments, commerce and appointments plugins, the neighbours of shade/ (modules/).')
   process.exit(2)
 }
 
@@ -90,7 +90,7 @@ need(run('docker', ['run', '-d', '--name', names.work, '--network', NETWORK, '-v
 const sh = (script, env = {}, cwd = '/work/shade') => run('docker', ['exec', '-w', cwd, ...Object.entries({ SHADE_TEST_SLOT: String(slot), PGVK_PG_URL: PG_URL, PGVK_REDIS_URL: REDIS_URL, ...env }).flatMap(([key, value]) => ['-e', `${key}=${value}`]), names.work, 'sh', '-c', script])
 const psql = sql => capture('docker', ['exec', names.postgres, 'psql', '-U', 'shade', '-Atc', sql])
 
-const exclude = ['./node_modules', '*/node_modules', '.git', 'e2e/.data', '*/.nuxt', '*/.output', './docs', './site', './plans', './plugins/analytics', './plugins/discord', './plugins/editorial', './plugins/error-forwarding', './plugins/forms', './plugins/import', './plugins/nl', './plugins/project', './shade/apps/admin'].map(path => `--exclude='${path}'`).join(' ')
+const exclude = ['./node_modules', '*/node_modules', '.git', 'e2e/.data', '*/.nuxt', '*/.output', './docs', './site', './plans', './modules/analytics', './modules/discord', './modules/editorial', './modules/error-forwarding', './modules/forms', './modules/import', './modules/nl', './modules/project', './shade/apps/admin'].map(path => `--exclude='${path}'`).join(' ')
 const filters = ['@shadestack/core', '@shadestack/api', '@shadestack/e2e', '@shadestack/module-website', '@shadestack/module-payments', '@shadestack/module-commerce', '@shadestack/module-appointments'].map(name => `--filter "${name}..."`).join(' ')
 need(sh([
   'set -e',
