@@ -2,7 +2,7 @@ import * as z from 'zod'
 import type { InstallPath, InstallSigner } from './install.ts'
 
 /*
- * The module catalogue (decision 0011 point 10): a folder the operator puts in the image (`SHADE_PLUGIN_CATALOGUE`)
+ * The module catalogue (decision 0011 point 10): a folder the operator puts in the image (`SHADE_MODULE_CATALOGUE`)
  * with module packages, one `<name>.json` each, and `purposes.json`, which says what a site may be for and which of
  * those packages each purpose preselects. A new instance's first-run step asks what the site is for from it; core
  * names no module, the catalogue does. Each chosen package then goes through the install path a manual upload takes,
@@ -55,14 +55,14 @@ export interface CataloguePackage {
   path: InstallPath
 }
 
-/** What the first-run step shows: the purposes and the packages, or nothing (`GET /api/plugins/catalogue`). */
+/** What the first-run step shows: the purposes and the packages, or nothing (`GET /api/packages/catalogue`). */
 export interface ModuleCatalogue {
   purposes: CataloguePurpose[]
   offered: string[]
   packages: CataloguePackage[]
 }
 
-/** Ending the first-run step (`POST /api/plugins/setup/finish`): gone through, or skipped. */
+/** Ending the first-run step (`POST /api/packages/setup/finish`): gone through, or skipped. */
 export const FinishModuleSetupInput = z.object({ skipped: z.boolean() }).strict()
 
 /** The packages a choice of purposes preselects, in the catalogue's order; the admin may change them. */

@@ -1783,7 +1783,7 @@
         }
       }
     },
-    "GET /api/v1/content/plugin-sites": {
+    "GET /api/v1/content/module-sites": {
       "auth": "readToken"
     },
     "GET /api/v1/content/preview": {

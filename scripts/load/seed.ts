@@ -75,8 +75,8 @@ export function apiEnvironment(info: InstanceInfo, port: number, role: string, e
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: UPLOADS,
     MIGRATE_ON_START: 'true',
-    SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, info.trustedKey].join(','),
-    PLUGIN_PACKAGES_DIR: '/work/plugin-packages',
+    SHADE_TRUSTED_MODULE_KEYS: [PACKAGE_TEST_KEY, info.trustedKey].join(','),
+    MODULE_PACKAGES_DIR: '/work/plugin-packages',
     NODE_ENV: 'production',
     ...extra
   }
@@ -127,7 +127,7 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
   const siteUrl = 'http://127.0.0.1:4322'
   const appSecret = randomBytes(48).toString('base64')
   const databaseUrl = await copyOfTemplate(server, `shade_perf_${name}_s${slot}`, slot)
-  process.env.SHADE_E2E_PLUGINS = [...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS].join(',')
+  process.env.SHADE_E2E_MODULES = [...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS].join(',')
   const { plugins, trustedKey } = await packE2eModules()
   const instance: SiteInstance = { apiUrl, siteUrl, appSecret, uploads: UPLOADS }
   const content = await seedSiteContent(databaseUrl, plugins, instance)

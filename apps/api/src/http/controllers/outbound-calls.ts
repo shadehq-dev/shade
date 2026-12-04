@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
 /*
- * Modules' calls out and the limits on them (routes/api.ts: /api/plugins/outbound; decision 0011 point 13): the calls in
+ * Modules' calls out and the limits on them (routes/api.ts: /api/packages/outbound; decision 0011 point 13): the calls in
  * the last minute and the calls refused in the last hour for each module and host, with the limits in force
  * (`packages.read`), and an admin's tighter limit for one module (`packages.manage`). `outbound` is a reserved module name.
  */

@@ -96,7 +96,7 @@ export const ResolvedCapabilitiesSchema = z.partialRecord(CapabilityNameSchema, 
 export const CapabilityState = z.enum(['active', 'skipped'])
 export type CapabilityState = z.infer<typeof CapabilityState>
 
-/** One capability of one module as the Modules page shows it (`GET /api/plugins/capabilities/:name`). */
+/** One capability of one module as the Modules page shows it (`GET /api/packages/capabilities/:name`). */
 export interface ModuleCapabilityView {
   name: CapabilityName
   need: 'required' | 'optional'
@@ -179,7 +179,7 @@ export interface CapabilityConsent {
 export const AcceptedCapabilities = z.partialRecord(CapabilityNameSchema, z.strictObject({ on: z.boolean() }))
 export type AcceptedCapabilities = z.infer<typeof AcceptedCapabilities>
 
-/** `PUT /api/plugins/capabilities/:name/:capability`: an optional capability switched on or off. */
+/** `PUT /api/packages/capabilities/:name/:capability`: an optional capability switched on or off. */
 export const SetOptionalCapabilityInput = z.strictObject({ on: z.boolean() })
 export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInput>
 

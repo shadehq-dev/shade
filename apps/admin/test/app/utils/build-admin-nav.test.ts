@@ -15,7 +15,7 @@ const allBut = (...refused: string[]) => (action: string) => !refused.includes(a
 /** What waits: core's AI changes and a module's messages. */
 const inboxSources: InboxSource[] = [
   { key: 'core:ai-changes', plugin: null, label: 'nav.ai-changes', icon: 'i-lucide-sparkles', requires: 'ai.review', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes', feature: 'ai' },
-  { key: 'greeter:messages', plugin: 'greeter', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', count: '/api/plugins/greeter/count', items: '/api/plugins/greeter/inbox', to: '/plugins/greeter/inbox' }
+  { key: 'greeter:messages', plugin: 'greeter', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', count: '/api/packages/greeter/count', items: '/api/packages/greeter/inbox', to: '/plugins/greeter/inbox' }
 ]
 
 const core: AdminNavEntry[] = [
@@ -27,7 +27,7 @@ const core: AdminNavEntry[] = [
   workEntry('/contacts', 'customers', { requires: 'private.read' }),
   settingsEntry('/settings', 'business', { requires: 'settings.read' }),
   settingsEntry('/team', 'team', { requires: 'team.read', orManagesTeam: true }),
-  settingsEntry('/plugins', 'plugins', { requires: 'packages.manage' }),
+  settingsEntry('/plugins', 'modules', { requires: 'packages.manage' }),
   settingsEntry('/audit', 'records', { requires: 'audit.read' })
 ]
 
@@ -87,7 +87,7 @@ describe('the admin’s navigation', () => {
         { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, admin: { section: 'website' } }] }
       ],
       moduleSidebar: [
-        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/plugins/greeter/count', section: 'customers' },
+        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/packages/greeter/count', section: 'customers' },
         { plugin: 'till', label: 'Orders', icon: 'i-lucide-receipt', to: '/plugins/till/orders', requires: 'till.read', section: 'sales' },
         { plugin: 'till', label: 'Till keys', icon: 'i-lucide-key', to: '/plugins/till/keys', requires: 'till.read', area: 'settings' },
         { plugin: 'loose', label: 'Loose', icon: 'i-lucide-dot', to: '/plugins/loose/one', requires: 'loose.read' }
@@ -198,7 +198,7 @@ describe('the admin’s navigation', () => {
   })
 
   it('lists in Modules the settings of each plugin that is on, untrusted plugins’ pages and plugins’ settings entries', () => {
-    const plugins = buildAdminNav(input({ locale: 'nl' })).settingsGroups.find(group => group.group === 'plugins')
+    const plugins = buildAdminNav(input({ locale: 'nl' })).settingsGroups.find(group => group.group === 'modules')
     expect(plugins?.links.map(link => [link.label, link.to])).toEqual([
       ['«nav.plugins»', '/plugins'],
       ['Greeter', '/plugin-settings/greeter'],
@@ -210,9 +210,9 @@ describe('the admin’s navigation', () => {
 
   it('builds the settings menu in its groups’ order, with All settings, and leads Settings to the settings home', () => {
     const nav = buildAdminNav(input())
-    expect(nav.settingsGroups.map(group => group.group)).toEqual(['business', 'team', 'plugins', 'records'])
+    expect(nav.settingsGroups.map(group => group.group)).toEqual(['business', 'team', 'modules', 'records'])
     expect(nav.settingsMenu.slice(0, 2).map(item => item.to)).toEqual(['/', SETTINGS_HOME])
-    expect(nav.settingsMenu.filter(item => item.type === 'label').map(item => item.label)).toEqual(['«app.nav.groups.business»', '«app.nav.groups.team»', '«app.nav.groups.plugins»', '«app.nav.groups.records»'])
+    expect(nav.settingsMenu.filter(item => item.type === 'label').map(item => item.label)).toEqual(['«app.nav.groups.business»', '«app.nav.groups.team»', '«app.nav.groups.modules»', '«app.nav.groups.records»'])
     expect(nav.settingsHome).toBe(SETTINGS_HOME)
     expect(nav.foot.find(item => item.label === '«app.nav.settingsArea»')?.to).toBe(SETTINGS_HOME)
     const none = buildAdminNav(input({ can: () => false }))

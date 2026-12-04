@@ -17,7 +17,7 @@ import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 export type ModuleAuth = ModuleRouteAuthKind
 
 /**
- * The body limit of a request to `/api/plugins/<module>/*`: the API's default (BODY_LIMIT_BYTES), or the larger one a
+ * The body limit of a request to `/api/packages/<module>/*`: the API's default (BODY_LIMIT_BYTES), or the larger one a
  * session route declares (`bodyLimit`, experimental: the import module's file). Before the body is read, so a request
  * over it is refused (413, as over the default) without reaching the handler.
  */
@@ -26,7 +26,7 @@ export function moduleBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
   const limits = new Map<number, MiddlewareHandler<AppEnv>>()
   return async (c, next) => {
     // The module's name from the path itself: this runs before the group's route has matched it.
-    const [, name = '', ...rest] = c.req.path.slice('/api/plugins'.length).split('/')
+    const [, name = '', ...rest] = c.req.path.slice('/api/packages'.length).split('/')
     const match = matchModuleRoute((await c.var.runtime.plugins()).routes, c.req.method, name, `/${rest.join('/')}`)
     const declared = match && routeAuthKind(match.route) === 'session' ? match.route.bodyLimit : undefined
     if (declared === undefined) return fallback(c, next)
@@ -38,7 +38,7 @@ export function moduleBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
 /**
  * Runs a module route. Two mounts with separate prefixes, so a proxy can send visitors' traffic to the
  * public role by path:
- * - `/api/plugins/<module>/*` (admin role): routes with `auth: 'session'` or `'token'`.
+ * - `/api/packages/<module>/*` (admin role): routes with `auth: 'session'` or `'token'`.
  * - `/api/v1/account/<module>/*` (public role): routes with `auth: 'public'`, `'account'` or `{ account: '<ability>' }`.
  *   An account route never answers on the admin mount, so an account's session never reaches the admin (decisions 0010,
  *   0009). One that needs an ability answers 403 unless one of the account's roles gives it (decision 0009), read from the
@@ -57,7 +57,7 @@ export function moduleBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
  * topic's updates instead of the answer (http/realtime.ts); while its module's optional `realtime` capability is off, or an admin
  * has the realtime module switched off (decision 0003 point 20.5), it answers as usual, and the page's repeat asks again instead.
  */
-export function moduleDispatcher(allowed: readonly ModuleAuth[], mountPrefix: '/api/plugins' | '/api/v1/account') {
+export function moduleDispatcher(allowed: readonly ModuleAuth[], mountPrefix: '/api/packages' | '/api/v1/account') {
   return async (c: Context<AppEnv>): Promise<Response> => {
     // Whatever answers from here on (a refusal, a limit, the handler, an error) gets the headers SHADE sets on every
     // module answer once it is final (http/module-answers.ts): no-store until a public GET route with a cache matched.

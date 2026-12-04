@@ -60,7 +60,7 @@ test('an account keeps their own notes through a module, signed in, from the sit
 
     // An editor's session is no account's, and an account route never answers on the admin's mount.
     expect((await page.request.get('/api/v1/account/account-probe/notes')).status()).toBe(401)
-    expect((await page.request.get('/api/plugins/account-probe/notes')).status()).toBe(404)
+    expect((await page.request.get('/api/packages/account-probe/notes')).status()).toBe(404)
 
     // Frontends get the route from the OpenAPI document, under the account's session.
     const doc = await (await visitor.get('/api/v1/openapi.json')).json() as { paths: Record<string, Record<string, { security: unknown[] }>> }

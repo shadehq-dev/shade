@@ -128,7 +128,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `GET /api/errors` (status, source, search, page), `PUT /api/errors/:id/resolved`, `GET /api/errors/alerts`,
     `GET` and `PATCH /api/errors/alert-rules` (the rules sent); `GET /api/health/worker` (`backgroundWorkStatus`, any signed-in team
     member, the details for admins), which the admin shell's `BackgroundWorkAlert.vue` asks every minute.
-  - `POST /api/errors/plugin-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a module's dashboard
+  - `POST /api/errors/module-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a module's dashboard
     widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
     `reportModulePartError` with `moduleHasAdminPart` (`shade/features/packages/server/admin-parts.ts`): any
@@ -204,7 +204,7 @@ What runs where, kept here so the decision can stay short.
   hourly limit, counting browser groups only; a report with the same name and message as a module's server-side
   group (`shop.onOrder`) in a group of its own, the server's sample and resolution untouched; every part in
   its own groups.
-- `apps/api/test/http/controllers/errors.module-parts.test.ts` (Postgres) — `POST /api/errors/plugin-parts`: 204 for a
+- `apps/api/test/http/controllers/errors.module-parts.test.ts` (Postgres) — `POST /api/errors/module-parts`: 204 for a
   part of an installed module; 401, 403, 404 and 422 for the rest; 16 KB; 30 per account in ten minutes, another
   account with its own; another site's page refused by the origin check.
 - `shade/test/features/errors/server/alerts.test.ts` (Postgres) — the failed sign-in burst emailed to the active admins in

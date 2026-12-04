@@ -18,7 +18,7 @@ test('shows each background task\'s progress, pauses and resumes one, and retrie
   await expect(card.getByTestId('data-migration-state-backfill-probe:count')).toHaveText('Waiting')
   await expect(card.getByTestId('data-migration-error-backfill-probe:count')).toHaveCount(0)
 
-  expect((await page.request.put('/api/plugins/catalog/backfill-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/backfill-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
   try {
     await page.reload()
     const count = card.getByTestId('data-migration-backfill-probe:count')
@@ -55,6 +55,6 @@ test('shows each background task\'s progress, pauses and resumes one, and retrie
     await page.goto('/plugins')
     await expect(page.getByTestId('module-health-operations')).toHaveCount(0)
   } finally {
-    expect((await page.request.put('/api/plugins/catalog/backfill-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
+    expect((await page.request.put('/api/packages/catalog/backfill-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   }
 })

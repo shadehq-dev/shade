@@ -38,7 +38,7 @@ export interface ClientModuleSidebarEntry {
   icon: string
   to: string
   requires: string
-  /** Full API path of the badge endpoint, e.g. `/api/plugins/my-plugin/messages/unread-count`. */
+  /** Full API path of the badge endpoint, e.g. `/api/packages/my-plugin/messages/unread-count`. */
   badge?: string
   /** More words search finds it by: translation keys or plain text. */
   keywords?: string[]
@@ -82,7 +82,7 @@ export interface ClientModulePermissions {
 
 /**
  * Modules in the admin's build:
- * - development mode only: the module folders of SHADE_DEV_PLUGINS, their pages, texts, sidebar entries and group,
+ * - development mode only: the module folders of SHADE_DEV_MODULES, their pages, texts, sidebar entries and group,
  *   dashboard widgets, entry panels and settings sections (decision 0012), permissions and collections through public
  *   runtime config (plain data only — module manifests import server code and must
  *   not reach the browser bundle); server packages' come from the API at runtime (useModulePackages);
@@ -91,7 +91,7 @@ export interface ClientModulePermissions {
 export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
-    // Development mode (decision 0011): the dev server builds the module folders in SHADE_DEV_PLUGINS (from the
+    // Development mode (decision 0011): the dev server builds the module folders in SHADE_DEV_MODULES (from the
     // repository's .env) into the admin, so a change shows at once. A build never does: server packages' screens
     // load at runtime (useModulePackages). Manifests import server code; only plain data from them reaches the browser.
     // That data is kept between starts while no file the modules' load ran has changed (devModules below).
@@ -99,7 +99,7 @@ export default defineNuxtModule({
     // `nuxt typecheck` (prepare) loads them too, so their screens are type-checked with the app (the SHADE workspace's
     // `pnpm typecheck` names its modules).
     const forTypes = !nuxt.options.dev && nuxt.options._prepare
-    const dev = nuxt.options.dev || forTypes ? await devModules(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot, nuxt.options.rootDir) : []
+    const dev = nuxt.options.dev || forTypes ? await devModules(process.env.SHADE_DEV_MODULES ?? '', repoRoot, nuxt.options.rootDir) : []
     const plugins = new DevModules(dev)
 
     writeTailwindSources(nuxt.options.rootDir, dev)
@@ -178,7 +178,7 @@ function sidebarOf(plugins: CachedDevModule['plugin'][]): ClientModuleSidebarEnt
       icon: entry.icon,
       to: entry.to,
       requires: entry.requires,
-      ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {}),
+      ...(entry.badge ? { badge: `/api/packages/${plugin.name}${entry.badge}` } : {}),
       ...(entry.area ? { area: entry.area } : {}),
       ...(entry.section ? { section: entry.section } : {}),
       ...(entry.keywords?.length ? { keywords: entry.keywords } : {})
@@ -219,7 +219,7 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
     }
   })
   addTemplate({
-    filename: 'shade-dev-plugin-parts.mjs',
+    filename: 'shade-dev-module-parts.mjs',
     getContents: () => {
       const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const).flatMap((kind) => {
         const list = { 'widget': plugin.admin?.widgets, 'panel': plugin.admin?.panels, 'contact-panel': plugin.admin?.contactPanels, 'organisation-panel': plugin.admin?.organisationPanels, 'settings': plugin.admin?.settings, 'entry-action': plugin.admin?.entryActions, 'entry-chip': plugin.admin?.entryChips }[kind]
@@ -231,7 +231,7 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
   // Its types beside it: `#build/*` maps to the build folder, so TypeScript reads the module's own declaration file
   // (a `declare module` for the name is never used).
   addTemplate({
-    filename: 'shade-dev-plugin-parts.d.mts',
+    filename: 'shade-dev-module-parts.d.mts',
     write: true,
     getContents: () => 'export const parts: Record<string, () => Promise<import(\'vue\').Component>>\n'
   })
@@ -303,7 +303,7 @@ function moduleTextsOf(plugins: DevModules): Record<'labels' | 'errors', Record<
 }
 
 /**
- * The plain data of the module folders in SHADE_DEV_PLUGINS. Loading them imports each `module.ts` and with it core's
+ * The plain data of the module folders in SHADE_DEV_MODULES. Loading them imports each `module.ts` and with it core's
  * server code, seconds; so what they gave is kept (`node_modules/.cache`) with the size and time of change of every
  * file that load ran, and the next start takes it from there while none of those changed. Without folders, nothing.
  */

@@ -5,8 +5,8 @@ import { capabilityDescriptionKeys, type ModuleCapabilitiesView, type ModuleCapa
 /**
  * A module's capabilities (decision 0011), inside its card: one row per capability with its lines, its parameters in
  * words and its data declaration; active (success) or skipped (neutral) with the reason; a switch for each optional one
- * for `packages.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
- * `PUT /api/plugins/capabilities/:name/:capability`.
+ * for `packages.manage`. Loaded when opened, from `GET /api/packages/capabilities/:name`; a switch sends
+ * `PUT /api/packages/capabilities/:name/:capability`.
  */
 const props = defineProps<{ plugin: string }>()
 
@@ -22,7 +22,7 @@ const busy = ref<string | null>(null)
 
 async function load() {
   try {
-    view.value = await $fetch<ModuleCapabilitiesView>(`/api/plugins/capabilities/${encodeURIComponent(props.plugin)}`)
+    view.value = await $fetch<ModuleCapabilitiesView>(`/api/packages/capabilities/${encodeURIComponent(props.plugin)}`)
   } catch (error) {
     toast.add({ title: t('packages.capabilities.loadFailed'), description: apiErrorMessage(error), color: 'error' })
   }
@@ -34,7 +34,7 @@ watch(open, (value) => {
 async function toggle(capability: ModuleCapabilityView, on: boolean) {
   busy.value = capability.name
   try {
-    const changed = await $fetch<ModuleCapabilityView>(`/api/plugins/capabilities/${encodeURIComponent(props.plugin)}/${capability.name}`, { method: 'PUT', body: { on } })
+    const changed = await $fetch<ModuleCapabilityView>(`/api/packages/capabilities/${encodeURIComponent(props.plugin)}/${capability.name}`, { method: 'PUT', body: { on } })
     if (view.value) view.value = { ...view.value, capabilities: view.value.capabilities.map(item => (item.name === changed.name ? changed : item)) }
     toast.add({ title: t(on ? 'packages.capabilities.switchedOn' : 'packages.capabilities.switchedOff', { name: capability.name }), color: 'success' })
   } catch (error) {

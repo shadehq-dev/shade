@@ -1,5 +1,5 @@
 /**
- * Checks modules under development: each folder's `module.ts` is imported as SHADE_DEV_PLUGINS imports it, and its
+ * Checks modules under development: each folder's `module.ts` is imported as SHADE_DEV_MODULES imports it, and its
  * manifest checked as the loader checks a module before it runs (`moduleProblems`, then each feature part's checks of
  * its files). For a module's developer, and Shade Desk's modules page, to see every problem at once instead of a site
  * that fails to start. It loads nothing into an instance and needs no database.
@@ -7,7 +7,7 @@
  * Usage (from the repository root or apps/api; in a container: `node console/plugin.mjs`):
  *   module check [<folder>…] [--json]
  *
- * Without folders it checks those SHADE_DEV_PLUGINS names. One line per problem, or with `--json` one object on stdout:
+ * Without folders it checks those SHADE_DEV_MODULES names. One line per problem, or with `--json` one object on stdout:
  * `{ ok, modules: [{ folder, name, problems }] }`; `name` is null when the folder's module could not be imported, and
  * `problems` then says why.
  *
@@ -42,7 +42,7 @@ export async function checkModuleFolder(folder: string, load: (folder: string) =
 }
 
 export interface ModuleDeps {
-  /** The folders SHADE_DEV_PLUGINS names, read only when no folder is given. */
+  /** The folders SHADE_DEV_MODULES names, read only when no folder is given. */
   linked: () => string[]
   check: (folder: string) => Promise<CheckedModule>
   out: (line: string) => void
@@ -71,7 +71,7 @@ export async function runModule(argv: string[], deps: ModuleDeps): Promise<numbe
   if (values.json) {
     deps.out(JSON.stringify({ ok, plugins }))
   } else if (!folders.length) {
-    deps.out('No plugin to check: give its folder, or set SHADE_DEV_PLUGINS.')
+    deps.out('No plugin to check: give its folder, or set SHADE_DEV_MODULES.')
   } else {
     for (const each of plugins) {
       const label = each.name ?? each.folder

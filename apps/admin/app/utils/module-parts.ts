@@ -5,7 +5,7 @@ import { PLUGIN_ROOT_ATTRIBUTE, modulePortalId, type AdminPartKind } from '@shad
 const reported = new Set<string>()
 
 /**
- * Sends a module part's error to the error log (decision 0012; POST /api/errors/plugin-parts), once per part and
+ * Sends a module part's error to the error log (decision 0012; POST /api/errors/module-parts), once per part and
  * message while the admin is open, and to the console. Only the error and the admin's path go: never the screen's
  * data. A report that cannot be sent is dropped.
  */
@@ -15,7 +15,7 @@ export function reportModulePartError(part: { plugin: string, kind: AdminPartKin
   const key = `${part.plugin}/${part.kind}/${part.id}/${thrown.message}`
   if (reported.has(key)) return
   reported.add(key)
-  void $fetch('/api/errors/plugin-parts', {
+  void $fetch('/api/errors/module-parts', {
     method: 'POST',
     body: {
       plugin: part.plugin,

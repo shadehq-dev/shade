@@ -12,7 +12,7 @@ interface ProcessRow { process: string, status: string, restarts: number, lastEr
 
 /** The probe's processes on the current workers, as an admin reads them. */
 async function processes(page: Page): Promise<ProcessRow[]> {
-  const answer = await page.request.get('/api/plugins/processes?plugin=process-probe')
+  const answer = await page.request.get('/api/packages/processes?plugin=process-probe')
   expect(answer.ok()).toBe(true)
   return (await answer.json() as ProcessRow[]).filter(row => row.seen)
 }
@@ -20,7 +20,7 @@ const rowOf = async (page: Page, process: string) => (await processes(page)).fin
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage()
-  await page.request.put('/api/plugins/catalog/process-probe/enabled', { data: { enabled: false } })
+  await page.request.put('/api/packages/catalog/process-probe/enabled', { data: { enabled: false } })
   await page.close()
 })
 
@@ -28,7 +28,7 @@ test('shows an admin a plugin\'s processes with their state, restarts and last e
   // Threads start, crash, wait their backoff and fail twice here: real time.
   test.setTimeout(120_000)
   // Switched on: the worker starts its processes at the modules message.
-  expect((await page.request.put('/api/plugins/catalog/process-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/process-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
   await expect.poll(async () => (await rowOf(page, 'crash'))?.status, { timeout: 30_000 }).toBe('failed')
   await expect.poll(async () => (await rowOf(page, 'counter'))?.status, { timeout: 30_000 }).toBe('running')
 
@@ -59,6 +59,6 @@ test('shows an admin a plugin\'s processes with their state, restarts and last e
   expect(errors.items).toEqual(expect.arrayContaining([expect.objectContaining({ scope: 'process:crash', message: expect.stringContaining('The probe crashed on purpose') })]))
 
   // Switched off: every process of it stops.
-  expect((await page.request.put('/api/plugins/catalog/process-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/process-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   await expect.poll(async () => (await processes(page)).map(row => row.status), { timeout: 30_000 }).toEqual(['stopped', 'stopped'])
 })

@@ -32,7 +32,7 @@ describe('what maintenance mode lets through', () => {
 
   it('refuses every token, the data API and MCP, and leaves the account API and the team\'s sessions to their own gates', () => {
     expect(pass('GET', '/api/media', true)).toBe('closed')
-    expect(pass('GET', '/api/plugins/probe/items', true)).toBe('closed')
+    expect(pass('GET', '/api/packages/probe/items', true)).toBe('closed')
     expect(pass('GET', '/api/v1/data/collections/posts')).toBe('closed')
     expect(pass('POST', '/api/mcp')).toBe('closed')
     expect(pass('POST', '/api/v1/account/links/peek')).toBe('visitor')

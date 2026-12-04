@@ -6,7 +6,7 @@ import { packageHash, verifiedSigner } from './signing.ts'
  * (format 1) is always untrusted; a server package (format 2) is trusted, signed or approved, or doesn't run.
  *
  * The module manager decides with `trustOf` at install and at every start (`checkedPackage`, `modulePackagesForStart`,
- * which passes `module_approvals` and `SHADE_PLUGIN_APPROVAL`), and the API for development folders.
+ * which passes `module_approvals` and `SHADE_PACKAGE_APPROVAL`), and the API for development folders.
  * The types are browser-safe (`import type`); the functions run on the server only (`signing.ts` uses node:crypto).
  */
 
@@ -15,9 +15,9 @@ export type ModuleTrustLevel = 'trusted' | 'untrusted'
 
 /**
  * How a module got its trust level:
- * - `signature`: a server package signed by a key the operator lists (`SHADE_TRUSTED_PLUGIN_KEYS`);
- * - `approval`: a server package an admin approved (`SHADE_PLUGIN_APPROVAL`), for exactly this hash;
- * - `development`: a development folder (`SHADE_DEV_PLUGINS`), never in production;
+ * - `signature`: a server package signed by a key the operator lists (`SHADE_TRUSTED_MODULE_KEYS`);
+ * - `approval`: a server package an admin approved (`SHADE_PACKAGE_APPROVAL`), for exactly this hash;
+ * - `development`: a development folder (`SHADE_DEV_MODULES`), never in production;
  * - `sandbox`: a sandbox package, always, whoever signed it.
  */
 export type ModuleTrust
@@ -45,13 +45,13 @@ export interface TrustInput {
   format: 1 | 2
   /** The whole package file, as installed (its signature and SHA-256 of its canonical JSON decide). */
   file: Readonly<Record<string, unknown>>
-  /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed. */
+  /** `SHADE_TRUSTED_MODULE_KEYS`, parsed. */
   trustedKeys: readonly { name: string, publicKey: string }[]
   /** The approvals of `module_approvals`, revoked ones included. */
   approvals: readonly TrustApproval[]
-  /** `SHADE_PLUGIN_APPROVAL`. */
+  /** `SHADE_PACKAGE_APPROVAL`. */
   approvalsOn: boolean
-  /** The development folder the module was loaded from (`SHADE_DEV_PLUGINS`), or null; never set in production. */
+  /** The development folder the module was loaded from (`SHADE_DEV_MODULES`), or null; never set in production. */
   devFolder: string | null
 }
 

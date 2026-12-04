@@ -28,18 +28,18 @@ const files: Record<string, string> = { 'shelf': 'shelf-1.2.0.shade-plugin.json'
 /** The catalogue's answers, until the step is finished; returns the bodies the step sent. */
 async function standInCatalogue(page: Page) {
   const sent: { finish: unknown[], packages: unknown[], untrusted: unknown[] } = { finish: [], packages: [], untrusted: [] }
-  await page.route('**/api/plugins/setup', route => route.fulfill({ json: sent.finish.length ? null : catalogue }))
-  await page.route('**/api/plugins/setup/packages/*', route => route.fulfill({ json: fixture(files[route.request().url().split('/').pop()!]!) }))
-  await page.route('**/api/plugins/setup/finish', (route) => {
+  await page.route('**/api/packages/setup', route => route.fulfill({ json: sent.finish.length ? null : catalogue }))
+  await page.route('**/api/packages/setup/packages/*', route => route.fulfill({ json: fixture(files[route.request().url().split('/').pop()!]!) }))
+  await page.route('**/api/packages/setup/finish', (route) => {
     sent.finish.push(route.request().postDataJSON())
     return route.fulfill({ status: 204 })
   })
-  await page.route('**/api/plugins/packages', (route) => {
+  await page.route('**/api/packages/packages', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     sent.packages.push(route.request().postDataJSON())
     return route.fulfill({ status: 201, json: {} })
   })
-  await page.route('**/api/plugins/untrusted', (route) => {
+  await page.route('**/api/packages/untrusted', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     sent.untrusted.push(route.request().postDataJSON())
     return route.fulfill({ status: 201, json: {} })
@@ -48,7 +48,7 @@ async function standInCatalogue(page: Page) {
 }
 
 test('asks nothing where modules are installed or no catalogue is set', async ({ page }) => {
-  const answer = await page.request.get('/api/plugins/setup')
+  const answer = await page.request.get('/api/packages/setup')
   expect(answer.ok()).toBe(true)
   expect(await answer.json()).toBeNull()
   await page.goto('/')

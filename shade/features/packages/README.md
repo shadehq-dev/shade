@@ -35,7 +35,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   `module_backups` (module, version, rows, data).
 - **Admin:** `shade/features/packages/admin/pages/plugins.vue`; components `ModuleSettingsForm.vue` (the fields under their `section` headings, on the page `plugin-settings/[name].vue` with the module's settings sections, in the settings area),
   `ModuleTurnOffModal.vue`, `ModuleUninstallModal.vue`; composable `useInstalledModuleSwitch.ts` (loads
-  `/api/plugins/catalog/enabled` into the shared switch; `useCan` re-checks when it changes).
+  `/api/packages/catalog/enabled` into the shared switch; `useCan` re-checks when it changes).
   The approval, consent, turn-off and typed-confirm (uninstall, remove) dialogs cannot be closed while their request runs
   (`:dismissible="!busy"`, no close button, Cancel off), so their `done` is never lost and the list behind them reloads.
 - **Kernel:** `shade/kernel/modules/define.ts` (the manifest type, `defineModule`), `loader.ts`
@@ -77,7 +77,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   `kernel/modules/measures.ts`) and its table
   `module_health_checks` (`health.sql.ts`: the module's own check's last answer, `ok`, `outcome` `answered`, `timeout`
   or `failed`, a scrubbed note of at most 200 characters), `InstalledModuleHealth` and `HealthProblem` in `shared/health.ts`,
-  the controller `apps/api/src/http/controllers/installed-module-health.ts` (`GET /api/plugins/health`, `?plugin=`; `health` is
+  the controller `apps/api/src/http/controllers/installed-module-health.ts` (`GET /api/packages/health`, `?plugin=`; `health` is
   a reserved module name), and in the admin `InstalledModuleHealthCard.vue` on the card of each module that is on, refreshed with
   the processes (texts under `packages.health`). Measured: a process `failed` or in `backoff` on a current worker, a
   schedule whose last run failed, and `PLUGIN_ERRORS_UNHEALTHY` (10) errors in this hour and the hour before
@@ -98,7 +98,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   before the declaration, with signed `abilities` instead, is refused.
   In the API: `plugin-packages.ts` (unpack, import, refuse a package whose code needs more than it declares), `package-imports.ts` (the shared modules, a `module.registerHooks` resolve hook),
   `shared-modules/`, the restart check in `server.ts`, the controller `http/controllers/module-packages.ts`
-  (`/api/plugins/packages`, `/api/plugins/packages/restart`). The admin panel is
+  (`/api/packages/packages`, `/api/packages/packages/restart`). The admin panel is
   `admin/components/ModulePackagesPanel.vue`.
 - **The one install screen** (decision 0011 point 12, batch B4b of 0002): `admin/components/ModuleInstallModal.vue`,
   for a server package (`ModulePackagesPanel.vue`), an approval (`ModuleApprovalModal.vue`, which adds its checks and
@@ -119,15 +119,15 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   version, `shade` range, `requires` and `contractAfter` (`features/upgrades`).
   A package's admin screens and site part (see *Writing a module*): `modulePackagesAdmin`,
   `modulePackageFile` and `modulePackagesSite` in `packages.ts` with the names and paths in `shared/admin-host.ts`;
-  the routes `GET /api/plugins/packages/admin`, `GET /api/plugins/packages/:name/:version/*` and
-  `GET /api/v1/content/plugin-sites`; in the admin `app/module-host.ts`, `composables/useModulePackages.ts` (called by
+  the routes `GET /api/packages/packages/admin`, `GET /api/packages/packages/:name/:version/*` and
+  `GET /api/v1/content/module-sites`; in the admin `app/module-host.ts`, `composables/useModulePackages.ts` (called by
   `middleware/auth.global.ts`), the sidebar in `layouts/default.vue` and the component map in
   `modules/shade-installed-modules.ts`; on the site shade-frontend's `packages/astro/src/integrations/plugin-sites.ts` and
   `site/src/installed.ts`; the compiler `shade/module-sdk/tools/admin.ts`.
   Packaging: `shade/module-sdk/tools/package.ts` and the `shade-module` command (`tools/cli.ts`,
   `bin/shade-module.mjs`): build and sign a module's package, `format: 2` (see *Writing a module*).
   `dev.ts`: development mode (`devModuleFolders`, `devModulesRefusal`, `loadDevModules`, `withDevModules`), module
-  folders from `SHADE_DEV_PLUGINS` loaded as if installed, replacing server packages of the same name;
+  folders from `SHADE_DEV_MODULES` loaded as if installed, replacing server packages of the same name;
   `loadModules` takes every module's folder through `moduleDirs`.
 - **A module acting as itself** (decision 0011): `moduleActor` and `SYSTEM_ACTOR_ID` in `shade/kernel/actor.ts`
   (`Role` is `TeamRole` plus `plugin`); in `shade/kernel/permissions.ts` the grants of each module's actor
@@ -158,18 +158,18 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   `module_staged_packages`, beside an installed version (`packages.errors.stagedNotInstalled` without one);
   `switchInStagedPackages` switches it in at the start of a SHADE it fits, after core's migrations, or drops it with
   the reason. Installing, switching or removing a module drops its staged package. `installModulePackages` installs up
-  to five (`MAX_PACKAGES_AT_ONCE`) in one transaction (`POST /api/plugins/packages/batch`, checked first by
+  to five (`MAX_PACKAGES_AT_ONCE`) in one transaction (`POST /api/packages/packages/batch`, checked first by
   `/batch/check`), what they require of each other counted; the admin shows one consent screen per package
   (`ModuleInstallModal`'s `step`). Installing or switching keeps the replaced version with its capability states
   (`keepReplaced`, `module_previous_packages`); `keptPackageSwitch` and `switchToKeptPackage`
-  (`GET`/`POST /api/plugins/packages/:name/kept`, `packages.manage`) go back or forward to it under the rule in `keptProblem`:
+  (`GET`/`POST /api/packages/packages/:name/kept`, `packages.manage`) go back or forward to it under the rule in `keptProblem`:
   the kept package still checks out and its requirements hold, no applied migration stamp is missing from its journal
   (`packageJournal`), and no data migration of the module ran since the running version was installed
   (`moduleDataMigrationsRunSince`). The states are restored when they fit exactly, otherwise the consent is asked
   again; audited as `packages.switch-version`. Sandbox packages are later work.
 - **No catalog:** SHADE ships no module (decision 0011). `shade/test/testing/fixtures/modules` holds core's fixture
   modules for its tests; `scripts/installed-module-names.mjs` keeps core from naming a module (see *Writing a module*).
-- **Startup:** `apps/api/src/bootstrap/runtime.ts` loads the server packages once (`loadModules`, with any `SHADE_DEV_PLUGINS` folders in development): validation,
+- **Startup:** `apps/api/src/bootstrap/runtime.ts` loads the server packages once (`loadModules`, with any `SHADE_DEV_MODULES` folders in development): validation,
   a module whose `shade` range doesn't include `SHADE_VERSION` stops the start, naming both;
   per-module migrations (admin role only, with `MIGRATE_ON_START`; each module has its own history table
   `__drizzle_migrations_<name>`), permissions, data sources, payment handlers, routes, MCP tools, the events they hear and
@@ -184,7 +184,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
 - **Admin build:** `apps/admin/modules/shade-installed-modules.ts` mounts every module's admin pages and locales and passes
   sidebar entries, module names, collections and permissions to the SPA as public runtime config.
 - **An instance's export** (decision 0007 point 11.4): `server/export-data.ts`, `exportedModules`, `moduleSettingsWithoutSecrets`, `moduleTables` (rows by `ctid`, a page at a time) and `moduleOwnedRows`, which `exportModuleData` shares. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
-- **API routes** (`apps/api/src/http/controllers/module-catalog.ts`, under `/api/plugins/catalog`):
+- **API routes** (`apps/api/src/http/controllers/module-catalog.ts`, under `/api/packages/catalog`):
 
   | Method and path | Does |
   | --- | --- |
@@ -198,13 +198,13 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   | `POST /:name/uninstall` | Uninstall with a backup |
   | `GET /backups`, `GET /backups/:id`, `DELETE /backups/:id` | List, download, delete backups |
 
-  Beside them, `GET /api/plugins/trust` (`packages.read`): the instance's trust, for the trust card and the bar's badge
+  Beside them, `GET /api/packages/trust` (`packages.read`): the instance's trust, for the trust card and the bar's badge
   (`http/controllers/module-trust.ts`), with approvals on or off and the approved packages. While the operator switched
-  approvals on (`SHADE_PLUGIN_APPROVAL`), `/api/plugins/approvals` (`http/controllers/module-approvals.ts`, `packages.manage`):
+  approvals on (`SHADE_PACKAGE_APPROVAL`), `/api/packages/approvals` (`http/controllers/module-approvals.ts`, `packages.manage`):
   upload, list, review, a passkey challenge, signing in again, approve, discard and revoke; see
   [Trust: the approval flow](https://docs.shadehq.dev/developers/trust#the-approval-flow).
 
-  The modules' own routes are dispatched by `apps/api/src/http/controllers/modules.ts` under `/api/plugins/<name>/*`
+  The modules' own routes are dispatched by `apps/api/src/http/controllers/modules.ts` under `/api/packages/<name>/*`
   (session or token, acting as the editor or token) and `/api/v1/account/<name>/*` (public and visitor, acting as
   the module's own actor, decision 0011).
 - **Audit actions:** `packages.enable`, `packages.disable` (with the turn-off choices), `packages.settings`,
@@ -241,7 +241,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   `compact` on `ModulePart` for a slot that fails), `entryColumnsFor` (the entry list, `[slug]/index.vue`),
   the Settings tabs (`apps/admin/app/pages/settings.vue`, `?tab=<plugin>-<id>`), the modules' sidebar groups
   (`app/layouts/default.vue`). Development modules' parts: `modules/shade-installed-modules.ts` (`moduleParts` in the runtime
-  config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
+  config, `#build/shade-dev-module-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
   (`shared/admin-host.ts`), `AdminTopBar` (`apps/admin/app/components/AdminTopBar.vue`, every screen's top bar: where
   the screen is from `topBarOf`, or the `parent` a page names, search, what waits from the nav's `waiting`, the site
   through `useSiteLink`, also in the phone menu's foot; `apps/admin/test/checks/top-bar.test.ts` refuses `UDashboardNavbar` anywhere else and a panel
@@ -260,7 +260,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   `changed` so the editor reloads it (unless it has unsaved changes, whose save then meets the usual conflict);
   `settings` sections `{ id, label, file }` (`ModuleSettingsProps`) on `/plugin-settings/<name>`, after
   `settings.fields`, saving through session routes that start with `assertModuleAdmin(ctx)` or through
-  `PUT /api/plugins/catalog/<name>/settings`. The SDK exports the types from the shared part: `ModuleAdmin`,
+  `PUT /api/packages/catalog/<name>/settings`. The SDK exports the types from the shared part: `ModuleAdmin`,
   `ModuleWidget`, `ModulePanel`, `ModuleSettingsSection`, `ModuleSidebarGroup`, `ModuleWidgetSize`, `ModulePanelProps`
   and `ModuleSettingsProps`; a manifest with an unknown `admin` key does not load.
   The admin patterns (decision 0012 point 16) and their first screens: `PageHeader`, `StatCard` in a `StatRow`,
@@ -431,11 +431,11 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   endpoints, the token and revocation endpoints on hosts the `network` capability names, the client id a setting and
   the client secret a secret setting, no parameter SHADE sets itself; trusted modules only. Tables (`server/oauth.sql.ts`):
   `module_oauth_grants` (tokens sealed) and `module_oauth_states` (connections started, ten minutes). API
-  (`apps/api/src/http/controllers/module-oauth.ts`, `/api/plugins/oauth`, session only): `POST
+  (`apps/api/src/http/controllers/module-oauth.ts`, `/api/packages/oauth`, session only): `POST
   /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. How the flow
   holds (decision 0002 point 9.9): PKCE is `S256` only and the verifier is sealed and never leaves the server; the
   `state` is kept as a keyed hash, bound to the admin's session and team member, taken once and good for ten minutes;
-  the redirect address is `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the
+  the redirect address is `<SHADE_ADMIN_URL or SHADE_API_URL>/api/packages/oauth/callback`, made from the
   configuration, never the request, the same in the authorization request and the code exchange, and the callback
   leads back only to a path on the admin; every refused callback is one 403 that never says why. SHADE calls the
   token and revocation endpoints itself, through the kernel's outbound gate, to exactly their origin with no
@@ -521,7 +521,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
 - Trust (decision 0011; [Trust](https://docs.shadehq.dev/developers/trust#tests)). `shade/test/kernel/modules/trust.test.ts`: `trustOf` and the
   refused claims; `packages.test.ts`: each package's trust at start, a package claiming trust refused and left out;
   `shade/test/features/packages/server/trust-info.test.ts` (Postgres): the instance's trust and each module's badge, admins only;
-  `apps/api/test/sweep/access.test.ts`: `GET /api/plugins/trust` for admins only; e2e `plugins-packages.spec.ts` and
+  `apps/api/test/sweep/access.test.ts`: `GET /api/packages/trust` for admins only; e2e `plugins-packages.spec.ts` and
   `plugins-untrusted.spec.ts`: the bar's badge, the trust card and the badges.
 - Admin places (decision 0012). `shade/test/features/packages/server/admin-parts.test.ts`: the feature part takes widgets,
   panels, settings sections, list actions (links to the module's own pages only), entry actions, chips and columns (on
@@ -662,7 +662,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   left and their stylesheet, texts, site and shared sources; no `.vue` sources, no tests), importing the unpacked
   manifest, refusing a module without `shade` or with collections, and signing with a
   fresh key through `shade-module keys`, `build` and `sign` (key from the environment, as CI).
-- `shade/test/kernel/modules/dev.test.ts`: reading `SHADE_DEV_PLUGINS`, refusing it in production, loading a fixture
+- `shade/test/kernel/modules/dev.test.ts`: reading `SHADE_DEV_MODULES`, refusing it in production, loading a fixture
   module from its folder, refusing a missing folder, replacing an installed module of the same name.
   `loader.test.ts` (Postgres) runs a module's migrations from its own folder, and refuses collections without their
   generated tables.
@@ -685,7 +685,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
 - Core's fixture module is `shade/test/testing/fixtures/modules/package-probe` (`dev-probe`): a table with its own
   migration, a public and a signed-in route, an admin page with texts and Dutch labels, a sidebar entry and a site
   head part. `e2e/fixtures/make-packages.ts` builds the e2e packages from it; the packaging tests build it too.
-- A module's own browser tests: `e2e/modules.ts` (`SHADE_E2E_PLUGINS`: package, sign with a key made for the run,
+- A module's own browser tests: `e2e/modules.ts` (`SHADE_E2E_MODULES`: package, sign with a key made for the run,
   install before start; a module's `e2e/site-seed.ts`) and `e2e/module-config.ts` (`moduleE2eConfig`,
   `moduleSiteE2eConfig`), see *Writing a module*.
 - `shade/module-sdk/test/tools/texts.test.ts`: collecting definition texts and server messages; `checkModuleTexts` passes
@@ -726,7 +726,7 @@ developer docs.
   - `listUntrustedModulePages` (modules that are on);
   - `getUntrustedModulePage` and `saveUntrustedModulePage` (checked with `buildEntrySchema` over the page's fields,
     unknown values dropped; audit `packages.page`). All need `packages.manage`;
-  - API: `GET /api/plugins/untrusted/pages`, `GET` and `PUT /api/plugins/untrusted/:name/pages/:slug`;
+  - API: `GET /api/packages/untrusted/pages`, `GET` and `PUT /api/packages/untrusted/:name/pages/:slug`;
   - admin: `admin/pages/plugin-pages/[name]/[slug].vue` (`FieldRenderer`), and sidebar links after *Modules* in
     `apps/admin/app/layouts/default.vue`.
 - **Signatures**: `shade/features/packages/server/signatures.ts`: `canonicalJson`, `signatureOf` (trusted,
@@ -790,7 +790,7 @@ developer docs.
   The caller names what it does (`ReloadCause`, with the time of its own steps, such as saving the switch). A reload
   that takes longer than 2 seconds logs one warning with each step's time, slowest first (`slowReloadWarning` in
   `host.ts`), for example `[sandbox] switching greeter on took 10.0 s: waiting for earlier syncs 9.8 s, …`.
-- **API** (`apps/api/src/routes/api.ts`, `http/controllers/untrusted-modules.ts`), under `/api/plugins/untrusted` (a
+- **API** (`apps/api/src/routes/api.ts`, `http/controllers/untrusted-modules.ts`), under `/api/packages/untrusted` (a
   reserved module name):
   - `GET` and `PUT /settings` (`{ allowUntrusted }`);
   - `POST /check` and `POST /` (the sandbox package, up to 1 MB, with its own size limit);
@@ -870,7 +870,7 @@ Facts the guide used to give, kept here for developers.
 - Guards and the three hooks run on a context made for their module, the second guard check and `onUninstall` on the
   same transaction under the module's owner; core's own statements after them run as core again. Tested under
   row-level security in `shade/test/features/packages/server/hook-context.test.ts`.
-- The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, with
+- The plain API call `PUT /api/packages/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, with
   its guards. Switching off never asks for the typed name (the data is kept); uninstalling does.
 - Turn-off redirects are temporary (302), marked `source: plugin`, removed when the module is switched on again; a
   redirect from a path to itself is skipped; the target must be a site path starting with `/` (max 500 characters).
@@ -878,7 +878,7 @@ Facts the guide used to give, kept here for developers.
   VALIDATION unless the name is typed; saving settings while the module is on must leave them complete (VALIDATION
   otherwise).
 - What "off" means, enforced by the module switch (`shade/kernel/modules/switch.ts`): routes under
-  `/api/plugins/<name>` and `/api/v1/account/<name>` answer 404 like unknown routes; schedules skip their ticks, its subscriptions'
+  `/api/packages/<name>` and `/api/v1/account/<name>` answer 404 like unknown routes; schedules skip their ticks, its subscriptions'
   deliveries wait, MCP tools are left out of the tool list; its permissions are refused (`can` returns false), admins too;
   sidebar entries and collections disappear (following from the refused permissions); its admin pages answer "This
   module is switched off." (a 404 in the admin's route middleware, `meta.plugin` set by `modules/shade-installed-modules.ts`);
@@ -912,13 +912,13 @@ Facts the guide used to give, kept here for developers.
 
 ## Calls out: the limit per module and host (decision 0011 point 13, batch C5)
 - `kernel/outbound-limit.ts` counts every call a module makes through `guardedFetch` (`moduleFetch`, the sandbox's `/egress`) per module and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted module), before the breaker and never counted in `module_refusals`.
-- `outbound-limits.ts`: `outboundLimitOf` and `outboundLimitIn` (the latter from the request's kept run state, which `moduleFetch` uses; the lowest of the default, the module's `network.callsPerMinute` and an admin's row in `module_outbound_limits`), `listOutboundCalls` (`packages.read`) and `setOutboundLimit` (`packages.manage`, audited `packages.outbound-limit`, never above the default). The Modules page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `packages.outbound`; `GET`/`PUT /api/plugins/outbound`).
+- `outbound-limits.ts`: `outboundLimitOf` and `outboundLimitIn` (the latter from the request's kept run state, which `moduleFetch` uses; the lowest of the default, the module's `network.callsPerMinute` and an admin's row in `module_outbound_limits`), `listOutboundCalls` (`packages.read`) and `setOutboundLimit` (`packages.manage`, audited `packages.outbound-limit`, never above the default). The Modules page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `packages.outbound`; `GET`/`PUT /api/packages/outbound`).
 - `network.ts`: `providerUrl(ctx, name)` and the operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`, by `<plugin>.<provider>`; decision 0013 point 3): the origin the environment gives one of a module's own providers may be called by that module alone, over http and inside the network too (`networkVerdict`'s `providers`), never from a setting. Tests: `test/features/packages/server/network.test.ts`.
 
 ## The first-run step from a module catalogue (decision 0011 point 10, batch RL1)
-- The operator may set `SHADE_PLUGIN_CATALOGUE` to a folder in the image: module packages, one `<name>.json` each, and `purposes.json` (`shared/catalogue.ts`: `PurposesFile`, each purpose with its texts in English and optionally Dutch, the packages it preselects and whether it is ticked at first; `offered`, the packages listed whatever the purpose). Core names no module: the catalogue does.
+- The operator may set `SHADE_MODULE_CATALOGUE` to a folder in the image: module packages, one `<name>.json` each, and `purposes.json` (`shared/catalogue.ts`: `PurposesFile`, each purpose with its texts in English and optionally Dutch, the packages it preselects and whether it is ticked at first; `offered`, the packages listed whatever the purpose). Core names no module: the catalogue does.
 - `server/catalogue.ts`: `readModuleCatalogue` reads the folder, with no outside call (null when unset, missing or without a package; an error naming the file when the operator built it wrong) and gives each package the path a manual upload of it takes (`CataloguePackage.path`: `sandbox` for a sandbox package; `package` for a server package a trusted key signed, or none signed while approvals are off, whose check then refuses it as the upload's does; `approval` while approvals are on). `moduleSetupCatalogue` (`packages.manage`) gives it while the step is to come: no row in `module_setup` (`server/catalogue.sql.ts`) and no package or untrusted module installed. `cataloguePackageFile` gives one file as it is, only by a name the folder lists. `finishModuleSetup` writes the row once, audited `packages.setup`, skipped or gone through.
-- API (`apps/api/src/http/controllers/module-setup.ts`, browser sessions only): `GET /api/plugins/setup`, `GET /api/plugins/setup/packages/:name`, `POST /api/plugins/setup/finish`; `setup` is a reserved module name.
+- API (`apps/api/src/http/controllers/module-setup.ts`, browser sessions only): `GET /api/packages/setup`, `GET /api/packages/setup/packages/:name`, `POST /api/packages/setup/finish`; `setup` is a reserved module name.
 - Admin: the dashboard leads an admin to `/setup` (`admin/pages/setup.vue`) while the step is to come. Purposes preselect packages (`preselectedModules`), the admin may change them, and each chosen package goes in `installOrder` (after the chosen ones it requires) through the upload's own routes and `ModuleInstallModal`; one no trusted key signed goes to approval while approvals are on. Closing the install screen leaves that package out; the results list says what happened to each. Texts under `packages.setup`.
 - The workspace's release job (`scripts/plugin-catalogue`) builds the official modules with `shade-module build --release` (a call past `moduleFetch` is an error there), signs the packages, flavours and sample content with a release key it asks for at run time, writes the signed index and revocation list and copies the signed files into a checkout of the catalogue repository for the maintainer to push. `--dry-run` signs with a throwaway test key, for tests and CI.
 - Tests: `test/features/packages/server/catalogue.test.ts`, `test/features/packages/shared/catalogue.test.ts`; e2e `plugin-setup.spec.ts`.
@@ -935,23 +935,23 @@ What decision 0011 (trusted and untrusted modules) said about the code before it
   `shade`, `modules`, `capabilities`, `requires`.
 - **Reserved names**: `reservedNames()` in `shade/kernel/modules/loader.ts`: every module's name and part, every
   declared action namespace (the kernel's and the modules'), and `RESERVED_WORDS`: `collections` (the collections'
-  namespace), URL prefixes and core tables' first words, among them the areas under `/api/plugins` (`catalog`,
+  namespace), URL prefixes and core tables' first words, among them the areas under `/api/packages` (`catalog`,
   `packages`, `untrusted`, `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a module.
 - **Core's fixture modules** (`shade/test/testing/fixtures/modules`): `content-probe`, `dev-probe`, `entry-probe`,
   `lead-probe`, `loader-test`, `package-probe`, `process-probe`, `slot-probe`, `task-probe`, `test-consent`,
   `user-probe`. `scripts/installed-module-names.mjs` is an ESLint rule for code and a check of every other file, with the official
   modules' names and those in the workspace's `plugins/` folder; `website` is flagged only as the module names itself
-  (`website-…`, `website_…`, `website.…`, `plugins/website`). A module's browser tests: `SHADE_E2E_PLUGINS` names the
+  (`website-…`, `website_…`, `website.…`, `plugins/website`). A module's browser tests: `SHADE_E2E_MODULES` names the
   modules to install, `@shadestack/e2e/module-config` gives its Playwright config, and `checkModuleTexts` (the SDK's
   testing entry) checks its texts. The official modules' repositories: `shadehq-dev/shade-plugin-website`,
   `shade-plugin-commerce`, `shade-plugin-appointments`, `shade-plugin-analytics`, …
-- **Trusted keys and signing**: `SHADE_TRUSTED_PLUGIN_KEYS` holds `name=<Ed25519 public key>` entries, separated by
+- **Trusted keys and signing**: `SHADE_TRUSTED_MODULE_KEYS` holds `name=<Ed25519 public key>` entries, separated by
   commas or lines. A package carries `signature: { key, value }`, an Ed25519 signature of the file without its
   `signature` as canonical JSON (keys sorted), checked with Node's own crypto. Tools: `plugin-keys` and
   `sign-plugin <file> <private key>` in the API's console, and `shade-module sign` (key from
-  `SHADE_PLUGIN_SIGNING_KEY`). `GET /api/plugins/trust` (`packages.read`) gives the keys by name and fingerprint (the
+  `SHADE_MODULE_SIGNING_KEY`). `GET /api/packages/trust` (`packages.read`) gives the keys by name and fingerprint (the
   first 8 characters of each key's SHA-256).
-- **Approvals** (`server/approvals.ts`): `SHADE_PLUGIN_APPROVAL` is read only by `apps/api/src/config.ts`. A package
+- **Approvals** (`server/approvals.ts`): `SHADE_PACKAGE_APPROVAL` is read only by `apps/api/src/config.ts`. A package
   waits in `module_package_pending` (one version per name); the ticket from signing in again is 32 random bytes, kept
   in the cache only as their SHA-256; the checks shown are `shade-module build`'s, `importedModules`, the declaration and
   the `bundled` packages against the shipped advisory list (`advisories.ts`, brought up to date by hand before each
@@ -961,7 +961,7 @@ What decision 0011 (trusted and untrusted modules) said about the code before it
   declaration, `settings` with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`),
   `formatVersion: 2`, `on`, `schedules`, `adminPages`, `contributes` and `code` (one ES module in the Workers format,
   `export default { fetch(request, env) }`). Its public routes are under `/api/v1/account/<name>/…` (the record said
-  `/api/v1/user/<name>/…`), its session routes under `/api/plugins/<name>/…` with the team member's id and role.
+  `/api/v1/user/<name>/…`), its session routes under `/api/packages/<name>/…` with the team member's id and role.
   Calls into it time out after 10 seconds; a bridge call is at most 1 MB.
 - **The bridge's realtime and notify calls**: `realtime.send { topic }` (`shade.realtime.send(topic)` in the `shade`
   module; a route says `realtime: 'order:{id}'`), `notify.admins { subject, text, at?, key? }`, one notification per

@@ -23,7 +23,7 @@ describe('PKCE and state (RFC 7636)', () => {
 })
 
 describe('the authorization address', () => {
-  const request = { authorizeUrl: 'https://accounts.example/o/auth?hd=example.org', clientId: 'client', redirectUri: 'https://admin.example/api/plugins/oauth/callback', scopes: ['a', 'b'], state: 'the-state', challenge: 'the-challenge' }
+  const request = { authorizeUrl: 'https://accounts.example/o/auth?hd=example.org', clientId: 'client', redirectUri: 'https://admin.example/api/packages/oauth/callback', scopes: ['a', 'b'], state: 'the-state', challenge: 'the-challenge' }
 
   it('carries the code flow, the exact redirect address, the scopes, the state and the S256 challenge', () => {
     const url = new URL(authorizationUrl({ ...request, params: { access_type: 'offline' } }))
@@ -32,7 +32,7 @@ describe('the authorization address', () => {
       access_type: 'offline',
       response_type: 'code',
       client_id: 'client',
-      redirect_uri: 'https://admin.example/api/plugins/oauth/callback',
+      redirect_uri: 'https://admin.example/api/packages/oauth/callback',
       scope: 'a b',
       state: 'the-state',
       code_challenge: 'the-challenge',

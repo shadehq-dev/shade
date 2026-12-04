@@ -17,7 +17,7 @@ watch(open, (value) => {
   if (!value) emit('close')
 })
 
-const { data: impact, error } = await useFetch<ModuleImpact>(`/api/plugins/catalog/${props.name}/impact`)
+const { data: impact, error } = await useFetch<ModuleImpact>(`/api/packages/catalog/${props.name}/impact`)
 const exported = ref(false)
 /** Where its item pages send visitors while it is off; empty for no redirects. */
 const redirectTo = ref('/')
@@ -29,7 +29,7 @@ const message = (text: string) => (te(text) ? t(text) : text)
 const titleNamed = useModuleTitle()
 
 const { busy: busy, run: turnOff } = useApiAction(async () => {
-  await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
+  await $fetch(`/api/packages/catalog/${props.name}/turn-off`, { method: 'POST', body: { exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
   emit('done')
 }, { failed: 'packages.switchFailed' })
 </script>
@@ -93,7 +93,7 @@ const { busy: busy, run: turnOff } = useApiAction(async () => {
             {{ t('packages.turnOff.dataKeptHelp', rowCount) }}
           </p>
           <UButton
-            :to="`/api/plugins/catalog/${name}/export`"
+            :to="`/api/packages/catalog/${name}/export`"
             external
             download
             target="_blank"

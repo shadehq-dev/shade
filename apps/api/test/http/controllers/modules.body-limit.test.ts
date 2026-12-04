@@ -25,26 +25,26 @@ const app = new Hono<AppEnv>()
     c.set('runtime', runtime)
     await next()
   })
-  .use('/api/plugins/*', moduleBodyLimit(testConfig({ BODY_LIMIT_BYTES: '1024' })))
-  .post('/api/plugins/:name/*', async c => c.json({ read: (await c.req.text()).length }))
+  .use('/api/packages/*', moduleBodyLimit(testConfig({ BODY_LIMIT_BYTES: '1024' })))
+  .post('/api/packages/:name/*', async c => c.json({ read: (await c.req.text()).length }))
 
 const post = (path: string, size: number) =>
   app.request(path, { method: 'POST', body: 'a'.repeat(size), headers: { 'content-length': String(size) } })
 
 describe('a plugin route\'s body limit (bodyLimit)', () => {
   it('takes a body up to the route\'s own limit, above the API\'s default', async () => {
-    const response = await post('/api/plugins/uploads/check', 2048)
+    const response = await post('/api/packages/uploads/check', 2048)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ read: 2048 })
   })
 
   it('refuses a body above the route\'s own limit with 413', async () => {
-    expect((await post('/api/plugins/uploads/check', 2049)).status).toBe(413)
+    expect((await post('/api/packages/uploads/check', 2049)).status).toBe(413)
   })
 
   it('keeps the API\'s default on a route without one, and on a path no route has', async () => {
-    expect((await post('/api/plugins/uploads/small', 1024)).status).toBe(200)
-    expect((await post('/api/plugins/uploads/small', 1025)).status).toBe(413)
-    expect((await post('/api/plugins/other/check', 1025)).status).toBe(413)
+    expect((await post('/api/packages/uploads/small', 1024)).status).toBe(200)
+    expect((await post('/api/packages/uploads/small', 1025)).status).toBe(413)
+    expect((await post('/api/packages/other/check', 1025)).status).toBe(413)
   })
 })

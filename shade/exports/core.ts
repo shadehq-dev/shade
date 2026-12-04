@@ -417,7 +417,7 @@ export {
 export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/server/admin-parts.ts'
 export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue } from '../features/packages/server/catalogue.ts'
 export { instanceTrust } from '../features/packages/server/trust-info.ts'
-// The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
+// The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export {
   approvalPasskeyOptions,
   approvalReview,

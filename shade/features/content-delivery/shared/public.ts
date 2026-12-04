@@ -55,7 +55,7 @@ export const PublishedSiteData = z.object({
   /** Settings; `languages.others` lists only the visible languages. */
   settings: PublishedSettings,
   /** The installed modules that are on: the layout renders their site parts' `head` (decision 0012). */
-  plugins: z.array(z.string()).default([]),
+  modules: z.array(z.string()).default([]),
   /** The words the frontend packages show (the skip link, widgets, consent banner and embed notice) in `locale`. */
   words: PublishedSiteWords,
   /** What switched-on modules need consent for (decision 0017); the layout shows the banner only when not empty. */

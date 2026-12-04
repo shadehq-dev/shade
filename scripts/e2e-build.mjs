@@ -31,9 +31,9 @@ const KEEP = 3
 
 /**
  * The environment variables a build reads besides its files: Nuxt's, Nitro's and Vite's own (`NUXT_*`, `NITRO_*`,
- * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_PLUGINS` (the admin's modules module).
+ * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_MODULES` (the admin's modules module).
  */
-const BUILD_ENV = /^(NUXT_|NITRO_|VITE_)|^(NODE_ENV|SHADE_DEV_PLUGINS)$/
+const BUILD_ENV = /^(NUXT_|NITRO_|VITE_)|^(NODE_ENV|SHADE_DEV_MODULES)$/
 
 /** Files a build reads that git ignores: the admin's `.env`, which Nuxt loads when it builds. */
 const IGNORED_INPUTS = { admin: ['apps/admin/.env'], api: ['apps/admin/.env'] }

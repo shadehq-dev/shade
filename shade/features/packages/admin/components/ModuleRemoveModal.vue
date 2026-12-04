@@ -10,7 +10,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 async function remove(typed: string) {
-  await $fetch(`/api/plugins/untrusted/${props.name}/remove`, { method: 'POST', body: { confirm: typed } })
+  await $fetch(`/api/packages/untrusted/${props.name}/remove`, { method: 'POST', body: { confirm: typed } })
   toast.add({ title: t('packages.untrusted.removed', { name: props.title }), color: 'success' })
 }
 </script>
@@ -28,7 +28,7 @@ async function remove(typed: string) {
     @done="$emit('done')"
   >
     <UButton
-      :to="`/api/plugins/untrusted/${name}/export`"
+      :to="`/api/packages/untrusted/${name}/export`"
       external
       download
       color="neutral"

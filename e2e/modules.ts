@@ -12,7 +12,7 @@ import { buildModulePackage, signModulePackage } from '../shade/module-sdk/tools
 /*
  * Modules in the browser tests' instances (decision 0011), installed as packages as a client's instance has them:
  * - a module's own browser tests: its repository points its Playwright config at this harness
- *   (`moduleE2eConfig`, `moduleSiteE2eConfig` in module-config.ts), which sets SHADE_E2E_PLUGINS to its folder;
+ *   (`moduleE2eConfig`, `moduleSiteE2eConfig` in module-config.ts), which sets SHADE_E2E_MODULES to its folder;
  * - core's fixture modules the site tests need (test-consent), and those core's own browser tests install
  *   (account-probe, event-probe, slot-probe, process-probe, backfill-probe, webhook-probe; e2e/server.ts).
  * Each folder is packaged with `shade-module build`, signed with a key made for this run (and trusted by it only),
@@ -25,13 +25,13 @@ export interface E2eModule {
   pkg: ModulePackageFile
 }
 
-/** The module folders to install, from SHADE_E2E_PLUGINS (comma-separated). */
+/** The module folders to install, from SHADE_E2E_MODULES (comma-separated). */
 export function e2eModuleFolders(): string[] {
-  return (process.env.SHADE_E2E_PLUGINS ?? '').split(',').map(part => part.trim()).filter(Boolean).map(part => resolve(part))
+  return (process.env.SHADE_E2E_MODULES ?? '').split(',').map(part => part.trim()).filter(Boolean).map(part => resolve(part))
 }
 
 /**
- * Packages and signs SHADE_E2E_PLUGINS' folders and `extra` ones; returns them with the key to trust
+ * Packages and signs SHADE_E2E_MODULES' folders and `extra` ones; returns them with the key to trust
  * (`<name>=<public key>`), or null for none.
  */
 export async function packE2eModules(extra: readonly string[] = []): Promise<{ plugins: E2eModule[], trustedKey: string | null }> {

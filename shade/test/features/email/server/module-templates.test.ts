@@ -89,7 +89,7 @@ describe('plugins\' editable emails', () => {
   it('shows them on the Messages screen in a group of their own, named by the plugin, and only while the plugin is on', async () => {
     const view = (await listEmailTemplates(admin())).find(item => item.id === 'shop.order-confirmation')!
     expect(view).toMatchObject({
-      group: 'plugins',
+      group: 'modules',
       plugin: { name: 'shop', title: { en: 'Order confirmation', nl: 'Orderbevestiging' } },
       // A sample the Dutch file leaves out is English's.
       placeholders: [{ name: 'name', required: false, sample: { en: 'Ann de Vries', nl: 'Ann de Vries' } }, { name: 'number', required: true }, { name: 'note', sample: { en: 'Thanks!', nl: 'Bedankt!' } }],

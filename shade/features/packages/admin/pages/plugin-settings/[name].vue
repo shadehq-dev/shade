@@ -13,7 +13,7 @@ const route = useRoute()
 const { t, te } = useI18n()
 const name = computed(() => String(route.params.name))
 
-const { data: catalog, error, refresh } = await useFetch<InstalledModuleInfo[]>('/api/plugins/catalog')
+const { data: catalog, error, refresh } = await useFetch<InstalledModuleInfo[]>('/api/packages/catalog')
 const plugin = computed(() => catalog.value?.find(item => item.name === name.value) ?? null)
 const { settings: allSections } = useModuleParts()
 const sections = computed(() => allSections.value.filter(section => section.plugin === name.value))

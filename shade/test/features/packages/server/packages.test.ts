@@ -107,7 +107,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     expect(modulePackagesAdmin(as('editor'), loaded)).toEqual([{
       name: 'dev-probe',
       version: '0.0.1',
-      pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/plugins/packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
+      pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/packages/packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
       // Its places on the dashboard, in the entry editor and on Settings (decision 0012): none.
       sidebarGroup: null,
@@ -127,7 +127,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
       labels: { nl: expect.objectContaining({ 'Probe': 'Proef', 'Probe items': 'Proefitems' }) },
       errors: {},
-      style: '/api/plugins/packages/dev-probe/0.0.1/admin-dist/style.css'
+      style: '/api/packages/packages/dev-probe/0.0.1/admin-dist/style.css'
     }])
   })
 

@@ -80,9 +80,9 @@ export interface ModuleInboxSource<N extends string = string> {
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
   requires: InstalledModuleAction<N> | Action
-  /** One of the module's routes (`/unread-count`), under `/api/plugins/<name>`, answering `{ count }`. */
+  /** One of the module's routes (`/unread-count`), under `/api/packages/<name>`, answering `{ count }`. */
   count: string
-  /** One of the module's routes (`/inbox`), under `/api/plugins/<name>`, answering `ModuleInboxItems`. */
+  /** One of the module's routes (`/inbox`), under `/api/packages/<name>`, answering `ModuleInboxItems`. */
   items: string
   /** Admin route under `/plugins/<name>/`: the module's screen with all of it ("See all"). */
   to: string
@@ -120,7 +120,7 @@ export interface ModuleSearchSource<N extends string = string> {
   /** Iconify name, e.g. `i-lucide-package`. */
   icon: string
   requires: InstalledModuleAction<N> | Action
-  /** One of the module's routes (`/search`), under `/api/plugins/<name>`, asked with `?q=` and answering `ModuleSearchItems`. */
+  /** One of the module's routes (`/search`), under `/api/packages/<name>`, asked with `?q=` and answering `ModuleSearchItems`. */
   route: string
 }
 
@@ -265,7 +265,7 @@ export interface ModuleEntryColumn<N extends string = string> {
   id: string
   /** The column's heading: a translation key from the module's admin texts, or plain text. */
   label: string
-  /** One of the module's routes (`/translations/column`), under `/api/plugins/<name>`. */
+  /** One of the module's routes (`/translations/column`), under `/api/packages/<name>`. */
   route: string
   requires: InstalledModuleAction<N> | Action
   collections?: readonly string[]

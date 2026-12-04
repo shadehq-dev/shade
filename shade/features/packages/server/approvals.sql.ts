@@ -4,7 +4,7 @@ import { teamMembers } from '../../team/server/index.ts'
 import type { ApprovalChecks } from '../shared/trust.ts'
 
 /**
- * Server packages an admin approved (decision 0011 point 6, `SHADE_PLUGIN_APPROVAL`): trusted for exactly this hash
+ * Server packages an admin approved (decision 0011 point 6, `SHADE_PACKAGE_APPROVAL`): trusted for exactly this hash
  * (SHA-256 of the package's canonical JSON) until revoked (`approvals.ts`).
  */
 export const moduleApprovals = pgTable('module_approvals', {

@@ -147,7 +147,7 @@ export interface KeptPackageSwitch extends KeptModulePackage {
  * - `invalid`: the stored file is not a package this SHADE reads.
  * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
  * - `approval`: installed by an admin's approval (decision 0011 point 6) that no longer holds: approvals are switched
- *   off on this instance (`SHADE_PLUGIN_APPROVAL`), the approval was revoked, or the stored file is not the approved one.
+ *   off on this instance (`SHADE_PACKAGE_APPROVAL`), the approval was revoked, or the stored file is not the approved one.
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `capabilities`: its code needs more than its signed capabilities or uses, what the admin agreed to (decision

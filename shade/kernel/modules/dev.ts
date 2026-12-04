@@ -5,7 +5,7 @@ import type { ShadeModule } from './define.ts'
 
 /*
  * Development mode (decision 0011, roadmap 15.1): modules loaded from folders that may live outside this repository,
- * in their own (`SHADE_DEV_PLUGINS=../shade-plugin-appointments,…`), as if they were installed. Unsigned, so never in
+ * in their own (`SHADE_DEV_MODULES=../shade-plugin-appointments,…`), as if they were installed. Unsigned, so never in
  * production. The API and the admin's dev server both read the setting.
  */
 
@@ -15,7 +15,7 @@ export interface DevModule {
   dir: string
 }
 
-/** `SHADE_DEV_PLUGINS`: comma-separated folders, relative to the repository root. */
+/** `SHADE_DEV_MODULES`: comma-separated folders, relative to the repository root. */
 export function devModuleFolders(value: string, repoRoot: string): string[] {
   return value.split(',').map(part => part.trim()).filter(Boolean).map(part => resolve(repoRoot, part))
 }
@@ -23,7 +23,7 @@ export function devModuleFolders(value: string, repoRoot: string): string[] {
 /** Why the setting is refused, or null: folders load unsigned code, so production never takes them. */
 export function devModulesRefusal(nodeEnv: string | undefined, folders: readonly string[]): string | null {
   return nodeEnv === 'production' && folders.length
-    ? 'SHADE_DEV_PLUGINS is for development only: production installs signed plugins (decision 0011)'
+    ? 'SHADE_DEV_MODULES is for development only: production installs signed plugins (decision 0011)'
     : null
 }
 
@@ -32,7 +32,7 @@ export async function loadDevModules(folders: readonly string[]): Promise<DevMod
   const loaded: DevModule[] = []
   for (const dir of folders) {
     const file = join(dir, 'module.ts')
-    if (!existsSync(file)) throw new Error(`No module.ts in ${dir} (SHADE_DEV_PLUGINS)`)
+    if (!existsSync(file)) throw new Error(`No module.ts in ${dir} (SHADE_DEV_MODULES)`)
     const plugin = ((await import(pathToFileURL(file).href)) as { default?: ShadeModule }).default
     if (!plugin?.name) throw new Error(`${file} has no plugin as its default export (defineModule)`)
     loaded.push({ plugin, dir })

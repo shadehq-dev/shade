@@ -79,8 +79,8 @@ test('shows the instance’s trust and each module’s trust badge', async ({ pa
   // Each trusted key by its name and fingerprint, never the key itself.
   await expect(trust.getByTestId('instance-trust-keys')).toContainText(`${name} ${fingerprint}`)
   await expect(trust.getByTestId('instance-trust-keys')).not.toContainText(publicKey)
-  expect(await (await page.request.get('/api/plugins/trust')).text()).not.toContain(publicKey)
-  // The test instance has approvals switched on (SHADE_PLUGIN_APPROVAL, e2e/server.ts; modules-approvals.spec.ts).
+  expect(await (await page.request.get('/api/packages/trust')).text()).not.toContain(publicKey)
+  // The test instance has approvals switched on (SHADE_PACKAGE_APPROVAL, e2e/server.ts; modules-approvals.spec.ts).
   await expect(trust.getByTestId('instance-trust-approvals')).toContainText('On')
   await expect(trust.getByTestId('instance-trust-development')).toContainText('None')
   // Approved packages' hashes are listed here; none is approved on this server now.
@@ -106,7 +106,7 @@ test('a package installed with full access runs on the instance, and an update w
 
   // The Modules screen asks for the catalog, trust, processes and backups before the packages: under load that can take
   // longer than an expectation waits, so the test waits for the packages to arrive.
-  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/plugins/packages')
+  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/packages/packages')
   await page.goto('/plugins')
   expect((await listed).ok()).toBe(true)
   const panel = page.getByTestId('plugin-packages')

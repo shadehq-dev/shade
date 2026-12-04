@@ -14,7 +14,7 @@ const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 
-const { data: pending, refresh } = await useFetch<PendingApproval[]>('/api/plugins/approvals', { default: () => [] })
+const { data: pending, refresh } = await useFetch<PendingApproval[]>('/api/packages/approvals', { default: () => [] })
 
 const input = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
@@ -38,7 +38,7 @@ async function chosen(event: Event) {
   }
   uploading.value = true
   try {
-    const stored = await $fetch<PendingApproval>('/api/plugins/approvals', { method: 'POST', body: { file } })
+    const stored = await $fetch<PendingApproval>('/api/packages/approvals', { method: 'POST', body: { file } })
     toast.add({ title: t('packages.approval.uploaded', { name: stored.name, version: stored.version }), color: 'success' })
     await refresh()
   } catch (error) {
@@ -51,7 +51,7 @@ async function chosen(event: Event) {
 async function discard(item: PendingApproval) {
   busy.value = item.name
   try {
-    await $fetch(`/api/plugins/approvals/${encodeURIComponent(item.name)}/discard`, { method: 'POST' })
+    await $fetch(`/api/packages/approvals/${encodeURIComponent(item.name)}/discard`, { method: 'POST' })
     toast.add({ title: t('packages.approval.discarded', { name: item.name }), color: 'success' })
     await refresh()
   } catch (error) {
@@ -71,7 +71,7 @@ async function revoke(item: ApprovedPackageView) {
   if (!ok) return
   busy.value = item.id
   try {
-    await $fetch(`/api/plugins/approvals/${item.id}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/approvals/${item.id}`, { method: 'DELETE' })
     toast.add({ title: t('packages.approval.revoked', { name: item.name }), color: 'success' })
     emit('changed')
   } catch (error) {

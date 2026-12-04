@@ -169,7 +169,7 @@ services:
       SHADE_ENV_FILE: /run/shade/shade.env,/run/shade/shade-backup.env
       SHADE_API_ROLE: worker
       MIGRATE_ON_START: 'false'
-      PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
+      MODULE_PACKAGES_DIR: /app/packages/module-packages
     volumes:
       - ./shade.env:/run/shade/shade.env:ro
       - ./shade-backup.env:/run/shade/shade-backup.env:ro

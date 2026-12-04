@@ -14,7 +14,7 @@ export function useInstalledModuleSwitch() {
   async function load(force = false): Promise<void> {
     if (enabled.value && !force) return
     // The server knows every installed module, of every kind: one switch, the same as the server's.
-    const switches = await $fetch<{ known: string[], plugins: string[], offModules: string[] }>('/api/plugins/catalog/switches')
+    const switches = await $fetch<{ known: string[], plugins: string[], offModules: string[] }>('/api/packages/catalog/switches')
     setCatalogSwitch(switches.known, switches.plugins)
     features.set(switches.offModules)
     enabled.value = switches.plugins

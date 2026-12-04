@@ -73,7 +73,7 @@ In the SHADE workspace (\`shade-workspace\`, with this repository under \`plugin
 \`.env\` and start SHADE:
 
 \`\`\`
-SHADE_DEV_PLUGINS=../plugins/__NAME__
+SHADE_DEV_MODULES=../plugins/__NAME__
 pnpm dev
 \`\`\`
 
@@ -91,8 +91,8 @@ pnpm package                                           # dist/__NAME__-<version>
 pnpm exec shade-module sign dist/__NAME__-<version>.shade-plugin.json --name <key name> --key <private key file>
 \`\`\`
 
-An instance installs the signed package when it trusts the key (\`SHADE_TRUSTED_PLUGIN_KEYS\`). Keep the private key
-out of this repository; in CI it is the secret \`SHADE_PLUGIN_SIGNING_KEY\`. Raise \`version\` in \`module.ts\` and
+An instance installs the signed package when it trusts the key (\`SHADE_TRUSTED_MODULE_KEYS\`). Keep the private key
+out of this repository; in CI it is the secret \`SHADE_MODULE_SIGNING_KEY\`. Raise \`version\` in \`module.ts\` and
 \`package.json\` for every release, and \`shade\` when it needs a newer SHADE.
 
 See *Writing a plugin* in the SHADE docs for everything a manifest can declare.
@@ -176,7 +176,7 @@ import { greeting, status } from './service.ts'
 
 /**
  * Thin: parse, call the service, return. \`public\` routes are served at /api/v1/account/__NAME__/*, the others at
- * /api/plugins/__NAME__/* for signed-in editors.
+ * /api/packages/__NAME__/* for signed-in editors.
  */
 export const routes: ModuleRoute[] = [
   { method: 'GET', path: '/hello', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: ctx => greeting(ctx) },
@@ -206,7 +206,7 @@ export async function status(ctx: ServiceContext): Promise<{ greeting: string, c
 const { t } = useI18n()
 useSeoMeta({ title: () => t('__CAMEL__.title') })
 
-const { data } = await useFetch<{ greeting: string, checkedAt: string }>('/api/plugins/__NAME__/status')
+const { data } = await useFetch<{ greeting: string, checkedAt: string }>('/api/packages/__NAME__/status')
 </script>
 
 <template>

@@ -38,7 +38,7 @@ import { db } from './data.ts'
  * - An admin starts a connection (`startOAuth`, `packages.manage`): a `state` and a PKCE verifier are made and kept
  *   (the state as a keyed hash, the verifier sealed), bound to the admin's session, for 10 minutes, and the browser is
  *   sent to the provider with the challenge and the instance's one redirect address,
- *   `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the configuration, never the request.
+ *   `<SHADE_ADMIN_URL or SHADE_API_URL>/api/packages/oauth/callback`, made from the configuration, never the request.
  * - The provider sends the browser back (`finishOAuth`): the state is taken once, and only in the session that started
  *   it; the code is exchanged with the verifier and the same redirect address. Every refusal is one 403 that says
  *   nothing of why; why is audited (`protection.oauth-refused`) once per module a minute.
@@ -53,7 +53,7 @@ import { db } from './data.ts'
  */
 
 /** The callback's path: the instance's one redirect address is its admin address (or API address) with it. */
-export const OAUTH_CALLBACK_PATH = '/api/plugins/oauth/callback'
+export const OAUTH_CALLBACK_PATH = '/api/packages/oauth/callback'
 
 /** Refusals and failing providers are audited at most once per key in this window. */
 const AUDIT_WINDOW_MS = 60_000

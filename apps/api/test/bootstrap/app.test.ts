@@ -115,10 +115,10 @@ describe('api app', () => {
       const publicApp = app({ SHADE_API_ROLE: 'public' })
       expect((await publicApp.request('/api/v1/content/site')).status).toBe(401)
       expect((await publicApp.request('/api/v1/content/search?q=x')).status).toBe(401)
-      expect((await publicApp.request('/api/v1/content/plugin-sites')).status).toBe(401)
+      expect((await publicApp.request('/api/v1/content/module-sites')).status).toBe(401)
       const served = publicApp.routes.map(({ method, path }) => `${method} ${path}`)
       expect(served).toContain('GET /api/v1/content/collections/:slug')
-      expect(served).not.toContain('GET /api/v1/content/plugin-sites')
+      expect(served).not.toContain('GET /api/v1/content/module-sites')
       expect(served.filter(route => /\/api\/(v1\/data|mcp)/.test(route))).toEqual([])
     })
 

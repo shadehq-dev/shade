@@ -317,7 +317,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     : []
   const settingsGroups = SETTINGS_GROUPS
     .map((group) => {
-      const links = visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? modulePlaces : [])])
+      const links = visible([...inSidebar(inGroup(group)), ...(group === 'modules' ? modulePlaces : [])])
       return { group, links, cards: [...links, ...(group === 'business' ? settingsCards : [])] }
     })
     .filter(group => group.links.length > 0)

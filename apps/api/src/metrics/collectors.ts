@@ -50,9 +50,9 @@ const queueOldest = metrics.gauge({
 })
 const errorGroups = metrics.gauge({ name: 'shade_error_groups_opened_last_hour', help: 'Error groups first seen in the last hour.' })
 const moduleHealthy = metrics.gauge({
-  name: 'shade_plugin_healthy',
-  help: 'Whether SHADE measures an installed plugin healthy (1) or not (0), as the Modules page shows it.',
-  labels: { plugin: () => installedModules().map(plugin => plugin.name) }
+  name: 'shade_module_healthy',
+  help: 'Whether SHADE measures an installed module healthy (1) or not (0), as the Modules page shows it.',
+  labels: { module: () => installedModules().map(plugin => plugin.name) }
 })
 const moduleStates = metrics.gauge({
   name: 'shade_module_state',
@@ -153,11 +153,11 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
         }
       }),
       registry.collector({
-        name: 'plugins',
+        name: 'installed_modules',
         gauges: [moduleHealthy],
         timeoutMs: 5000,
         collect: async (set) => {
-          for (const health of await listInstalledModuleHealth(system())) set(moduleHealthy, { plugin: health.plugin }, health.healthy ? 1 : 0)
+          for (const health of await listInstalledModuleHealth(system())) set(moduleHealthy, { module: health.plugin }, health.healthy ? 1 : 0)
         }
       })
     )

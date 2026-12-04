@@ -17,8 +17,8 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const confirmModal = useConfirm()
-const { data, refresh } = await useFetch<{ packages: InstalledModulePackage[], restartPending: boolean }>('/api/plugins/packages', { default: () => ({ packages: [], restartPending: false }) })
-const { data: settings } = await useFetch<UntrustedModuleSettingsInfo>('/api/plugins/untrusted/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
+const { data, refresh } = await useFetch<{ packages: InstalledModulePackage[], restartPending: boolean }>('/api/packages/packages', { default: () => ({ packages: [], restartPending: false }) })
+const { data: settings } = await useFetch<UntrustedModuleSettingsInfo>('/api/packages/untrusted/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 
 const input = ref<HTMLInputElement | null>(null)
 const checking = ref(false)
@@ -54,7 +54,7 @@ async function chosen(event: Event) {
   if (!files) return
   checking.value = true
   try {
-    const summaries = await $fetch<ModulePackageSummary[]>('/api/plugins/packages/batch/check', { method: 'POST', body: { files } })
+    const summaries = await $fetch<ModulePackageSummary[]>('/api/packages/packages/batch/check', { method: 'POST', body: { files } })
     pending.value = { files, consents: summaries.map(summary => packageInstallConsent(summary, 'package')), at: 0, accepted: [] }
   } catch (error) {
     toast.add({ title: t('packages.packages.notAPackage'), description: apiErrorMessage(error), color: 'error' })
@@ -75,7 +75,7 @@ async function agreed(capabilities: Record<string, { on: boolean }>) {
   }
   installing.value = true
   try {
-    await $fetch('/api/plugins/packages/batch', { method: 'POST', body: { acceptTrusted: true, packages: batch.files.map((file, at) => ({ file, accepted: batch.accepted[at] })) } })
+    await $fetch('/api/packages/packages/batch', { method: 'POST', body: { acceptTrusted: true, packages: batch.files.map((file, at) => ({ file, accepted: batch.accepted[at] })) } })
     toast.add({ title: batch.consents.length === 1 ? t('packages.packages.installed', { name: batch.consents[0]!.name }) : t('packages.packages.installedMany', { count: batch.consents.length }), color: 'success' })
     pending.value = null
     await refresh()
@@ -90,7 +90,7 @@ async function agreed(capabilities: Record<string, { on: boolean }>) {
 async function remove(name: string) {
   removing.value = name
   try {
-    await $fetch(`/api/plugins/packages/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/packages/${encodeURIComponent(name)}`, { method: 'DELETE' })
     toast.add({ title: t('packages.packages.removed', { name }), color: 'success' })
     await refresh()
   } catch (error) {
@@ -104,7 +104,7 @@ async function remove(name: string) {
 const switching = ref<string | null>(null)
 const keptConsent = ref<{ name: string, consent: InstallConsent } | null>(null)
 async function sendSwitch(name: string, accepted?: { capabilities: Record<string, { on: boolean }>, uses: string[] }) {
-  const view = await $fetch<KeptPackageSwitch>(`/api/plugins/packages/${encodeURIComponent(name)}/kept`, { method: 'POST', body: accepted ? { accepted } : {} })
+  const view = await $fetch<KeptPackageSwitch>(`/api/packages/packages/${encodeURIComponent(name)}/kept`, { method: 'POST', body: accepted ? { accepted } : {} })
   toast.add({ title: t('packages.packages.kept.switched', { name, version: view.version }), color: 'success' })
   keptConsent.value = null
   await refresh()
@@ -112,7 +112,7 @@ async function sendSwitch(name: string, accepted?: { capabilities: Record<string
 async function switchKept(item: InstalledModulePackage) {
   switching.value = item.name
   try {
-    const view = await $fetch<KeptPackageSwitch>(`/api/plugins/packages/${encodeURIComponent(item.name)}/kept`)
+    const view = await $fetch<KeptPackageSwitch>(`/api/packages/packages/${encodeURIComponent(item.name)}/kept`)
     if (view.problem) {
       toast.add({ title: t('packages.packages.kept.cantTitle', { version: view.version }), description: view.problem, color: 'error' })
       return
@@ -149,7 +149,7 @@ async function switchWithConsent(capabilities: Record<string, { on: boolean }>) 
 /** The restart is under way: the progress view follows it and reloads the admin. */
 const following = ref(false)
 const { busy: restarting, run: restart } = useApiAction(async () => {
-  const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
+  const { automatic } = await $fetch<{ automatic: boolean }>('/api/packages/packages/restart', { method: 'POST' })
   if (automatic) following.value = true
   else toast.add({ title: t('packages.packages.restartByHand'), description: t('packages.packages.restartByHandHelp'), color: 'warning' })
 }, { failed: 'packages.packages.restartFailed' })

@@ -44,7 +44,7 @@
 #   (Coolify's Traefik reaches the `router` below, the one service with a domain: it sends `/api/v1/account/*` to
 #   `public` and the rest to `admin`; `admin`, `public` and the worker get no domain). A server-rendered frontend
 #   reads the content API from `public`'s own domain with a read token; builds (build tokens,
-#   `/api/v1/content/plugin-sites`) and programs keep the admin's domain, so never route `/api/v1/content` on the
+#   `/api/v1/content/module-sites`) and programs keep the admin's domain, so never route `/api/v1/content` on the
 #   admin's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0018 point 11) is internal only too:
 #   never publish it or give it a domain; Prometheus reaches it on this network;
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
@@ -267,8 +267,8 @@ services:
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
-      SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
-      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_TRUSTED_MODULE_KEYS: ${SHADE_TRUSTED_MODULE_KEYS:-}
+      SHADE_PACKAGE_APPROVAL: ${SHADE_PACKAGE_APPROVAL:-false}
       SHADE_UPDATE_FEED_URL: ${SHADE_UPDATE_FEED_URL:-}
       SHADE_OIDC_MICROSOFT_TENANT_ID: ${SHADE_OIDC_MICROSOFT_TENANT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_ID: ${SHADE_OIDC_MICROSOFT_CLIENT_ID:-}
@@ -319,8 +319,8 @@ services:
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
-      SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
-      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_TRUSTED_MODULE_KEYS: ${SHADE_TRUSTED_MODULE_KEYS:-}
+      SHADE_PACKAGE_APPROVAL: ${SHADE_PACKAGE_APPROVAL:-false}
       SHADE_OIDC_MICROSOFT_TENANT_ID: ${SHADE_OIDC_MICROSOFT_TENANT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_ID: ${SHADE_OIDC_MICROSOFT_CLIENT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_SECRET: ${SHADE_OIDC_MICROSOFT_CLIENT_SECRET:-}
@@ -371,8 +371,8 @@ services:
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
-      SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
-      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_TRUSTED_MODULE_KEYS: ${SHADE_TRUSTED_MODULE_KEYS:-}
+      SHADE_PACKAGE_APPROVAL: ${SHADE_PACKAGE_APPROVAL:-false}
       SHADE_OIDC_MICROSOFT_TENANT_ID: ${SHADE_OIDC_MICROSOFT_TENANT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_ID: ${SHADE_OIDC_MICROSOFT_CLIENT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_SECRET: ${SHADE_OIDC_MICROSOFT_CLIENT_SECRET:-}
@@ -389,7 +389,7 @@ services:
       MIGRATE_ON_START: 'false'
       STORAGE_DRIVER: local
       # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
-      PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
+      MODULE_PACKAGES_DIR: /app/packages/module-packages
       # Built-in backups (decision 0007 point 9), taken by this container: off until there is a target (the backup-target
       # command's file, or SHADE_BACKUP_URL, which wins over it). The database and the media on the data volume,
       # encrypted with SHADE_BACKUP_KEY, to the bucket.

@@ -19,8 +19,8 @@ import { body, param } from '../input.ts'
 const stamp = () => new Date().toISOString().slice(0, 10)
 
 /*
- * The Modules page (routes/api.ts: /api/plugins/catalog; decision 0011). `catalog` is a reserved module name, so this
- * never meets `/api/plugins/<name>/*`, where the modules' own routes live (controllers/modules.ts).
+ * The Modules page (routes/api.ts: /api/packages/catalog; decision 0011). `catalog` is a reserved module name, so this
+ * never meets `/api/packages/<name>/*`, where the modules' own routes live (controllers/modules.ts).
  */
 export const index = async (c: Ctx) => c.json(await listInstalledModules(c.var.ctx, c.var.runtime.moduleTrust()))
 /** Names of the modules that are on: the admin hides what belongs to the others. Any signed-in user. */

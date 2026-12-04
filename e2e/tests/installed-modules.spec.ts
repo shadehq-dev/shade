@@ -19,20 +19,20 @@ test('switches a module on and off', async ({ page }) => {
   }
 
   // Start from off, whatever earlier tests did.
-  await page.request.post('/api/plugins/catalog/dev-probe/turn-off')
+  await page.request.post('/api/packages/catalog/dev-probe/turn-off')
 
   // Off: no sidebar entry, its routes answer 404. Its card has the title from its own texts.
   await page.goto('/plugins')
   const card = page.getByTestId('plugin-dev-probe')
   await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
   expect(await inWork()).toBe(0)
-  expect((await page.request.get('/api/plugins/dev-probe/notes')).status()).toBe(404)
+  expect((await page.request.get('/api/packages/dev-probe/notes')).status()).toBe(404)
 
   await card.getByRole('switch', { name: 'Probe on' }).click()
   await expect(card.getByText('On', { exact: true })).toBeVisible()
   await expect.poll(inWork).toBe(1)
   // Its table, made by the package's own migration.
-  const notes = await page.request.get('/api/plugins/dev-probe/notes')
+  const notes = await page.request.get('/api/packages/dev-probe/notes')
   expect(notes.status()).toBe(200)
   expect(await notes.json()).toEqual({ notes: 0 })
 
@@ -43,13 +43,13 @@ test('switches a module on and off', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Switch off' }).click()
   await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
   await expect.poll(inWork).toBe(0)
-  expect((await page.request.get('/api/plugins/dev-probe/notes')).status()).toBe(404)
+  expect((await page.request.get('/api/packages/dev-probe/notes')).status()).toBe(404)
   // Its admin page is gone too, not just its sidebar entry.
   await page.goto('/plugins/dev-probe/probe')
   await expect(page.getByText('This module is switched off.')).toBeVisible()
 
   // On again for the tests after this one.
-  expect((await page.request.put('/api/plugins/catalog/dev-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/dev-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 /*
@@ -74,7 +74,7 @@ test('shows a plugin\'s capabilities, and switches an optional one on and off (d
   await expect(email).toContainText('Active')
   await expect(toasts(page).getByText('The email capability is on', { exact: true })).toBeVisible()
   // Its state is the instance's: the API says so too, and the audit log has it.
-  const states = await (await page.request.get('/api/plugins/capabilities/event-probe')).json() as { capabilities: { name: string, state: string }[] }
+  const states = await (await page.request.get('/api/packages/capabilities/event-probe')).json() as { capabilities: { name: string, state: string }[] }
   expect(states.capabilities.find(capability => capability.name === 'email')?.state).toBe('active')
   await email.getByRole('switch', { name: 'email on' }).click()
   await expect(email).toContainText('Skipped')
@@ -92,14 +92,14 @@ test('refuses module settings saved on a stale form, and reloads them', async ({
   await expect(form.getByLabel('Greeting')).toBeVisible()
   // Meanwhile another admin saves a greeting.
   const theirs = `Hallo ${Date.now()}`
-  expect((await page.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: theirs } } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/slot-probe/settings', { data: { values: { greeting: theirs } } })).ok()).toBe(true)
 
   await form.getByLabel('Greeting').fill('Mijn groet')
   await form.getByRole('button', { name: 'Save' }).click()
   const changed = page.getByTestId('plugin-settings-changed')
   await expect(changed).toContainText('Someone else changed this meanwhile')
   await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
-  expect((await (await page.request.get('/api/plugins/catalog')).json()).find((plugin: { name: string }) => plugin.name === 'slot-probe').settings.values.greeting).toBe(theirs)
+  expect((await (await page.request.get('/api/packages/catalog')).json()).find((plugin: { name: string }) => plugin.name === 'slot-probe').settings.values.greeting).toBe(theirs)
 
   await changed.getByRole('button', { name: 'Reload' }).click()
   await expect(page.getByTestId('plugin-settings-form').getByLabel('Greeting')).toHaveValue(theirs)

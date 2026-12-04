@@ -88,7 +88,7 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a module repository's own
-    // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (modules.ts).
+    // package (SHADE_E2E_MODULES), installed and switched on; their content is seeded once the API runs (modules.ts).
     await installE2eModules(db, plugins, { enabled: true })
     // Accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateAccountSettings(ctx, { enabled: true })

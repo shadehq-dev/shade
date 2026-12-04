@@ -79,7 +79,7 @@ export const adminPageKey = (slug: string) => `admin:${slug}`
 export const SandboxRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
-  /** `public`: visitors (public role, /api/v1/account/<name>/…). `session`: signed-in editors (/api/plugins/<name>/…). */
+  /** `public`: visitors (public role, /api/v1/account/<name>/…). `session`: signed-in editors (/api/packages/<name>/…). */
   auth: z.enum(['public', 'session']),
   rateLimit: z.object({ limit: z.number().int().min(1).max(10_000), windowMs: z.number().int().min(1000).max(24 * 60 * 60_000) }).strict().optional(),
   /**

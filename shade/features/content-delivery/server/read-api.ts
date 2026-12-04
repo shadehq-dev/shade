@@ -55,10 +55,10 @@ export interface ModuleRead {
 }
 
 /** Core's own read routes, by their first segment: a module with this name may add no read models. */
-export const CORE_READ_SEGMENTS: ReadonlySet<string> = new Set(['site', 'media', 'data', 'collections', 'plugin-sites', 'openapi.json'])
+export const CORE_READ_SEGMENTS: ReadonlySet<string> = new Set(['site', 'media', 'data', 'collections', 'module-sites', 'openapi.json'])
 
 /** The keys of the site data that are core's own. */
-export const CORE_SITE_KEYS: ReadonlySet<string> = new Set(['locale', 'settings', 'plugins', 'consent', 'contentSources', 'visitorAccounts'])
+export const CORE_SITE_KEYS: ReadonlySet<string> = new Set(['locale', 'settings', 'modules', 'consent', 'contentSources', 'visitorAccounts'])
 
 /** The content types a read model's own `Response` may have. */
 export const READ_CONTENT_TYPES: readonly string[] = ['text/css', 'text/plain', 'application/json', 'application/xml']

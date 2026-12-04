@@ -52,7 +52,7 @@ function loadFailure(message: string): Error {
 
 /**
  * The modules to start: the installed server packages (decision 0011) and, in development, the folders of
- * SHADE_DEV_PLUGINS, which join them or replace one of the same name. What is left out is said in the log and recorded
+ * SHADE_DEV_MODULES, which join them or replace one of the same name. What is left out is said in the log and recorded
  * through `reportError`.
  */
 export async function loadInstalledAndDevModules(
@@ -67,8 +67,8 @@ export async function loadInstalledAndDevModules(
   }
   const { packages, skipped, trust } = await modulePackagesForStart({ db }, config.trustedModuleKeys, { approvalsOn: config.moduleApprovals })
   for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
-  registerPackageImports([config.PLUGIN_PACKAGES_DIR])
-  const unpacked = unpackModulePackages(packages, config.PLUGIN_PACKAGES_DIR)
+  registerPackageImports([config.MODULE_PACKAGES_DIR])
+  const unpacked = unpackModulePackages(packages, config.MODULE_PACKAGES_DIR)
   const { loaded: installed, refused } = await importModulePackages(unpacked)
   for (const { name, detail } of refused) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
   const dev = await loadDevModules(config.devModules)

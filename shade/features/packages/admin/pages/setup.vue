@@ -18,7 +18,7 @@ const toast = useToast()
 
 useSeoMeta({ title: () => t('packages.setup.title') })
 
-const { data: catalogue } = await useFetch<ModuleCatalogue | null>('/api/plugins/setup')
+const { data: catalogue } = await useFetch<ModuleCatalogue | null>('/api/packages/setup')
 if (!catalogue.value) await navigateTo('/plugins', { replace: true })
 
 const text = (value: { en: string, nl?: string } | undefined) => (value ? (locale.value === 'nl' ? value.nl ?? value.en : value.en) : '')
@@ -68,7 +68,7 @@ function record(name: string, outcome: Outcome, message?: string) {
 
 async function finish(skipped: boolean) {
   try {
-    await $fetch('/api/plugins/setup/finish', { method: 'POST', body: { skipped } })
+    await $fetch('/api/packages/setup/finish', { method: 'POST', body: { skipped } })
   } catch (error) {
     toast.add({ title: t('packages.setup.finishFailed'), description: apiErrorMessage(error), color: 'error' })
     return false
@@ -98,15 +98,15 @@ async function next() {
     return
   }
   try {
-    const file = await $fetch<unknown>(`/api/plugins/setup/packages/${encodeURIComponent(item.name)}`)
+    const file = await $fetch<unknown>(`/api/packages/setup/packages/${encodeURIComponent(item.name)}`)
     if (item.path === 'approval') {
-      await $fetch('/api/plugins/approvals', { method: 'POST', body: { file } })
+      await $fetch('/api/packages/approvals', { method: 'POST', body: { file } })
       record(item.name, 'approval')
       return next()
     }
     const consent = item.path === 'sandbox'
-      ? sandboxInstallConsent(await $fetch<ModuleConsent>('/api/plugins/untrusted/check', { method: 'POST', body: { file } }))
-      : packageInstallConsent(await $fetch<ModulePackageSummary>('/api/plugins/packages/check', { method: 'POST', body: { file } }), 'package')
+      ? sandboxInstallConsent(await $fetch<ModuleConsent>('/api/packages/untrusted/check', { method: 'POST', body: { file } }))
+      : packageInstallConsent(await $fetch<ModulePackageSummary>('/api/packages/packages/check', { method: 'POST', body: { file } }), 'package')
     pending.value = { item, file, consent }
   } catch (error) {
     record(item.name, 'failed', apiErrorMessage(error))
@@ -120,8 +120,8 @@ async function install(accepted: Record<string, { on: boolean }>) {
   const { item, file, consent } = pending.value
   installing.value = true
   try {
-    if (item.path === 'sandbox') await $fetch('/api/plugins/untrusted', { method: 'POST', body: { file, confirm: consent.name, accepted } })
-    else await $fetch('/api/plugins/packages', { method: 'POST', body: { file, acceptTrusted: true, accepted: { capabilities: accepted, uses: consent.uses } } })
+    if (item.path === 'sandbox') await $fetch('/api/packages/untrusted', { method: 'POST', body: { file, confirm: consent.name, accepted } })
+    else await $fetch('/api/packages/packages', { method: 'POST', body: { file, acceptTrusted: true, accepted: { capabilities: accepted, uses: consent.uses } } })
     record(item.name, 'installed')
   } catch (error) {
     record(item.name, 'failed', apiErrorMessage(error))

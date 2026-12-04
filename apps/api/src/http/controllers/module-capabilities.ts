@@ -4,9 +4,9 @@ import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
 /*
- * Each module's capabilities (routes/api.ts: /api/plugins/capabilities; decision 0011): their states for the Modules
+ * Each module's capabilities (routes/api.ts: /api/packages/capabilities; decision 0011): their states for the Modules
  * page, and an admin's switch of an optional one. `capabilities` is a reserved module name, so this never meets
- * `/api/plugins/<name>/*`, where the modules' own routes live.
+ * `/api/packages/<name>/*`, where the modules' own routes live.
  */
 
 /** A module's capabilities, active or skipped with the reason. */

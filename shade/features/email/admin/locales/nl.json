@@ -129,7 +129,7 @@
         "team": "Team",
         "accounts": "Accounts",
         "alerts": "Meldingen",
-        "plugins": "Modules"
+        "modules": "Modules"
       },
       "templates": {
         "team": {
@@ -224,7 +224,7 @@
         "from": "De eerste dag",
         "to": "De laatste dag",
         "sha256": "De SHA-256 van het bestand",
-        "plugin": "De naam van de module",
+        "module": "De naam van de module",
         "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is",
         "organisation": "De naam van de organisatie",
         "membership": "Het Lidmaatschap dat het geeft (eigenaar, beheerder of lid)"

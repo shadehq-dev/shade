@@ -79,7 +79,7 @@ ENV NODE_ENV=production \
     MIGRATIONS_DIR=/app/migrations \
     OPERATOR_STEPS_FILE=/app/releases/operator-steps.json \
     LOCALES_DIR=/app/locales \
-    PLUGIN_PACKAGES_DIR=/app/data/plugin-packages \
+    MODULE_PACKAGES_DIR=/app/data/module-packages \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 

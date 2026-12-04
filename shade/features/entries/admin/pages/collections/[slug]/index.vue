@@ -48,7 +48,7 @@ const moduleColumns = entryColumnsFor(() => collection.value ? { slug: collectio
 /** A column's badge for one entry, as its route answers it (`ModuleEntryColumnValues`). */
 type ColumnValue = { text: string, color?: 'neutral' | 'primary' | 'success' | 'warning' | 'error' | 'info' }
 const columnKey = (column: { plugin: string, id: string }) => `${column.plugin}:${column.id}`
-const columnRoute = (column: { plugin: string, route: string }) => `/api/plugins/${column.plugin}${column.route}`
+const columnRoute = (column: { plugin: string, route: string }) => `/api/packages/${column.plugin}${column.route}`
 const labelOf = (label: string) => (te(label) ? t(label) : label)
 /** Each column's badges for the page shown, by entry id; a column whose route failed shows none. */
 const columnValues = ref<Record<string, Record<string, ColumnValue>>>({})

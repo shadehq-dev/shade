@@ -6,7 +6,7 @@ const plugins = [
   { plugin: 'greeter', id: 'messages', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', route: '/search' }
 ]
 const all = () => true
-const ledger: SearchSource = { key: 'ledger:orders', plugin: 'ledger', label: 'Orders', icon: 'i-lucide-shopping-bag', url: '/api/plugins/ledger/orders/search' }
+const ledger: SearchSource = { key: 'ledger:orders', plugin: 'ledger', label: 'Orders', icon: 'i-lucide-shopping-bag', url: '/api/packages/ledger/orders/search' }
 const answering = (body: unknown): SearchFetch => () => Promise.resolve(body)
 
 describe('the admin’s search sources', () => {
@@ -15,7 +15,7 @@ describe('the admin’s search sources', () => {
     expect(sources.map(source => [source.key, source.url])).toEqual([
       ['core:entries', '/api/search/entries'],
       ['core:contacts', '/api/contacts'],
-      ['ledger:orders', '/api/plugins/ledger/orders/search']
+      ['ledger:orders', '/api/packages/ledger/orders/search']
     ])
     expect(searchSourcesOf(plugins, null, [], all).map(source => source.key)).toEqual(['core:entries', 'core:contacts'])
   })

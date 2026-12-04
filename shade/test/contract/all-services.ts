@@ -185,7 +185,7 @@ export * from '../../features/packages/server/module-pages.ts'
 export * from '../../features/packages/server/admin-parts.ts'
 export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, type CatalogueConfig } from '../../features/packages/server/catalogue.ts'
 export { instanceTrust, moduleTrustView, type InstanceTrustConfig } from '../../features/packages/server/trust-info.ts'
-// The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PLUGIN_APPROVAL).
+// The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export { approvalPasskeyOptions, approvalReview, approveModulePackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokeModuleApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../../features/packages/server/approvals.ts'
 export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../../features/packages/server/approval-checks.ts'
 export { SHIPPED_ADVISORIES } from '../../features/packages/server/advisories.ts'

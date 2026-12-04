@@ -192,7 +192,7 @@ export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 
 /**
  * A module's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
- * (`POST /api/errors/plugin-parts`, decision 0018): the admin's error boundary caught it and the rest of the screen
+ * (`POST /api/errors/module-parts`, decision 0018): the admin's error boundary caught it and the rest of the screen
  * went on. Stored as `source: 'package:<name>'`, with the module, the part as its scope (`widget notes`) and the
  * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
  * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0018), and in
@@ -230,7 +230,7 @@ export async function reportModulePartError(
       .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'package:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
       const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
-      await recordError(ctx, { source: 'api', scope: 'plugin-parts overflow', error: overflow }, now)
+      await recordError(ctx, { source: 'api', scope: 'module-parts overflow', error: overflow }, now)
       return
     }
   }

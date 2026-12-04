@@ -27,7 +27,7 @@ import { db } from './data.ts'
 /*
  * The approval flow (decision 0011 point 6; module platform design §2.3): a server package no trusted key signed
  * becomes trusted when an admin approves exactly its hash, after signing in again with the password and two-factor or a
- * passkey. It exists only while the operator switched it on (`SHADE_PLUGIN_APPROVAL`, read by the API's config.ts and
+ * passkey. It exists only while the operator switched it on (`SHADE_PACKAGE_APPROVAL`, read by the API's config.ts and
  * passed here); otherwise every call is NOT_FOUND, whoever asks.
  *
  * Every step needs `packages.manage` and a signed-in team member (`modules.*` is never grantable to a module, so neither a

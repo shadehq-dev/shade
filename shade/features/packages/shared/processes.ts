@@ -1,6 +1,6 @@
 /*
  * Modules' processes as the Modules page shows them (decision 0013 point 12; module platform design §5 item 5):
- * one row per process and worker, from `GET /api/plugins/processes`. Browser-safe.
+ * one row per process and worker, from `GET /api/packages/processes`. Browser-safe.
  */
 
 import type { ConnectionStatus } from '../../../kernel/ports.ts'

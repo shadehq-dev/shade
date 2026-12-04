@@ -22,7 +22,7 @@ export interface OutboundLimit {
   admin: number | null
 }
 
-/** `PUT /api/plugins/outbound-limits`: an admin's limit for one module; null takes it away. Never above the default. */
+/** `PUT /api/packages/outbound-limits`: an admin's limit for one module; null takes it away. Never above the default. */
 export const SetOutboundLimitInput = z.strictObject({
   plugin: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).max(100),
   callsPerMinute: z.number().int().min(1).max(OUTBOUND_LIMIT_DEFAULT).nullable()

@@ -6,7 +6,7 @@ import type { OutboundCalls } from '../../shared/outbound'
  * in the last minute, the calls SHADE refused over the module's limit in the last hour, and the limit in force (the
  * default, lowered by what the module declares and by an admin; never raised). An admin with `packages.manage` may lower
  * a module's limit. Shows nothing while no module has called out. Its data comes from the Modules page
- * (`GET /api/plugins/outbound`, refreshed with the health).
+ * (`GET /api/packages/outbound`, refreshed with the health).
  */
 const props = defineProps<{ outbound: OutboundCalls }>()
 const emit = defineEmits<{ changed: [outbound: OutboundCalls] }>()
@@ -23,7 +23,7 @@ const limitOf = (plugin: string) => props.outbound.limits.find(entry => entry.pl
 async function save(plugin: string, callsPerMinute: number | null) {
   busy.value = plugin
   try {
-    const outbound = await $fetch<OutboundCalls>('/api/plugins/outbound', { method: 'PUT', body: { plugin, callsPerMinute } })
+    const outbound = await $fetch<OutboundCalls>('/api/packages/outbound', { method: 'PUT', body: { plugin, callsPerMinute } })
     drafts[plugin] = undefined
     toast.add({ title: t('packages.outbound.saved', { name: plugin }), color: 'success' })
     emit('changed', outbound)

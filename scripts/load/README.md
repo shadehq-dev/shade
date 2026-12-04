@@ -16,7 +16,7 @@ Every script takes `BASE_URL` (the API, `http://host.docker.internal:4341` by de
 ## Running one
 
 From `shade/`, with the API running (a test instance is best: `e2e/site-server.ts` starts one with content, the
-modules of `SHADE_E2E_PLUGINS` and a read token in `e2e/.data/site-token`):
+modules of `SHADE_E2E_MODULES` and a read token in `e2e/.data/site-token`):
 
 ```sh
 docker run --rm -i -v "$PWD/scripts/load:/scripts" \

@@ -153,7 +153,7 @@
       "approvedBy": "Goedgekeurd door {name} op {date}",
       "approvedByUnknown": "Goedgekeurd op {date}",
       "revoked": "Goedkeuring ingetrokken",
-      "noKeysTechnical": "Vertrouwde sleutels staan in SHADE_TRUSTED_PLUGIN_KEYS.",
+      "noKeysTechnical": "Vertrouwde sleutels staan in SHADE_TRUSTED_MODULE_KEYS.",
       "tooMany": "Kies hoogstens {count} pakketten tegelijk",
       "installedMany": "{count} pakketten geïnstalleerd",
       "staged": "Klaargezet: {version}, wisselt mee met SHADE {range}",

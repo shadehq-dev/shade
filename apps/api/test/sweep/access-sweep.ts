@@ -91,9 +91,9 @@ export function accessSweep(file: string): void {
         SHADE_API_URL: ADMIN,
         ADMIN_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
-        PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages'),
+        MODULE_PACKAGES_DIR: join(scratch, 'plugin-packages'),
         // The approval flow's routes are served too (decision 0011 point 6): only admins reach them.
-        SHADE_PLUGIN_APPROVAL: 'true'
+        SHADE_PACKAGE_APPROVAL: 'true'
       }, { redis: memoryRedis() })
       Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
       Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
@@ -143,7 +143,7 @@ export function accessSweep(file: string): void {
       accountId = await idOf('vera@example.test')
       otherAccountId = await idOf('olga@example.test')
       // The webhook's signing secret, set as an admin sets it (stored sealed).
-      const settings = await request('/api/plugins/catalog/access-probe/settings', { method: 'PUT', headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') }, body: JSON.stringify({ values: { signing: WEBHOOK_SECRET } }) })
+      const settings = await request('/api/packages/catalog/access-probe/settings', { method: 'PUT', headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') }, body: JSON.stringify({ values: { signing: WEBHOOK_SECRET } }) })
       expect(settings.status, await settings.clone().text()).toBe(200)
     })
     afterAll(async () => {
@@ -188,7 +188,7 @@ export function accessSweep(file: string): void {
       for (const { method, path } of app.routes) {
       // Middleware; any other route for every method stays `ALL /path`, a route with no line.
         if (method === 'ALL' && MIDDLEWARE.has(path)) continue
-        const dispatcher = /^(\/api\/plugins|\/api\/v1\/account)\/:name\/\*$/.exec(path)
+        const dispatcher = /^(\/api\/packages|\/api\/v1\/account)\/:name\/\*$/.exec(path)
         if (dispatcher) {
           for (const { plugin, route } of loaded.routes.values()) {
             if (route.method === method) served.add(`${method} ${dispatcher[1]}/${plugin}${route.path}`)
@@ -262,7 +262,7 @@ export function accessSweep(file: string): void {
       passed.length = 0
       const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
       expect((await request('/api/v1/account/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
-      expect((await request('/api/plugins/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
+      expect((await request('/api/packages/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
       expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
     })
 
@@ -314,13 +314,13 @@ export function accessSweep(file: string): void {
     })
 
     it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0004 point 3)', async () => {
-      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages') }, { redis: memoryRedis() })
+      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), MODULE_PACKAGES_DIR: join(scratch, 'plugin-packages') }, { redis: memoryRedis() })
       Object.assign(publicRuntime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
       const publicApp = createApp(publicRuntime)
       const content = (routes: string[]) => routes.filter(route => route.includes(' /api/v1/content'))
       const routes = content(servedRoutes(publicApp, true))
       // All of the admin's content API but the build's own route.
-      expect(routes).toEqual(content(servedRoutes(api, true)).filter(route => route !== 'GET /api/v1/content/plugin-sites'))
+      expect(routes).toEqual(content(servedRoutes(api, true)).filter(route => route !== 'GET /api/v1/content/module-sites'))
       const publicServer = await new Promise<{ server: ServerType, origin: string }>((resolve) => {
         const started = serve({ fetch: publicApp.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve({ server: started, origin: `http://127.0.0.1:${info.port}` }))
       })

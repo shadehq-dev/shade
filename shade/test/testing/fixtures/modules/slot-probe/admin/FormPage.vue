@@ -23,7 +23,7 @@ async function send() {
   issues.value = []
   answer.value = ''
   try {
-    answer.value = (await $fetch<{ echo: string }>('/api/plugins/slot-probe/echo', { method: 'POST', body: values.value })).echo
+    answer.value = (await $fetch<{ echo: string }>('/api/packages/slot-probe/echo', { method: 'POST', body: values.value })).echo
   } catch (error) {
     issues.value = [...(apiErrorOf(error)?.issues ?? [])]
   }

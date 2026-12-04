@@ -243,7 +243,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const previews = createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS)
   // Each run reads where the trusted modules' entries are: known once they have loaded.
   const threadTasks = options.taskThread
-    ? createThreadTasks({ threadUrl: options.taskThread, workerData: () => ({ plugins: runtime.moduleEntries(), packageRoots: [config.PLUGIN_PACKAGES_DIR] }) })
+    ? createThreadTasks({ threadUrl: options.taskThread, workerData: () => ({ plugins: runtime.moduleEntries(), packageRoots: [config.MODULE_PACKAGES_DIR] }) })
     : undefined
   // What fails is recorded in the error log (decision 0018; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
@@ -311,7 +311,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return tokenRequests
     },
     plugins() {
-      // The server packages (decision 0011); in development, module folders from SHADE_DEV_PLUGINS join them or
+      // The server packages (decision 0011); in development, module folders from SHADE_DEV_MODULES join them or
       // replace one of the same name.
       plugins ??= loadInstalledAndDevModules(config, db, error => runtime.reportError(error)).then(async ({ list, dirs, atStart: found }) => {
         atStart = found

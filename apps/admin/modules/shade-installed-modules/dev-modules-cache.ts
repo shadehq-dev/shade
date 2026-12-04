@@ -20,7 +20,7 @@ export type FileStamp = [path: string, size: number, mtimeMs: number]
 
 export interface DevModulesCache {
   version: number
-  /** SHADE_DEV_PLUGINS, with the folder its paths are relative to. */
+  /** SHADE_DEV_MODULES, with the folder its paths are relative to. */
   setting: string
   files: FileStamp[]
   plugins: CachedDevModule[]

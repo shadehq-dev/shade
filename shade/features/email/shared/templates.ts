@@ -13,7 +13,7 @@ import { BaseUpdatedAt, type ValidationIssue } from '../../../kernel/common.ts'
 export const EmailTemplateLanguageTag = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
 
 /** How the Messages list groups the emails. */
-export const EMAIL_TEMPLATE_GROUPS = ['team', 'accounts', 'alerts', 'plugins'] as const
+export const EMAIL_TEMPLATE_GROUPS = ['team', 'accounts', 'alerts', 'modules'] as const
 export type EmailTemplateGroup = (typeof EMAIL_TEMPLATE_GROUPS)[number]
 
 /**
@@ -62,7 +62,7 @@ export const EMAIL_TEMPLATES = {
     placeholders: [SITE, WHO, { name: 'size' }, { name: 'entries' }, { name: 'media' }, { name: 'teamMembers' }, { name: 'accounts' }]
   },
   'alerts.audit-exported': { group: 'alerts', placeholders: [SITE, WHO, { name: 'format' }, { name: 'entries' }, { name: 'from' }, { name: 'to' }, { name: 'sha256' }] },
-  'alerts.package-switched-off': { group: 'alerts', placeholders: [WHO, { name: 'plugin', required: true }, { name: 'redirects' }] }
+  'alerts.package-switched-off': { group: 'alerts', placeholders: [WHO, { name: 'module', required: true }, { name: 'redirects' }] }
 } as const satisfies Record<string, EmailTemplateDefinition>
 
 export type EmailTemplateId = keyof typeof EMAIL_TEMPLATES

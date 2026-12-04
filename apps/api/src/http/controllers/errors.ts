@@ -50,7 +50,7 @@ export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
 
 /**
  * A module's dashboard widget, entry panel or settings section failed in the admin (routes/api.ts:
- * POST /api/errors/plugin-parts; decision 0012): any signed-in editor, for a part an installed module has. Answers 204.
+ * POST /api/errors/module-parts; decision 0012): any signed-in editor, for a part an installed module has. Answers 204.
  */
 export async function reportPart(c: Ctx) {
   await reportModulePartError(c.var.ctx, await body(c, ModulePartErrorInput), moduleHasAdminPart)

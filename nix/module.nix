@@ -11,7 +11,7 @@ let
   # Set by the module for every instance, never through `settings`.
   managed = [
     "SHADE_API_ROLE" "PORT" "HOST" "DATABASE_URL" "DATABASE_OWNER_URL" "DATABASE_BACKUP_URL" "REDIS_URL"
-    "MIGRATE_ON_START" "SHADE_API_URL" "SHADE_ADMIN_URL" "STORAGE_LOCAL_ROOT" "PLUGIN_PACKAGES_DIR"
+    "MIGRATE_ON_START" "SHADE_API_URL" "SHADE_ADMIN_URL" "STORAGE_LOCAL_ROOT" "MODULE_PACKAGES_DIR"
   ];
   # A setting whose name says it holds a secret belongs in `environmentFile`: `settings` end up in the Nix store,
   # which every user of the host can read.
@@ -64,7 +64,7 @@ let
       settings = mkOption {
         type = types.attrsOf (types.oneOf [ types.str types.int types.bool ]);
         default = { };
-        example = { SHADE_PLUGIN_APPROVAL = true; SHADE_BACKUP_URL = "s3://backups/example"; };
+        example = { SHADE_PACKAGE_APPROVAL = true; SHADE_BACKUP_URL = "s3://backups/example"; };
         description = ''
           Any further environment variable SHADE reads (apps/api/src/config.ts). They end up in the Nix store, so a
           secret is refused here: it goes in `environmentFile`.
@@ -247,7 +247,7 @@ let
             # The admin alone migrates (decision 0004 point 6); the others wait for its migrations.
             MIGRATE_ON_START = if role == "admin" || role == "all" then "true" else "false";
             # Emptied at every start: each role its own (deploy/compose.yml).
-            PLUGIN_PACKAGES_DIR = "${stateDir}/packages/${role}";
+            MODULE_PACKAGES_DIR = "${stateDir}/packages/${role}";
           };
           serviceConfig = hardening // {
             LoadCredential = credentialsOf role;

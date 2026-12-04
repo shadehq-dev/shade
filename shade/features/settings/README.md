@@ -113,7 +113,7 @@ What switching switchable modules off, pausing and resuming them is made of (dec
   - routes: `moduleOn(name)` (`apps/api/src/http/middleware/modules.ts`) at the head of the module's routes
     answers NOT_FOUND (`/api/webhooks`, `/api/payments` and the provider's webhook, the content API's data sources and
     search); a route asked for `text/event-stream` answers as usual instead of streaming while realtime is off;
-  - the admin hides the module's sidebar entries and pages (`offModules` from `/api/plugins/catalog/switches`);
+  - the admin hides the module's sidebar entries and pages (`offModules` from `/api/packages/catalog/switches`);
   - schedules tagged with the module (`BackgroundSchedule.feature`, `ScheduledWork.feature`; today search's
     `search.reconcile`) skip their due times; retention's purge keeps running for the module's data;
   - queued jobs of a queue tagged with it (`QueueSettings.feature`: `events.deliver`, `webhooks.deliver`,

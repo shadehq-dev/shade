@@ -191,7 +191,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
   it('never answers an account route on the admin mount, nor an editor route on the account mount', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.6')
-    expect((await api.request('/api/plugins/account-probe/notes', { headers: { cookie } })).status).toBe(404)
+    expect((await api.request('/api/packages/account-probe/notes', { headers: { cookie } })).status).toBe(404)
     expect((await call(api, 'GET', '/account-echo/editors', { cookie })).status).toBe(404)
   })
 
@@ -334,7 +334,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const admin = await createTeamMember(system, { email: 'cache-admin@example.test', name: 'Admin', role: 'admin', password: TEST_PASSWORD })
     const token = await createApiToken(system, { name: 'build', kind: 'read', teamMemberId: admin.id })
-    const exported = await api.request('/api/plugins/account-echo/export', { headers: { 'authorization': `Bearer ${token.raw}`, 'x-forwarded-for': '203.0.113.14' } })
+    const exported = await api.request('/api/packages/account-echo/export', { headers: { 'authorization': `Bearer ${token.raw}`, 'x-forwarded-for': '203.0.113.14' } })
     expect(exported.status).toBe(200)
     expect(exported.headers.get('cache-control')).toBe('no-store')
     for (const name of ['cdn-cache-control', 'surrogate-control', 'expires']) expect(exported.headers.get(name), name).toBeNull()
@@ -348,7 +348,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     const own = { ...system, actor: { id: admin.id, role: 'admin', name: 'Admin' }, via: 'admin' } as unknown as ServiceContext
     const token = await createApiToken(own, { name: 'script', kind: 'automation', actions: ['packages.read'], expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
     const headers = { 'x-forwarded-for': '203.0.113.15' }
-    const byToken = (path: string) => api.request(`/api/plugins/account-echo${path}`, { headers: { ...headers, authorization: `Bearer ${token.raw}` } })
+    const byToken = (path: string) => api.request(`/api/packages/account-echo${path}`, { headers: { ...headers, authorization: `Bearer ${token.raw}` } })
     expect((await byToken('/editors')).status).toBe(200)
     const refused = await byToken('/personal')
     expect(refused.status).toBe(401)

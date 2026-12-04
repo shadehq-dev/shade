@@ -25,7 +25,7 @@ function standardHeaders(id: string, body: string): Record<string, string> {
 
 test('takes a plugin\'s signed webhooks once each with the secrets an admin entered, and audits a forged one', async ({ page }) => {
   // Installed switched off (e2e/server.ts), so no other screen has it.
-  expect((await page.request.put('/api/plugins/catalog/webhook-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/webhook-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
   await page.goto('/plugin-settings/webhook-probe')
   const form = page.getByTestId('plugin-settings-form')
   await form.getByLabel('Stripe signing secret', { exact: true }).fill(STRIPE)
@@ -55,5 +55,5 @@ test('takes a plugin\'s signed webhooks once each with the secrets an admin ente
   await page.goto('/audit')
   await page.getByRole('textbox', { name: 'Search the summaries' }).fill('webhook-probe:POST /stripe')
   await expect(page.getByRole('row').filter({ hasText: 'Refused a webhook call to webhook-probe:POST /stripe' }).first()).toBeVisible()
-  expect((await page.request.put('/api/plugins/catalog/webhook-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/webhook-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
 })

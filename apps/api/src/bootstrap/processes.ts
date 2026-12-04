@@ -97,7 +97,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
         workerData: {
           config: threadConfig(config),
           plugins: runtime.moduleEntries(),
-          packageRoots: [config.PLUGIN_PACKAGES_DIR]
+          packageRoots: [config.MODULE_PACKAGES_DIR]
         }
       })
     : undefined)

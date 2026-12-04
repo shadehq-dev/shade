@@ -337,14 +337,14 @@ describe('the approval flow (decision 0011)', () => {
     expect(skipped).toEqual([{ name: 'approve-probe', version: '1.0.0', reason: 'approval', detail: 'This version of approve-probe is not the one an admin approved' }])
   })
 
-  it('ignores approvals while SHADE_PLUGIN_APPROVAL is off: an approved package is left out at start, saying so', async () => {
+  it('ignores approvals while SHADE_PACKAGE_APPROVAL is off: an approved package is left out at start, saying so', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     await approveAsAnn(file)
     const { packages, skipped, trust } = await modulePackagesForStart(test, [], { approvalsOn: false })
     expect(packages).toEqual([])
     expect(trust).toEqual({})
-    expect(skipped[0]).toMatchObject({ reason: 'approval', detail: 'Approvals are switched off on this instance (SHADE_PLUGIN_APPROVAL), so a package an admin approved does not run' })
+    expect(skipped[0]).toMatchObject({ reason: 'approval', detail: 'Approvals are switched off on this instance (SHADE_PACKAGE_APPROVAL), so a package an admin approved does not run' })
   })
 
   it('never lets a plugin\'s own actor approve, install or revoke (packages.* is never grantable)', async () => {

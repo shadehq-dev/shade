@@ -8,16 +8,16 @@ const { t } = useI18n()
 const toast = useToast()
 const fields = [{ kind: 'text' as const, name: 'greeting', label: 'Greeting', maxLength: 80 }]
 const values = ref<Record<string, unknown>>({})
-const plugins = await $fetch<{ name: string, settings: { values: Record<string, unknown> } | null }[]>('/api/plugins/catalog')
+const plugins = await $fetch<{ name: string, settings: { values: Record<string, unknown> } | null }[]>('/api/packages/catalog')
 values.value = { ...plugins.find(plugin => plugin.name === props.plugin)?.settings?.values }
 
 async function save() {
-  await $fetch(`/api/plugins/catalog/${props.plugin}/settings`, { method: 'PUT', body: { values: values.value } })
+  await $fetch(`/api/packages/catalog/${props.plugin}/settings`, { method: 'PUT', body: { values: values.value } })
   toast.add({ title: t('slotProbe.settings.saved'), color: 'success' })
 }
 
 async function check() {
-  await $fetch(`/api/plugins/${props.plugin}/check`, { method: 'POST' })
+  await $fetch(`/api/packages/${props.plugin}/check`, { method: 'POST' })
   toast.add({ title: t('slotProbe.settings.checked'), color: 'success' })
 }
 </script>
