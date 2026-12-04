@@ -3,7 +3,7 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { takeOAuthGrantsForUninstall } from './oauth.ts'
-import { inTransaction, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { forPlugin, inTransaction, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { fittingLanguage } from '../../../kernel/languages.ts'
@@ -66,7 +66,7 @@ async function itemPagePaths(ctx: ServiceContext, plugin: ShadePlugin): Promise<
 
 async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<PluginGuard[]> {
   try {
-    return await plugin.guards?.(ctx) ?? []
+    return await plugin.guards?.(forPlugin(ctx, plugin.name)) ?? []
   } catch (error) {
     // A guard that fails must not let the plugin be switched off unchecked.
     log.error(`${plugin.name} guards failed`, { error })
@@ -242,7 +242,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const backup = await collectPluginData(txCtx, plugin)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
-    if (plugin.onUninstall) await plugin.onUninstall(txCtx)
+    if (plugin.onUninstall) await plugin.onUninstall(forPlugin(txCtx, name))
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Emptied with DELETE, never TRUNCATE, which row-level security does not apply to (decision 0007 point 9); in one
     // statement, so references between the plugin's own tables are checked only once every row is gone.

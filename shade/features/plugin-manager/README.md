@@ -142,8 +142,9 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   source asks for it with the SDK's `actAsPlugin(ctx)` (`shade/plugin-sdk/server.ts`). `forPlugin` and
   `asPlugin` record each context they make in a `WeakMap` with its plugin; `pluginOfContext` reads it (the
   nearest along the prototypes), and `actAsPlugin` and `getPluginSettings` go by it, never by a `ctx.plugin` the
-  plugin's code set; the `Scheduler` makes a schedule's context with `asPlugin`. Personal data sources, guards
-  and `onEnable`/`onDisable` get the caller's context unchanged. A plugin actor's refusal carries the plugin
+  plugin's code set; the `Scheduler` makes a schedule's context with `asPlugin`. Personal data sources, guards,
+  `onEnable`, `onDisable` and `onUninstall` get the caller's context made for the plugin (`forPlugin`: the caller's
+  rights, the plugin's database handle and kv). A plugin actor's refusal carries the plugin
   (`refusedPlugin`, `kernel/errors.ts`): the API records it per plugin (`recordPermissionRefusal`, counted and audited once an hour,
   `apps/api/src/http/errors.ts`), never for the accounts' alert, and the `plugin-refusals` rule alerts at 10 within an
   hour (see [Errors and alerts](../errors/README.md)). `uses` is signed in the package beside its
@@ -866,6 +867,9 @@ Facts the guide used to give, kept here for developers.
   event), never heard by the plugin of its own switch-off (its declaration's `notHeardBy`);
   tested in `shade/test/features/plugin-manager/server/turn-off.test.ts`.
 - Errors in a plugin's `onEnable`/`onDisable` are logged; the switch still happens.
+- Guards and the three hooks run on a context made for their plugin, the second guard check and `onUninstall` on the
+  same transaction under the plugin's owner; core's own statements after them run as core again. Tested under
+  row-level security in `shade/test/features/plugin-manager/server/hook-context.test.ts`.
 - The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, with
   its guards. Switching off never asks for the typed name (the data is kept); uninstalling does.
 - Turn-off redirects are temporary (302), marked `source: plugin`, removed when the plugin is switched on again; a

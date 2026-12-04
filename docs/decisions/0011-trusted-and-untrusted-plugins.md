@@ -228,7 +228,8 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     - **Session and token routes, and hooks a team member caused**, keep that team member's, token's or system's rights;
       a plugin's grants never add to them. **Another plugin's hook** acts as that plugin, with its own grants and name.
     - **Its data sources** run as whoever asked, and ask the SDK to act as the plugin when they need its grants; personal
-      data sources, guards and switch hooks get the caller's context unchanged. Its read models run as its reader,
+      data sources, guards and lifecycle hooks get the caller's rights in a context made for the plugin, so its database
+      handle and kv are its own. Its read models run as its reader,
       reading only ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)).
     - **Which plugin a context is for is core's record, not `ctx.plugin`**, which a plugin could set. Acting as a plugin
       fails for a context core did not make; settings are given for the recorded plugin only. MCP tools get no plugin context.
