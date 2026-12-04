@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, packedSecretProblems, publishProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, distTag, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, packedSecretProblems, publishProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of core, the SDK and svg (decisions 0012, 0005; `pnpm release:packages`). Publishing needs
@@ -313,6 +313,15 @@ describe('licences (decision 0005)', () => {
       '@x/svg: b.js holds what looks like an npm token',
       '@x/svg: c.js holds what looks like an AWS access key'
     ])
+  })
+})
+
+describe('the npm dist-tag', () => {
+  it('publishes stable versions as latest and prereleases as next', () => {
+    expect(distTag('0.1.0')).toBe('latest')
+    expect(distTag('1.2.3')).toBe('latest')
+    expect(distTag('0.1.0-next.0')).toBe('next')
+    expect(distTag('0.1.0-rc.1')).toBe('next')
   })
 })
 

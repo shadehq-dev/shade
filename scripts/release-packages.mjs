@@ -801,6 +801,9 @@ export function nodeLoadProblems(results, work, workspace, repo = root) {
   }
 }
 
+/** The npm dist-tag a version publishes under: a prerelease (`0.1.0-next.0`) goes to `next`, never `latest`; a stable version to `latest`. */
+export const distTag = version => (String(version).includes('-') ? 'next' : 'latest')
+
 /**
  * Stages, packs and checks every package to publish; unless it is a dry run, publishes them. Returns what it did.
  */
@@ -854,11 +857,12 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
     }
     if (!problems.length) problems.push(...nodeLoadProblems(results, work, workspace, repo))
     if (problems.length) throw new Error(`Not ready to publish:\n- ${problems.join('\n- ')}`)
-    if (dryRun) log(`Dry run: ${results.length} packages packed and checked for ${registry}, nothing published; --publish would publish ${results.map(each => each.name).join(', ')}.`)
+    if (dryRun) log(`Dry run: ${results.length} packages packed and checked for ${registry}, nothing published; --publish would publish ${results.map(each => each.name).join(', ')} under the ${distTag(version)} tag.`)
     else {
       for (const result of results) {
-        pnpm(['publish', result.tarball, '--registry', registry, '--no-git-checks'], repo)
-        log(`Published ${result.name}@${result.version} to ${registry}`)
+        const tag = distTag(result.version)
+        pnpm(['publish', result.tarball, '--registry', registry, '--no-git-checks', '--tag', tag], repo)
+        log(`Published ${result.name}@${result.version} to ${registry} under the ${tag} tag`)
       }
     }
     return results
