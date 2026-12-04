@@ -453,11 +453,77 @@ services:
     mem_limit: 256m
     cpus: 1
     pids_limit: 128
+    # The Caddyfile is the CADDYFILE variable below, written to the tmpfs `/tmp` at start: a `configs:` entry with
+    # inline `content:` cannot be created in a read-only service (Docker Compose allows only `file:` there), and a
+    # pasted Coolify resource has no file to mount. behindProxyCaddyfile() of apps/api/src/deploy/caddy.ts:
+    # test/scripts/deploy-template.test.ts fails when this copy and the generator differ, and prints the text that
+    # belongs here (indented eight spaces). It has no `$`, which Compose would read as its own.
+    command: ['sh', '-c', 'printf %s "$$CADDYFILE" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile']
     environment:
       SERVICE_URL_ROUTER_8080: ''
-    configs:
-      - source: router-caddyfile
-        target: /etc/caddy/Caddyfile
+      CADDYFILE: |
+        # Written from SHADE's routes (apps/api/src/deploy/caddy.ts, behindProxyCaddyfile) for the router. Do not edit:
+        # deploy/compose.yml holds a copy, which the deployment template test keeps equal to it.
+        {
+        	auto_https off
+        	admin off
+        	servers {
+        		trusted_proxies static private_ranges
+        		timeouts {
+        			read_header 30s
+        			read_body 600s
+        			idle 5m
+        		}
+        	}
+        	log {
+        		level WARN
+        	}
+        }
+
+        :8080 {
+        	encode zstd gzip
+        	handle_errors {
+        		@starting0 expression `{err.status_code} in [502, 503] && {http.request.method} in ["GET", "HEAD", "OPTIONS"]`
+        		handle @starting0 {
+        			header Retry-After 5
+        			header Content-Type "application/json"
+        			respond `{"error":{"code":"UNAVAILABLE","message":"SHADE is starting up. Try again in a moment.","key":"api.errors.starting"}}` 503
+        		}
+        		@unanswered0 expression `{err.status_code} in [502, 503]`
+        		handle @unanswered0 {
+        			header Content-Type "application/json"
+        			respond `{"error":{"code":"BAD_GATEWAY","message":"The server didn't answer. Check before trying again."}}` 502
+        		}
+        	}
+        	handle /api/v1/account/* {
+        		reverse_proxy {
+        			dynamic a public 4000 {
+        				refresh 1s
+        			}
+        			lb_try_duration 15s
+        			lb_try_interval 50ms
+        			lb_retry_match {
+        				method GET HEAD OPTIONS
+        			}
+        			fail_duration 1s
+        			stream_close_delay 5m
+        		}
+        	}
+        	handle {
+        		reverse_proxy {
+        			dynamic a admin 4000 {
+        				refresh 1s
+        			}
+        			lb_try_duration 15s
+        			lb_try_interval 50ms
+        			lb_retry_match {
+        				method GET HEAD OPTIONS
+        			}
+        			fail_duration 1s
+        			stream_close_delay 5m
+        		}
+        	}
+        }
     healthcheck:
       test: ['CMD-SHELL', 'nc -z 127.0.0.1 8080']
       interval: 5s
@@ -465,72 +531,6 @@ services:
       retries: 10
 
 configs:
-  # The router's Caddyfile, behindProxyCaddyfile() of apps/api/src/deploy/caddy.ts: test/scripts/deploy-template.test.ts
-  # fails when this copy and the generator differ, and prints the text that belongs here (indented six spaces).
-  router-caddyfile:
-    content: |
-      # Written from SHADE's routes (apps/api/src/deploy/caddy.ts, behindProxyCaddyfile) for the router. Do not edit:
-      # deploy/compose.yml holds a copy, which the deployment template test keeps equal to it.
-      {
-      	auto_https off
-      	admin off
-      	servers {
-      		trusted_proxies static private_ranges
-      		timeouts {
-      			read_header 30s
-      			read_body 600s
-      			idle 5m
-      		}
-      	}
-      	log {
-      		level WARN
-      	}
-      }
-
-      :8080 {
-      	encode zstd gzip
-      	handle_errors {
-      		@starting0 expression `{err.status_code} in [502, 503] && {http.request.method} in ["GET", "HEAD", "OPTIONS"]`
-      		handle @starting0 {
-      			header Retry-After 5
-      			header Content-Type "application/json"
-      			respond `{"error":{"code":"UNAVAILABLE","message":"SHADE is starting up. Try again in a moment.","key":"api.errors.starting"}}` 503
-      		}
-      		@unanswered0 expression `{err.status_code} in [502, 503]`
-      		handle @unanswered0 {
-      			header Content-Type "application/json"
-      			respond `{"error":{"code":"BAD_GATEWAY","message":"The server didn't answer. Check before trying again."}}` 502
-      		}
-      	}
-      	handle /api/v1/account/* {
-      		reverse_proxy {
-      			dynamic a public 4000 {
-      				refresh 1s
-      			}
-      			lb_try_duration 15s
-      			lb_try_interval 50ms
-      			lb_retry_match {
-      				method GET HEAD OPTIONS
-      			}
-      			fail_duration 1s
-      			stream_close_delay 5m
-      		}
-      	}
-      	handle {
-      		reverse_proxy {
-      			dynamic a admin 4000 {
-      				refresh 1s
-      			}
-      			lb_try_duration 15s
-      			lb_try_interval 50ms
-      			lb_retry_match {
-      				method GET HEAD OPTIONS
-      			}
-      			fail_duration 1s
-      			stream_close_delay 5m
-      		}
-      	}
-      }
   # The init script of the instance's database (see `postgres`): runs once, as the bootstrap superuser, on an empty
   # volume. The SQL is databaseRolesSql() of shade/kernel/db/roles.ts: test/scripts/deploy-template.test.ts holds the copy
   # to it.
