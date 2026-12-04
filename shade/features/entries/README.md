@@ -18,14 +18,15 @@ and [Trash](https://docs.shadehq.dev/guide/content/trash); the developer page is
 | `shared/define.ts`, `registry.ts`, `builtin/` | Collection definitions (`CollectionConfig`), registration and validation, built-in collections. |
 | `shared/entries.ts`, `zod.ts`, `infer.ts`, `publish-state.ts`, `translation.ts`, `diff.ts`, `plan.ts`, `naming.ts` | Entry shapes and schemas (including the published shape the content API serves), inferred types, publish state, translations, diffs. |
 | `shared/permissions.ts` | The `content.read` gate, collection actions, field rules and entry limits. |
-| `server/collections.ts` | The admin and public services: list, get, create, save, publish, unpublish, delete, restore. |
+| `server/collections.ts` | The admin and public services: list, get, create, save, publish, unpublish and restore a version. |
 | `server/entry-rows.ts`, `validate.ts`, `published.ts`, `versions.ts`, `title.ts`, `filters.ts`, `searching.ts` | Row reads, validation, the public read (with relations), history, titles, filters and search. |
 | `server/content-model.ts`, `model.ts`, `collections.generated.sql.ts`, `collection-columns.sql.ts`, `generate/` | Registration at start and the generated tables (`pnpm db:collections`). |
 | `server/save-checks.ts`, `publish-checks.ts`, `field-checks.ts`, `field-rules.ts` | Checks that modules and owners add to saves and publishes. |
-| `server/publish-many.ts`, `waiting.ts`, `deferred.ts`, `announce.ts` | Publishing several at once and versions waiting to be published. |
+| `server/publish-many.ts`, `waiting.ts` | Publishing several at once and versions waiting to be published. |
+| `server/deferred.ts`, `announce.ts` | A deferred context for publishes inside a caller's transaction, and the reasons given to rebuilds. |
 | `server/translations.ts`, `diff.ts` | Language rows and field-by-field comparison. |
 | `server/entry-groups.ts`, `limit-counts.ts` | Entry groups and entry limits. |
-| `server/trash.ts`, `trash.sql.ts` | The trash: delete, restore, purge. |
+| `server/trash.ts`, `trash.sql.ts` | The trash: delete (to the trash), restore, purge. |
 | `server/events.ts`, `briefs.ts`, `refs.ts`, `recent.ts`, `last-save.ts` | Events on the bus, short reads for other parts, references, recent entries. |
 | `server/export-rows.ts`, `import-rows.ts`, `import-support.ts`, `mapping.ts` | What an instance export and the import module build on. |
 | `server/ai-versions.ts`, `alt-text.ts`, `search-registry.ts`, `kept-data.ts` | AI-made versions, alt text, search registration, kept data. |

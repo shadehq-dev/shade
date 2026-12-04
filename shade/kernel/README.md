@@ -15,7 +15,7 @@ and fault boundary. Features use it; it does not depend on a feature. Each featu
 | `errors.ts`, `messages.ts` | Error messages by key: `notFound`, `forbidden` and the rest. |
 | `actor.ts`, `actions.ts`, `permissions.ts`, `context.ts` | Principals and roles, action registration with classes, grants and conditions, the context that records who acts. |
 | `db/` | `client.ts`, `roles.ts` (the database's roles), `locks.ts`, `migrate.ts`, `columns.ts` (secret columns), `snapshot.ts`, `traced.ts`, `migrations/` (see its README). |
-| `data/` | `scoped.ts` (the scoped database handle) and `module-data.ts`. Row-level security is set up with `db/roles.ts`. |
+| `data/` | `scoped.ts` (the scoped database handle) and `module-data.ts`. `db/roles.ts` only creates the database roles; the row-level security policies are in `upgrades/row-security.ts` and `modules/row-tables.ts`. |
 | `identity/` | Identity ids and tables. |
 | `coordination/` | Redis behind the ports: leases, follow, breakers, with a memory version for one process. |
 | `log.ts`, `log-context.ts`, `trace.ts`, `metrics.ts`, `scrub.ts` | Logs, traces and metrics, and what is scrubbed from them. |
@@ -34,7 +34,7 @@ The console's doctor is in `apps/api/src/console/`.
 
 Tests are in `shade/test/kernel/`, mirroring the source paths, for example `permissions.test.ts`, `breaker.test.ts`,
 `vault.test.ts`, `module-switch.test.ts`, `db/`, `modules/`, `coordination/`, `schedules/` and `processes/`.
-`decision-table.test.ts` checks the table of decisions against its snapshot. Tests that need Postgres run against the
+`decision-table.test.ts` checks the permission decision table (who may do what) against its snapshot. Tests that need Postgres run against the
 slot set by `SHADE_TEST_SLOT`.
 
 ## Decision records
