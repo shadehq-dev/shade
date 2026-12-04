@@ -1,6 +1,6 @@
 name: Bug report
 description: Something in SHADE doesn't work as it should.
-labels: [bug]
+labels: [bug, needs triage]
 body:
   - type: markdown
     attributes:
@@ -39,7 +39,7 @@ body:
       options:
         - Admin app
         - API
-        - Plugin SDK or plugins
+        - Module SDK or modules
         - The frontend kit (client, astro, next, nuxt, sveltekit): better in shadehq-dev/shade-frontend
         - Setup, deployment or Docker image
         - Other or not sure
