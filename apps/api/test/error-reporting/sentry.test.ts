@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { SHADE_VERSION } from '@shadestack/core/services'
 import type { ReportedError } from '@shadestack/core/services'
 import { loadConfig, parseSentryDsn } from '../../src/config.ts'
 import { createErrorReporter, createSentrySender, SENTRY_TIMEOUT_MS, stackFrames } from '../../src/error-reporting/sentry.ts'
@@ -29,7 +30,7 @@ describe('the Sentry envelope sender (decision 0018 point 11.5)', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]!.url).toBe('https://errors.example.org/api/7/envelope/')
     expect(calls[0]!.init.method).toBe('POST')
-    expect(calls[0]!.init.headers).toMatchObject({ 'x-sentry-auth': 'Sentry sentry_version=7, sentry_key=0123456789abcdef, sentry_client=shade/0.1.0' })
+    expect(calls[0]!.init.headers).toMatchObject({ 'x-sentry-auth': `Sentry sentry_version=7, sentry_key=0123456789abcdef, sentry_client=shade/${SHADE_VERSION}` })
     expect(calls[0]!.init.redirect).toBe('error')
     const [header, item, event] = lines(calls[0]!)
     expect(item).toEqual({ type: 'event' })

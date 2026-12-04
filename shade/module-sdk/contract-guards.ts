@@ -143,7 +143,7 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
     ''
   ]
   const code = (names: string[]) => names.map(name => `\`${name}\``).join(', ')
-  for (const version of [...versions].sort((a, b) => compareVersions(b, a))) {
+  for (const version of [...versions].sort((a, b) => compareVersions(b, a) || Number(a.includes('-')) - Number(b.includes('-')))) {
     const release = contract.releases[version]
     lines.push(`## ${version}${release?.date ? ` (${release.date})` : ' (not released yet)'}`, '')
     for (const note of release?.notes ?? []) lines.push(`- ${note}`)

@@ -174,7 +174,7 @@ describe('plugin packages with full access (decision 0011)', () => {
   it('installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares', async () => {
     await expect(inspectModulePackage(ctx(), pkg)).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/signed with a trusted key/) })
     await expect(inspectModulePackage(ctx(), signModulePackage(pkg, other.privateKeyPem, 'someone'))).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/"someone", a key this instance does not trust/) })
-    await expect(inspectModulePackage(ctx(), signed({ shade: '<0.1.0' }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'shade', message: expect.stringMatching(/works with SHADE <0\.1\.0/) }] })
+    await expect(inspectModulePackage(ctx(), signed({ shade: '<0.1.0-next.0' }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'shade', message: expect.stringMatching(/works with SHADE <0\.1\.0-next\.0/) }] })
     // Made for a later SHADE: staged only as an update of an installed module (batch UP2, package-versions.test.ts).
     await expect(inspectModulePackage(ctx(), signed({ shade: '^99.0.0' }))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/install it once SHADE runs a version it works with/) })
     const leftPad = signed({ files: { ...pkg.files, 'module.mjs': `import pad from "left-pad";\n${pkg.files['module.mjs']}` } })

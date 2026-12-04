@@ -23,7 +23,7 @@ describe('a new plugin repository (shade-module init)', () => {
     ]))
 
     const [loaded] = await loadDevModules([dir])
-    expect(loaded?.plugin).toMatchObject({ name: 'opening-times', version: '0.1.0', shade: '^0.1.0' })
+    expect(loaded?.plugin).toMatchObject({ name: 'opening-times', version: '0.1.0', shade: `^${SHADE_VERSION}` })
     expect(() => validateModule(loaded!.plugin)).not.toThrow()
     expect(loaded!.plugin.admin?.pages?.[0]?.path).toBe('/modules/opening-times/opening-times')
 

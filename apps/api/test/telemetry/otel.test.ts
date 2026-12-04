@@ -1,4 +1,4 @@
-import { span } from '@shadestack/core/services'
+import { SHADE_VERSION, span } from '@shadestack/core/services'
 import { currentTraceId, currentTraceParent } from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { inMemoryOtel } from '../testing/otel.ts'
@@ -30,7 +30,7 @@ describe('the OpenTelemetry driver', () => {
     expect(inner!.attributes).toEqual({ count: 2 })
     expect(inner!.parentSpanContext?.spanId).toBe(outer!.spanContext().spanId)
     expect(inner!.spanContext().traceId).toBe(outer!.spanContext().traceId)
-    expect(outer!.resource.attributes).toMatchObject({ 'service.name': 'shade-test', 'service.version': '0.1.0', 'shade.role': 'admin' })
+    expect(outer!.resource.attributes).toMatchObject({ 'service.name': 'shade-test', 'service.version': SHADE_VERSION, 'shade.role': 'admin' })
   })
 
   it('starts a trace of its own for a root span and links it to the span that asked', async () => {
