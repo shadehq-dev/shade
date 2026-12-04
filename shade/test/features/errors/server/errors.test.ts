@@ -293,10 +293,10 @@ describe('the error log (decision 0018)', () => {
   it('audits a plugin acting as itself once an hour as its own refusal, never as an account\'s', async () => {
     const now = new Date('2026-10-18T10:05:00Z')
     for (let i = 0; i < 5; i++) await recordPermissionRefusal(test, { kind: 'package', plugin: 'shop', action: 'capability.network', reason: 'not declared' }, now)
-    await recordPermissionRefusal(test, { kind: 'package', plugin: 'feed', action: 'plugin.off', reason: 'switched-off' }, now)
+    await recordPermissionRefusal(test, { kind: 'package', plugin: 'feed', action: 'package.off', reason: 'switched-off' }, now)
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.package')).orderBy(tables.auditLog.targetId)
     expect(entries).toMatchObject([
-      { actorId: null, actorModule: 'feed', targetType: 'package', targetId: 'feed', meta: { action: 'plugin.off', reason: 'switched-off' }, via: 'api' },
+      { actorId: null, actorModule: 'feed', targetType: 'package', targetId: 'feed', meta: { action: 'package.off', reason: 'switched-off' }, via: 'api' },
       { actorId: null, actorModule: 'shop', targetType: 'package', targetId: 'shop', summary: 'Refused the shop plugin "capability.network": not declared' }
     ])
     expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])

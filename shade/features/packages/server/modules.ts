@@ -271,7 +271,7 @@ export async function switchInstalledModule(
     const paths = enabled ? [] : turnOff.itemPaths
     const parts: string[][] = []
     for (let at = 0; at === 0 || at < paths.length; at += ITEM_PATHS_PER_EVENT) parts.push(paths.slice(at, at + ITEM_PATHS_PER_EVENT))
-    await emitEvents(withDb(ctx, tx), parts.map(itemPaths => ({ name: 'packages.module.switched', subject: { type: 'plugin', id: name }, data: { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths } })))
+    await emitEvents(withDb(ctx, tx), parts.map(itemPaths => ({ name: 'packages.module.switched', subject: { type: 'package', id: name }, data: { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths } })))
     return true
   })
 
@@ -378,7 +378,7 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
       meta: { settings: changed }
     })
     // The modules hear which settings changed (a module follows its own: planned reminders move with their hours).
-    await emitEvent(withDb(ctx, tx), 'packages.module.settings-changed', { type: 'plugin', id: name }, { plugin: name, changed })
+    await emitEvent(withDb(ctx, tx), 'packages.module.settings-changed', { type: 'package', id: name }, { plugin: name, changed })
     return changed
   })
   // A module's settings may hold an address the admin frames (the website module's Preview address, `adminFrames`):

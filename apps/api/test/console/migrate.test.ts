@@ -79,10 +79,10 @@ describe('the upgrade history row of the migrate command', () => {
   afterEach(() => test.drop())
 
   it('keeps the versions of the row before it, so the start that follows records their change and its rebuild', async () => {
-    await recordUpgrade(test.db, { shadeVersion: '0.0.9', plugins: { shop: '1.0.0' }, migrations: { core: ['0000_base'], plugins: {} }, ranBy: 'admin@a' })
+    await recordUpgrade(test.db, { shadeVersion: '0.0.9', plugins: { shop: '1.0.0' }, migrations: { core: ['0000_base'], modules: {} }, ranBy: 'admin@a' })
     await recordCoreMigrations(test.db, ['0001_a'], 'backup-1', 'console@here')
     const [row] = await listUpgrades(test.db, { limit: 1 })
-    expect(row).toMatchObject({ shadeFrom: '0.0.9', shadeTo: '0.0.9', modulesFrom: { shop: '1.0.0' }, modulesTo: { shop: '1.0.0' }, migrations: { core: ['0001_a'], plugins: {} }, ranBy: 'console@here', backupId: 'backup-1' })
+    expect(row).toMatchObject({ shadeFrom: '0.0.9', shadeTo: '0.0.9', modulesFrom: { shop: '1.0.0' }, modulesTo: { shop: '1.0.0' }, migrations: { core: ['0001_a'], modules: {} }, ranBy: 'console@here', backupId: 'backup-1' })
     expect(updateRebuildReason(row!)).toBeNull()
   })
 
@@ -123,7 +123,7 @@ describe('the row-security step of the migrate command', () => {
   it('writes the installed plugins\' openings and view readers as the admin\'s start does', async () => {
     await applyModuleRowSecurity(test.owner, [referring])
     const atStart = await openings()
-    expect(atStart).toEqual(['accounts_for_plugins', 'contacts', 'organisation_members_for_plugins'])
+    expect(atStart).toEqual(['accounts_for_packages', 'contacts', 'organisation_members_for_packages'])
     await migrateAsOwner(test.owner, fileURLToPath(new URL('../../../../shade/kernel/db/migrations', import.meta.url)), async () => [referring])
     expect(await openings()).toEqual(atStart)
   })

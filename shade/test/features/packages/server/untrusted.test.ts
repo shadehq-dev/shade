@@ -499,7 +499,7 @@ describe('uploaded plugins', () => {
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual([])
     const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'weather'))
-    expect(refused).toMatchObject({ lastAction: 'plugin.off' })
+    expect(refused).toMatchObject({ lastAction: 'package.off' })
     await switchOn()
     expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toBeNull()
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual(['api.open-meteo.com'])

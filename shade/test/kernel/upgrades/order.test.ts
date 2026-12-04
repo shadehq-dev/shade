@@ -27,7 +27,7 @@ describe('upgradeInOrder (decision 0004 point 6)', () => {
   it('backs up, migrates core, switches in the staged packages, loads the plugins (their migrations), then records what was applied', async () => {
     const calls: string[] = []
     expect(await upgradeInOrder(steps(calls))).toEqual({ name: 'loaded' })
-    expect(calls).toEqual(['pending', 'backup 0064_x', 'core migrations', 'staged packages', 'plugins', 'record {"core":["0064_x"],"plugins":{"shop":["0001_x"]}} loaded backup-x-from-0063'])
+    expect(calls).toEqual(['pending', 'backup 0064_x', 'core migrations', 'staged packages', 'plugins', 'record {"core":["0064_x"],"modules":{"shop":["0001_x"]}} loaded backup-x-from-0063'])
   })
 
   it('migrates nothing when the backup fails, and records nothing when a step fails', async () => {

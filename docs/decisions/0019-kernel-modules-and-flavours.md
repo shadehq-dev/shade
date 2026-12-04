@@ -125,10 +125,10 @@ production, so no migration is needed. It changes the shape only: the stack, the
         collection tables to content, an account scope or profile table, or one whose rows go with an organisation, to
         accounts, and the tables a plugin's `keptVersions` names to content, for select. `contacts` is opened for
         select to each plugin whose tables refer to it. A plugin reads accounts only through two narrow views the
-        owner makes in the same step, `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins`
+        owner makes in the same step, `accounts_for_packages` (`id`, `email`) and `organisation_members_for_packages`
         (`organisation_id`, `account_id`), with `security_barrier`: they show rows to a plugin whose tables refer to
         accounts or organisations, none to any other owner, and no role but the owner writes through them; a column
-        grant could not do it, since every owner runs as the one running role. A third, `entry_trash_for_plugins`
+        grant could not do it, since every owner runs as the one running role. A third, `entry_trash_for_packages`
         (`collection`, `entry_id`), shows the trash to a plugin with collections for the SDK's `notInTrash`, which is
         what `trashedEntryIds` already answers any plugin. Core functions that work on a plugin's own rows for it (a
         lifecycle's `move`, `publishMany`'s `around`) run those statements as that plugin. The owner writes the policies
@@ -216,7 +216,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
        instance checks it again at install and fetches nothing it doesn't name (point 5).
     8. **The words change later.** "Plugin" stops naming anything of SHADE's: repositories `shade-module-<name>`, the SDK
        `@shadestack/module-sdk`, official modules `@shadestack/module-<name>`, the files `.shade-module.json` and
-       `module.mjs`, the principal `package:<name>` for `package:<name>` ([0011](0011-trusted-and-untrusted-plugins.md)
+       `module.mjs`, the principal `package:<name>` for `plugin:<name>` ([0011](0011-trusted-and-untrusted-plugins.md)
        points 16 and 17), "module" in Dutch too; "package", "signed", "approved" and "official" keep their meanings. It
        lands with the second migration squash, before anything is published, amending the records the Status line names;
        until then the code, the SDK and the records say plugin, but for the operator's install command,

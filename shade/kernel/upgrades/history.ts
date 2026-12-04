@@ -32,11 +32,11 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
   return db.transaction(async (tx) => {
     await advisoryLock(tx, 'upgrades.history')
     const [last] = await tx.select().from(upgradeHistory).orderBy(desc(upgradeHistory.ranAt)).limit(1)
-    const applied = report.migrations.core.length > 0 || Object.values(report.migrations.plugins).some(tags => tags.length > 0)
+    const applied = report.migrations.core.length > 0 || Object.values(report.migrations.modules).some(tags => tags.length > 0)
     if (last && !applied && last.shadeTo === report.shadeVersion && sameVersions(last.modulesTo, report.plugins)) return null
     const migrations: AppliedMigrations = {
       core: report.migrations.core,
-      plugins: Object.fromEntries(Object.entries(report.migrations.plugins).filter(([, tags]) => tags.length > 0))
+      modules: Object.fromEntries(Object.entries(report.migrations.modules).filter(([, tags]) => tags.length > 0))
     }
     const [row] = await tx.insert(upgradeHistory).values({
       shadeFrom: last?.shadeTo ?? null,

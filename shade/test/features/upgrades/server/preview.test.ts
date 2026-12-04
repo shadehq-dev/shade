@@ -117,15 +117,15 @@ describe('the update preview and history (decision 0004 point 6)', () => {
   })
 
   it('shows the history newest first, with the plugins that changed and the backup before each', async () => {
-    await recordUpgrade(test.db, { shadeVersion: '0.1.0', plugins: { shop: '1.0.0', forms: '1.0.0' }, migrations: { core: ['0000_baseline'], plugins: {} }, ranBy: 'admin@a' })
-    await recordUpgrade(test.db, { shadeVersion: '0.2.0', plugins: { shop: '1.1.0', ledger: '1.0.0' }, migrations: { core: ['0099_next'], plugins: { shop: ['0002_x'] } }, ranBy: 'admin@b', backupId: 'backup-20261124T030000Z-from-0034' })
+    await recordUpgrade(test.db, { shadeVersion: '0.1.0', plugins: { shop: '1.0.0', forms: '1.0.0' }, migrations: { core: ['0000_baseline'], modules: {} }, ranBy: 'admin@a' })
+    await recordUpgrade(test.db, { shadeVersion: '0.2.0', plugins: { shop: '1.1.0', ledger: '1.0.0' }, migrations: { core: ['0099_next'], modules: { shop: ['0002_x'] } }, ranBy: 'admin@b', backupId: 'backup-20261124T030000Z-from-0034' })
     await expect(listUpgradeHistory(context(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const [newest, first] = await listUpgradeHistory(context(admin))
     expect(newest).toMatchObject({
       shadeFrom: '0.1.0',
       shadeTo: '0.2.0',
       plugins: [{ name: 'forms', from: '1.0.0', to: null }, { name: 'ledger', from: null, to: '1.0.0' }, { name: 'shop', from: '1.0.0', to: '1.1.0' }],
-      migrations: { core: ['0099_next'], plugins: { shop: ['0002_x'] } },
+      migrations: { core: ['0099_next'], modules: { shop: ['0002_x'] } },
       backupId: 'backup-20261124T030000Z-from-0034',
       ranBy: 'admin@b'
     })

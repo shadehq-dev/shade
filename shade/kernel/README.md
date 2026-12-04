@@ -264,12 +264,12 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   tables its `keptVersions` names to `content` for select; `contacts` goes to each module whose tables refer to it, for
   select (`plugins/row-tables.ts`).
 - Narrow views (`upgrades/narrow-views.ts`): the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
-  `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins` (`organisation_id`, `account_id`)
+  `accounts_for_packages` (`id`, `email`) and `organisation_members_for_packages` (`organisation_id`, `account_id`)
   instead of the tables. The row-security step makes them anew as the owner, who owns the tables and so sees their rows
   past the policies, with `security_barrier`, filtered on the statement's owner being a module whose tables refer to
   accounts or organisations (`moduleViewReaders`); every other owner gets no rows, and every privilege but select is
   taken back so only the owner writes through them. Modules get no policy on `accounts` or `organisation_members`. A
-  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_plugins`
+  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_packages`
   (`collection`, `entry_id`), shows the trash to a module with collections, for the SDK's `notInTrash` in its read of its
   own collection's tables. The doctor's `row-security` check reports a
   missing view, one without its barrier, one showing another column or one another role may write

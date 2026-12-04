@@ -48,7 +48,7 @@ const moduleChange = (change: UpgradeView['plugins'][number]) => change.from ===
     ? t('upgrades.history.removed', { name: change.name, version: change.from })
     : t('upgrades.history.updated', { name: change.name, from: change.from, to: change.to })
 
-const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object.values(row.migrations.plugins).reduce((sum, tags) => sum + tags.length, 0)
+const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object.values(row.migrations.modules).reduce((sum, tags) => sum + tags.length, 0)
 </script>
 
 <template>
@@ -245,7 +245,7 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
             <template v-if="row.migrations.core.length">
               <br>{{ row.migrations.core.join(', ') }}
             </template>
-            <template v-for="(tags, plugin) in row.migrations.plugins" :key="plugin">
+            <template v-for="(tags, plugin) in row.migrations.modules" :key="plugin">
               <br>{{ plugin }}: {{ tags.join(', ') }}
             </template>
           </TechnicalDetails>

@@ -42,6 +42,6 @@ export async function upgradeInOrder<Loaded>(steps: UpgradeSteps<Loaded>): Promi
   await steps.migrateCore()
   await steps.switchStaged()
   const { loaded, migrated } = await steps.loadModules()
-  await steps.record({ core: pending.core, plugins: { ...migrated } }, loaded, steps.backup.taken())
+  await steps.record({ core: pending.core, modules: { ...migrated } }, loaded, steps.backup.taken())
   return loaded
 }

@@ -1469,7 +1469,7 @@
       "webhooks"
     ]
   },
-  "accounts_for_plugins (view)": {
+  "accounts_for_packages (view)": {
     "columns": [
       "id",
       "email"
@@ -1477,7 +1477,7 @@
     "securityBarrier": true,
     "select": []
   },
-  "entry_trash_for_plugins (view)": {
+  "entry_trash_for_packages (view)": {
     "columns": [
       "collection",
       "entry_id"
@@ -1485,7 +1485,7 @@
     "securityBarrier": true,
     "select": []
   },
-  "organisation_members_for_plugins (view)": {
+  "organisation_members_for_packages (view)": {
     "columns": [
       "organisation_id",
       "account_id"

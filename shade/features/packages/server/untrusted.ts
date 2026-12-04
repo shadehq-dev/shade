@@ -541,7 +541,7 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
   const state = await untrustedState(db, plugin)
   if (state === 'missing') throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   if (state === 'off') {
-    await recordPermissionRefusal({ db }, { kind: 'package', plugin, action: 'plugin.off', reason: 'switched-off' })
+    await recordPermissionRefusal({ db }, { kind: 'package', plugin, action: 'package.off', reason: 'switched-off' })
     throw forbidden(`The ${plugin} plugin is switched off`)
   }
 }

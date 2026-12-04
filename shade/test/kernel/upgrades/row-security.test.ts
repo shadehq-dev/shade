@@ -188,7 +188,7 @@ describe('row-level security', () => {
       })
       await taken
       let done = false
-      const step = applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_plugins', reader: 'package:probe' }]).then(() => void (done = true))
+      const step = applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_packages', reader: 'package:probe' }]).then(() => void (done = true))
       await new Promise(resolve => setTimeout(resolve, 500))
       expect(done).toBe(false)
       release()
@@ -267,10 +267,10 @@ describe('row-level security', () => {
       }
     }) as unknown as AnyModule
     const withPages = { name: 'rls-pages', db: { collectionTables: { pages: { main: pgTable('rls_pages_main', { id: uuid('id').primaryKey() }) } } } } as unknown as AnyModule
-    expect(moduleViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_plugins', reader: 'package:rls-accounts' }, { view: 'organisation_members_for_plugins', reader: 'package:rls-accounts' }])
+    expect(moduleViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_packages', reader: 'package:rls-accounts' }, { view: 'organisation_members_for_packages', reader: 'package:rls-accounts' }])
     expect(moduleViewReaders(plugin('rls-organisations', 'organisation')).map(each => each.reader)).toEqual(['package:rls-organisations', 'package:rls-organisations'])
     expect(moduleViewReaders(plugin('rls-none', null))).toEqual([])
-    expect(moduleViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_plugins', reader: 'package:rls-pages' }])
+    expect(moduleViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_packages', reader: 'package:rls-pages' }])
     // No policy on the tables themselves for any module.
     for (const name of ['rls-accounts', 'rls-organisations', 'rls-none']) {
       const refers = name === 'rls-none' ? null : name === 'rls-accounts' ? 'account' : 'organisation'
@@ -295,7 +295,7 @@ describe('row-level security', () => {
       // A module whose tables don't refer to them, and core's other owners, see no rows.
       for (const owner of ['package:rls-none', 'content', 'business']) {
         expect(await count(owner, condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' }))), owner).toBe(0)
-        expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_plugins`), owner).toBe(0)
+        expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_packages`), owner).toBe(0)
       }
       // A module with collections sees the trash's ids through its view, and leaves trashed entries out; one without sees none.
       expect(await count('package:rls-pages', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(1)
@@ -309,12 +309,12 @@ describe('row-level security', () => {
       // The views show their two columns and nothing else, and nobody but their owner writes through them.
       const columns = await test.db.execute<{ view: string, column: string }>(sql`
         select table_name as view, column_name as column from information_schema.columns
-        where table_schema = 'public' and table_name in ('accounts_for_plugins', 'organisation_members_for_plugins', 'entry_trash_for_plugins') order by table_name, ordinal_position`)
-      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_plugins.id', 'accounts_for_plugins.email', 'entry_trash_for_plugins.collection', 'entry_trash_for_plugins.entry_id', 'organisation_members_for_plugins.organisation_id', 'organisation_members_for_plugins.account_id'])
-      expect(await refusal(as('package:rls-pages').execute(sql`delete from entry_trash_for_plugins`))).toMatch(/permission denied/)
-      expect(await refusal(as('package:rls-accounts').execute(sql`select password from accounts_for_plugins`))).toMatch(/does not exist/)
-      expect(await refusal(as('package:rls-accounts').execute(sql`update accounts_for_plugins set email = email`))).toMatch(/permission denied/)
-      expect(await refusal(as('package:rls-organisations').execute(sql`delete from organisation_members_for_plugins`))).toMatch(/permission denied/)
+        where table_schema = 'public' and table_name in ('accounts_for_packages', 'organisation_members_for_packages', 'entry_trash_for_packages') order by table_name, ordinal_position`)
+      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_packages.id', 'accounts_for_packages.email', 'entry_trash_for_packages.collection', 'entry_trash_for_packages.entry_id', 'organisation_members_for_packages.organisation_id', 'organisation_members_for_packages.account_id'])
+      expect(await refusal(as('package:rls-pages').execute(sql`delete from entry_trash_for_packages`))).toMatch(/permission denied/)
+      expect(await refusal(as('package:rls-accounts').execute(sql`select password from accounts_for_packages`))).toMatch(/does not exist/)
+      expect(await refusal(as('package:rls-accounts').execute(sql`update accounts_for_packages set email = email`))).toMatch(/permission denied/)
+      expect(await refusal(as('package:rls-organisations').execute(sql`delete from organisation_members_for_packages`))).toMatch(/permission denied/)
       // The accounts module still reads its own rows and columns.
       expect(await count('accounts', sql`select count(*)::int as count from accounts where email = 'narrow-view@example.org' and name = 'Narrow'`)).toBe(1)
       expect(await count('accounts', sql`select count(*)::int as count from organisation_members where account_id = ${account!.id}`)).toBe(1)
