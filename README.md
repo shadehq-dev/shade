@@ -22,8 +22,9 @@ open about [how SHADE is built with AI](AI_USE.md).
 
 ## Help
 
-For help with SHADE itself, go to the project: the documentation, and GitHub Discussions on this repository
-(turned on when the repositories go public). Report a vulnerability privately: see [SECURITY.md](SECURITY.md).
+For help with SHADE itself, go to the project: the documentation, and
+[GitHub Discussions](https://github.com/shadehq-dev/shade/discussions) on this repository. Report a vulnerability
+privately: see [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
@@ -94,14 +95,16 @@ each other and are merged together. Check `shade-docs` out next to this reposito
 
 ## Releasing
 
-Decision 0005 point 1. Nothing is published by hand: the release job publishes once the repositories are public and
-CI runs on them.
+Decision 0005 point 1. Nothing is published by hand: pushing a version tag starts the release job on GitHub Actions.
+Release tags can't be moved or deleted.
 
 **Packages.** Every package whose `package.json` has `publishConfig` goes to npm under `@shadestack`: the module SDK,
 `@shadestack/core` and `@shadestack/svg`, all at SHADE's version. The frontend kit (`@shadestack/client`, `astro`,
 `next`, `nuxt`, `sveltekit`, `cloudflare`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) is
-published from `shade-frontend` with its own copy of the script. In the workspace the packages stay `private` (all at
-0.1.0, none published yet).
+published from `shade-frontend` with its own copy of the script. In the workspace the packages stay `private`. 0.1.0
+isn't out: the pre-release 0.1.0-next.2 of the module SDK, core, svg and the kit is on npm under the `next` tag
+(`npm install @shadestack/module-sdk@next`); the framework adapters (`next`, `nuxt`, `sveltekit`) aren't published
+yet.
 
 `pnpm release:packages` (`scripts/release-packages.mjs`) stages each package as its folder with exactly the files its
 entry points reach and its dependencies at their versions (`workspace:` becomes that package's version), packs it
@@ -117,8 +120,8 @@ Each package is built where it is staged: one TypeScript program per package wit
 imports ending in `.js`, `exports` giving `{ types, default }` and no TypeScript source left, since Node refuses to
 strip types under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`). Every run unpacks the packed
 packages into a scratch project, imports every entry and runs every bin on plain Node (components, CSS and framework
-modules are left to the bundler). `shade-module init` writes a module depending on `@shadestack/module-sdk` `^0.1.0`
-from npm with no `.npmrc`; inside the workspace a module switches it to `workspace:^`.
+modules are left to the bundler). `shade-module init` writes a module depending on `@shadestack/module-sdk` in SHADE's
+range (`^0.1.0-next.2` today) from npm with no `.npmrc`; inside the workspace a module switches it to `workspace:^`.
 
 **Workflows** (`.github/workflows`; `pnpm ci:check` in the workspace fails on a workflow that breaks these rules):
 - `ci.yml`, on pull requests (drafts skipped) and pushes to `main`: lint, the typecheck, the security checks and
@@ -134,10 +137,10 @@ from npm with no `.npmrc`; inside the workspace a module switches it to `workspa
 
 Every workflow has `paths` filters, a `concurrency` group that cancels a superseded run (a release never cancels), a
 `timeout-minutes` on every job, Ubuntu runners (the desktop app's installers aside) and a pnpm store cache; Dependabot
-is weekly and grouped. Until the repositories are public every job checks `!github.event.repository.private`, so CI is
-off. The site, the official modules, the workspace and the docs check out the SHADE workspace with their own commit in
-it, using the secret `SHADE_WORKSPACE_TOKEN` (a token that may read the `shadehq-dev` repositories) while the
-submodules are private, and install with `--frozen-lockfile` from the workspace's `pnpm-lock.yaml`.
+is weekly and grouped. Every job checks `!github.event.repository.private`, so a private repository runs none. The
+site, the official modules, the workspace and the docs check out the SHADE workspace with their own commit in it,
+using the secret `SHADE_WORKSPACE_TOKEN` (a token that may read the `shadehq-dev` repositories), since the workspace
+is private, and install with `--frozen-lockfile` from the workspace's `pnpm-lock.yaml`.
 
 Where Nix is available (Linux or WSL2) the release also builds the native package and runs its VM test, and says when
 it skipped them (`pnpm release:gates`, gate `nix`).
