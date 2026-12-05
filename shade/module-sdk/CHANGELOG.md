@@ -52,6 +52,10 @@ components. An experimental name may change in a minor version. Written from `co
 - manifest: `alerts`, `consent`, `contractAfter`, `dataMigrations`, `emits`, `export`, `keptVersions`, `links`, `oauth`, `on`, `previewSets`, `processes`, `provides`, `requires`, `sandbox`, `searchText`, `shares`, `taxSales`
 - admin host components: `BarChart`, `ConnectionCard`, `CopyField`, `ModuleEntrySlots`, `RankList`, `SettingRow`, `StatCard`, `StatRow`
 
+## 0.1.0-next.2 (2026-12-05)
+
+- The pre-release that ships the image 0.1.0-next.1 was to: that tag published its npm packages, but its image stopped at the smoke check, which still expected the backup role's password in the admin container. Nothing in the contract changed since 0.1.0-next.0.
+
 ## 0.1.0-next.1 (2026-12-04)
 
 - The second pre-release, published to npm under the `next` tag. Nothing in the contract changed since 0.1.0-next.0.
