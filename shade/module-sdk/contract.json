@@ -1113,6 +1113,12 @@
     }
   },
   "releases": {
+    "0.1.0-next.2": {
+      "date": "2026-12-05",
+      "notes": [
+        "The pre-release that ships the image 0.1.0-next.1 was to: that tag published its npm packages, but its image stopped at the smoke check, which still expected the backup role's password in the admin container. Nothing in the contract changed since 0.1.0-next.0."
+      ]
+    },
     "0.1.0-next.1": {
       "date": "2026-12-04",
       "notes": [
