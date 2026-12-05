@@ -108,8 +108,11 @@ function backgroundWork(password, service = 'admin') {
  */
 function secretsGenerated(service) {
   const files = compose(['exec', '-T', service, 'sh', '-c', 'stat -c "%a %n" /app/secrets/*/*']).stdout.trim().split('\n').sort()
-  // The app and backup folders; the database's superuser password stays in Postgres's own volume.
-  const expected = ['400 /app/secrets/app/APP_SECRET', '400 /app/secrets/app/SHADE_DB_PASSWORD', '440 /app/secrets/app/REDIS_PASSWORD', '400 /app/secrets/owner/SHADE_DB_OWNER_PASSWORD', '400 /app/secrets/backup-role/SHADE_DB_BACKUP_PASSWORD', '400 /app/secrets/backup/REHEARSAL_POSTGRES_PASSWORD', '400 /app/secrets/backup/SHADE_BACKUP_KEY'].sort()
+  // The app and backup folders; the database's superuser password stays in Postgres's own volume. The backup role's
+  // password is the worker's (and the small profile's all container's): the admin never mounts that folder.
+  const expected = ['400 /app/secrets/app/APP_SECRET', '400 /app/secrets/app/SHADE_DB_PASSWORD', '440 /app/secrets/app/REDIS_PASSWORD', '400 /app/secrets/owner/SHADE_DB_OWNER_PASSWORD', '400 /app/secrets/backup-role/SHADE_DB_BACKUP_PASSWORD', '400 /app/secrets/backup/REHEARSAL_POSTGRES_PASSWORD', '400 /app/secrets/backup/SHADE_BACKUP_KEY']
+    .filter(file => service !== 'admin' || !file.includes('/backup-role/'))
+    .sort()
   check(`${service}: the secrets generated on the first start, each readable by its owner only`, JSON.stringify(files) === JSON.stringify(expected), files.join(', '))
   const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/secrets/app/smoke 2>&1; echo $?'])
   check(`${service}: the secrets volume is read-only`, write.stdout.trim().split('\n').at(-1) !== '0', write.stdout)
