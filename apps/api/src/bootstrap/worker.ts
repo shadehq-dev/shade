@@ -18,6 +18,7 @@ import {
   recordScheduleRun,
   relayOutbox,
   reportMissingWorker,
+  revocationFetchSchedule,
   Scheduler,
   settleJob,
   systemClock,
@@ -82,7 +83,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   // Core's own (each part registers its schedule where it lives, `registerCoreSchedule`), the modules' health
   // checks (decision 0013 point 19, the API's), then the modules', and the modules' health round, the kernel's fault boundary (decision 0003 point 20.6).
   // The backups (decision 0007 point 9) only where an operator gave a target (SHADE_BACKUP_URL).
-  const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.backupDb, () => runtime.siteTimeZone()), ...gated]
+  const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.backupDb, () => runtime.siteTimeZone()), ...revocationFetchSchedule({ catalogue: runtime.config.moduleCatalogue }), ...gated]
   all.push(modulesHealthSchedule(runtime, all))
   return all.map(scheduledWorkOf)
 }

@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { OutboundRefusal } from '../../../../kernel/outbound.ts'
-import { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../../../../features/packages/server/catalogue-fetch.ts'
-import { CATALOGUE_INDEX_PATH, flavourPath, packagePath } from '../../../../features/packages/shared/flavour.ts'
+import { verifyCatalogueIndex, verifyRevocationList } from '../../../../kernel/modules/catalogue-index.ts'
+import { generateModuleKeys, signModuleFile } from '../../../../features/packages/server/signatures.ts'
+import { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, fetchRevocationList, type CatalogueSource } from '../../../../features/packages/server/catalogue-fetch.ts'
+import { CATALOGUE_INDEX_PATH, flavourPath, packagePath, REVOCATIONS_PATH } from '../../../../features/packages/shared/flavour.ts'
 
 /*
  * The catalogue's fetch (batch RS6c): `SHADE_MODULE_CATALOGUE` is an address or a mirror folder; the fetch goes
@@ -117,7 +119,53 @@ describe('the fetch at fixed paths', () => {
 describe('the fixed path names', () => {
   it('builds them from a name and version only', () => {
     expect(CATALOGUE_INDEX_PATH).toBe('index.json')
+    expect(REVOCATIONS_PATH).toBe('revocations.json')
     expect(flavourPath('shop')).toBe('flavours/shop.json')
     expect(packagePath('leaflets', '1.2.0')).toBe('packages/leaflets-1.2.0.json')
+  })
+})
+
+describe('the mirror (batch RS6e, offline)', () => {
+  // The test release key: the release job's stand-in for the signed files a mirror holds.
+  const main = generateModuleKeys()
+  const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as const }]
+
+  it('holds the same signed files at the same fixed paths: index, flavours, packages and the revocation list', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'shade-mirror-'))
+    try {
+      await mkdir(join(dir, 'flavours'))
+      await mkdir(join(dir, 'packages'))
+      const index = signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-17', packages: [], flavours: [] }, main.privateKeyPem, 'main')
+      const list = signModuleFile({ kind: 'revocations', sequence: 1, date: '2026-12-17', keys: [], packages: [] }, main.privateKeyPem, 'main')
+      await writeFile(join(dir, CATALOGUE_INDEX_PATH), JSON.stringify(index))
+      await writeFile(join(dir, REVOCATIONS_PATH), JSON.stringify(list))
+      await writeFile(join(dir, FLAVOUR), JSON.stringify({ kind: 'flavour' }))
+      await writeFile(join(dir, PACKAGE), JSON.stringify({ kind: 'package' }))
+      const source: CatalogueSource = { kind: 'folder', dir }
+      // The signed index and revocation list read and verify; the flavour and package files read as they lie.
+      expect(verifyCatalogueIndex(await fetchCatalogueIndex(source), releaseKeys).sequence).toBe(1)
+      expect(verifyRevocationList(await fetchRevocationList(source), releaseKeys).sequence).toBe(1)
+      expect(await fetchFlavourList(source, 'shop')).toEqual({ kind: 'flavour' })
+      expect(await fetchCataloguePackage(source, 'leaflets', '1.2.0')).toEqual({ kind: 'package' })
+      // The revocation list is one of the fixed paths the address policy allows too.
+      expect(cataloguePolicy(new URL('https://catalogue.example.test')).check(new URL(`https://catalogue.example.test/${REVOCATIONS_PATH}`), 0)).toEqual({ allow: true })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('never a hand-written index: an unsigned one in the mirror is refused', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'shade-mirror-'))
+    try {
+      await writeFile(join(dir, CATALOGUE_INDEX_PATH), JSON.stringify({ kind: 'index', sequence: 99, date: '2026-12-17', packages: [], flavours: [] }))
+      await writeFile(join(dir, REVOCATIONS_PATH), JSON.stringify({ kind: 'revocations', sequence: 99, keys: [], packages: [] }))
+      const source: CatalogueSource = { kind: 'folder', dir }
+      const index = await fetchCatalogueIndex(source)
+      const revocations = await fetchRevocationList(source)
+      expect(() => verifyCatalogueIndex(index, releaseKeys)).toThrow(/not signed by a release key|signature/)
+      expect(() => verifyRevocationList(revocations, releaseKeys)).toThrow(/not signed by a release key|signature/)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

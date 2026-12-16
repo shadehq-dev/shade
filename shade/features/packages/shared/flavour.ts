@@ -74,6 +74,8 @@ export interface FlavourInstallReport {
 
 /** The signed index's path, relative to the catalogue's address or folder. */
 export const CATALOGUE_INDEX_PATH = 'index.json'
+/** The signed revocation list's path, relative to the catalogue's address or folder (RS6e's daily fetch). */
+export const REVOCATIONS_PATH = 'revocations.json'
 /** A flavour's signed, resolved list's path, relative to the catalogue's address or folder. */
 export const flavourPath = (id: string): string => `flavours/${id}.json`
 /** A flavour's signed sample content's path, relative to the catalogue's address or folder (RS6f; the release job writes it). */
