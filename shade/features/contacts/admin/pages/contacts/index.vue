@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { RecordRow } from '../../../../entries/shared/records.ts'
+import type { RecordRow } from '../../../../entries/shared/index.ts'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'private.read' })

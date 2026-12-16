@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EntityDescriptor } from '../../../entries/shared/records.ts'
+import type { EntityDescriptor } from '../../../entries/shared/index.ts'
 import type { Frontend } from '../../shared/frontends'
 import { isCdnDriver, PURGE_DRIVERS, type PurgeDriverName, type PurgeFront, type PurgeTarget, type PurgeTargetCreated, type PurgeTargetList } from '../../shared/purge-targets'
 
