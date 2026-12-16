@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RecordRow } from '../../../../entries/shared/records.ts'
+import type { RecordRow } from '../../../../entries/shared/index.ts'
 
 definePageMeta({ can: 'private.read' })
 

@@ -1,5 +1,5 @@
 import { defineEntity, validateEntities, type EntityField } from '../../../kernel/entities/index.ts'
-import { moduleData } from '../../../kernel/data/module-data.ts'
+import { db } from './data.ts'
 import { recordService, registerEntityService } from '../../../features/entries/server/index.ts'
 import { fiscalRecords } from './fiscal-records.sql.ts'
 
@@ -37,4 +37,4 @@ export const fiscalRecordsEntity = defineEntity({
 
 validateEntities([fiscalRecordsEntity])
 
-registerEntityService(fiscalRecordsEntity, recordService(fiscalRecordsEntity, { table: fiscalRecords, data: moduleData('business') }))
+registerEntityService(fiscalRecordsEntity, recordService(fiscalRecordsEntity, { table: fiscalRecords, handle: db }))
