@@ -1,7 +1,7 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { appearanceOf, SetAppearanceInput, type Appearance } from '../../team/shared/index.ts'
 import { readOwnTheme, storeOwnTheme } from '../../team/server/index.ts'
-import { registerMediaUsers, hasContent, type MediaUser } from '../../references/server/index.ts'
+import { registerMediaUsers, hasContent, type MediaUser } from '../../../kernel/references/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages, type SiteSettingsView } from '../shared/settings.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'

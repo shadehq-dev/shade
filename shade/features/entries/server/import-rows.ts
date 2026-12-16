@@ -11,6 +11,7 @@ import { toColumns, writeLists, type Data } from './mapping.ts'
 import { resolveModel, type Model } from './model.ts'
 import { translationSchema, writeTranslations, type Translations } from './translations.ts'
 import { assertReferencesExist, underData, validateData } from './validate.ts'
+import { writeEntryReferences } from './refs.ts'
 
 /*
  * Loading a content export's entries into an empty instance (decision 0007 point 11.12), the other half of
@@ -71,6 +72,8 @@ export async function importEntryShell(ctx: ServiceContext, tx: DbOrTx, slug: st
   const { model, key } = prepared(ctx, slug, entry)
   const data = await validateData(ctx, tx, model, withoutRelations(model.fields, working(entry).data), 'draft', { entryId: String(key), storedData: async () => undefined })
   await tx.insert(model.main.table).values({ ...toColumns(model.fields, data), id: key, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.updatedAt) } as never)
+  // The references index (RS5f): this pass's references (relations empty), in the import's transaction.
+  await writeEntryReferences(tx, slug, String(key), 'latest', model.fields, data)
 }
 
 /**
@@ -91,6 +94,8 @@ export async function importEntryContent(ctx: ServiceContext, tx: DbOrTx, slug: 
   await tx.update(model.main.table).set(toColumns(model.fields, current.data) as never).where(eq(idColumn(model), key))
   const ids = await writeLists(tx, model.main, model.fields, key, current.data)
   if (Object.keys(current.translations).length) await writeTranslations(tx, model.main, model.fields, key, current.translations, ids)
+  // The references index (RS5f): the working copy's references, in the import's transaction.
+  await writeEntryReferences(tx, slug, String(key), 'latest', model.fields, current.data)
   const times = { createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.updatedAt) }
   if (!model.versions) {
     await tx.update(model.main.table).set(times as never).where(eq(idColumn(model), key))
@@ -108,4 +113,6 @@ export async function importEntryContent(ctx: ServiceContext, tx: DbOrTx, slug: 
     publishedVersionId,
     publishedAt: entry.publishedAt ? new Date(entry.publishedAt) : null
   } as never).where(eq(idColumn(model), key))
+  // The references index (RS5f): when published, the published version's references too.
+  if (published) await writeEntryReferences(tx, slug, String(key), 'published', model.fields, live.data)
 }

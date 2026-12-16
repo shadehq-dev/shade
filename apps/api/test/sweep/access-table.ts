@@ -89,6 +89,8 @@ GET /api/collections/:slug/:id/presence                            401       401
 GET /api/collections/:slug/:id/presence#pages                      401       401  404    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/preview-shares                      401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/preview-shares#pages                401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/collections/:slug/:id/referrers                           401       401  404    404    401  401   401  401       401         401 401       404        404
+GET /api/collections/:slug/:id/referrers#pages                     401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions                            401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId                 401       401  404    404    401  401   401  401       401         401 401       404        404

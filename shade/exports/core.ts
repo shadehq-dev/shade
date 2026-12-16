@@ -191,6 +191,7 @@ export {
   deleteEntry,
   getEntry,
   compareEntryVersions,
+  getEntryReferrers,
   getEntryVersion,
   getPublicEntry,
   getSingleton,
@@ -258,6 +259,7 @@ export {
   getMedia,
   getMediaUsage,
   listMedia,
+  listUnusedMedia,
   replaceMedia,
   updateMedia,
   uploadMedia
