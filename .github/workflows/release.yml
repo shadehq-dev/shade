@@ -124,6 +124,12 @@ jobs:
           NPM_CONFIG_PROVENANCE: 'true'
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      # Every package just published must carry a provenance attestation (dist.attestations), so
+      # `npm audit signatures` verifies it; a package without one fails the release here.
+      - name: Verify the published packages' provenance
+        if: github.event_name == 'push'
+        run: node scripts/release-provenance.mjs
+
   image:
     name: Build, scan, start and push the image
     needs: [full, gates]

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { builtExports, builtPath, closureOf, distTag, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, packedSecretProblems, publishProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, distTag, distTagProblems, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, namingProblems, NPM_REGISTRY, packedProblems, packedSecretProblems, publishProblems, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of core, the SDK and svg (decisions 0012, 0005; `pnpm release:packages`). Publishing needs
@@ -188,7 +188,7 @@ describe('staging a package to publish', () => {
     write('packages/svg/src/index.ts', 'export { blocks } from \'@x/shade/blocks\'\nexport * from \'@x/unpublished\'\n')
     const workspace = workspacePackages(repo)
     expect(stagePlan(workspace.find(each => each.manifest.name === '@x/svg')!, workspace, '0.4.0', undefined, repo).problems).toEqual([
-      '@x/svg: its publishConfig says access undefined, not "public": frontends and plugins install it from npm',
+      '@x/svg: its publishConfig says access undefined, not "public": frontends and modules install it from npm',
       '@x/svg is 0.3.9; SHADE is 0.4.0, and its packages move with it',
       '@x/svg depends on @x/unpublished, which is not published (no publishConfig)'
     ])
@@ -222,11 +222,12 @@ describe('staging a package to publish', () => {
     expect(() => releasePackages({ dryRun: true, registry: 'http://packages.example.org/', repo })).toThrow('must be an https:// address')
   })
 
-  it('is a dry run unless told to publish', () => {
-    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
-    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY })
-    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/' })
-    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY })
+  it('is a dry run unless told to publish, and bumps only when told to', () => {
+    expect(releaseOptions([])).toEqual({ dryRun: true, registry: NPM_REGISTRY, bump: false })
+    expect(releaseOptions(['--dry-run'])).toEqual({ dryRun: true, registry: NPM_REGISTRY, bump: false })
+    expect(releaseOptions(['--registry', 'https://other.example.org/'])).toEqual({ dryRun: true, registry: 'https://other.example.org/', bump: false })
+    expect(releaseOptions(['--publish'])).toEqual({ dryRun: false, registry: NPM_REGISTRY, bump: false })
+    expect(releaseOptions(['--bump'])).toEqual({ dryRun: true, registry: NPM_REGISTRY, bump: true })
     expect(() => releaseOptions(['--publish', '--registry'])).toThrow('--registry needs an https:// address')
     expect(() => releaseOptions(['--publish', '--dry-run'])).toThrow('not both')
     expect(() => releaseOptions(['--adapter', 'next'])).toThrow('Unknown argument --adapter')
@@ -317,11 +318,37 @@ describe('licences (decision 0005)', () => {
 })
 
 describe('the npm dist-tag', () => {
-  it('publishes stable versions as latest and prereleases as next', () => {
+  it('publishes stable versions from 0.1.0 as latest, and everything before 0.1.0 as next', () => {
     expect(distTag('0.1.0')).toBe('latest')
     expect(distTag('1.2.3')).toBe('latest')
+    expect(distTag('0.0.9')).toBe('next')
     expect(distTag('0.1.0-next.0')).toBe('next')
     expect(distTag('0.1.0-rc.1')).toBe('next')
+  })
+
+  it('refuses latest before a v0.1.0 tag exists', () => {
+    expect(distTagProblems('0.1.0', ['v0.1.0'])).toEqual([])
+    expect(distTagProblems('0.1.0', ['v0.0.9'])).toEqual(['0.1.0 would publish under the latest tag, but there is no v0.1.0 tag yet: everything stays on next until 0.1.0'])
+    expect(distTagProblems('0.1.0-next.2', [])).toEqual([])
+    expect(distTagProblems('0.0.9', [])).toEqual([])
+  })
+})
+
+describe('the naming verdict (decision 0016, old 0074)', () => {
+  it('refuses a package whose name or description says "plugin"', () => {
+    expect(namingProblems({ name: '@x/shade-plugin', description: 'A plugin for x' })).toEqual([
+      '@x/shade-plugin: its name says "plugin"; SHADE\'s packages are modules, and no package name or description says plugin (decision 0016, old 0074)',
+      '@x/shade-plugin: its description says "plugin"; SHADE\'s packages are modules, and no package name or description says plugin (decision 0016, old 0074)'
+    ])
+    expect(namingProblems({ name: '@x/svg', description: 'The SVG an uploaded image may be' })).toEqual([])
+  })
+
+  it('holds for every package SHADE publishes, and refuses one staged with the word', () => {
+    const real = fileURLToPath(new URL('../..', import.meta.url))
+    const workspace = workspacePackages(real)
+    for (const each of workspace.filter(each => each.manifest.publishConfig)) expect(namingProblems(each.manifest)).toEqual([])
+    const plan = stagePlan({ folder: 'packages/svg', manifest: { name: '@x/svg', version: '0.4.0', license: 'Apache-2.0', type: 'module', description: 'A plugin helper', exports: { '.': './src/index.ts' }, publishConfig: { access: 'public' } } }, workspacePackages(repo), '0.4.0', undefined, repo)
+    expect(plan.problems.some(line => line.includes('its description says "plugin"'))).toBe(true)
   })
 })
 

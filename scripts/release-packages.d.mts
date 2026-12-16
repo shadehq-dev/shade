@@ -73,7 +73,17 @@ export function packedSecretProblems(name: string, packed: Map<string, string>):
 /** Why --publish may not publish to npm here: not on GitHub Actions, or without provenance. */
 export function publishProblems(registry: string, env?: Record<string, string | undefined>): string[]
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
-export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void, contracts?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
-export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string }
+export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void, contracts?: boolean, bump?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
+export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string, bump: boolean }
+/** What is wrong with a package's name or description: neither says "plugin" (decision 0016, old 0074). */
+export function namingProblems(manifest: Record<string, unknown>): string[]
+/** The npm dist-tag a version publishes under: next until a stable 0.1.0, latest from then. */
+export const distTag: (version: string) => 'next' | 'latest'
+/** What is wrong with publishing a version under its dist-tag: latest before a v0.1.0 tag exists. */
+export function distTagProblems(version: string, tags: string[]): string[]
+/** The repository's tags (`git tag --list`). */
+export function gitTags(repo?: string): string[]
+/** Moves every published package on SHADE's version line to `version` in one commit; returns what it moved. */
+export function bumpTrain(options: { repo?: string, version: string, releasing: { folder: string, manifest: Record<string, unknown> }[], log?: (message: string) => void }): string[]
 /** What stops a release in the contracts: the API snapshot against the routes; after a release, both contracts against its tag's. */
 export function releaseContractProblems(repo?: string, options?: { show?: (repo: string, ref: string, path: string) => string | null, checkApi?: (repo: string) => string | null }): string[]

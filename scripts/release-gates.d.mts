@@ -12,6 +12,8 @@ export const LICENCE_REVIEW: string
 export const SHIPPED_PACKAGES: string[]
 /** The licences allowed without a review. */
 export const ALLOWED_LICENCES: Set<string>
+/** What stops the release train: a published package off the train's version, or its changelog without the section. */
+export function trainProblems(workspace: { folder: string, manifest: Record<string, unknown> }[], version: string, repo?: string): string[]
 /** What stops a version from being released: not a version, another tag, no dated release in the SDK contract. */
 export function versionProblems(input: { version: string, tag?: string, contract: unknown }): string[]
 /** What the changelog misses for a version: its section, dated, with the check of Better Auth's advisories. */

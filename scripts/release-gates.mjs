@@ -13,8 +13,10 @@
 //
 // Most gates are SHADE's existing checks, run as they run on their own (`pnpm security:audit`, `pnpm security:scan`,
 // `pnpm release:packages`, …). The gates no other check covers are here: the version is ready to release, the
-// changelog has its section, every experimental part is on the docs' list, the shipped advisory list is recent, and
-// the licences of what SHADE ships are known and allowed (with the list written out for the release).
+// published packages all carry it (one release train) and their changelogs have its section, the dist-tag stays
+// `next` until a v0.1.0 tag exists, the changelog has its section, every experimental part is on the docs' list, the
+// shipped advisory list is recent, and the licences of what SHADE ships are known and allowed (with the list
+// written out for the release).
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +24,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { pnpm } from './pnpm.mjs'
+import { distTagProblems, gitTags, workspacePackages } from './release-packages.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
@@ -77,6 +80,23 @@ export function changelogProblems(version, changelog) {
   const next = rest.search(/^## /m)
   const section = next < 0 ? rest : rest.slice(0, next)
   if (!/Better Auth/.test(section)) problems.push(`the changelog's section for ${version} does not record the check of Better Auth's advisories (pnpm advisories:better-auth: the date, the version and why each advisory does or doesn't touch SHADE)`)
+  return problems
+}
+
+/**
+ * What stops the release train: a published package whose version is not SHADE's — the published packages move
+ * together, one version in one commit (decision 0012 point 7; `pnpm release:packages --bump` moves them) — or
+ * whose CHANGELOG.md, when it has one, has no section for the release's version.
+ */
+export function trainProblems(workspace, version, repo = root) {
+  const problems = []
+  for (const each of workspace.filter(each => each.manifest.publishConfig)) {
+    if (each.manifest.version !== version) problems.push(`${each.manifest.name} is ${each.manifest.version}; the train is ${version}, and every published package moves with SHADE (decision 0012 point 7)`)
+    const changelog = join(repo, each.folder, 'CHANGELOG.md')
+    if (existsSync(changelog) && !new RegExp(`^## ${escape(version)}(?![\\w.-])`, 'm').test(readFileSync(changelog, 'utf8'))) {
+      problems.push(`${each.manifest.name}: its CHANGELOG.md has no section "## ${version}"`)
+    }
+  }
   return problems
 }
 
@@ -201,6 +221,14 @@ export const GATES = [
   {
     name: 'version', checks: 'SHADE_VERSION is a version, the tag matches it, and the SDK contract dates its release', needs: [],
     run: ctx => verdict(versionProblems({ version: ctx.version, tag: ctx.tag, contract: readJson(join(ctx.repo, 'shade/module-sdk/contract.json')) }))
+  },
+  {
+    name: 'train', checks: 'every published package carries SHADE\'s version — one release train — and its changelog has the release\'s section', needs: [],
+    run: ctx => verdict(trainProblems(workspacePackages(ctx.repo), ctx.version, ctx.repo))
+  },
+  {
+    name: 'dist-tag', checks: 'the dist-tag: everything stays on next until a v0.1.0 tag exists; latest only from a stable 0.1.0', needs: [],
+    run: ctx => verdict(distTagProblems(ctx.version, gitTags(ctx.repo)))
   },
   {
     name: 'changelog', checks: 'the changelog has the release\'s section, dated, with the check of Better Auth\'s advisories', needs: ['docs'],

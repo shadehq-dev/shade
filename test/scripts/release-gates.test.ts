@@ -1,9 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   advisory, advisoryListDate, advisoryListProblems, changelogProblems, chooseGates, experimentalProblems, GATES, judgeLicences, licenceAllowed,
-  nixCheck, report, runGates, versionProblems
+  nixCheck, report, runGates, trainProblems, versionProblems
 } from '../../scripts/release-gates.mjs'
 
 /*
@@ -28,6 +30,33 @@ describe('the version gate', () => {
     expect(versionProblems({ version: '0.1.0', contract: contract(null) })[0]).toMatch(/release 0\.1\.0 has no date/)
     expect(versionProblems({ version: '0.2.0', contract: contract('2026-12-01') })).toEqual(['shade/module-sdk/contract.json has no release 0.2.0 in "releases"'])
     expect(versionProblems({ version: 'next', contract: contract('2026-12-01') })[0]).toMatch(/is not a version/)
+  })
+})
+
+describe('the release-train gate (decision 0012 point 7)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'shade-train-test-'))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const put = (path: string, text: string) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+  const pkg = (version: string, changelog?: string) => {
+    put(`packages/a/package.json`, JSON.stringify({ name: '@x/a', version, license: 'Apache-2.0', publishConfig: { access: 'public' } }))
+    if (changelog !== undefined) put('packages/a/CHANGELOG.md', changelog)
+  }
+
+  it('passes when every published package carries the train version and its changelog has the section', () => {
+    pkg('0.4.0', '# Changelog\n\n## 0.4.0 (1 December 2026)\n')
+    put('packages/b/package.json', JSON.stringify({ name: '@x/b', version: '0.4.0', license: 'Apache-2.0', publishConfig: { access: 'public' } }))
+    expect(trainProblems([{ folder: 'packages/a', manifest: { name: '@x/a', version: '0.4.0', publishConfig: {} } }, { folder: 'packages/b', manifest: { name: '@x/b', version: '0.4.0', publishConfig: {} } }], '0.4.0', dir)).toEqual([])
+  })
+
+  it('fails a published package at another version, and a changelog without the section', () => {
+    pkg('0.3.9', '# Changelog\n\n## 0.3.9\n')
+    expect(trainProblems([{ folder: 'packages/a', manifest: { name: '@x/a', version: '0.3.9', publishConfig: {} } }], '0.4.0', dir)).toEqual([
+      '@x/a is 0.3.9; the train is 0.4.0, and every published package moves with SHADE (decision 0012 point 7)',
+      '@x/a: its CHANGELOG.md has no section "## 0.4.0"'
+    ])
   })
 })
 
@@ -139,13 +168,13 @@ describe('running the gates', () => {
   })
 
   it('refuses a gate name it does not know', () => {
-    expect(() => chooseGates('imgae', undefined)).toThrow(/No gate imgae: the gates are version, changelog/)
+    expect(() => chooseGates('imgae', undefined)).toThrow(/No gate imgae: the gates are version, train, dist-tag, changelog/)
   })
 
   it('has the gates of decisions 0018 and 0005, each once', () => {
     const names = GATES.map(each => each.name)
     expect(new Set(names).size).toBe(names.length)
-    for (const name of ['better-auth', 'image', 'tests', 'smoke', 'packages', 'secrets', 'audit', 'osv', 'semgrep', 'hadolint']) expect(names).toContain(name)
+    for (const name of ['train', 'dist-tag', 'better-auth', 'image', 'tests', 'smoke', 'packages', 'secrets', 'audit', 'osv', 'semgrep', 'hadolint']) expect(names).toContain(name)
   })
 })
 
