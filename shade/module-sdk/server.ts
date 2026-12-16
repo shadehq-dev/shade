@@ -557,7 +557,7 @@ export { publishMany, type PublishManyItem, type PublishManyOptions } from '../f
 export const lockLatestVersion = handleFirst(latestVersionLocked)
 // A team member's entry limit (decision 0010 point 19) for one entry a module acts on for them (E4: scheduling, reviews).
 export { assertMayChangeEntry } from '../features/entries/server/index.ts'
-export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
+export type { EntryVersion, PublishedEntry, PublishedSummary, PublishedSummaryPage } from '../features/entries/shared/entries.ts'
 
 /*
  * What a module needs to keep a website (decision 0012; the website module is the first): its part of the read API, the

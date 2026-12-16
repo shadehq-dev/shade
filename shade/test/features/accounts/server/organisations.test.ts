@@ -110,6 +110,29 @@ describe('organisations (decision 0009)', () => {
     expect((await listOrganisations(ctx(), { search: 'club' })).items).toMatchObject([{ name: 'Voorbeeld Club', members: 0 }])
   })
 
+  it('pages one organisation\u2019s members and invitations (RS5i: the view no longer returns every one)', async () => {
+    const ann = await account('ann@example.org')
+    const bea = await account('bea@example.org')
+    const cas = await account('cas@example.org')
+    const id = await organisationWith(ann, [[bea, 'manager'], [cas, 'member']])
+    // The first page holds them all and says so; a smaller page leaves the rest for the next.
+    const all = await getOrganisation(ctx(), id, { membersPerPage: 100 })
+    expect(all.membersTotal).toBe(3)
+    expect(all.members).toHaveLength(3)
+    const first = await getOrganisation(ctx(), id, { membersPerPage: 2, membersPage: 1 })
+    expect(first.members.map(member => member.email)).toEqual(['ann@example.org', 'bea@example.org'])
+    expect(first.membersTotal).toBe(3)
+    const second = await getOrganisation(ctx(), id, { membersPerPage: 2, membersPage: 2 })
+    expect(second.members.map(member => member.email)).toEqual(['cas@example.org'])
+    expect(second.membersTotal).toBe(3)
+    // Invitations page the same way.
+    await createOrganisation(ctx(), { name: 'Voorbeeld Club', owner: 'bob@example.org' })
+    const club = (await listOrganisations(ctx(), { search: 'club' })).items[0]!
+    const invites = await getOrganisation(ctx(), club.id, { invitesPerPage: 1 })
+    expect(invites.invites).toHaveLength(1)
+    expect(invites.invitesTotal).toBe(1)
+  })
+
   it('lets accounts start their own only where the team allows it, as owner, 5 a day', async () => {
     const ann = await account('ann@example.org')
     await expect(createMyOrganisation(site(), null, { name: 'X' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })

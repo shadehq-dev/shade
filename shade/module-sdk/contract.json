@@ -435,6 +435,7 @@
       "PublishedAddress": { "since": "0.1.0", "kind": "type" },
       "PublishedEntry": { "since": "0.1.0", "kind": "type" },
       "PublishedSummary": { "since": "0.1.0", "kind": "type", "experimental": true },
+      "PublishedSummaryPage": { "since": "0.1.0", "kind": "type", "experimental": true },
       "PublishedLanguages": { "since": "0.1.0", "kind": "type" },
       "PublishedMedia": { "since": "0.1.0", "kind": "value" },
       "PublishedPageSummary": { "since": "0.1.0", "kind": "value" },

@@ -182,9 +182,20 @@ export const PublishedSummaryQuery = z.object({
   /** Only these entries; ids that are no published entry give nothing. */
   ids: z.array(z.string().max(100)).optional(),
   /** Plain fields to add (`seo.noindex`), among the public API's fields: a hidden one is refused, never left out. */
-  fields: z.array(z.string().max(200)).max(20).optional()
+  fields: z.array(z.string().max(200)).max(20).optional(),
+  /** The page of summaries (RS5i: the list is paged now); the first by default. */
+  page: z.coerce.number().int().min(1).default(1),
+  /** Summaries per page (default 100, at most 500). */
+  perPage: z.coerce.number().int().min(1).max(500).default(100)
 })
 export type PublishedSummaryQuery = z.infer<typeof PublishedSummaryQuery>
+
+/** One page of `listPublishedSummaries` (RS5i): the page's summaries and, when more follow, the next page's number as `next`. */
+export interface PublishedSummaryPage {
+  items: PublishedSummary[]
+  /** The `page` to ask for the rest; absent on the last. */
+  next?: number
+}
 
 export const PublishedEntryListQuery = ListQuery.omit({ order: true }).extend({
   where: EntryListQuery.shape.where,
