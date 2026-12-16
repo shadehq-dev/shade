@@ -98,7 +98,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
     expect(tar.length).toBe(started.bytes)
     const files = untar(tar)
     const manifest = JSON.parse(files.get('manifest.json')!.toString('utf8')) as InstanceExportManifest
-    expect(manifest).toMatchObject({ format: 'shade-export/1', scope: 'content', address: 'https://admin.example.com', plugins: [{ name: 'entry-probe' }, { name: 'shop', version: '1.2.0', trusted: true, enabled: true }] })
+    expect(manifest).toMatchObject({ format: 'shade-export/2', scope: 'content', address: 'https://admin.example.com', plugins: [{ name: 'entry-probe' }, { name: 'shop', version: '1.2.0', trusted: true, enabled: true }] })
     expect([...files.keys()]).toEqual(['README.md', ...manifest.files.map(file => file.path), 'manifest.json'])
     expect(manifest.files.map(file => file.path)).toEqual([
       ...COLLECTION_FILES,

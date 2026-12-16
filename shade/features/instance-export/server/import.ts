@@ -1,21 +1,26 @@
 import { createHash } from 'node:crypto'
+import { getTableName } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import * as z from 'zod'
 import { stableJson } from '../../../kernel/canonical-json.ts'
 import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'
+import { entityExportOf } from '../../../kernel/entities/index.ts'
 import { conflict, forbidden, isShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { updateEmailTemplate } from '../../email/server/index.ts'
-import { listCollections } from '../../entries/shared/index.ts'
+import { listCollections, tableName } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, entryIdsPage, importEntryContent, importEntryShell, type ExportedEntry } from '../../entries/server/index.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
 import { exportedMedia, importMedia } from '../../media/server/index.ts'
 import { followPublicPaths } from '../../paths/server/index.ts'
 import { exportedModules, updateModuleSettings } from '../../packages/server/index.ts'
 import { listProviders } from '../../../kernel/providers/index.ts'
 import { updateSettings } from '../../settings/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
+import { entityFilePath, EntityLine, entityTableEmpty, holdsPersonalData, importEntityLines } from './entities.ts'
 import { mediaFileName } from './layout.ts'
 import { db } from './data.ts'
+import { sampleItems } from './sample-items.sql.ts'
 
 /*
  * Loading a content export into an empty instance (decision 0007 point 11.12): the console's `import --content`. Nothing
@@ -44,14 +49,20 @@ export interface ContentImportResult {
   collections: number
   entries: number
   media: number
+  /** RS5d: the entity files it read back, and their rows. */
+  entities: number
+  entityRows: number
   /** `<provider or module>: <why>` for settings their service refused: left as they were here. */
   settingsLeft: string[]
   /** The modules the export says were on, by name: switching them on is left to the operator. */
   modulesOn: string[]
+  /** RS6f: set when a flavour's sample content was imported: the flavour and how many rows were marked in `sample_items`. */
+  sample?: { flavour: string, items: number }
 }
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
 const ContentManifest = z.object({
+  // RS5d: `shade-export/2`; there is no reader for `shade-export/1`.
   format: z.literal(INSTANCE_EXPORT_FORMAT),
   scope: z.literal('content'),
   shadeVersion: z.string(),
@@ -60,6 +71,8 @@ const ContentManifest = z.object({
   languages: z.object({ default: z.string(), others: z.array(z.string()) }),
   plugins: z.array(z.object({ name: z.string(), version: z.string(), trusted: z.boolean(), enabled: z.boolean() })),
   missingMedia: z.array(z.string()),
+  /** RS5d: the personal marks; a content export holds none. */
+  personal: z.array(z.object({ path: z.string(), fields: z.array(z.object({ name: z.string(), kind: z.string() })) })).default([]),
   files: z.array(z.object({ path: z.string().max(300), bytes: z.number().int().nonnegative(), rows: z.number().int().nullable(), sha256: Sha256 }))
 })
 type ContentManifest = z.infer<typeof ContentManifest>
@@ -146,6 +159,23 @@ async function checkFiles(source: ContentImportSource, manifest: ContentManifest
 export async function importContent(ctx: ServiceContext, source: ContentImportSource): Promise<ContentImportResult> {
   assertCan(ctx.actor, 'instance.import')
   if (ctx.via !== 'cli') throw forbidden({ key: 'common.errors.forbidden' }, 'A content export is loaded with the console\'s import --content only')
+  return loadBundle(ctx, source)
+}
+
+/**
+ * Imports a flavour's sample content (batch RS6f): the same checks and the same path as a content export, and every
+ * imported row — each entry, media item and entity row — is also listed in `sample_items`, so "Remove sample content"
+ * deletes exactly those. The permission is the caller's: the module manager checks `packages.manage`
+ * (`features/packages/server/sample.ts`) before it calls this.
+ */
+export async function importSampleBundle(ctx: ServiceContext, source: ContentImportSource, flavour: string): Promise<ContentImportResult> {
+  return loadBundle(ctx, source, { flavour })
+}
+
+/** The module a collection belongs to: the installed module whose manifest lists it (`core` for a built-in one). */
+const collectionModuleOf = (slug: string): string => installedModules().find(module => module.collections?.some(collection => collection.slug === slug))?.name ?? 'core'
+
+async function loadBundle(ctx: ServiceContext, source: ContentImportSource, mark?: { flavour: string }): Promise<ContentImportResult> {
   if (!source.paths.includes('manifest.json')) throw refused('the file has no manifest.json: it is not an export of SHADE')
   const parsed = ContentManifest.safeParse(await jsonOf(source, 'manifest.json'))
   if (!parsed.success) throw refused(`its manifest.json is not a content export's (${INSTANCE_EXPORT_FORMAT}, scope "content")`)
@@ -170,6 +200,19 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
   await library.return(undefined)
   if (!first.done) throw conflict(NOT_EMPTY, 'Not imported: this instance is not empty (its media library has items). Import into an empty instance.')
 
+  // RS5d: the entity files, each its registered entity's declaration here; a content export holds no personal data.
+  const entityPaths = manifest.files.map(file => /^entities\/(.+)\/(.+)\.ndjson$/.exec(file.path) ?? null)
+    .map((match, index) => match ? { path: manifest.files[index]!.path, module: match[1]!, name: match[2]! } : null)
+    .filter((entry): entry is { path: string, module: string, name: string } => !!entry)
+  const entityFiles = new Map<string, z.infer<typeof EntityLine>[]>()
+  for (const { path, module, name } of entityPaths) {
+    const entry = entityExportOf(module, name)
+    if (!entry) throw refused(`the entity ${module}/${name} is not registered here`)
+    if (holdsPersonalData(entry.entity)) throw refused(`the entity ${module}/${name} holds personal data: a content export holds no person`)
+    entityFiles.set(path, await linesOf(source, path, EntityLine))
+    if (!await entityTableEmpty(ctx, entry)) throw conflict(NOT_EMPTY, `Not imported: this instance is not empty (${module}/${name} has rows). Import into an empty instance.`)
+  }
+
   const entries = new Map<string, ExportedEntry[]>()
   for (const slug of slugs) entries.set(slug, await linesOf(source, `collections/${slug}.ndjson`, EntryLine) as ExportedEntry[])
   const media = source.paths.includes('media/media.ndjson') ? await linesOf(source, 'media/media.ndjson', MediaLine) : []
@@ -186,6 +229,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     }
   }
 
+  let marked = 0
   const result = await inTransaction(ctx, async (txCtx) => {
     const tx = db(txCtx)
     const inTx = txCtx
@@ -204,23 +248,43 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     for (const { template, language, subject, body } of settings.data.emailTemplates) {
       await leaveIfRefused(`the ${template} email (${language})`, () => updateEmailTemplate(inTx, template, language, { subject, body }))
     }
-    for (const [slug, rows] of entries) for (const entry of rows) await importEntryShell(inTx, tx, slug, entry)
+    // RS6f: every imported row is marked as sample content when the caller is a sample import.
+    const marks: { module: string, table: string, rowId: string }[] = []
+    for (const item of media) marks.push({ module: 'media', table: 'media', rowId: item.id })
+    for (const [slug, rows] of entries) for (const entry of rows) {
+      await importEntryShell(inTx, tx, slug, entry)
+      marks.push({ module: collectionModuleOf(slug), table: tableName(slug), rowId: entry.id })
+    }
     for (const [slug, rows] of entries) for (const entry of rows) await importEntryContent(inTx, tx, slug, entry)
+    // RS5d: the entity files, read back into their main tables from their declarations.
+    let entityRows = 0
+    for (const { module, name } of entityPaths) {
+      const entry = entityExportOf(module, name)!
+      const lines = entityFiles.get(entityFilePath(entry.entity))!
+      entityRows += await importEntityLines(inTx, entry, lines)
+      for (const line of lines) marks.push({ module, table: getTableName(entry.table), rowId: line.id })
+    }
+    if (mark) {
+      marked = marks.length
+      await tx.insert(sampleItems).values(marks.map(row => ({ flavour: mark.flavour, ...row })))
+    }
     for (const { name } of manifest.plugins) {
       const path = `modules/${name}/settings.json`
       if (!source.paths.includes(path)) continue
       const values = await jsonOf(source, path)
       if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updateModuleSettings(inTx, name, { values: values as Record<string, unknown> }))
     }
-    const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
+    const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length, entities: entityPaths.length, entityRows }
     await recordAudit(txCtx, ctx, {
       action: 'instance.import',
       targetType: 'instance',
-      summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items)`,
-      meta: { ...loaded, settingsLeft, from: manifest.address, exportedAt: manifest.createdAt, shadeVersion: manifest.shadeVersion }
+      summary: mark
+        ? `Loaded the ${mark.flavour} flavour's sample content (${loaded.entries} entries, ${loaded.media} media items, ${loaded.entityRows} entity rows; ${marks.length} rows marked)`
+        : `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items, ${loaded.entityRows} entity rows)`,
+      meta: { ...loaded, settingsLeft, ...(mark ? { sample: mark.flavour, marked: marks.length } : { from: manifest.address, exportedAt: manifest.createdAt, shadeVersion: manifest.shadeVersion }) }
     })
     return loaded
   })
   await followPublicPaths(ctx)
-  return { ...result, settingsLeft, modulesOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name) }
+  return { ...result, settingsLeft, modulesOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name), ...(mark ? { sample: { flavour: mark.flavour, items: marked } } : {}) }
 }

@@ -1,27 +1,35 @@
 /**
- * Checks modules under development: each folder's `module.ts` is imported as SHADE_DEV_MODULES imports it, and its
- * manifest checked as the loader checks a module before it runs (`moduleProblems`, then each feature part's checks of
- * its files). For a module's developer, and Shade Desk's modules page, to see every problem at once instead of a site
- * that fails to start. It loads nothing into an instance and needs no database.
+ * Checks modules under development and installs one package from a file.
  *
  * Usage (from the repository root or apps/api; in a container: `node console/module.mjs`):
  *   module check [<folder>…] [--json]
+ *   module install <package-file> [--json]
  *
- * Without folders it checks those SHADE_DEV_MODULES names. One line per problem, or with `--json` one object on stdout:
- * `{ ok, modules: [{ folder, name, problems }] }`; `name` is null when the folder's module could not be imported, and
- * `problems` then says why.
+ * `check` imports each folder's `module.ts` as SHADE_DEV_MODULES imports it and checks its manifest as the loader
+ * checks a module before it runs (`moduleProblems`, then each feature part's checks of its files): for a module's
+ * developer, and Shade Desk's modules page, to see every problem at once instead of a site that fails to start. It
+ * loads nothing into an instance and needs no database. Without folders it checks those SHADE_DEV_MODULES names.
+ * One line per problem, or with `--json` one object on stdout: `{ ok, modules: [{ folder, name, problems }] }`;
+ * `name` is null when the folder's module could not be imported, and `problems` then says why.
  *
- * Exit code: 0 no module has a problem, 1 one has, or the usage was wrong.
+ * `install` (batch RS6e, offline) installs one signed package from a file — from the mirror's folder or any package
+ * file — through the same path a manual upload takes, the consent recorded as the console's; it needs the database.
+ * Prints the installed package, or with `--json` `{ installed: true, name, version }`.
+ *
+ * Exit code: 0 no module has a problem / the package installed, 1 one has / it was refused, or the usage was wrong.
  */
+import { readFile as readFileText } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { configureLog } from '@shadestack/core/services'
+import { configureLog, installModulePackageFromFile } from '@shadestack/core/services'
+import { createDb } from '@shadestack/core/db'
 import { folderProblems, loadDevModules, moduleProblems, type DevModule } from '@shadestack/core/installed'
 import { loadConfig } from '../config.ts'
+import { consoleContext, CONSOLE_ACTOR } from './context.ts'
 import { loadEnvFiles } from '../env-file.ts'
 
-const USAGE = 'usage: module check [<folder>…] [--json]'
+const USAGE = 'usage: module check [<folder>…] [--json]\n       module install <package-file> [--json]'
 
 export interface CheckedModule {
   folder: string
@@ -50,7 +58,7 @@ export interface ModuleDeps {
 }
 
 /** Runs the command with its parts given (the tests give their own); returns the exit code. */
-export async function runModule(argv: string[], deps: ModuleDeps): Promise<number> {
+export async function runModule(argv: string[], deps: ModuleDeps & Partial<ModuleInstallDeps>): Promise<number> {
   let values
   let positionals
   try {
@@ -60,6 +68,13 @@ export async function runModule(argv: string[], deps: ModuleDeps): Promise<numbe
     return 1
   }
   const [action, ...given] = positionals
+  if (action === 'install') {
+    if (!deps.readFile || !deps.install) {
+      deps.err(USAGE)
+      return 1
+    }
+    return runModuleInstall(given, values, { out: deps.out, err: deps.err, readFile: deps.readFile, install: deps.install })
+  }
   if (action !== 'check') {
     deps.err(USAGE)
     return 1
@@ -82,12 +97,64 @@ export async function runModule(argv: string[], deps: ModuleDeps): Promise<numbe
   return ok ? 0 : 1
 }
 
+/** What `module install <file>` needs beyond the shared out/err: the file's text and the install through the upload's path. */
+export interface ModuleInstallDeps {
+  /** Reads and parses the package file. */
+  readFile: (path: string) => Promise<unknown>
+  /** Installs one package through the same path a manual upload takes; the consent is the console's. */
+  install: (file: unknown) => Promise<{ name: string, version: string }>
+  out: (line: string) => void
+  err: (line: string) => void
+}
+
+/**
+ * `module install <file>` (batch RS6e, offline): one signed package from a file — from the mirror's folder or any
+ * package file — installed through the same path a manual upload takes, the consent recorded as the console's.
+ * Exit code: 0 installed, 1 the file was wrong or the package refused.
+ */
+export async function runModuleInstall(given: string[], values: { json?: boolean }, deps: ModuleInstallDeps & Partial<ModuleDeps>): Promise<number> {
+  const [file] = given
+  if (!file || given.length > 1) {
+    deps.err(`usage: module install <package-file> [--json]\n${USAGE}`)
+    return 1
+  }
+  let parsed: unknown
+  try {
+    parsed = await deps.readFile(resolve(file))
+  } catch (error) {
+    deps.err(`Could not read ${file}: ${(error as Error).message}`)
+    return 1
+  }
+  try {
+    const summary = await deps.install(parsed)
+    if (values.json) deps.out(JSON.stringify({ installed: true, name: summary.name, version: summary.version }))
+    else deps.out(`Installed ${summary.name}@${summary.version}. It runs after the next restart.`)
+    return 0
+  } catch (error) {
+    deps.err(error instanceof Error ? error.message : String(error))
+    return 1
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
   configureLog({ write: line => process.stderr.write(`${line}\n`) })
+  const config = loadConfig()
   return runModule(argv, {
-    linked: () => loadConfig().devModules,
+    linked: () => config.devModules,
     check: folder => checkModuleFolder(folder),
+    install: async (file) => {
+      // The console acts as an admin with the image's release keys and the operator's keys, as the API does.
+      const url = config.DATABASE_URL
+      const db = createDb(url, { max: 1 })
+      try {
+        const ctx = consoleContext(db, 'module', CONSOLE_ACTOR, { releaseKeys: config.releaseKeys, trustedModuleKeys: config.trustedModuleKeys })
+        return await installModulePackageFromFile(ctx, file)
+      } finally {
+        await db.$client.end()
+      }
+    },
+    readFile: async path => JSON.parse(await readFileText(path, 'utf8')) as unknown,
     out: line => console.log(line),
     err: line => console.error(line)
   })

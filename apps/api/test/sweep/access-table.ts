@@ -27,6 +27,16 @@ export type Actor = typeof ACTORS[number]
 
 const TABLE = `
 route                                                              anonymous account editor custom read build data data-read data-custom mcp mcp-admin automation admin
+DELETE /api/contacts/:id                                           401       401     403    403    401  401   401  401       401         401 401       403        404
+GET /api/contacts/descriptor                                       401       401     403    403    401  401   401  401       401         401 401       403        200
+GET /api/fiscal-records                                            401       401     403    403    401  401   401  401       401         401 401       403        200
+GET /api/fiscal-records/:id                                        401       401     403    403    401  401   401  401       401         401 401       403        404
+GET /api/fiscal-records/descriptor                                 401       401     403    403    401  401   401  401       401         401 401       403        200
+GET /api/purge-targets/:id                                         401       401     403    403    401  401   401  401       401         401 401       403        404
+GET /api/purge-targets/descriptor                                  401       401     403    403    401  401   401  401       401         401 401       403        200
+PATCH /api/contacts/:id                                            401       401     403    403    401  401   401  401       401         401 401       403        422
+PATCH /api/purge-targets/:id                                       401       401     403    403    401  401   401  401       401         401 401       403        422
+POST /api/contacts                                                 401       401     403    403    401  401   401  401       401         401 401       403        422
 DELETE /api/channels/:id                                           401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -89,6 +99,8 @@ GET /api/collections/:slug/:id/presence                            401       401
 GET /api/collections/:slug/:id/presence#pages                      401       401  404    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/preview-shares                      401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/preview-shares#pages                401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/collections/:slug/:id/referrers                           401       401  404    404    401  401   401  401       401         401 401       404        404
+GET /api/collections/:slug/:id/referrers#pages                     401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions                            401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId                 401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -98,8 +110,8 @@ GET /api/collections/:slug/:id/versions/:versionId/changes#pages   401       401
 GET /api/collections/:slug/singleton                               401       401  422    422    401  401   401  401       401         401 401       422        422
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       403        422
 GET /api/consent/configurations                                    401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/contacts                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
-GET /api/contacts/:id                                              401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/contacts                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/contacts/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/email/lists                                               401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/email/lists/:plugin/:list                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -330,6 +342,12 @@ POST /api/packages/approvals/reauthenticate                         401       40
 POST /api/packages/approvals/reauthenticate/options                 401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/packages/catalog/:name/turn-off                           401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/packages/catalog/:name/uninstall                          401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/packages/first-run                                      401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/packages/first-run                                    401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/packages/flavours/install                             401       401  403    403    401  401   401  401       401         401 401       401        422
+GET /api/packages/flavours/sample                                401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/packages/flavours/sample                               401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/packages/flavours/sample/remove                        401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/packages/content-probe/posts                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/packages/content-probe/posts/:id/publish                  404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/packages/server                                         401       401  403    403    401  401   401  401       401         401 401       401        422
@@ -411,6 +429,8 @@ PUT /api/me/locale                                                 401       401
 PUT /api/me/pinned-pages                                           401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/me/profile                                                401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/channels/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
+PATCH /api/collections/:slug/:id                                   401       401  404    403    401  401   401  401       401         401 401       404        404
+PATCH /api/collections/:slug/:id#pages                             401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id/groups                              401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -434,10 +454,11 @@ PUT /api/settings/modules/:name                                   401       401 
 PUT /api/tax/rates                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/tax/vies                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/accounts/settings                                         401       401  403    403    401  401   401  401       401         401 401       401        409
+PATCH /api/v1/data/collections/:slug/:id                           401       401  401    401    401  401   404  403       403         401 401       401        401
+PATCH /api/v1/data/collections/:slug/:id#pages                     401       401  401    401    401  401   403  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401        401
-PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
-`
+PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404`
 
 function parse(table: string): Record<string, Record<Actor, number>> {
   const [header, ...lines] = table.trim().split('\n').map(line => line.trim()).filter(Boolean)

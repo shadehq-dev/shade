@@ -6,7 +6,7 @@ import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, ilike, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { defineEvent, emitEvent } from '../../events/server/index.ts'
+import { defineEvent, emitEvent } from '../../../kernel/events/index.ts'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { createVariants, cropImage, isAnimated, readImageInfo, stripMetadata, type ImageInfo } from './images.ts'
 import { checkSvg, looksLikeXml, type SvgCheck } from './svg.ts'
@@ -14,13 +14,13 @@ import { sniffPlayable } from './sniff.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
-import { clearContentTags } from '../../cache/server/index.ts'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
-import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
+import { deleteOrRemember, findRow, unusedMediaOf, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 // What media count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { db } from './data.ts'
@@ -59,10 +59,12 @@ const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: '
 
 type Translations = Media['translations']
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** Its name and type, and the media item as it is when heard (null once deleted). */
     'media.file.uploaded': { filename: string, mime: string, media: Media | null }
+    /** What changed about an existing media item: its alt text or name (`updated`), its file (`replaced`), or its place in the trash (`trashed`, `restored`). */
+    'media.file.changed': { filename: string, change: 'updated' | 'replaced' | 'trashed' | 'restored', summary?: string }
   }
 }
 
@@ -76,7 +78,38 @@ defineEvent({
     const [row] = await db(ctx).select().from(mediaTable).where(eq(mediaTable.id, event.subject.id))
     return { ...(event.data as object), media: row ? toMedia(ctx.files, row) : null }
   },
-  external: z.object({ filename: z.string(), mime: z.string() })
+  external: z.object({ filename: z.string(), mime: z.string() }),
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): the upload's own entry.
+  audit: {
+    action: 'media.upload',
+    summary: data => `Uploaded "${(data as { filename: string }).filename}"`
+  }
+})
+
+// An existing media item changed (decision 0014): what changed, and its name then. The modules' cache hears it and
+// clears its `media` tag (decision 0007 point 3); no external view.
+defineEvent({
+  name: 'media.file.changed',
+  source: 'media',
+  description: 'A media library item changed: its alt text or name, its file, or its place in the trash',
+  data: z.strictObject({
+    filename: z.string(),
+    change: z.enum(['updated', 'replaced', 'trashed', 'restored']),
+    /** An edit's or a new file's own line (`Updated alt of "x"`), when the event's data alone does not make it. */
+    summary: z.string().optional()
+  }),
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): one entry per change, the action by its kind.
+  audit: {
+    action: (data) => {
+      const { change } = data as { change: string }
+      return change === 'trashed' ? 'media.trash' : change === 'restored' ? 'media.untrash' : 'media.update'
+    },
+    summary: (data) => {
+      const { filename, change, summary } = data as { filename: string, change: string, summary?: string }
+      if (summary) return summary
+      return change === 'trashed' ? `Moved "${filename}" to the trash` : `Restored "${filename}" from the trash`
+    }
+  }
 })
 
 function toMedia(storage: FilesDriver, row: MediaRow, translations: Translations = {}): Media {
@@ -295,7 +328,9 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
       const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
-      await recordAudit(withDb(ctx, tx), ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
+      // The storage counter (RS5h): the file's bytes, in the write's transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'storage', file.data.byteLength)
+      // Audited by the `media.file.uploaded` event's audit line: `media.upload`.
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime })
       return inserted!
     })
@@ -304,7 +339,6 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
     throw error
   }
   const media = toMedia(ctx.files, row)
-  await clearContentTags(ctx, ['media'])
   return media
 }
 
@@ -398,13 +432,9 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
         createdBy,
         createdAt: now
       }).returning()
-      await recordAudit(withDb(ctx, tx), ctx, {
-        action: 'media.upload',
-        targetType: 'media',
-        targetId: id,
-        summary: `Uploaded "${filename}"`,
-        meta: { mime: info.mime, size: data.byteLength, width: info.width, height: info.height }
-      })
+      // The storage counter (RS5h): the original and every variant's bytes, in the write's transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
+      // Audited by the `media.file.uploaded` event's audit line: `media.upload`.
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime: info.mime })
       return inserted!
     })
@@ -414,7 +444,6 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
   }
 
   const media = toMedia(storage, row)
-  await clearContentTags(ctx, ['media'])
   return media
 }
 
@@ -506,22 +535,12 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
       }
     }
     const fields = [...Object.keys(set), ...translated.map(([code]) => `alt (${code})`)]
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'media.update',
-      targetType: 'media',
-      targetId: before.id,
-      summary: `Updated ${fields.join(', ')} of "${after!.filename}"`,
-      meta: {
-        fields,
-        ...(set.alt !== undefined ? { altBefore: before.alt, altAfter: set.alt } : {}),
-        ...(translated.length ? { translations: Object.fromEntries(translated.map(([code, { alt }]) => [code, { altBefore: current[code]?.alt ?? '', altAfter: alt }])) } : {})
-      }
-    })
+    // Audited by the `media.file.changed` event's audit line: `media.update`.
+    await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: before.id }, { filename: after!.filename, change: 'updated', summary: `Updated ${fields.join(', ')} of "${after!.filename}"` })
     changedLive = set.alt !== undefined || set.focal !== undefined || translated.length > 0
     return after!
   })
 
-  await clearContentTags(ctx, ['media'])
   if (changedLive && (await usageOf(db(ctx), row.id)).some(use => use.in.includes('published'))) {
     ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
@@ -647,7 +666,10 @@ async function swapFile(
       const growth = bytesOf(set) - bytesOf(current)
       if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
-      await recordAudit(withDb(ctx, tx), ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
+      // The storage counter (RS5h): what the new file adds over the old one, in the same transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'storage', growth)
+      // Audited by the `media.file.changed` event's audit line: `media.update`.
+      await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: row.id }, { filename: after!.filename, change: 'replaced', summary: file.summary })
       return after!
     })
   } catch (error) {
@@ -656,7 +678,6 @@ async function swapFile(
   }
   // The old files go once the new ones are in use.
   await deleteOrRemember(ctx, [row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)])
-  await clearContentTags(ctx, ['media'])
   if ((await usageOf(db(ctx), row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
   const [media] = await withTranslations(db(ctx), storage, [updated])
   return media!
@@ -673,6 +694,16 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
   assertCan(ctx.actor, 'media.read')
   const row = await findRow(db(ctx), id)
   return usageOf(db(ctx), row.id)
+}
+
+/**
+ * The media library's items nothing uses (RS5f): no entry (working copy or published version), no settings' social
+ * image and no module's own use refers to them — the references index says so in one query. Permission: `media.read`.
+ * The screen is after 0.1.0; this is the query.
+ */
+export async function listUnusedMedia(ctx: ServiceContext): Promise<Media[]> {
+  assertCan(ctx.actor, 'media.read')
+  return withTranslations(db(ctx), ctx.files, await unusedMediaOf(db(ctx)))
 }
 
 /**

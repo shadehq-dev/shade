@@ -1,5 +1,7 @@
 import { and, eq, like, lt, sql } from 'drizzle-orm'
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import { TeamRole } from '../../../kernel/actor.ts'
+import { USAGE_OWNER, readCounter, registerCounterKind, sumOfKind } from '../../../kernel/counters/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
@@ -9,7 +11,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { setRoomCheck } from '../../../kernel/queue/module-jobs.ts'
 import { LIMIT_NAMES, LIMITS_IN_MB, type LimitName, type LimitUsage, type UsageOverview } from '../shared/limits.ts'
 import { limitUsage } from './limit-usage.sql.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -17,19 +19,22 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  * in config.ts and hands them over at start (`setLimits`). Nothing here reads them from the database, and no route
  * writes them. Empty means no limit.
  *
- * Counting (point 6): the parts that own what is counted register a count (`registerUsageCount`). Storage, team members
- * and accounts are counted exactly, in the write's transaction under one advisory lock per limit; the database size,
- * entries, emails today and queued jobs come from the worker's snapshot every 5 minutes (`takeUsageSnapshot`), which
- * may let a few minutes' worth past. A snapshot older than two rounds (the worker is down, or maintenance holds its
- * schedules), or one taken before the period its count starts (emails today, just after midnight), is not trusted:
- * that limit is counted live instead until the next snapshot. API requests are counted per hour in Redis by every container (`countRequest`),
- * added to Postgres by the same snapshot, and never refused (point 5).
+ * Counting (point 6, as amended by RS5h): the parts that own what is counted register a count (`registerUsageCount`)
+ * for the snapshot, or a counter kind (`registerCounterKind`, in the kernel) for what a write keeps. Storage, team
+ * members, accounts and entries are kept as counters in the write's transaction (`kernel/counters`), read under one
+ * advisory lock per limit, so concurrent writers cannot pass them together, and never a `count(*)`; a counter that
+ * cannot be read fails closed. The database size, emails today and queued jobs come from the worker's snapshot every
+ * 5 minutes (`takeUsageSnapshot`), which may let a few minutes' worth past. A snapshot older than two rounds (the
+ * worker is down, or maintenance holds its schedules), or one taken before the period its count starts (emails
+ * today, just after midnight), is not trusted: that limit is counted live instead until the next snapshot. API
+ * requests are counted per hour in Redis by every container (`countRequest`), added to Postgres by the same snapshot,
+ * and never refused (point 5). The counters are reconciled with a count once a day (`counters.reconcile`).
  *
  * At a limit new things are refused with CONFLICT (`limits.errors.<limit>`); nothing is ever deleted (point 4).
  */
 
-/** Counted live, in the write's transaction. */
-const EXACT: ReadonlySet<LimitName> = new Set(['storage', 'team-members', 'accounts'])
+/** Kept as counters in the write's transaction, read in the check under the limit's lock. */
+const COUNTERED: ReadonlySet<LimitName> = new Set(['storage', 'team-members', 'accounts', 'entries'])
 const MB = 1024 * 1024
 /** How long a request counter of one hour lives in Redis: long enough for the next snapshots to read its last count. */
 const REQUEST_COUNTER_MS = 3 * 60 * 60_000
@@ -79,6 +84,12 @@ async function countNow(db: DbOrTx, limit: LimitName, now: Date): Promise<number
   return total
 }
 
+// The counted Usage limits' counter kinds (RS5h): recounted from the registered counts, for the `core:counters`
+// fill and the daily `counters.reconcile` — the live count on a write is gone, the count is the counter.
+for (const limit of ['storage', 'team-members', 'accounts'] as const) {
+  registerCounterKind(limit, own(async (countDb, now) => [{ owner: USAGE_OWNER, value: await countNow(countDb, limit, now) }]))
+}
+
 /** The hour a request counts in (`2026-11-11T14`, UTC). */
 const hourOf = (now: Date) => now.toISOString().slice(0, 13)
 
@@ -117,18 +128,33 @@ function full(limit: LimitName) {
 }
 
 /**
+ * The counter a counted limit reads: the Usage limit's own row (`usage:<limit>`), or every collection's `entries`
+ * counter added up. A counter that cannot be read fails closed: the write is refused, never let through.
+ */
+async function countedNow(dbOrTx: DbOrTx, limit: LimitName): Promise<number> {
+  try {
+    return limit === 'entries' ? await sumOfKind(dbOrTx, 'entries') : await readCounter(dbOrTx, USAGE_OWNER, limit)
+  } catch {
+    throw full(limit)
+  }
+}
+
+/**
  * Refuses `adding` more of `limit` when it would pass the maximum (CONFLICT, `limits.errors.<limit>`); does nothing
- * without a maximum. For storage, team members and accounts `db` must be the write's transaction: the count is taken under
- * a lock per limit, so two writes can't both take the last room. The others read the worker's snapshot, or count live
- * while it is stale. API requests are never refused (point 5).
+ * without a maximum. For the counted limits (storage, team members, accounts, entries) `db` must be the write's
+ * transaction: the counter is read under a lock per limit, so two writes can't both take the last room, and the
+ * write bumps the counter in the same transaction. The others read the worker's snapshot, or count live while it is
+ * stale. API requests are never refused (point 5).
  */
 export async function assertRoom(ctx: DataContext, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<void> {
   const max = limitMax(limit)
   if (max === null) return
   let used: number
-  if (EXACT.has(limit)) {
-    await advisoryLock(db(ctx), `limits:${limit}`)
-    used = await countNow(db(ctx), limit, now)
+  if (COUNTERED.has(limit)) {
+    const handle = db(ctx)
+    // The lock serialises writers, so it is taken in the write's transaction; a read-only check on the pool needs none.
+    if (handle instanceof PgTransaction) await advisoryLock(handle, `limits:${limit}`)
+    used = await countedNow(handle, limit)
   } else {
     used = (await snapshotOrLive(db(ctx), limit, now)).used
   }
@@ -136,7 +162,7 @@ export async function assertRoom(ctx: DataContext, limit: Exclude<LimitName, 'ap
 }
 
 // The kernel asks it before a module's new job (the room check port, `kernel/ports.ts`).
-setRoomCheck((db, limit) => assertRoom({ db }, limit))
+setRoomCheck((db, limit, adding = 1) => assertRoom({ db }, limit, adding))
 
 /** Whether there is room, without refusing: for an email over the day's limit, logged as `limited` and not sent. */
 export async function hasRoom(ctx: DataContext, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<boolean> {
@@ -156,11 +182,12 @@ export async function countRequest(counters: Counters | undefined, now = new Dat
 }
 
 /**
- * The worker's snapshot, every 5 minutes (point 6): the database size, entries, emails today and queued jobs, and the
+ * The worker's snapshot, every 5 minutes (point 6): the database size, emails today and queued jobs, and the
  * API requests of this hour and the last from Redis (each hour's whole count, so taking it again never counts twice).
+ * The counted limits (storage, team members, accounts, entries) are kept on write instead, as counters.
  */
 export async function takeUsageSnapshot(ctx: DataContext, counters: Counters | undefined, now = new Date()): Promise<void> {
-  for (const limit of ['database', 'entries', 'emails-per-day', 'queued-jobs'] as const) {
+  for (const limit of ['database', 'emails-per-day', 'queued-jobs'] as const) {
     const used = await countNow(db(ctx), limit, now)
     await db(ctx).insert(limitUsage).values({ limit, period: '', used, takenAt: now })
       .onConflictDoUpdate({ target: [limitUsage.limit, limitUsage.period], set: { used, takenAt: now } })
@@ -179,13 +206,13 @@ export async function takeUsageSnapshot(ctx: DataContext, counters: Counters | u
 
 const levelOf = (used: number, max: number | null): 0 | 80 | 100 => (max === null ? 0 : used >= max ? 100 : used >= max * 0.8 ? 80 : 0)
 
-/** Every limit as used now: storage, team members and accounts counted live, the others from the snapshot (live while it is stale). */
+/** Every limit as used now: the counted limits from their counters, the others from the snapshot (live while it is stale). */
 async function usageOf(db: DbOrTx, now: Date): Promise<LimitUsage[]> {
   const usage: LimitUsage[] = []
   for (const limit of LIMIT_NAMES) {
     const max = limitMax(limit)
-    const { used, takenAt } = EXACT.has(limit)
-      ? { used: await countNow(db, limit, now), takenAt: null }
+    const { used, takenAt } = COUNTERED.has(limit)
+      ? { used: await countedNow(db, limit), takenAt: null }
       : limit === 'api-requests' ? await snapshotOf(db, limit, now) : await snapshotOrLive(db, limit, now)
     usage.push({ limit, used, max, level: levelOf(used, max), takenAt: takenAt?.toISOString() ?? null })
   }

@@ -1,8 +1,8 @@
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { cancelOutboxJob } from '../../../kernel/queue/outbox.ts'
 import { db } from './data.ts'
 

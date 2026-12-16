@@ -5,9 +5,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
-import { emitEvent } from '../../events/server/index.ts'
+import { emitEvent, recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth.ts'
 import { verifyPassword } from '../../../kernel/passwords.ts'
@@ -225,7 +224,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
       // Better Auth's copy follows, the new address proved by its link.
       await followTeamMember(tx, teamMember.id, { confirmed: true })
       await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: teamMember.id }, { from: teamMember.email.toLowerCase(), to: email.toLowerCase() })
-      await recordAudit(withDb(ctx, tx), { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Changed their email from ${teamMember.email} to ${email}`, meta: { from: teamMember.email, to: email } })
+      // Audited by the `team.member.email-changed` event's audit line: `team.update`.
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')

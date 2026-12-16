@@ -110,6 +110,7 @@
       "removeFailed": "Could not remove the package",
       "remove": "Remove {name}",
       "signedBy": "Signed by {key}",
+      "official": "Official: signed by SHADE's release key ({key})",
       "active": "Running",
       "waiting": "After a restart",
       "leftOut": "Not running",
@@ -121,6 +122,7 @@
         "capabilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
         "requires": "SHADE left it out when it started: a module it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other modules than its code.",
         "approval": "SHADE left it out when it started: an admin approved it, and that approval no longer holds. Approvals are switched off on this setup, the approval was revoked, or the stored file is not the one approved.",
+        "revoked": "SHADE left it out when it started: its signing key or the package itself is on the signed revocation list.",
         "load": "SHADE left it out when it started: its code failed to load, or is not the module its package names. Ask its maker for a new build.",
         "contract": "SHADE left it out when it started: a background task of this module must be done first. Check Settings, Background tasks, or install the version you had before."
       },
@@ -197,11 +199,13 @@
         "trusted": "Trusted",
         "untrusted": "Untrusted",
         "meaning": {
+          "official": "This module runs with full access to this setup, signed by SHADE's release key.",
           "signature": "This module runs with full access to this setup.",
           "approval": "This module runs with full access to this setup, because an admin approved it.",
           "development": "This module runs with full access to this setup, loaded from a folder on a developer’s computer.",
           "untrusted": "This module runs in a sandbox and can only do what you agreed to when installing it."
         },
+        "official": "Official: release key {key}.",
         "signedBy": "Signed by {name}.",
         "approvedBy": "Approved by {name} on {date}.",
         "approvedByUnknown": "Approved on {date} by an account that was deleted since."
@@ -505,7 +509,19 @@
       "keptNotFound": "No kept version of this module",
       "keptRefused": "\"{plugin}\" can't switch to {version}: {problem}",
       "keptChanged": "The module changed meanwhile: look at it again",
-      "catalogueNotFound": "The module catalogue has no such package"
+      "catalogueNotFound": "The module catalogue has no such package",
+      "firstRunClosed": "The first run is already done",
+      "noFlavour": "The catalogue's index lists no valid \"{flavour}\" flavour",
+      "flavourList": "The \"{flavour}\" flavour's list is refused: {problem}",
+      "flavourPackage": "The flavour's {plugin}{'@'}{version} failed its check: {problem}",
+      "revokedHash": "This package is revoked: its hash is on the revocation list",
+      "revokedKey": "This package is revoked: its signing key \"{key}\" is on the revocation list",
+      "noSample": "The \"{flavour}\" flavour offers no sample content",
+      "sampleFlavour": "The sample file is for the flavour \"{id}\", not \"{flavour}\"",
+      "flavourEntry": "A package module names its version and hash together; a built-in one neither"
+    },
+    "setup": {
+      "catalogueFailed": "The module catalogue could not be fetched"
     },
     "secretsRotation": {
       "title": "APP_SECRET is being changed: the previous one is still set",
@@ -526,6 +542,7 @@
       "author": "By {author}",
       "noAuthor": "No author given",
       "signer": {
+        "official": "Official: signed by SHADE's release key ({key}). That says who made it, not what it may do: check what it asks for below.",
         "trusted": "Signed by {key}, a key this setup trusts. That says who made it, not what it may do: check what it asks for below.",
         "approval": "Approved by you on this screen, for exactly this file: you vouch for it. That says who checked it, not what it may do: check what it asks for below.",
         "unknown": "Signed with a key this setup does not trust ({key}), so it counts as unsigned. Nobody has checked this module's code. Install it only if you trust where it comes from.",
@@ -575,32 +592,25 @@
         "help": "This package is made for a later SHADE. {version} keeps running until SHADE starts on a version this package works with; then it switches in on its own."
       }
     },
-    "setup": {
+    "firstRun": {
       "title": "Set up your site",
-      "intro": "What is this site for? Your choice preselects modules. You can change the selection, install the modules one by one, or skip this and add modules later on the Modules page.",
-      "purposes": "What the site is for",
-      "plugins": "Modules to install",
-      "modulesHelp": "Each module shows what it can do before it is installed, as an upload on the Modules page does. Close that screen to leave a module out.",
-      "arrives": {
-        "trusted": "Signed with a key this setup trusts.",
-        "notTrusted": "No key this setup trusts signed it, so it can't be installed until the operator trusts its key.",
-        "approval": "No key this setup trusts signed it: it waits for an admin's approval on the Modules page.",
-        "sandbox": "Runs as an untrusted module, in the sandbox."
+      "intro": "Two quick choices and your site is ready: the language, then what to start with.",
+      "language": "Language",
+      "flavour": "Start with",
+      "coming": "Coming soon",
+      "sampleContent": "Include sample content",
+      "fetchFrom": "Packages are fetched from {where}.",
+      "submit": "Set up my site",
+      "done": "{flavour} is set up in {language}. Restarting…",
+      "flavours": {
+        "website": "Website",
+        "shop": "Shop",
+        "bookings": "Bookings",
+        "bare": "Bare"
       },
-      "skip": "Skip",
-      "install": "Install chosen modules ({count})",
-      "results": "What happened",
-      "outcome": {
-        "installed": "Installed",
-        "approval": "Waiting for approval",
-        "left": "Left out",
-        "failed": "Not installed"
-      },
-      "done": "Setup is finished",
-      "doneHelp": "Installed modules start after a restart, which you can ask for on the Modules page. Modules start switched off until you switch them on.",
-      "toModules": "Go to Modules",
-      "finishFailed": "Couldn't finish the setup",
-      "catalogueFailed": "Couldn't read the module catalogue"
+      "errors": {
+        "firstRunClosed": "The first run is already done"
+      }
     }
   }
 }

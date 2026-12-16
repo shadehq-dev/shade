@@ -51,9 +51,10 @@ architecture test reads statically, like `feature.ts`).
   imports and the module SDK's paths.
 - **The modules**: `shade/exports/modules.ts` lists each module, its parts and whether it is always on or switched;
   `content`, for one, holds entries, fields, paths and the other content parts, and `business` the business parts.
-  The part bound for the kernel (`events`, the bus) is an always-on module of its own until it moves;
-  the jobs (`queue`, `data-migrations`) moved on 2 December 2026, and the module switch, the fault boundary and provider
-  readiness the same day (`kernel/modules/`, `kernel/providers/`; the health screens stay in `operations`). Switched means switchable per instance in the target shape; today's switch still covers
+  The part bound for the kernel moved on 3 December 2026: the event bus (`events`) is the kernel's
+  (`kernel/events/`), and the jobs (`queue`, `data-migrations`) moved on 2 December 2026, as did the module switch,
+  the fault boundary and provider readiness (`kernel/modules/`, `kernel/providers/`; the health screens stay in
+  `operations`). Switched means switchable per instance in the target shape; today's switch still covers
   only the switchable modules (`features/settings/README.md`, "Module switch").
 - **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason, such as
   backups → files. A switched module stays loaded while off, so these are safe; each is inverted when its modules are
@@ -76,10 +77,13 @@ it from `team.ts` closed an import cycle through the front door.
 
 ## Inverting a dependency (decision 0003 point 7)
 
-- **Registries**: the `references` registry (`features/references`, `usage` from 6 to 15 November 2026) holds the "who
-  uses this?" questions (`findMediaUsers`, `hasContent`); entries registers the answers for every collection, modules'
-  included. A module that keeps media ids outside its collections' fields answers through its manifest's `mediaUsers`
-  part (`shade/features/media/server/manifest.ts`). The paths registry, save and publish checks, the provider registry
+- **Registries**: the `references` registry (in the kernel since RS5f, `kernel/references`; `features/references` from 15
+  November 2026, `usage` from 6 to 15 November 2026) holds the "who uses this?" questions (`findMediaUsers`, `hasContent`)
+  beside the references index it reads; entries registers the answers for every collection, modules' included. The
+  counters registry is the kernel's too since RS5h (`kernel/counters`): the `counters` table and the kinds' recounts,
+  reconciled daily; the limits' screens stay in `operations` (`features/limits`). A module
+  that keeps media ids outside its collections' fields answers through its manifest's `mediaUsers` part
+  (`shade/features/media/server/manifest.ts`). The paths registry, save and publish checks, the provider registry
   and the manifest's feature parts follow the same pattern.
 - **Ports** on the service context, each implemented by a driver: `rebuild` (was `deploy`), `files` (was `storage`),
   `mail` and `threadTasks`.

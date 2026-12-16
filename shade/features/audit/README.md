@@ -11,15 +11,19 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
   and `audit.export` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - **Code:** `shade/features/audit/`
   - `server/audit.sql.ts` — table `audit_log`; `via` uses the `via` enum from `kernel/identity/identity.sql.ts`, and `actor_id` refers to its `team_members` table: audit uses no team code.
-  - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
-    `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
-    `toAuditEntry`.
-  - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0018 point 6): a refusal as an audit entry,
-    one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed window marked on the
-    counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason` in `meta`. It never
-    throws: a refusal stands when it cannot be recorded, and `report` (else the log) says why. The API's rate limits
-    (`protection.rate-limited`), its incoming webhooks (`protection.webhook-refused`) and the team's failed sign-ins
-    (`team.login-failed`, every one) record through it.
+  - `server/audit.ts` — the audit module's in-transaction subscriber of the bus's audit record (RS4b, decision 0019
+    point 9): it writes `audit_log` in the transaction of the change the kernel's `recordAudit` records.
+    `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)` and `AuditInput` are the kernel's since RS4b and
+    are imported from `kernel/events/index.ts` since RS4c — this file is closed to other parts (the architecture
+    test refuses an import of it outside the audit module); `listAudit(ctx, query)`, `listAuditActions(ctx)`;
+    `screenFilter` (the screen's filters as a condition, which the export shares) and `toAuditEntry`.
+  - `server/refusals.ts` — the audit module's immediate subscriber of the refusal (RS4d, decision 0018 point 6): the
+    kernel's `recordRefusal` (in `kernel/events/refusals.ts`) emits `kernel.refusal.recorded`, and this subscriber
+    writes the entry, one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed
+    window marked on the counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason`
+    in `meta`. It never throws: a refusal stands when it cannot be recorded, and the log says why. The API's rate
+    limits (`protection.rate-limited`), its incoming webhooks (`protection.webhook-refused`) and the team's failed
+    sign-ins (`team.login-failed`, every one) record through the kernel's recorder.
   - `server/export.ts` — the file of an export (decision 0018 point 12): `writeAuditExport(db, query, format, counted?)` reads by
     keyset (`created_at`, `id`, the cursor kept to the microsecond) in pages of `AUDIT_EXPORT_PAGE`, oldest first, and
     writes CSV (byte order mark, RFC 4180, CRLF, `csvCell` puts `'` before a leading `=`, `+`, `-`, `@`, tab or carriage
@@ -47,8 +51,10 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
   routes; admin role). Exporting: `/api/instance/data/audit/factors`, `…/options` (a passkey challenge), `…/confirm`,
   `POST /api/instance/data/audit` (the file, with `content-length`, `x-shade-sha256` and `x-shade-entries`) and
   `…/result`, session only (`apps/api/src/http/controllers/take-data.ts`).
-- **Writing an entry:** call `recordAudit(tx, ctx, { action, targetType, targetId?, summary, meta? })` inside the
-  service's transaction, after the write. Use an action name from `shade/kernel/actions.ts` where one fits, and a
+- **Writing an entry:** call the kernel's `recordAudit(tx, ctx, { action, targetType, targetId?, summary, meta? })`
+  (`kernel/events/index.ts`) inside the service's transaction, after the write — or declare the event's audit line
+  (`audit: { action, summary(data) }` on its `defineEvent`, RS4c), and the bus records the entry when the event is
+  emitted. Use an action name from `shade/kernel/actions.ts` where one fits, and a
 distinct `<area>.<verb>` for an event that is not a permission (`collections.<slug>.unpublish`, `payments.refund`);
 put
   ids and before/after values in `meta`, never secrets. The rule "every service records an audit entry" is in
@@ -67,9 +73,10 @@ put
 Postgres integration tests, and one Playwright test:
 
 - `shade/test/features/audit/server/audit.test.ts` — the day filters (UTC, both ends included), the list of recorded actions, a malformed action refused, `audit.read` needed.
-- `shade/test/features/audit/server/refusals.test.ts` — 1,000 refusals of one subject in a window make one entry, the next
-  window and another subject an entry each; every refusal without a window, with its reason; never a throw when it
-  cannot record.
+- `shade/test/kernel/events/refusals.test.ts` — 1,000 refusals of one subject in a window make one entry (and the
+  hour's exact count is kept), the next window and another subject an entry each; every refusal without a window,
+  with its reason; never a throw when it cannot record; the event is never stored or chained, and a plugin's `on`
+  for it is refused.
 - the website module's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
   target; the publish note.
 - `shade-plugin-commerce` `test/server/service.test.ts` — an expired order recorded by the schedule.
@@ -113,9 +120,11 @@ Facts the guide used to give, kept here for developers.
   jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
   `shade/features/audit/admin/pages/audit.vue`.
-- `recordAudit(tx, ctx, entry)` is a single insert inside the service's transaction, so an entry exists only if the
-  change committed and a failing audit insert rolls the change back. It refuses a handle that is not a transaction, as
-  `emitEvent` does: a service records the entry in the `inTransaction` of its change. Where there is no SHADE
+- `recordAudit(tx, ctx, entry)` (the kernel's since RS4b, `kernel/events/audit.ts`) emits an audit record on
+  the bus, and this module's in-transaction subscriber writes the row inside the service's transaction, so an entry
+  exists only if the change committed and a failing audit insert rolls the change back. It refuses a handle that is
+  not a transaction, as `emitEvent` does: a service records the entry in the `inTransaction` of its change. Without
+  this module loaded, the kernel refuses the record (it throws), never drops it. Where there is no SHADE
   transaction to join, `recordAuditAlone(db, ctx, entry)` writes the entry in a short transaction of its own, right
   after what it records: changes Better Auth makes through its own connection (two-factor on or off, one's own password,
   passkeys, sign-out, an account's address confirmed with the link), an email that went (an invitation, a password,

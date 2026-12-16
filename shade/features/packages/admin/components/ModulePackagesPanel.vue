@@ -214,7 +214,11 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
           <p class="font-medium text-highlighted">
             {{ item.name }} <span class="font-normal text-muted">{{ item.version }}</span>
           </p>
-          <p v-if="item.signedBy" class="text-muted">
+          <!-- The signer it was installed under (decision 0019 point 6.1): "Official" for a release key of the image. -->
+          <p v-if="item.signer === 'official'" class="text-muted" data-testid="plugin-package-signer">
+            {{ t('packages.packages.official', { key: item.signedBy ?? '' }) }}
+          </p>
+          <p v-else-if="item.signedBy" class="text-muted">
             {{ t('packages.packages.signedBy', { key: item.signedBy }) }}
           </p>
           <!-- An approved package (decision 0011 point 6): who approved it and when, and whether it was revoked since. -->

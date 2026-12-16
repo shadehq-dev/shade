@@ -46,10 +46,6 @@
         "stopped": "Stopped"
       },
       "restarts": "Restarts in a row: {count}",
-      "isolation": {
-        "gvisor": "under gVisor",
-        "container": "in its own container"
-      },
       "stillOnHost": "Revoked, but still on the host: revoke it again to take it off.",
       "start": "Start",
       "stop": "Stop",

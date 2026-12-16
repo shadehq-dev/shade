@@ -11,7 +11,8 @@ import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { assertInPerson, can, mayHold, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { requestEmailChange } from '../../../../features/team/server/password-links.ts'
 import { currentSessionId } from '../../../../features/team/server/confirm-identity.ts'
-import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../features/audit/server/index.ts'
+import { recordAudit } from '../../../../kernel/events/index.ts'
 import {
   allowPasskeyAddition,
   changePassword,
@@ -33,7 +34,7 @@ import {
   updateOwnProfile,
   updateTeamMember
 } from '../../../../features/team/server/team.ts'
-import { moduleActor } from '../../../../kernel/actor.ts'
+import { moduleActor, SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { cookiesOf } from '../../../testing/team-auth.ts'
 import { testContext } from '../../../testing/context.ts'

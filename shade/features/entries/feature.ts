@@ -1,6 +1,6 @@
 import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
-  needs: ['audit', 'cache', 'events', 'fields', 'limits', 'media', 'references', 'retention', 'settings', 'team'],
+  needs: ['fields', 'limits', 'media', 'privacy', 'retention', 'settings', 'team'],
   tables: ['entryAiVersions', 'entryGroups', 'entryTrash']
 })

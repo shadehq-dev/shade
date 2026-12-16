@@ -4,7 +4,9 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { subscribe } from '../../../../features/events/server/index.ts'
+import { subscribe } from '../../../../kernel/events/index.ts'
+import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import type { Counters } from '../../../../kernel/ports.ts'
 import { listActions } from '../../../../kernel/permissions.ts'
 import { setCustomRoles, isAssignable } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -26,8 +28,10 @@ const HOUR = 60 * 60 * 1000
 
 describe('the error log (decision 0018)', () => {
   let test: TestDatabase
+  let counters: Counters
   beforeEach(async () => {
     test = await createTestDatabase()
+    ;({ counters } = memoryCoordination())
     heard = []
   })
   afterEach(async () => {
@@ -40,6 +44,7 @@ describe('the error log (decision 0018)', () => {
     trace,
     actor,
     via: 'admin',
+    counters,
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} }
   })
@@ -267,11 +272,11 @@ describe('the error log (decision 0018)', () => {
 
   it('counts permission refusals per actor per hour', async () => {
     const now = new Date('2026-10-18T10:05:00Z')
-    await recordPermissionRefusal(test, { kind: 'permission', actor: editor, action: 'settings.update' }, now)
-    await recordPermissionRefusal(test, { kind: 'permission', actor: editor, action: 'team.manage' }, new Date(now.getTime() + 60_000))
-    await recordPermissionRefusal(test, { kind: 'permission', actor: editor, action: 'team.manage' }, new Date(now.getTime() + HOUR))
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: editor, action: 'settings.update' }, now)
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: editor, action: 'team.manage' }, new Date(now.getTime() + 60_000))
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: editor, action: 'team.manage' }, new Date(now.getTime() + HOUR))
     // Not a user's id (a test's made-up actor): nothing to count against, nothing thrown.
-    await recordPermissionRefusal(test, { kind: 'permission', actor: { ...editor, id: 'not-a-uuid' }, action: 'x.y' }, now)
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: { ...editor, id: 'not-a-uuid' }, action: 'x.y' }, now)
     const rows = await test.owner.select().from(tables.permissionRefusals).orderBy(tables.permissionRefusals.hour)
     expect(rows).toMatchObject([{ actorId: editor.id, count: 2, lastAction: 'team.manage' }, { actorId: editor.id, count: 1 }])
   })
@@ -280,20 +285,20 @@ describe('the error log (decision 0018)', () => {
     const [row] = await test.owner.insert(tables.teamMembers).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
     const ed: Actor = { id: row!.id, role: 'editor', name: 'Ed' }
     const now = new Date('2026-10-18T10:05:00Z')
-    for (let i = 0; i < 1000; i++) await recordPermissionRefusal(test, { kind: 'permission', actor: ed, action: 'settings.update', reason: 'not-granted', via: 'admin' }, now)
+    for (let i = 0; i < 1000; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'settings.update', reason: 'not-granted', via: 'admin' }, now)
     const [counted] = await test.owner.select().from(tables.permissionRefusals)
     expect(counted).toMatchObject({ actorId: ed.id, count: 1000 })
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.permission'))
     expect(entries).toMatchObject([{ actorId: ed.id, actorName: 'Ed', targetType: 'action', targetId: 'settings.update', summary: 'Refused "settings.update": not-granted', meta: { action: 'settings.update', reason: 'not-granted' }, via: 'admin' }])
     // The next hour is a new window: one more entry.
-    await recordPermissionRefusal(test, { kind: 'permission', actor: ed, action: 'team.manage' }, new Date(now.getTime() + HOUR))
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'team.manage' }, new Date(now.getTime() + HOUR))
     expect(await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.permission'))).toHaveLength(2)
   })
 
   it('audits a plugin acting as itself once an hour as its own refusal, never as an account\'s', async () => {
     const now = new Date('2026-10-18T10:05:00Z')
-    for (let i = 0; i < 5; i++) await recordPermissionRefusal(test, { kind: 'package', plugin: 'shop', action: 'capability.network', reason: 'not declared' }, now)
-    await recordPermissionRefusal(test, { kind: 'package', plugin: 'feed', action: 'package.off', reason: 'switched-off' }, now)
+    for (let i = 0; i < 5; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'shop', action: 'capability.network', reason: 'not declared' }, now)
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'feed', action: 'package.off', reason: 'switched-off' }, now)
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.package')).orderBy(tables.auditLog.targetId)
     expect(entries).toMatchObject([
       { actorId: null, actorModule: 'feed', targetType: 'package', targetId: 'feed', meta: { action: 'package.off', reason: 'switched-off' }, via: 'api' },
@@ -310,18 +315,18 @@ describe('the error log (decision 0018)', () => {
     expect(await test.owner.select().from(tables.moduleRefusals)).toMatchObject([{ module: 'shop', count: 1 }])
   })
 
-  it('never throws and never audits when a refusal cannot be counted', async () => {
+  it('never throws and never audits when a refusal cannot be recorded', async () => {
     const failing = {
       insert: () => {
         throw new Error('database down')
       }
     } as unknown as typeof test.db
-    const logged = vi.spyOn(log, 'error').mockImplementation(() => {})
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {})
     try {
       await expect(recordPermissionRefusal({ db: failing }, { kind: 'package', plugin: 'shop', action: 'capability.kv' })).resolves.toBeUndefined()
-      expect(logged).toHaveBeenCalledWith('could not count a package refusal', expect.anything())
+      expect(warned).toHaveBeenCalled()
     } finally {
-      logged.mockRestore()
+      warned.mockRestore()
     }
     expect(await test.owner.select().from(tables.auditLog)).toEqual([])
   })
@@ -332,7 +337,7 @@ describe('the error log (decision 0018)', () => {
     const old = new Date(Date.now() - 40 * 24 * HOUR)
     await recordError(context(), { source: 'api', error: new Error('long ago') }, old)
     await recordError(context(), { source: 'api', error: sameError() })
-    await recordPermissionRefusal(test, { kind: 'permission', actor: editor, action: 'x.y' }, old)
+    await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: editor, action: 'x.y' }, old)
     const deleted = await purgeExpired({ ...context(admin) })
     expect(deleted['error-log']).toBe(2)
     expect(await test.owner.select().from(tables.errorLog)).toHaveLength(1)

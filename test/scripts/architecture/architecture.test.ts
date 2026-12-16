@@ -1,6 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { globSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
+import { boundaryFindings, check, closedFileImports, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { featureFindings, hasManifest, manifestNeeds, manifestPath, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
@@ -9,7 +12,7 @@ import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { accessorShadowFindings, accessorShadows, moduleDataFindings, moduleDataUses, NO_ACCESSOR_SHADOWS, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, CLOSED_PART_FILES, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -42,6 +45,17 @@ describe('SHADE’s architecture', () => {
   it('keeps the kernel out of the modules, the runtime library to itself and the modules out of the entry points', () => {
     const found = boundaryFindings(graph)
     expect(found, `Imports across the kernel's boundaries (scripts/architecture/map.ts):\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0019 point 6.1 (batch RS6a): the release keys' test-only setter is exported from `@shadestack/core/testing`
+  // alone, so a production container has no way to add a key: no production source references it. The image's
+  // revocation list's setter has the same rule (points 6.4 and 6.5, batch RS6b).
+  it('keeps the release keys’ test setter out of the production sources', () => {
+    const reader = fileReader(SHADE_ROOT)
+    const offenders = graph.files.filter(file =>
+      !file.startsWith('test/') && file !== 'exports/testing.ts' && file !== 'kernel/modules/release-keys.ts' && file !== 'kernel/modules/catalogue-index.ts'
+      && (reader(file).includes('setReleaseKeysForTesting') || reader(file).includes('setImageRevocationsForTesting')))
+    expect(offenders, `Only exports/testing.ts re-exports the test-only setter:\n${list(offenders)}`).toEqual([])
   })
 
   // Decision 0019 points 2 and 3: every part in one module; an always-on module needs a switched one only where listed.
@@ -117,19 +131,15 @@ describe('SHADE’s architecture', () => {
       'backups -> files',
       'contacts -> accounts',
       'content -> business',
-      'content -> cache',
       'delivery -> business',
       'delivery -> consent',
       'delivery -> webhooks',
-      'export -> accounts',
-      'media -> cache',
       'packages -> channels',
       'packages -> files',
       'packages -> kv',
       'packages -> notify',
       'packages -> realtime',
-      'packages -> webhooks',
-      'settings -> cache'
+      'packages -> webhooks'
     ])
   })
 
@@ -184,6 +194,13 @@ describe('SHADE’s architecture', () => {
   it('has no import between the team part and the accounts part', () => {
     const found = crossedSides(graph, SEPARATE_PARTS, manifestNeeds(graph, fileReader(SHADE_ROOT)))
     expect(found, `The team and the accounts never import each other nor need each other (map.ts, SEPARATE_PARTS):
+${list(found)}`).toEqual([])
+  })
+
+  // RS4c (decision 0019 point 9): a part's closed file is imported by no file outside its part, never in the baseline.
+  it('refuses an import of a closed part file outside its part', () => {
+    const found = closedFileImports(graph, CLOSED_PART_FILES)
+    expect(found, `No file outside a part may import its closed files (map.ts, CLOSED_PART_FILES):
 ${list(found)}`).toEqual([])
   })
 
@@ -1094,5 +1111,50 @@ describe('the architecture checks', () => {
       fixed: { door: ['c -> d'], table: ['h -> u (q)'], cycle: ['x | y | z'] }
     })
     expect(shrink(now, before)).toEqual({ door: ['a -> b'], table: ['g -> t (p)'], cycle: ['x | y'] })
+  })
+})
+
+/*
+ * The generated schema files (RS5a): a generated file is only ever written by the generator — its header says so
+ * and an entities file carries a sha256 of its body, so a hand edit is detectable — and an entity declaration names
+ * only its own module's tables (kernel/entities/validate.ts holds declarations to that; the renderer refuses a
+ * reference to anything else).
+ */
+describe('the generated schema files', () => {
+  const REPO = fileURLToPath(new URL('../../../', import.meta.url))
+  const GENERATED_HEADER = '/*\n * GENERATED by'
+  const generatedFiles = globSync('shade/**/*.generated.sql.ts', { cwd: REPO }).map(file => file.replaceAll('\\', '/'))
+  /** The only files that may write a generated schema file: the table generators. */
+  const GENERATORS = [
+    'apps/api/src/console/generate-entities.ts',
+    'shade/module-sdk/tools/collections.ts',
+    'shade/module-sdk/tools/entities.ts'
+  ]
+
+  it('marks every generated schema file with the GENERATED header', () => {
+    expect(generatedFiles.length).toBeGreaterThan(0)
+    const unmarked = generatedFiles.filter(file => !readFileSync(join(REPO, file), 'utf8').startsWith(GENERATED_HEADER))
+    expect(unmarked, `A generated file without the header is not recognisable as generated:\n${unmarked.join('\n')}`).toEqual([])
+  })
+
+  it('hashes every entities generated file: the header’s sha256 matches the body', () => {
+    const entityFiles = generatedFiles.filter(file => file.endsWith('entities.generated.sql.ts'))
+    for (const file of entityFiles) {
+      const content = readFileSync(join(REPO, file), 'utf8')
+      const hash = /hash: sha256:([0-9a-f]{64})/.exec(content)
+      expect(hash, `${file} has no hash line in its header`).not.toBeNull()
+      const body = content.slice(content.indexOf(' */') + 4)
+      expect(createHash('sha256').update(body).digest('hex'), `${file} was edited by hand (or its hash is wrong)`).toBe(hash![1])
+    }
+  })
+
+  it('is written only by the generators', () => {
+    const writers: string[] = []
+    for (const file of globSync('{shade,apps/api/src}/**/*.ts', { cwd: REPO, exclude: ['**/test/**', '**/*.generated.sql.ts', '**/node_modules/**'] }).map(found => found.replaceAll('\\', '/'))) {
+      const content = readFileSync(join(REPO, file), 'utf8')
+      // A file that calls writeFile and names a generated schema file's path.
+      if (/\bwriteFile(Sync)?\(/.test(content) && /'[^']*\.generated\.sql\.ts'/.test(content)) writers.push(file)
+    }
+    expect(writers.sort(), `Only the generators may write a generated file:\n${writers.join('\n')}`).toEqual([...GENERATORS].sort())
   })
 })

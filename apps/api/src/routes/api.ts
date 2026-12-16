@@ -13,11 +13,14 @@ import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
 import * as moduleCatalog from '../http/controllers/module-catalog.ts'
 import * as moduleSetup from '../http/controllers/module-setup.ts'
+import * as moduleFlavours from '../http/controllers/module-flavours.ts'
+import * as firstRun from '../http/controllers/first-run.ts'
 import { moduleBodyLimit, moduleDispatcher } from '../http/controllers/modules.ts'
+import { entityRoutes } from '@shadestack/core/services'
+import { rawBody } from '../http/input.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
-import * as contacts from '../http/controllers/contacts.ts'
 import * as locations from '../http/controllers/locations.ts'
 import * as tax from '../http/controllers/tax.ts'
 import * as modulePackages from '../http/controllers/module-packages.ts'
@@ -50,7 +53,7 @@ import * as trash from '../http/controllers/trash.ts'
 import * as accounts from '../http/controllers/accounts.ts'
 import * as organisations from '../http/controllers/organisations.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
-import type { AppEnv } from '../http/env.ts'
+import type { AppEnv, Ctx } from '../http/env.ts'
 import { withSession, withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { moduleOn } from '../http/middleware/modules.ts'
@@ -242,7 +245,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('', collections.store)
     .get('/singleton', collections.singleton)
     .get('/:id', collections.show)
+    .get('/:id/referrers', collections.referrers)
     .put('/:id', collections.update)
+    // Patch (RS5b): only the fields sent change, beside the full replace above.
+    .patch('/:id', collections.patch)
     .delete('/:id', collections.destroy)
     .post('/:id/publish', collections.publish)
     .post('/:id/unpublish', collections.unpublish)
@@ -250,6 +256,18 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .get('/:id/versions/:versionId/changes', collections.versionChanges)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
+
+  // The generated routes of the registered record entities (RS5b): `/api/<module>/<entity>`, mounted from the
+  // registry (`entityRoutes`), each served by its generated service on the module's own handle. The query arrives as
+  // one string per name (`c.req.query()`): `queries()` would hand the route's schema an array per name, which its
+  // `where`/`search`/`sort`/`trashed` refuse.
+  for (const route of entityRoutes()) {
+    api.on([route.method], route.path, async (c: Ctx) => {
+      const answer = await route.run(c.var.ctx, { params: c.req.param(), query: c.req.query(), body: await rawBody(c) })
+      if (route.method === 'DELETE') return c.body(null, 204)
+      return c.json(answer, route.method === 'POST' ? 201 : 200)
+    })
+  }
 
   // Who else has an entry open (decision 0014 point 11): team members' sessions only, never a token, read without
   // extending them (an open editor sends these by itself); part of the realtime feature, so not found while it is off.
@@ -300,12 +318,28 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/kept', modulePackages.switchKept)
     .get('/:name/:version/*', modulePackages.file))
 
-  // The first-run module step from the operator's catalogue (decision 0011 point 10): its purposes and packages, a
-  // package's file for the usual install routes, and ending the step.
+  // The first-run step's API from the catalogue's signed index (decision 0011 point 10, amended by RS6c: the reader
+  // moved from `purposes.json` to the signed `index.json`; the dashboard step that read it is gone, RS6d builds the
+  // first run on the owner link): the flavours and packages, a package's file for the usual install routes, ending the step.
   personal.group({ prefix: '/packages/setup' }, group => group
     .get('', moduleSetup.show)
     .get('/packages/:name', moduleSetup.file)
     .post('/finish', moduleSetup.finish))
+
+  // The flavour install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c): install one flavour from the
+  // catalogue — its packages through the upload's path, its modules switched on, then a restart.
+  personal.group({ prefix: '/packages/flavours' }, group => group
+    .post('/install', moduleFlavours.install)
+    // RS6f: the sample content per flavour — import the flavour's signed sample file, see what is in place, remove it in one action.
+    .post('/sample', moduleFlavours.sample)
+    .get('/sample', moduleFlavours.sampleState)
+    .post('/sample/remove', moduleFlavours.removeSample))
+
+  // The first run on the owner link (decision 0019 point 5.5, batch RS6d): the language first, then one flavour
+  // through the pipeline above, with the sample content checkbox (RS6f); null once the step is done.
+  personal.group({ prefix: '/packages/first-run' }, group => group
+    .get('', firstRun.show)
+    .post('', firstRun.choose))
 
   // Each module's capabilities (decision 0011): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/packages/capabilities' }, group => group
@@ -428,11 +462,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id/invites/:invite', organisations.withdraw)
     .patch('/:id/members/:account', organisations.changeMember)
     .delete('/:id/members/:account', organisations.removeMemberOf))
-
-  // Contacts, the People screen (decision 0002 point 24): session only, as the accounts are.
-  personal.group({ prefix: '/contacts' }, group => group
-    .get('', contacts.index)
-    .get('/:id', contacts.show))
 
   // Outgoing webhooks (decision 0013 point 16): the addresses events go to, and each one's delivery log.
   api.group({ prefix: '/webhooks', middleware: [moduleOn('webhooks')] }, group => group

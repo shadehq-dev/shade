@@ -1,12 +1,13 @@
 import { count, desc, eq, ilike, or } from 'drizzle-orm'
+import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import { systemContext, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup, withProviderLock } from '../../../kernel/providers/index.ts'
@@ -181,6 +182,8 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
     await eraseAccountData(inTx, [found.id])
     const [deleted] = await tx.delete(accounts).where(eq(accounts.id, found.id)).returning({ id: accounts.id })
     if (!deleted) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
+    // The accounts counter (RS5h): one account fewer, in the same transaction.
+    await bumpCounter(tx, USAGE_OWNER, 'accounts', -1)
     // No name or address in the audit log: the account is gone, its personal data should be too.
     await recordAudit(inTx, ctx, { action: 'accounts.delete', targetType: 'account', targetId: deleted.id, summary: 'Deleted an account' })
   })

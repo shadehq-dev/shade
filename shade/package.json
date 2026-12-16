@@ -20,6 +20,8 @@
     "./collections/generate": "./exports/collections-generate.ts",
     "./db": "./exports/db.ts",
     "./db/testing": "./kernel/db/testing.ts",
+    "./entities": "./kernel/entities/index.ts",
+    "./entities/generate": "./exports/entities-generate.ts",
     "./testing": "./exports/testing.ts",
     "./upgrades": "./kernel/upgrades/index.ts",
     "./tables": "./exports/tables.ts",

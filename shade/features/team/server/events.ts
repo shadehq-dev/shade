@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import { defineEvent } from '../../events/server/index.ts'
+import { defineEvent } from '../../../kernel/events/index.ts'
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** The old and the new address, lower case. */
     'team.member.email-changed': { from: string, to: string }
@@ -18,5 +18,11 @@ defineEvent({
   name: 'team.member.email-changed',
   source: 'team',
   description: 'A team member\'s email address changed',
-  data: z.strictObject({ from: z.string(), to: z.string() })
+  data: z.strictObject({ from: z.string(), to: z.string() }),
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): the member's own change, confirmed with the link,
+  // is this event's audit entry; an admin's edit of the address audits `team.manage` beside it.
+  audit: {
+    action: 'team.update',
+    summary: data => `Changed their email from ${(data as { from: string }).from} to ${(data as { to: string }).to}`
+  }
 })

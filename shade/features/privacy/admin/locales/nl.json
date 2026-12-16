@@ -36,6 +36,7 @@
       "emailSuppressions": "Geblokkeerd e-mailadres (wissen laat mail het adres weer bereiken)",
       "consentReceipts": "Toestemmingsbewijzen van hun account",
       "events": "Gebeurtenissen",
+      "entries": "Items en records met hun gegevens in een veld dat als persoongegeven is gemarkeerd",
       "fiscalRecords": "Fiscale stukken: facturen en creditfacturen op hun naam",
       "fiscalRecordsKept": "Wettelijk bewaard tot de datum bij elk stuk (onder de Nederlandse wet, de standaard voor Nederlandse omgevingen, zeven jaar vanaf het einde van het jaar van uitgifte).",
       "termsAcceptances": "Voorwaarden die ze accepteerden (van een winkel, de toestemming bij een afspraak)",

@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/modules/define.ts'
-import { EVENT_NAME } from '../../events/shared/index.ts'
+import { EVENT_NAME } from '../../../kernel/events/shared/index.ts'
 import { ModuleChangelog, type ModuleChangelogEntry } from './changelog.ts'
 import { AcceptedCapabilities, ModuleCapabilitiesShape, type CapabilityConsent } from './capabilities.ts'
 

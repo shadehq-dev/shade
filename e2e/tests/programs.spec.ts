@@ -112,7 +112,6 @@ test('approves a program after signing in again with a passkey, starts it with i
     // On the host: handed over when approved, stopped until started.
     const onHost = admin.getByTestId(`program-host-${name}`)
     await expect(onHost).toContainText('Stopped')
-    await expect(onHost).toContainText('in its own container')
     await admin.getByTestId(`program-start-${name}`).click()
     await expect(toasts(admin).getByText(`${name} is starting with a new token: the host gets and scans its image first.`, { exact: true })).toBeVisible()
     await expect(onHost).toContainText('Running')

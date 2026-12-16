@@ -1,4 +1,5 @@
 import { createHash, randomInt } from 'node:crypto'
+import { recordAudit, recordRefusal } from '../../../kernel/events/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -6,8 +7,8 @@ import { notFound, parseInput, serviceUnavailable, unauthorized } from '../../..
 import { hashPassword } from '../../../kernel/passwords.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { isUniqueViolation } from '../../../kernel/service-helpers.ts'
-import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
 import { assertRoom } from '../../limits/server/index.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 import { OwnerSetupInput } from '../shared/auth.ts'
 import { storePasswordHash } from './auth-store.ts'
 import { inTransaction } from '../../../kernel/context.ts'
@@ -93,6 +94,8 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
       }
       await assertRoom(inTx, 'team-members')
       const [created] = await tx.insert(teamMembers).values({ email, name, role: 'admin' }).returning({ id: teamMembers.id, email: teamMembers.email })
+      // The team members counter (RS5h): the owner is an active member too, in the same transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'team-members', 1)
       await storePasswordHash(tx, created!.id, passwordHash)
       await recordAudit(inTx, { actor: null, via: ctx.via }, {
         action: 'team.manage',
@@ -114,7 +117,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
 
 /** A wrong code, audited as a failed sign-in so the failed sign-ins' alert counts it (decision 0018). */
 async function codeRefused(ctx: ServiceContext, ip: string | null | undefined): Promise<void> {
-  await recordRefusal({ db: db(ctx) }, {
+  await recordRefusal(ctx, {
     kind: 'sign-in',
     via: 'admin',
     subject: 'owner-code',

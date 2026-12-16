@@ -25,6 +25,31 @@ if (can('packages.manage')) {
  * brings back the default.
  */
 const { data: layout, error: layoutError, refresh } = await useFetch<DashboardLayoutView>('/api/dashboard/layout', { key: 'dashboard:layout' })
+
+// RS6f: the flavour's sample content, when it was taken, is removed in one action from here.
+const sampleTotal = ref(0)
+if (can('packages.manage')) {
+  try {
+    sampleTotal.value = (await $fetch<{ total: number }>('/api/packages/flavours/sample')).total
+  } catch {
+    // The control stays hidden when the state cannot be read.
+  }
+}
+const removingSample = ref(false)
+async function removeSample() {
+  const ok = await confirm({ title: t('app.dashboard.sample.removeTitle'), description: t('app.dashboard.sample.removeDescription'), confirmLabel: t('app.dashboard.sample.remove') })
+  if (!ok) return
+  removingSample.value = true
+  try {
+    await $fetch('/api/packages/flavours/sample/remove', { method: 'POST' })
+    sampleTotal.value = 0
+    toast.add({ title: t('app.dashboard.sample.removed'), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('app.dashboard.sample.removeFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    removingSample.value = false
+  }
+}
 const { cards, byId, builtIn, resolve } = useDashboardCards()
 const current = computed<DashboardCard[]>(() => (layout.value && layout.value.source !== 'built-in' ? layout.value.cards : builtIn.value))
 const items = computed(() => resolve(current.value))
@@ -131,6 +156,27 @@ async function reset() {
         <ListError :error="layoutError" @retry="refresh()" />
       </AdminPage>
       <AdminPage v-else>
+        <UAlert
+          v-if="sampleTotal > 0"
+          color="primary"
+          variant="subtle"
+          icon="i-lucide-package-open"
+          :title="t('app.dashboard.sample.title', { count: sampleTotal })"
+          :description="t('app.dashboard.sample.description')"
+          class="mb-4"
+        >
+          <template #actions>
+            <UButton
+              color="error"
+              variant="outline"
+              size="sm"
+              :loading="removingSample"
+              :label="t('app.dashboard.sample.remove')"
+              data-testid="dashboard-remove-sample"
+              @click="removeSample"
+            />
+          </template>
+        </UAlert>
         <template v-if="customizing">
           <p class="text-sm text-muted">
             {{ t('app.dashboard.customize.intro') }}

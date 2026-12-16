@@ -1,4 +1,5 @@
 import { and, eq, getTableName, inArray } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -8,7 +9,6 @@ import { assertCan, canOnEntry, type EntryLimit } from '../../../kernel/permissi
 import { entryLimitOf } from '../shared/permissions.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { existingGroupIds, groupIdsOf } from '../../team/server/index.ts'
 import { EntryGroupsInput, type Entry } from '../shared/entries.ts'
 import { accountIdOf } from './announce.ts'

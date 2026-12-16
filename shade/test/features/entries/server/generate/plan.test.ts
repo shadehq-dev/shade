@@ -1,4 +1,9 @@
+import { createHash } from 'node:crypto'
 import type { FieldDescriptor } from '../../../../../fields/index.ts'
+import { defineEntity, validateEntities } from '../../../../../kernel/entities/index.ts'
+import { contentEntity } from '../../../../../features/entries/shared/define.ts'
+import { collectionPlanOf, planEntity } from '../../../../../features/entries/shared/plan.ts'
+import { renderEntityTables } from '../../../../../features/entries/server/generate/render-entities.ts'
 import { describe, expect, it } from 'vitest'
 import { defineCollection, type CollectionConfig } from '../../../../../features/entries/shared/define.ts'
 import { planCollection, type ColumnPlan, type TablePlan } from '../../../../../features/entries/shared/plan.ts'
@@ -280,5 +285,108 @@ describe('renderDrizzleSchema without collections', () => {
     const file = renderDrizzleSchema([])
     expect(file).not.toContain('import ')
     expect(file).toContain('export const collectionTables = {')
+  })
+})
+
+// RS5a: the entity declaration and its table plan. A collection is a content entity; a record entity plans one
+// table plus child tables for repeaters.
+describe('planEntity — record entities', () => {
+  const record = (fields: readonly FieldDescriptor[], extra: Record<string, unknown> = {}) =>
+    defineEntity({ name: 'contacts', module: 'contacts', label: { singular: 'Contact', plural: 'Contacts' }, behaviour: 'record', fields, ...extra })
+
+  it('plans one table: id, the field columns, created/updated and who made it, and no versions', () => {
+    const plan = planEntity(record([{ kind: 'text', name: 'name', label: 'Name', required: true, personal: 'name' }]))
+    expect(plan.behaviour).toBe('record')
+    expect(plan.versions).toBeNull()
+    expect(plan.main.name).toBe('contacts')
+    expect(plan.main.columns.map(c => c.name)).toEqual(['id', 'name', 'created_at', 'updated_at', 'created_by', 'updated_by'])
+    // No drafts: a required field is not-null in the database.
+    expect(column(plan.main, 'name').notNull).toBe(true)
+    expect(column(plan.main, 'created_by').references).toEqual({ table: 'team_members', column: 'id', onDelete: 'set null' })
+  })
+
+  it('plans a child table for a repeater, with parent_id, position and their index', () => {
+    const plan = planEntity(record([
+      { kind: 'text', name: 'name', label: 'Name' },
+      { kind: 'repeater', name: 'addresses', label: 'Addresses', fields: [{ kind: 'text', name: 'street', label: 'Street', personal: 'address' }] }
+    ]))
+    const child = plan.main.children[0]!
+    expect(child.name).toBe('contacts_addresses')
+    expect(child.role).toBe('repeater')
+    expect(column(child, 'parent_id').references).toEqual({ table: 'contacts', column: 'id', onDelete: 'cascade' })
+    expect(child.indexes).toEqual([{ name: 'contacts_addresses_parent_idx', columns: ['parent_id', 'position'], unique: false }])
+    expect(column(child, 'street').type).toEqual({ kind: 'text' })
+  })
+
+  it('plans a unique index, from a unique field and from the declaration', () => {
+    const plan = planEntity(record(
+      [{ kind: 'email', name: 'email', label: 'Email', unique: true }, { kind: 'text', name: 'kind', label: 'Kind' }],
+      { indexes: [{ fields: ['kind'], unique: true }] }
+    ))
+    expect(column(plan.main, 'email').unique).toBe(true)
+    expect(plan.main.indexes).toContainEqual({ name: 'contacts_kind_unique', columns: ['kind'], unique: true })
+  })
+
+  it('plans a refersTo foreign key to the referred entity’s table', () => {
+    const invoice = defineEntity({
+      name: 'invoices',
+      module: 'billing',
+      label: { singular: 'Invoice', plural: 'Invoices' },
+      behaviour: 'record',
+      fields: [{ kind: 'text', name: 'holder', label: 'Holder', refersTo: 'contacts' }]
+    })
+    const plan = planEntity(invoice)
+    expect(column(plan.main, 'holder_id').references).toEqual({ table: 'contacts', column: 'id', onDelete: 'restrict' })
+    // A declaration names only its own module's tables: contacts is an entity of module billing, or a kernel/core table
+    // (contacts itself is a core table since RS5i, so the negative case names one that is neither).
+    validateEntities([invoice, defineEntity({ name: 'contacts', module: 'billing', label: { singular: 'Contact', plural: 'Contacts' }, behaviour: 'record', fields: [] })])
+    const stray = defineEntity({ ...invoice, fields: [{ kind: 'text', name: 'holder', label: 'Holder', refersTo: 'not-an-entity' }] })
+    expect(() => validateEntities([stray])).toThrow(/refersTo "not-an-entity" is not an entity of module "billing"/)
+  })
+
+  it('plans a content entity exactly like planCollection (the golden files hold)', () => {
+    const plan = planEntity(contentEntity(pagesCollection, 'website'))
+    expect(collectionPlanOf(plan)).toEqual(planCollection(pagesCollection))
+  })
+})
+
+describe('renderEntityTables', () => {
+  const contacts = defineEntity({
+    name: 'contacts',
+    module: 'contacts',
+    label: { singular: 'Contact', plural: 'Contacts' },
+    behaviour: 'record',
+    fields: [
+      { kind: 'text', name: 'name', label: 'Name', personal: 'name' },
+      { kind: 'repeater', name: 'addresses', label: 'Addresses', fields: [{ kind: 'text', name: 'street', label: 'Street', personal: 'address' }] }
+    ]
+  })
+
+  it('writes the GENERATED header with a sha256 of the body, and the tables and lookup', () => {
+    const file = renderEntityTables([planEntity(contacts)], { module: 'contacts', command: 'shade-module entities', for: 'plugin' })
+    const [header, ...rest] = file.split('\n')
+    expect(header).toBe('/*')
+    expect(file).toContain('GENERATED by `shade-module entities`')
+    const hash = /hash: sha256:([0-9a-f]{64})/.exec(file)![1]
+    const body = file.slice(file.indexOf(' */') + 4)
+    expect(createHash('sha256').update(body).digest('hex')).toBe(hash)
+    expect(rest.join('\n')).toContain(body.trim())
+    expect(file).toContain('export const contacts = pgTable(\'contacts\'')
+    expect(file).toContain('export const contactsAddresses = pgTable(\'contacts_addresses\'')
+    expect(file).toContain('export const entityTables = {')
+    // Deterministic: the same plan renders byte-identical.
+    expect(renderEntityTables([planEntity(contacts)], { module: 'contacts', command: 'shade-module entities', for: 'plugin' })).toBe(file)
+  })
+
+  it('refuses a reference to a table that is neither the module’s own nor a core table', () => {
+    const foreign = defineEntity({
+      name: 'invoices',
+      module: 'billing',
+      label: { singular: 'Invoice', plural: 'Invoices' },
+      behaviour: 'record',
+      fields: [{ kind: 'text', name: 'holder', label: 'Holder', refersTo: 'contacts' }]
+    })
+    expect(() => renderEntityTables([planEntity(foreign)], { module: 'billing', command: 'shade-module entities', for: 'plugin' }))
+      .toThrow(/references "contacts", which is neither a table of module "billing" nor a core table/)
   })
 })

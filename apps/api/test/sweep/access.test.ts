@@ -1,4 +1,5 @@
 import { manualClock, type ManualClock } from '@shadestack/core/testing'
+import { unregisterDataMigration } from '../../../../shade/kernel/upgrades/data-migrations.ts'
 import type { LoadedModules } from '@shadestack/core/installed'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
@@ -63,6 +64,10 @@ describe('the worker container role (decision 0004 point 3)', () => {
   })
 
   it('runs no schedules or queued jobs on the admin container role', async () => {
+    // This test's worker runs on a stub database (port 1): core's data-migration tasks are not queued here.
+    unregisterDataMigration('core:personal-data-index')
+    unregisterDataMigration('core:references-index')
+    unregisterDataMigration('core:counters')
     const clock = manualClock(0)
     let runs = 0
     const schedule = { name: 'demo.sync', intervalMs: 1000, run: async () => void runs++ }

@@ -8,7 +8,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
-import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
+import { subscribe, unsubscribe } from '../../../../kernel/events/index.ts'
 import { log } from '../../../../kernel/log.ts'
 import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -190,7 +190,7 @@ describe('the trash (decision 0008 point 14)', () => {
     await restoreEntry(admin(), NOTES, note.id)
     expect((await listPublicEntries(admin(), NOTES, {})).items.map(item => item.id)).toEqual([note.id])
     await settle()
-    expect(rebuilds).toEqual(['delete note "Notitie"', 'restore note "Notitie"'])
+    expect(rebuilds).toEqual(['delete note "Notitie"', 'untrash note "Notitie"'])
   })
 
   it('backs up and forgets the entries of a plugin in the trash when it is uninstalled', async () => {

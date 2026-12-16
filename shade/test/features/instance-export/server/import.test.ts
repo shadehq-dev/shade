@@ -22,6 +22,13 @@ import { readSiteSettings, updateSettings } from '../../../../features/settings/
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'
 import { importContent, type ContentImportSource } from '../../../../features/instance-export/server/import.ts'
 import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
+// RS5d: the accounts' entities register themselves (personal, so a content export leaves them out); the test entity is not personal.
+import '../../../../features/accounts/server/entity-exports.ts'
+import { registerEntityExport } from '../../../../kernel/entities/index.ts'
+import { widgetsEntity, widgetsTable, widgetsExportAccess, CREATE_WIDGETS_TABLE } from '../../../testing/fixtures/entities.ts'
+
+registerEntityExport(widgetsEntity, widgetsTable, widgetsExportAccess)
 
 /*
  * Loading a content export (decision 0007 point 11.12): an export of one instance loaded into an empty other gives the
@@ -88,6 +95,9 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     // The fixture's collections and their tables on both databases, with settings of its own (one secret).
     await loadEntryProbe(target, { extend: PROBE_SETTINGS as never })
     await loadEntryProbe(source, { extend: PROBE_SETTINGS as never })
+    // RS5d: the test entity's table on both databases.
+    await source.owner.execute(CREATE_WIDGETS_TABLE)
+    await target.owner.execute(CREATE_WIDGETS_TABLE)
   })
   afterEach(async () => {
     await source.drop()
@@ -150,6 +160,44 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     expect((await getEntry(intoTarget(), NOTES, note.id)).data).toMatchObject({ page: page.id, rank: 3 })
     expect((await getSingleton(intoTarget(), MENU)).data).toMatchObject({ items: [{ label: 'Over ons', link: { kind: 'entry', id: page.id } }] })
     expect(await readSiteSettings(target)).toMatchObject({ siteName: 'Voorbeeld', siteUrl: 'https://www.example.org' })
+  })
+
+  it('round-trips the entities from their declarations, and holds no person (RS5d)', async () => {
+    await seed()
+    // A row of the test entity on the source: the reference by id, the fields as the declaration orders them.
+    const [account] = await insertAccounts(source.db, [{ email: 'eigenaar@example.org', name: 'Eigenaar' }])
+    await source.owner.insert(widgetsTable).values({ title: 'Enquete', amount: 4, published: false, kind: 'b', ownerId: account!.id, seoHeading: 'SEO kop' })
+    const exported = await exportOf(fromSource())
+
+    // A content export holds the entity that holds no personal data, and none of the accounts' entities.
+    const entityFiles = [...exported.keys()].filter(name => name.startsWith('entities/'))
+    expect(entityFiles).toEqual(['entities/test-entities/widgets.ndjson'])
+    const widgetLine = JSON.parse(exported.get('entities/test-entities/widgets.ndjson')!.toString('utf8').trim()) as { id: string, data: Record<string, unknown> }
+    expect(widgetLine).toMatchObject({ data: { title: 'Enquete', amount: 4, published: false, kind: 'b', owner: account!.id, seo: { heading: 'SEO kop' } } })
+    expect(Object.keys(widgetLine.data)).toEqual(['title', 'amount', 'published', 'kind', 'owner', 'seo'])
+    const manifest = JSON.parse(exported.get('manifest.json')!.toString('utf8'))
+    expect(manifest.personal).toEqual([])
+
+    const result = await importContent(intoTarget(), sourceOf(exported))
+    expect(result).toMatchObject({ entities: 1, entityRows: 1 })
+    const [back] = await target.owner.select().from(widgetsTable)
+    expect(back).toMatchObject({ title: 'Enquete', amount: 4, published: false, kind: 'b', ownerId: account!.id, seoHeading: 'SEO kop' })
+    expect(back!.id).toBe(widgetLine.id)
+
+    // A second export of the instance it was loaded into holds the same entity file, byte for byte.
+    const again = await exportOf(intoTarget())
+    expect(again.get('entities/test-entities/widgets.ndjson')!.toString('utf8')).toBe(exported.get('entities/test-entities/widgets.ndjson')!.toString('utf8'))
+  })
+
+  it('refuses an entity file whose entity is not registered here, before anything is written', async () => {
+    await seed()
+    await source.owner.insert(widgetsTable).values({ title: 'Enquete', kind: 'a' })
+    const exported = await exportOf(fromSource())
+    // The same file under another entity's name: the manifest lists it, its hash matches, the entity does not exist here.
+    const renamed = new Map([...exported.entries()].map(([name, file]) => [name.replace('widgets.ndjson', 'unknown.ndjson'), file] as const))
+    renamed.set('manifest.json', Buffer.from(exported.get('manifest.json')!.toString('utf8').replaceAll('widgets.ndjson', 'unknown.ndjson')))
+    await expect(importContent(intoTarget(), sourceOf(renamed))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/not registered here/) })
+    expect((await listAudit(intoTarget(), { action: 'instance.import' })).items).toEqual([])
   })
 
   it('leaves settings their own service refuses as they are, and says so', async () => {

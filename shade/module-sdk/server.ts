@@ -16,6 +16,7 @@ import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
 import { memberGroupsOf, teamMemberNames as memberNames } from '../features/team/server/index.ts'
 import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
+import type { Paginated } from '../kernel/common.ts'
 import type * as z from 'zod'
 import type { McpToolSpec } from '../features/ai/server/mcp/spec.ts'
 import type { ModuleMcpTool } from '../features/ai/server/mcp/manifest.ts'
@@ -32,7 +33,7 @@ import { organisationsOfMember } from '../features/accounts/server/organisation-
 import { trashedEntryIds as entriesInTrash } from '../features/entries/server/index.ts'
 import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../features/paths/server/index.ts'
 import { readSiteSettings as siteSettings } from '../features/settings/server/settings.ts'
-import { recordAudit as auditEntry } from '../features/audit/server/audit.ts'
+import { recordAudit as auditEntry } from '../kernel/events/index.ts'
 import { versionsAwaitingPublish as awaitingPublish } from '../features/entries/server/waiting.ts'
 import { lockLatestVersion as latestVersionLocked } from '../features/entries/server/collections.ts'
 import { languageGroups as emailLanguageGroups } from '../features/email/server/email.ts'
@@ -167,10 +168,11 @@ export { SHADE_VERSION } from '../kernel/version.ts'
 export { assertCan, can } from '../kernel/permissions.ts'
 // Each helper also takes a message by key first (decision 0003 point 19): `{ key, params }`, the key under `<module>.errors.`.
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
-export { SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 export const recordAudit = handleFirst(auditEntry)
-// A refusal recorded once per window, and the alert rule over it (plan F2; experimental): the manifest part `alerts`.
-export { recordModuleRefusal, type ModuleRefusal } from '../features/audit/server/refusals.ts'
+// A refusal recorded once per window, and the alert rule over it (decision 0018 point 6; experimental): the
+// manifest part `alerts`. The kernel's `recordRefusal` emits it on the bus since RS4d.
+export { recordModuleRefusal, type ModuleRefusal } from '../kernel/events/index.ts'
 export type { ModuleAlertRule } from '../features/errors/server/manifest.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the module acting as itself.
 export { teamMemberIdOf }
@@ -318,12 +320,13 @@ export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: 
  * The accounts that hold one of the module's own roles (decision 0014), in one scope when `scope` is given (an
  * organisation, a location), with a confirmed address: whom a module tells (an organisation's approvers that an order
  * waits). Only the module's own roles, with the context SHADE gave its code. For a role per organisation, only its
- * members. Experimental.
+ * members. Paged (RS5i): `query` takes `page`/`perPage`, the first 100 by default, and the answer says `total`.
+ * Experimental.
  */
-export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null): Promise<{ id: string, email: string, name: string }[]> {
+export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null, query?: { page?: number, perPage?: number }): Promise<Paginated<{ id: string, email: string, name: string }>> {
   const plugin = moduleOfContext(ctx)
   if (!plugin) throw forbidden({ key: 'common.errors.forbidden' }, 'accountsWithRole needs the context SHADE gave the plugin\u2019s code')
-  return accountsHoldingRole(ctx, plugin, role, scope ?? null)
+  return accountsHoldingRole(ctx, plugin, role, scope ?? null, query)
 }
 
 /**
@@ -511,13 +514,13 @@ export { QueueHandBack } from '../kernel/queue/consumer.ts'
 export type { DataMigration as ModuleDataMigration, DataMigrationBatch, DataMigrationInput } from '../kernel/upgrades/data-migrations.ts'
 // One event bus (decision 0014, experimental while it is built): a module declares its events in the manifest part `emits`
 // (`ModuleEventDeclaration`) and emits one with `emit(ctx, 'order.paid', subject, data)` in its change's transaction.
-export { emit } from '../features/events/server/emit.ts'
-export type { EventPayload, EventPayloads, EventPrincipal, EventSubject, ShadeEvent } from '../features/events/shared/events.ts'
-export type { ModuleEventDeclaration } from '../features/events/server/manifest.ts'
+export { emit } from '../kernel/events/emit.ts'
+export type { EventPayload, EventPayloads, EventPrincipal, EventSubject, ShadeEvent } from '../kernel/events/shared/events.ts'
+export type { ModuleEventDeclaration } from '../kernel/events/manifest.ts'
 // What it hears (decision 0014 point 5): the manifest part `on`, each entry a `ModuleEventListener` (or `{ handler, delivery }`,
 // `ModuleSubscription`), run as the module with the event's full view.
 // Each catalog event's data is typed (`EventPayloads`), so a handler reads `event.data` without a cast.
-export type { ModuleEventHandlers, ModuleEventListener, ModuleSubscription } from '../features/events/server/module-subscriptions.ts'
+export type { ModuleEventHandlers, ModuleEventListener, ModuleSubscription } from '../kernel/events/module-subscriptions.ts'
 // Realtime (decision 0002 point 9.1), its updates channel (decision 0014 point 11): `sendRealtimeUpdate(ctx,
 // 'order:<id>')` in the change's transaction (it goes once that commits) or after it, for routes with `realtime`.
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
@@ -554,7 +557,7 @@ export { publishMany, type PublishManyItem, type PublishManyOptions } from '../f
 export const lockLatestVersion = handleFirst(latestVersionLocked)
 // A team member's entry limit (decision 0010 point 19) for one entry a module acts on for them (E4: scheduling, reviews).
 export { assertMayChangeEntry } from '../features/entries/server/index.ts'
-export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
+export type { EntryVersion, PublishedEntry, PublishedSummary, PublishedSummaryPage } from '../features/entries/shared/entries.ts'
 
 /*
  * What a module needs to keep a website (decision 0012; the website module is the first): its part of the read API, the

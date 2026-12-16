@@ -192,6 +192,7 @@ describe('plugin packages with full access (decision 0011)', () => {
       shade: '*',
       staged: false,
       signedBy: 'rg-digital',
+      official: false,
       replaces: null,
       previousVersion: null,
       // What the consent screen lists (decision 0011), generated from its capabilities: a new install asks for all of it.
@@ -452,6 +453,27 @@ describe('plugin packages with full access (decision 0011)', () => {
     const later = await modulePackagesForStart(test, [{ name: 'rg-digital', publicKey: other.publicKey }])
     expect(later.packages).toEqual([])
     expect(later.skipped).toEqual([{ name: 'dev-probe', version: '0.0.2', reason: 'signature', detail: 'Not signed by rg-digital as it is now' }])
+  })
+
+  it('installs a package a release key of the image signed as official — trusted, no operator key, no approval — and keeps the signer it was installed under (decision 0019 point 6.1)', async () => {
+    const release = generateModuleKeys()
+    const releaseKeys = [{ id: 'main', publicKey: release.publicKey, slot: 'main' as const }]
+    const officialCtx = testContext(test.db, { actor: testActor('admin'), trustedModuleKeys: [], releaseKeys })
+    // The release job puts `kind: "package"` inside the signed bytes; only such a file is an official server package.
+    const official = signModulePackage({ ...pkg, name: 'official-probe', kind: 'package' } as unknown as ModulePackage, release.privateKeyPem, 'main')
+    const summary = await inspectModulePackage(officialCtx, official)
+    expect(summary).toMatchObject({ signedBy: 'main', official: true })
+    await installModulePackage(officialCtx, official, trusting({ capabilities: { http: { on: true } } }))
+    // `module_packages.signer` keeps the signer it was installed under, so the label stays true after keys change.
+    expect(await test.owner.select({ signer: tables.modulePackages.signer }).from(tables.modulePackages).where(eq(tables.modulePackages.name, 'official-probe'))).toEqual([{ signer: 'official' }])
+    expect((await listModulePackages(officialCtx, {})).packages.find(item => item.name === 'official-probe')).toMatchObject({ signer: 'official', signedBy: 'main' })
+    // At start its trust is worked out again: official, beside the operator-signed one, which is unchanged.
+    const atStart = await modulePackagesForStart(test, trustedModuleKeys, { releaseKeys })
+    expect(atStart.trust['official-probe']).toEqual({ level: 'trusted', by: 'official', key: 'main' })
+    expect(atStart.trust['dev-probe']).toEqual({ level: 'trusted', by: 'signature', key: 'rg-digital' })
+    // Without the release keys (the production list until the project's keys exist) it is left out, not official.
+    expect((await modulePackagesForStart(test, trustedModuleKeys)).skipped.map(item => item.name)).toContain('official-probe')
+    await removeModulePackage(officialCtx, 'official-probe')
   })
 
   it('works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0011)', async () => {

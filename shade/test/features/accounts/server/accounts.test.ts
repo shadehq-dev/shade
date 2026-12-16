@@ -35,6 +35,7 @@ describe('accounts', () => {
   beforeEach(async () => {
     mails = []
     await test.owner.delete(tables.accounts)
+    await test.owner.delete(tables.counters)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role) })
@@ -175,6 +176,7 @@ describe('accounts', () => {
     const first = tokenOf(mails[0]!)
     // The account is gone, and one is made again with the same address and even the same password.
     await test.owner.delete(tables.accounts)
+    await test.owner.delete(tables.counters)
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     // The first account's link is no longer a link for this address: refused as one, not as a wrong password.
     await expect(confirm(first, 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })

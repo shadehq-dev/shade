@@ -28,10 +28,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws; writes the event
     `errors.error.reported` with the error, outside any chain of events, heard immediately only), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
-    `recordPermissionRefusal(db, { kind, actor | plugin, action, reason?, via? })` (an account's refusal, or a module's
-    acting as itself, decision 0011: counted per account or module per hour in `permission_refusals` or
-    `module_refusals`, and the hour's first audited through `recordRefusal` as `refusal.permission` or
-    `refusal.package`, with the action and the reason (`refusedReason`) in `meta`; never throws; `recordError` calls it
+    `recordPermissionRefusal(ctx, { kind, actor | plugin, action, reason?, via? })` (an account's refusal, or a module's
+    acting as itself, decision 0011: emitted on the bus through the kernel's `recordRefusal` as `kernel.refusal.recorded`
+    (RS4d), where this module's immediate subscriber (`server/refusals.ts`) counts it per account or module per hour
+    in `permission_refusals` or `module_refusals` and the audit module audits the hour's first as `refusal.permission`
+    or `refusal.package`, with the action and the reason (`refusedReason`) in `meta`; never throws; `recordError` calls it
     too for a reported module refusal: a job or hook that failed on one),
     `permissionRefusalSurges(db, since, now, atLeast)` and `moduleRefusalSurges(...)` (the counts the team's and the
     module manager's surge rules read),

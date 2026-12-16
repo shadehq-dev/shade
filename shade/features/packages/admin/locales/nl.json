@@ -110,6 +110,7 @@
       "removeFailed": "Het pakket kon niet worden verwijderd",
       "remove": "{name} verwijderen",
       "signedBy": "Ondertekend door {key}",
+      "official": "Official: ondertekend door de releasessleutel van SHADE ({key})",
       "active": "Actief",
       "waiting": "Na een herstart",
       "leftOut": "Draait niet",
@@ -121,6 +122,7 @@
         "capabilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
         "requires": "SHADE heeft het bij het starten overgeslagen: een module waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere modules dan de code.",
         "approval": "SHADE liet het weg bij het starten: een beheerder keurde het goed, en die goedkeuring geldt niet meer. Goedkeuringen staan uit op deze omgeving, de goedkeuring is ingetrokken, of het opgeslagen bestand is niet het goedgekeurde.",
+        "revoked": "SHADE liet het weg bij het starten: de signeersleutel of het pakket zelf staat op de ondertekende revocelijst.",
         "load": "SHADE heeft het bij het starten overgeslagen: de code kon niet worden geladen, of is niet de module die het pakket noemt. Vraag de maker om een nieuwe build.",
         "contract": "SHADE heeft het bij het starten overgeslagen: een achtergrondtaak van deze module moet eerst klaar zijn. Kijk bij Instellingen, Achtergrondtaken, of installeer de versie die je eerder had."
       },
@@ -197,11 +199,13 @@
         "trusted": "Vertrouwd",
         "untrusted": "Niet vertrouwd",
         "meaning": {
+          "official": "Deze module draait met volledige toegang tot deze omgeving, ondertekend door de releasessleutel van SHADE.",
           "signature": "Deze module draait met volledige toegang tot deze omgeving.",
           "approval": "Deze module draait met volledige toegang tot deze omgeving, omdat een beheerder hem heeft goedgekeurd.",
           "development": "Deze module draait met volledige toegang tot deze omgeving, geladen uit een map op de computer van een ontwikkelaar.",
           "untrusted": "Deze module draait in een sandbox en kan alleen wat je bij het installeren hebt toegestaan."
         },
+        "official": "Official: releasessleutel {key}.",
         "signedBy": "Ondertekend door {name}.",
         "approvedBy": "Goedgekeurd door {name} op {date}.",
         "approvedByUnknown": "Goedgekeurd op {date} door een account dat inmiddels is verwijderd."
@@ -505,7 +509,19 @@
       "keptNotFound": "Van deze module is geen versie bewaard",
       "keptRefused": "\"{plugin}\" kan niet wisselen naar {version}: {problem}",
       "keptChanged": "De module is intussen veranderd: bekijk hem opnieuw",
-      "catalogueNotFound": "De modulecatalogus heeft geen pakket met die naam"
+      "catalogueNotFound": "De modulecatalogus heeft geen pakket met die naam",
+      "firstRunClosed": "De eerste keer instellen is al gedaan",
+      "noFlavour": "De index van de catalogus bevat geen geldige \"{flavour}\"",
+      "flavourList": "De lijst van \"{flavour}\" is geweigerd: {problem}",
+      "flavourPackage": "{plugin}{'@'}{version} van de flavour is geweigerd bij de controle: {problem}",
+      "revokedHash": "Dit pakket is ingetrokken: de hash staat op de intrekkingslijst",
+      "revokedKey": "Dit pakket is ingetrokken: de ondertekeningssleutel \"{key}\" staat op de intrekkingslijst",
+      "noSample": "\"{flavour}\" biedt geen voorbeeldinhoud",
+      "sampleFlavour": "Het voorbeeldbestand hoort bij \"{id}\", niet bij \"{flavour}\"",
+      "flavourEntry": "Een pakketmodule noemt versie en hash samen; een ingebouwde geen van beide"
+    },
+    "setup": {
+      "catalogueFailed": "De modulecatalogus kon niet worden opgehaald"
     },
     "secretsRotation": {
       "title": "APP_SECRET wordt vervangen: de vorige staat er nog",
@@ -526,6 +542,7 @@
       "author": "Door {author}",
       "noAuthor": "Geen maker opgegeven",
       "signer": {
+        "official": "Official: ondertekend door de releasessleutel van SHADE ({key}). Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
         "trusted": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
         "approval": "Door jou goedgekeurd op dit scherm, voor precies dit bestand: jij staat ervoor in. Dat zegt wie het nakeek, niet wat het mag: kijk hieronder wat het vraagt.",
         "unknown": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze module gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
@@ -575,32 +592,25 @@
         "help": "Dit pakket is gemaakt voor een latere SHADE. {version} blijft werken tot SHADE start op een versie waar dit pakket mee werkt; dan wisselt het vanzelf."
       }
     },
-    "setup": {
+    "firstRun": {
       "title": "Je site instellen",
-      "intro": "Waar is deze site voor? Je keuze selecteert alvast modules. Je kunt de selectie aanpassen, de modules een voor een installeren, of dit overslaan en later modules toevoegen op de pagina Modules.",
-      "purposes": "Waar de site voor is",
-      "plugins": "Te installeren modules",
-      "modulesHelp": "Elke module laat zien wat hij kan voordat hij wordt geïnstalleerd, net als een upload op de pagina Modules. Sluit dat scherm om een module over te slaan.",
-      "arrives": {
-        "trusted": "Ondertekend met een sleutel die deze omgeving vertrouwt.",
-        "notTrusted": "Geen sleutel die deze omgeving vertrouwt heeft hem ondertekend, dus hij kan pas worden geïnstalleerd als de beheerder van de server zijn sleutel vertrouwt.",
-        "approval": "Geen sleutel die deze omgeving vertrouwt heeft hem ondertekend: hij wacht op goedkeuring van een admin op de pagina Modules.",
-        "sandbox": "Draait als niet-vertrouwde module, in de sandbox."
+      "intro": "Twee korte keuzes en je site is klaar: de taal, dan waarmee je begint.",
+      "language": "Taal",
+      "flavour": "Begin met",
+      "coming": "Binnenkort",
+      "sampleContent": "Voorbeeldinhoud meeneveren",
+      "fetchFrom": "Modules worden opgehaald van {where}.",
+      "submit": "Mijn site instellen",
+      "done": "{flavour} is ingesteld in het {language}. Herstarten…",
+      "flavours": {
+        "website": "Website",
+        "shop": "Winkel",
+        "bookings": "Reserveringen",
+        "bare": "Leeg"
       },
-      "skip": "Overslaan",
-      "install": "Gekozen modules installeren ({count})",
-      "results": "Wat er gebeurde",
-      "outcome": {
-        "installed": "Geïnstalleerd",
-        "approval": "Wacht op goedkeuring",
-        "left": "Overgeslagen",
-        "failed": "Niet geïnstalleerd"
-      },
-      "done": "De instelling is klaar",
-      "doneHelp": "Geïnstalleerde modules starten na een herstart, die je op de pagina Modules kunt aanvragen. Modules staan uit tot je ze aanzet.",
-      "toModules": "Naar Modules",
-      "finishFailed": "De instelling kon niet worden afgerond",
-      "catalogueFailed": "De modulecatalogus kon niet worden gelezen"
+      "errors": {
+        "firstRunClosed": "De eerste keer instellen is al gedaan"
+      }
     }
   }
 }

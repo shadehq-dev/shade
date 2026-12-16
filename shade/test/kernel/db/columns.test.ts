@@ -31,15 +31,18 @@ const namedLikeASecret = (column: string) => !column.endsWith('_at')
 /** Columns named like a credential that are not one, and why. */
 const NOT_SECRET: Record<string, string> = {
   'api_token_requests.token_id': 'which token made a request, by id',
+  'counters.value': 'a counter\'s count, not a stored value',
   'consent_configurations.hash': 'the hash of a published consent text',
   'email_objections.address_hash': 'a keyed hash of an address that objected, to match it, not a credential',
   'idempotency_keys.key': 'a client\'s key for a request; the response it holds is marked',
   'idempotency_keys.request_hash': 'the hash of a request body, to spot a different one under the same key',
   'module_approvals.hash': 'the hash of an approved package',
   'module_package_pending.hash': 'the hash of an uploaded package',
+  'module_revocations.value': 'the revoked hash or key fingerprint, never a credential (RS6b)',
   'programs.token_id': 'which token a program holds, by id',
   'module_kv.value': 'a plugin\'s stored value (its secrets are sealed in modules.secrets)',
   'notifications.key': 'a plugin\'s key for a notification',
+  'personal_data_index.hash': 'a keyed hash of a personal value, to match it — never the value in clear (RS5g), not a credential',
   'module_files.key': 'a private file\'s name',
   'module_kv.key': 'a kv entry\'s name',
   'public_paths.key': 'a path\'s name',

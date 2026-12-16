@@ -10,14 +10,14 @@
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createTeamMember, log, trace, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { startFakeHost } from './fake-host.ts'
-import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
+import { PACKAGE_TEST_KEY, RELEASE_TEST_PUBLIC_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
 import { e2eModuleFolders, installE2eModules, packE2eModules, type E2eModule } from './modules.ts'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
@@ -98,6 +98,15 @@ async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise
       role: 'admin',
       password: required('E2E_ADMIN_PASSWORD')
     })
+    // The record entity of core's tests (RS5e's browser spec drives the generated admin views on it): its table, as
+    // shade/test/kernel/entities/records.test.ts makes it, with the owner policy a module's table gets, so the start's
+    // row-security step leaves the entity's own handle (owner "test-entities") through; the API registers the entity
+    // itself (SHADE_TEST_ENTITIES).
+    await db.$client.unsafe(tables.CREATE_WIDGETS_TABLE)
+    const scope = `(select current_setting('shade.owner', true) in ('test-entities') and current_setting('shade.tenant', true) = 'main')`
+    for (const [verb, check] of [['select', `using (${scope})`], ['insert', `with check (${scope})`], ['update', `using (${scope}) with check (${scope})`], ['delete', `using (${scope})`]] as const) {
+      await db.$client.unsafe(`create policy shade_${verb} on test_entity_widgets for ${verb} ${check}`)
+    }
   } finally {
     await db.$client.end()
   }
@@ -114,6 +123,10 @@ async function main(): Promise<void> {
   await seed(databaseUrl, modules)
   rmSync(uploads, { recursive: true, force: true })
 
+  // The test release key, as the image carries its `release-keys.json` (decision 0019 point 6.1, batch RS6a): the
+  // build copies the production (empty) one beside the bundle (`apps/api/scripts/build.mjs`); the browser tests'
+  // API gets the test one, so a release-signed fixture installs as official. Never set from the environment.
+  writeFileSync(`${root}apps/api/dist/release-keys.json`, `${JSON.stringify({ main: { id: 'main', publicKey: RELEASE_TEST_PUBLIC_KEY }, backup: null }, null, 2)}\n`)
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
   // A stand-in for shade-programs (decision 0006 point 2): the Programs screen starts and stops programs on it.
   const hostToken = randomBytes(32).toString('hex')
@@ -124,6 +137,8 @@ async function main(): Promise<void> {
     env: {
       ...process.env,
       SHADE_API_ROLE: 'all',
+      // The record entity of core's tests, for the generated admin views' spec (entity-views.spec.ts).
+      SHADE_TEST_ENTITIES: 'true',
       // Core's queues retry after 200 ms, 400 ms… instead of a minute, so a form delivery runs out of tries at once.
       QUEUE_RETRY_WAIT_MS: '200',
       HOST: '127.0.0.1',

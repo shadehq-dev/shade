@@ -59,6 +59,7 @@
     "untitled": "Zonder titel",
     "loading": "Laden…",
     "list": {
+      "search": "Zoeken…",
       "loadFailed": "Dit kon niet worden geladen.",
       "noAccess": "Je hebt geen toegang tot deze lijst.",
       "noMatches": "Niets gevonden voor “{query}”",
@@ -68,6 +69,22 @@
       "filtersOn": "Filters ({count} aan)",
       "removeFilter": "Filter weghalen: {filter}",
       "done": "Klaar"
+    },
+    "entities": {
+      "new": "Nieuw: {item}",
+      "empty": "Nog niets hier",
+      "notFound": "Deze lijst bestaat niet",
+      "created": "Aangemaakt",
+      "saved": "Opgeslagen",
+      "createdToast": "{item} aangemaakt",
+      "savedToast": "{item} opgeslagen",
+      "deletedToast": "{item} verwijderd",
+      "deleteTitle": "{item} verwijderen",
+      "deleteDescription": "Het gaat naar de prullenbak als de module dat zegt, en is voorgoed weg als de prullenbak wordt geleegd.",
+      "deleteConfirm": "Verwijderen",
+      "page": "Pagina {page}",
+      "previous": "Vorige",
+      "next": "Volgende"
     },
     "validation": {
       "email": "Vul een geldig e-mailadres in, zoals naam{'@'}voorbeeld.nl",
@@ -201,6 +218,15 @@
         "withName": "{greeting}, {name}"
       },
       "intro": "Dit is wat er speelt.",
+      "sample": {
+        "title": "Voorbeeldinhoud aanwezig ({count} items)",
+        "description": "De voorbeeldpagina's, -berichten, -afbeeldingen en -formulieren van de flavour staan op deze instance. Verwijder ze in één actie — wat je zelf maakte blijft.",
+        "remove": "Voorbeeldinhoud verwijderen",
+        "removeTitle": "De voorbeeldinhoud verwijderen?",
+        "removeDescription": "Elke pagina, bericht, afbeelding en formulier die de voorbeeldinhoud van de flavour importeerde wordt verwijderd (naar de prullenbak waar de module die heeft). Wat je zelf maakte blijft.",
+        "removed": "De voorbeeldinhoud is verwijderd",
+        "removeFailed": "De voorbeeldinhoud kon niet worden verwijderd"
+      },
       "actions": {
         "mediaLibrary": "Mediabibliotheek"
       },

@@ -3,6 +3,9 @@ import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../features/contacts/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { findOrAddContact } from '../../../../features/contacts/server/contacts.ts'
+import '../../../../business/fiscal-records/server/entity.ts'
+import { listEntityRecords } from '../../../../features/entries/server/entities.ts'
+import { entityRoutes } from '../../../../features/entries/server/entity-routes.ts'
 import { fiscalRecordFile, issueFiscalRecord, purgeFiscalRecords } from '../../../../business/fiscal-records/server/fiscal-records.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'
@@ -78,5 +81,24 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
 
     expect(await purgeFiscalRecords(scopedDb(test.db, { owner: 'business', tenant: MAIN_TENANT }), new Date('2033-12-31T22:59:59Z'))).toBe(0)
     expect(await purgeFiscalRecords(scopedDb(test.db, { owner: 'business', tenant: MAIN_TENANT }), new Date('2033-12-31T23:00:00Z'))).toBe(1)
+  })
+
+  it('lists the records with search on the generated service, read-only (RS5i, gap G3)', async () => {
+    await issue()
+    await issue('shop', { kind: 'credit', contactId: await findOrAddContact(base(), { email: 'ann@example.org' }) })
+    await issue('tickets')
+    // The list searches the number, the kind and the owner; the write routes do not exist (a record is written once).
+    const paths = entityRoutes().filter(route => route.path.startsWith('/fiscal-records')).map(route => `${route.method} ${route.path}`)
+    expect(paths.sort()).toEqual(['GET /fiscal-records', 'GET /fiscal-records/:id', 'GET /fiscal-records/descriptor'])
+    const listed = await listEntityRecords(base(), 'business', 'fiscal-records', {})
+    expect(listed.items.map(row => `${row.data.owner}:${row.data.number}`).sort()).toEqual(['shop:2026-0001', 'shop:2026-0002', 'tickets:2026-0001'])
+    const searched = await listEntityRecords(base(), 'business', 'fiscal-records', { search: 'credit' })
+    expect(searched.items.map(row => row.data.kind)).toEqual(['credit'])
+    const one = await listEntityRecords(base(), 'business', 'fiscal-records', { where: JSON.stringify({ number: { eq: '2026-0001' }, owner: { eq: 'shop' } }) })
+    expect(one.items[0]).toMatchObject({ data: { number: '2026-0001', owner: 'shop', contact: null } })
+    // The document itself is no field of the entity.
+    expect(one.items[0]!.data.body).toBeUndefined()
+    // Only the team may read them.
+    await expect(listEntityRecords(testContext(test.db, { actor: testActor('editor', 'Editor') }), 'business', 'fiscal-records', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })

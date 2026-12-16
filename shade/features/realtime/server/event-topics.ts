@@ -1,7 +1,7 @@
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { REALTIME_TOPIC, type ShadeModule } from '../../../kernel/modules/define.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
-import { forgetModuleSubscriptions, subscribe, type ShadeEvent } from '../../events/server/index.ts'
+import { forgetModuleSubscriptions, subscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
 import { realtimeChannel } from './updates.ts'
 
 /*

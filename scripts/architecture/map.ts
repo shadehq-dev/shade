@@ -43,7 +43,7 @@ export const KERNEL = 'kernel'
 export const ENTRY_POINTS: readonly string[] = ['exports', 'module-sdk', 'sdk']
 
 export const PARTS: Record<string, Part> = {
-  'kernel': root('the kernel: database, context, errors, permissions, jobs, the module switch and fault boundary, provider readiness, vault, registries, identity'),
+  'kernel': root('the kernel: database, context, errors, permissions, jobs, the event bus, the module switch and fault boundary, provider readiness, vault, registries, identity'),
 
   'audit': feature('the audit log'),
   'settings': feature('site settings and languages'),
@@ -52,10 +52,12 @@ export const PARTS: Record<string, Part> = {
   'media': feature('the media library'),
   'privacy': feature('the registry of personal data'),
   'retention': feature('the registry of what is deleted after a period'),
-  // Who uses what, answered by the parts that know (decision 0003): uses nothing but the kernel.
-  'references': feature('who uses what: media users, whether there is content'),
-  // Usage limits per instance (decision 0004 point 15): uses nothing but the kernel; the parts that count register with it.
-  'limits': feature('usage limits per instance: the operator\'s limits, the counts and the check before a write'),
+  // Who uses what, answered by the parts that know (decision 0003): the registry and the references index are the kernel's
+  // since RS5f (kernel/references); this part names the place in the map and owns nothing.
+  'references': feature('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
+  // Usage limits per instance (decision 0004 point 15): the counters it checks are the kernel's since RS5h
+  // (kernel/counters); this part keeps the operator's limits, the snapshot counts and the check before a write, and its screens.
+  'limits': feature('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
   // Modules ask consent with their texts, and the public site data carries the categories.
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, modules and sites report to it; alerts email admins.
@@ -64,8 +66,6 @@ export const PARTS: Record<string, Part> = {
   'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
   // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
   'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
-  // One event bus (decision 0014): the catalogue of events, each written in its change's transaction.
-  'events': feature('the event bus: the catalogue of events, emitting one in the transaction of its change, subscriptions and their delivery'),
   // Channels (decision 0013): the team's chats modules' messages go to, drawn for each chat, on the queue.
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from modules, the delivery log, on the queue.
@@ -228,19 +228,12 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
     accounts: 'a contact holds a foreign key to its account and is linked when the account signs in (onAccountSignIn)'
   },
   content: {
-    business: 'the money field kind uses the money type and its formatting (fields/money)',
-    cache: 'saving an entry clears the plugins\' cache by its content tags (clearContentTags)'
+    business: 'the money field kind uses the money type and its formatting (fields/money)'
   },
   delivery: {
     business: 'frontends register the page a signed link opens (registerLinkLanding, codes)',
     consent: 'the public site data carries the consent categories (siteConsent)',
     webhooks: 'purge targets sign their requests as webhooks do (generateWebhookSecret, webhookHeaders)'
-  },
-  export: {
-    accounts: 'the instance export writes the accounts (exportedAccounts)'
-  },
-  media: {
-    cache: 'changing or trashing media clears the plugins\' cache by its content tags (clearContentTags)'
   },
   packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
@@ -249,9 +242,6 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
     notify: 'the notify capability for sandbox packages, and cancelling a removed plugin\'s notifications',
     realtime: 'the realtime capability for sandbox packages (sendRealtimeUpdate)',
     webhooks: 'the webhooks capability\'s parameters, a plugin\'s failed deliveries in its health, and resealing secrets when the instance key rotates'
-  },
-  settings: {
-    cache: 'saving the settings clears the plugins\' cache by its content tags (clearContentTags)'
   }
 }
 
@@ -293,6 +283,16 @@ export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'te
  * names of the admins who gave them). Never accepted, never in the baseline.
  */
 export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 'accounts']]
+
+/**
+ * Part files no file outside their part may import, by file relative to `shade/`, with the reason (decision 0019
+ * point 9, RS4c). Never accepted, never in the baseline, like SEPARATE_PARTS: `features/audit/server/audit.ts` is
+ * the audit module's internals — other parts enter the module through its door (`server/index.ts`), and
+ * `recordAudit`/`recordAuditAlone` are the kernel's (`kernel/events/audit.ts`).
+ */
+export const CLOSED_PART_FILES: Readonly<Record<string, string>> = {
+  'features/audit/server/audit.ts': 'the audit log is written only through the bus since RS4c: the audit module owns this file, its door is server/index.ts, and recordAudit is the kernel\'s (kernel/events/audit.ts)'
+}
 
 /**
  * The files that may use the database owner's address or its handle (decision 0007 point 9), from the repository's
@@ -339,6 +339,7 @@ export const RAW_CLIENT_USERS: readonly string[] = [
   'apps/api/src/console/import.ts',
   'apps/api/src/console/maintenance.ts',
   'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/module.ts',
   'apps/api/src/console/queue.ts',
   'apps/api/src/console/restore.ts',
   'apps/api/src/console/rotate-secrets.ts',

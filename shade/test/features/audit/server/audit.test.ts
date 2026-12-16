@@ -3,7 +3,9 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
-import { listAudit, listAuditActions, recordAudit, recordAuditAlone } from '../../../../features/audit/server/audit.ts'
+import { AUDIT_TOTAL_CAP } from '../../../../features/audit/shared/audit.ts'
+import { listAudit, listAuditActions } from '../../../../features/audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../../../kernel/events/index.ts'
 
 /* The audit list's own filters (decision 0018 point 12): whole days in UTC, both ends inclusive; the recorded actions; a malformed action. */
 describe('listing the audit log', () => {
@@ -39,6 +41,24 @@ describe('listing the audit log', () => {
     expect(await listAuditActions(as('admin'))).toEqual(['collections.pages.publish', 'team.login'])
     await expect(test.db.transaction(tx => recordAudit({ db: tx }, as('admin'), { action: 'Not An Action', targetType: 'user', summary: 'x' }))).rejects.toThrow('Invalid audit action')
     expect(await test.owner.$count(auditLog)).toBe(3)
+  })
+
+  it('lists the recorded actions by a skip-scan over the action index, however many rows each has', async () => {
+    const actions = ['collections.pages.publish', 'media.upload', 'settings.update', 'team.login', 'webhooks.create']
+    await test.owner.insert(auditLog).values(actions.flatMap((action, index) => Array.from({ length: 40 }, (_, row) => at(`2026-11-10T${String(index).padStart(2, '0')}:${String(row).padStart(2, '0')}:00Z`, action))))
+    expect(await test.owner.$count(auditLog)).toBe(200)
+    expect(await listAuditActions(as('admin'))).toEqual(actions)
+  })
+
+  it('caps the list\'s total at 1,000: exact below it, the cap beyond', async () => {
+    await test.owner.insert(auditLog).values([at('2026-11-10T00:00:00Z', 'team.login')])
+    expect((await listAudit(as('admin'), {})).total).toBe(1)
+    await test.owner.insert(auditLog).values(Array.from({ length: AUDIT_TOTAL_CAP + 5 }, (_, row) => at(`2026-11-11T00:${String(row % 60).padStart(2, '0')}:${String(row % 60).padStart(2, '0')}.000Z`, 'team.login')))
+    const listed = await listAudit(as('admin'), {})
+    expect(listed.total).toBe(AUDIT_TOTAL_CAP)
+    expect(listed.items).toHaveLength(listed.perPage)
+    // A filter that matches fewer rows than the cap still counts exactly.
+    expect((await listAudit(as('admin'), { action: 'settings.update' })).total).toBe(0)
   })
 
   it('records only in a transaction, so the entry goes with the change it is about', async () => {

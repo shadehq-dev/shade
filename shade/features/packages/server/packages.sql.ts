@@ -17,6 +17,12 @@ export const modulePackages = pgTable('module_packages', {
   /** The trusted key it was signed with; null for an approved package. */
   signedBy: text('signed_by'),
   /**
+   * The signer it was installed under (decision 0019 point 6.1): "official" for a release key of the image, the
+   * operator key's name, or "approved". Kept as installed, so the screens' label stays true after a key is added or
+   * removed; null on rows from before the column.
+   */
+  signer: text('signer'),
+  /**
    * The approval it was installed with (decision 0011 point 6), or null for a signed package. Only approving replaces
    * an approved package's row, so the approved version keeps running until a new one is approved; its trust is still
    * worked out again at every start (`trustOf`, against `module_approvals`).

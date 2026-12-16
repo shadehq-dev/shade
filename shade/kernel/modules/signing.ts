@@ -50,3 +50,9 @@ export const packageHash = (file: Readonly<Record<string, unknown>>): string => 
 
 /** The first 8 hex characters of SHA-256 of a raw public key's bytes: how the admin names a key beside its name. */
 export const keyFingerprint = (publicKey: string): string => createHash('sha256').update(Buffer.from(publicKey, 'base64')).digest('hex').slice(0, 8)
+
+/**
+ * The full SHA-256 (64 hex) of a raw public key's bytes: how a revocation list names a key (decision 0019 point 6.4,
+ * batch RS6b), so a revoked id (`main-2` and so on) is bound to its key's bytes, not to a name another key may take.
+ */
+export const keyFingerprintFull = (publicKey: string): string => createHash('sha256').update(Buffer.from(publicKey, 'base64')).digest('hex')

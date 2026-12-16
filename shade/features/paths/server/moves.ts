@@ -5,7 +5,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
-import { defineEvent, emitEvents, extendExternalView, subscribe } from '../../events/server/index.ts'
+import { defineEvent, emitEvents, extendExternalView, subscribe } from '../../../kernel/events/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
 import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses, sourceAddresses, type PublishedAddress } from './addresses.ts'
@@ -31,7 +31,7 @@ const MOVES_PER_EVENT = 100
 
 const AddressMoveData = z.strictObject({ collection: z.string(), id: z.string(), locale: z.string(), title: z.string(), from: z.string().nullable(), to: z.string() })
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** Each move, and every path that is a public address when it is heard (`live`). */
     'paths.addresses.moved': { moves: AddressMove[], live: string[] }

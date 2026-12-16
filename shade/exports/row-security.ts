@@ -33,7 +33,6 @@ import dataFeature from '../features/data/feature.ts'
 import emailFeature from '../features/email/feature.ts'
 import entriesFeature from '../features/entries/feature.ts'
 import errorsFeature from '../features/errors/feature.ts'
-import eventsFeature from '../features/events/feature.ts'
 import filesFeature from '../features/files/feature.ts'
 import healthFeature from '../features/health/feature.ts'
 import instanceExportFeature from '../features/instance-export/feature.ts'
@@ -90,7 +89,6 @@ export const FEATURES: Readonly<Record<string, FeatureManifest>> = {
   'email': emailFeature,
   'entries': entriesFeature,
   'errors': errorsFeature,
-  'events': eventsFeature,
   'files': filesFeature,
   'health': healthFeature,
   'instance-export': instanceExportFeature,

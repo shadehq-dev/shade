@@ -1,4 +1,4 @@
-import { buildEntrySchema, columnName } from '../shared/index.ts'
+import { buildEntrySchema, columnName, mergePatch } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries.ts'
 import type { Paginated, ValidationIssue } from '../../../kernel/common.ts'
@@ -8,7 +8,6 @@ import { stableJson } from '../../../kernel/canonical-json.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid, pageOf } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping.ts'
 import { hasTranslatable } from '../../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
@@ -22,8 +21,13 @@ import { fieldGuardOf, fillLocked, keepLocked, keptAs, keptTranslations, shown, 
 import { searchCondition } from './search-registry.ts'
 import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
-import { collectReferences, missingReferenceIssues } from './refs.ts'
-import { titleOf } from './title.ts'
+import { collectReferences, findReferrers, missingReferenceIssues, writeEntryReferences } from './refs.ts'
+import { deleteReferences } from '../../../kernel/references/index.ts'
+import { deletePersonalData, personalDataHash } from '../../../kernel/personal-data/index.ts'
+import type { PersonalDataKind } from '../../../kernel/entities/index.ts'
+import type { Vault } from '../../../kernel/vault.ts'
+import { holdsPersonalValue, scrubPersonalValues, writeEntryPersonalData } from './personal.ts'
+import { bumpCounter } from '../../../kernel/counters/index.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
@@ -33,8 +37,9 @@ import { populate } from './published.ts'
 import { trash } from './trash.ts'
 import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
 import { emitEntryEvent } from './events.ts'
-// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
-import './kept-data.ts'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5). The entry erasure
+// comes back through `registerEntryErasure`, so this import needs no cycle.
+import { registerEntryErasure } from './kept-data.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
@@ -164,6 +169,10 @@ async function writeEntry(
   }
   const ids: ItemIds = await writeLists(tx, model.main, model.fields, key, data)
   if (translations) await writeTranslations(tx, model.main, model.fields, key, translations, ids)
+  // The references index (RS5f): the working copy's references, in this transaction, from the fields that refer.
+  await writeEntryReferences(tx, model.slug, String(key), 'latest', model.fields, data)
+  // The personal-data index (RS5g): the working copy's personal values, in this transaction, from the fields marked `personal`.
+  await writeEntryPersonalData(tx, ctx.vault, model.slug, String(key), 'latest', model.fields, data)
   if (!model.versions) return { key, versionId: null }
   const current = hasTranslatable(model.fields)
     ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
@@ -174,6 +183,51 @@ async function writeEntry(
   await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
   return { key, versionId }
 }
+
+/**
+ * Erases the personal values whose hash is in `hashes` from the entry's copy `state`, in the caller's transaction
+ * (privacy's erase, RS5g): the working copy (`latest`) is rewritten through `writeEntry`, so its new version and its
+ * index rows go with it; the published version (`published`) is scrubbed in place, its index rows rewritten with it.
+ * Returns whether anything was erased.
+ */
+export async function eraseEntryPersonalData(tx: DbOrTx, ctx: ServiceContext, slug: string, id: string, state: 'latest' | 'published', hashes: Set<string>, vault: Vault): Promise<boolean> {
+  const model = resolveModel(slug)
+  const key = keyOf(model, id)
+  const match = (kind: PersonalDataKind, value: string) => hashes.has(personalDataHash(vault, kind, value))
+  if (state === 'latest') {
+    const row = await lockRow(tx, model, key)
+    if (!row) return false
+    const [data] = await loadData(tx, model.main, model.fields, [row])
+    if (!data || !holdsPersonalValue(model.fields, data, match)) return false
+    scrubPersonalValues(model.fields, data, match)
+    const translations = hasTranslatable(model.fields) ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0] ?? {} : undefined
+    if (translations) for (const translation of Object.values(translations)) scrubPersonalValues(model.fields, translation, match)
+    await writeEntry(tx, ctx, model, key, data, 'Erased on the person’s request', translations)
+    return true
+  }
+  const row = await lockRow(tx, model, key)
+  if (!row || !model.versions) return false
+  const versionId = row.publishedVersionId as string | null
+  if (!versionId) return false
+  const versions = model.versions
+  const versionRows = await tx.select().from(versions.table)
+    .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
+  if (!versionRows[0]) return false
+  const [snapshot] = await loadData(tx, versions, model.fields, versionRows)
+  if (!snapshot || !holdsPersonalValue(model.fields, snapshot, match)) return false
+  scrubPersonalValues(model.fields, snapshot, match)
+  await tx.update(versions.table).set({ ...toColumns(model.fields, snapshot) } as never).where(eq(column(versions.table, 'id'), versionId))
+  const ids = await writeLists(tx, versions, model.fields, versionId, snapshot)
+  const translations = hasTranslatable(model.fields) ? (await loadTranslations(tx, versions, model.fields, versionRows))[0] ?? {} : {}
+  for (const translation of Object.values(translations)) scrubPersonalValues(model.fields, translation, match)
+  if (Object.keys(translations).length) await writeTranslations(tx, versions, model.fields, versionId, translations, ids)
+  // The personal-data index (RS5g): the published version's scrubbed values, in this transaction.
+  await writeEntryPersonalData(tx, vault, slug, String(key), 'published', model.fields, snapshot)
+  return true
+}
+
+// kept-data.ts's personal-data erase calls this (registered, not imported, to keep the imports acyclic).
+registerEntryErasure(eraseEntryPersonalData)
 
 /** Default data of a new entry (every field's default). */
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
@@ -252,6 +306,19 @@ async function readOne(ctx: ServiceContext, model: Model, id: string, options: {
   const entry = shown(guard, (await markLimited(ctx, db(ctx), model, [found]))[0]!)
   await populate(ctx, visibleModel(guard, model).fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
+}
+
+/**
+ * What refers to this entry ("who uses this entry", RS5f, decision 0008 point 9 as amended): the entries — in their
+ * working copies or published versions — of every collection that refer to it, read from the references index in one
+ * query. Permission: read. NOT_FOUND. Entries in the trash are named "(in the trash)".
+ */
+export async function getEntryReferrers(ctx: ServiceContext, slug: string, id: string): Promise<{ referrers: string[] }> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  const key = keyOf(model, id)
+  if (!(await readEntry(db(ctx), model, key))) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  return { referrers: await findReferrers(db(ctx), slug, String(key)) }
 }
 
 /**
@@ -386,7 +453,6 @@ export async function checkEntryWrite(ctx: ServiceContext, slug: string, id: str
 }
 
 async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>): Promise<Entry> {
-  const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   const guard = fieldGuardOf(ctx, model)
   const data = await createdData(ctx, model, guard, raw)
@@ -400,16 +466,12 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     await assertTeamRoom(withDb(ctx, tx), ctx.actor)
     await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
-    const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
+    const { key } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
+    // The entries counter (RS5h): one more entry of this collection, in the write's transaction.
+    await bumpCounter(tx, model.slug, 'entries', 1)
     // It belongs to its creator's groups, as they are now (decision 0010 point 19).
     await copyCreatorGroups(tx, ctx, model, key)
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.create`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Created ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
-      meta: { versionId }
-    })
+    // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.create`.
     const created = (await readEntry(tx, model, key))!
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId, 'create')
     return created
@@ -430,6 +492,28 @@ export async function saveEntry(ctx: ServiceContext, slug: string, id: string, i
   const model = resolveModel(slug)
   can(ctx, model, 'update')
   return save(ctx, model, id, input)
+}
+
+/**
+ * Patches the working copy (RS5b): only the fields `input.data` sends change, the rest keep what they hold — the patch
+ * is merged over the stored data (over the stored translation of `locale`) and then saved as a save is, with the
+ * same permission, field rules, checks, conflict rules and event.
+ */
+export async function patchEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'update')
+  const { data: raw, locale, ...rest } = parseInput(SaveEntryInput, input)
+  const key = keyOf(model, id)
+  const language = await languageOf(ctx, locale)
+  if (language) {
+    const rows = await db(ctx).select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
+    if (!rows[0]) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+    const [translations] = await loadTranslations(db(ctx), model.main, model.fields, rows)
+    return save(ctx, model, id, { ...rest, locale, data: mergePatch((translations?.[language] ?? {}) as Data, raw as Data) })
+  }
+  const stored = await readEntry(db(ctx), model, key)
+  if (!stored) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  return save(ctx, model, id, { ...rest, data: mergePatch(stored.data, raw as Data) })
 }
 
 async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
@@ -484,14 +568,8 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation
       try {
-        const { versionId } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
-        await recordAudit(withDb(ctx, tx), ctx, {
-          action: `collections.${model.slug}.update`,
-          targetType: model.slug,
-          targetId: String(key),
-          summary: `Saved the ${locale} text of ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data!)}"`,
-          meta: { versionId, locale }
-        })
+        await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
+        // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.update`.
       } catch (error) {
         uniqueConflict(model, error)
         throw error
@@ -539,14 +617,8 @@ async function saveData(
     }
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
-    const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${model.slug}.${verb}`,
-      targetType: model.slug,
-      targetId: String(key),
-      summary: `${verb === 'restore' ? 'Restored an earlier version of' : 'Saved'} ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
-      meta: { versionId, ...auditMeta }
-    })
+    await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
+    // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.<change>`.
     const saved = (await readEntry(tx, model, key))!
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, saved, saved.meta.latestVersionId, verb)
     return saved
@@ -632,7 +704,6 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   if (!model.versions) throw validation({ key: 'entries.errors.liveWhenSaved', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} are live as soon as they are saved`)
   const prechecked = given !== undefined ? given : await precheck(ctx, model, id, input)
 
-  let title = ''
   const entry = await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const { versionId, data } = await versionToPublish(ctx, tx, model, key, requested, true)
@@ -662,16 +733,13 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     await tx.update(model.main.table)
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)
       .where(eq(idColumn(model), key))
-    title = titleOf(model, data)
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.publish`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"${note ? `: ${note}` : ''}`,
-      meta: { versionId, ...(note ? { note } : {}) }
-    })
+    // The references index (RS5f): the published version's references, in this transaction.
+    await writeEntryReferences(tx, slug, String(key), 'published', model.fields, data)
+    // The personal-data index (RS5g): the published version's personal values, in this transaction.
+    await writeEntryPersonalData(tx, ctx.vault, slug, String(key), 'published', model.fields, data)
+    // Audited by the `entries.entry.published` event's audit line (events.ts): `collections.<slug>.publish`.
     const published = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId)
+    await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId, undefined, note)
     return published
   })
   return shown(fieldGuardOf(ctx, model), entry)
@@ -685,7 +753,6 @@ export async function unpublishEntry(ctx: ServiceContext, slug: string, id: stri
 }
 
 async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise<Entry> {
-  const slug = model.slug
   const key = keyOf(model, id)
   if (!model.versions) throw validation({ key: 'entries.errors.cannotUnpublish', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} cannot be unpublished`)
 
@@ -700,16 +767,15 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: accountIdOf(ctx) } as never)
         .where(eq(idColumn(model), key))
+      // The references index (RS5f): nothing is published now.
+      await deleteReferences(tx, model.slug, String(key), 'published')
+      // The personal-data index (RS5g): the published version's personal values go with it.
+      await deletePersonalData(tx, model.slug, String(key), 'published')
       changed = true
     }
     const current = (await readEntry(tx, model, key))!
     if (changed) {
-      await recordAudit(withDb(ctx, tx), ctx, {
-        action: `collections.${slug}.unpublish`,
-        targetType: slug,
-        targetId: String(key),
-        summary: `Unpublished ${model.config.labels.singular.toLowerCase()} "${titleOf(model, current.data)}"`
-      })
+      // Audited by the `entries.entry.unpublished` event's audit line (events.ts): `collections.<slug>.unpublish`.
       await emitEntryEvent(withDb(ctx, tx), 'unpublished', model, current, wasLive)
     }
     return current

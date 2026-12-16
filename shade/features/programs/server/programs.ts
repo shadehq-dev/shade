@@ -1,5 +1,6 @@
 // The alert rule its approvals and revocations raise (decision 0018), registered as the API loads this part.
 import './alerts.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
 // What the programs keep about people, found and erased through the host (decisions 0017, 0006 point 2; step H5).
 import './kept-data.ts'
 import { asc, eq } from 'drizzle-orm'
@@ -11,7 +12,6 @@ import type { ValidationIssue } from '../../../kernel/common.ts'
 import { assertCan, assertSignedIn, listActions, mayHold } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { apiTokenPrefixes, confirmIdentity, deleteProgramTokensOf, issueProgramToken, passkeyConfirmationOptions, secondFactorsOf, teamMembersOf, type TeamAuth } from '../../team/server/index.ts'
 import { ApproveProgramInput, RegisterProgramInput, ProgramDeclaration, ProgramName, type ApprovedProgram, type ProgramSecondFactors, type ProgramView } from '../shared/programs.ts'
 import { hostRefusal, lockPrograms, notOnHost, registerOnHost } from './host.ts'
@@ -182,7 +182,7 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
 
 /**
  * Approves a pending program (decision 0006 point 2.4): the admin types its name and signs in again with the password
- * and a two-factor code or a passkey, never the password alone (as approving a module, decision 0011 point 6).
+ * and a two-factor code or a passkey, never the password alone (its own ceremony, not borrowed from 0011 point 6).
  * Permission: `programs.manage`, a signed-in team member.
  * - VALIDATION when `confirm` isn't the program's name.
  * - NOT_FOUND for no such program; CONFLICT unless it is pending.

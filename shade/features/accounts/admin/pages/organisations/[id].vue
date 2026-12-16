@@ -15,7 +15,12 @@ const toast = useToast()
 const confirm = useConfirm()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data: organisation, error, refresh } = await useFetch<Organisation>(() => `/api/organisations/${id.value}`)
+// The members and invitations come paged (RS5i): each list's page is a query parameter of the fetch.
+const membersPage = ref(1)
+const invitesPage = ref(1)
+const { data: organisation, error, refresh } = await useFetch<Organisation>(() => `/api/organisations/${id.value}`, {
+  query: { membersPage: membersPage.value, invitesPage: invitesPage.value }
+})
 useSeoMeta({ title: () => organisation.value?.name ?? t('accounts.organisations.title') })
 const manages = computed(() => can('accounts.organisations.manage'))
 
@@ -179,6 +184,7 @@ const inviteColumns = computed<TableColumn<OrganisationInvite>[]>(() => [
                 <ListEmpty icon="i-lucide-users" :title="t('accounts.organisations.noMembers')" />
               </template>
             </UTable>
+            <ListPager v-model:page="membersPage" :total="organisation.membersTotal" :per-page="100" />
           </UPageCard>
 
           <UPageCard
@@ -192,6 +198,12 @@ const inviteColumns = computed<TableColumn<OrganisationInvite>[]>(() => [
               :data="organisation.invites"
               :columns="inviteColumns"
               :get-row-id="(one: OrganisationInvite) => one.id"
+            />
+            <ListPager
+              v-if="organisation.invites.length"
+              v-model:page="invitesPage"
+              :total="organisation.invitesTotal"
+              :per-page="100"
             />
             <form v-if="manages" class="flex flex-col gap-2 sm:flex-row sm:items-end" @submit.prevent="sendInvite">
               <UFormField :label="t('accounts.organisations.columns.email')" class="flex-1">

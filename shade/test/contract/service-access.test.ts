@@ -6,7 +6,7 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import type { Action } from '../../kernel/actions.ts'
 import { moduleActor, programActor, systemActor, teamMemberIdOf, type Actor } from '../../kernel/actor.ts'
 import { refusedAction } from '../../kernel/errors.ts'
-import { assertInPerson, assertSignedIn, decide, resetPermissions } from '../../kernel/permissions.ts'
+import { assertInPerson, assertSignedIn, decide, registerActions, resetPermissions } from '../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
 import * as sdk from '../../module-sdk/server.ts'
 import { wrappedBy } from '../../module-sdk/handle-first.ts'
@@ -16,6 +16,10 @@ import * as testing from '../../exports/testing.ts'
 import { registerCollectionTables, unregisterCollectionTables } from '../../features/entries/server/model.ts'
 import { collectionTables } from '../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
 import { probeCollections } from '../testing/fixtures/modules/entry-probe/shared/collections.ts'
+import { widgetsEntity, widgetsTable } from '../testing/fixtures/entities.ts'
+import { entityActionsOf } from '../../kernel/entities/index.ts'
+import { moduleData } from '../../kernel/data/module-data.ts'
+import { recordService, registerEntityService, unregisterEntityServices } from '../../features/entries/server/entities.ts'
 import { SERVICE_ACCESS } from './service-access.ts'
 import { BEYOND_DECIDE, type PrincipalRule } from './service-principals.ts'
 
@@ -128,8 +132,12 @@ describe('every service checks who calls it (decision 0018)', () => {
     registerCollections([...builtinCollections, ...probeCollections])
     registerCollectionActions([...builtinCollections, ...probeCollections])
     registerCollectionTables(collectionTables)
+    registerActions('test-entities', entityActionsOf([widgetsEntity]) as never)
+    // The test record entity (RS5b), so the generated service's dispatchers get as far as their permission check.
+    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
   })
   afterAll(() => {
+    unregisterEntityServices()
     unregisterCollectionTables(Object.keys(collectionTables))
     clearCollections()
     resetPermissions()
@@ -276,8 +284,12 @@ describe('every service against every principal and token kind, by the one permi
     registerCollections([...builtinCollections, ...probeCollections])
     registerCollectionActions([...builtinCollections, ...probeCollections])
     registerCollectionTables(collectionTables)
+    registerActions('test-entities', entityActionsOf([widgetsEntity]) as never)
+    // The test record entity (RS5b), so the generated service's dispatchers get as far as their permission check.
+    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
   })
   afterAll(() => {
+    unregisterEntityServices()
     unregisterCollectionTables(Object.keys(collectionTables))
     clearCollections()
     resetPermissions()

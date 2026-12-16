@@ -1,6 +1,6 @@
 # 0019 — A small kernel, first-party modules and flavours
 
-**Status: Accepted** (2 December 2026, Dimitri; point 15 on 3 December 2026). Built so far: point 3.1's move (contacts are in their own folder), the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`), point 1.1's jobs (the queue's outbox, relay and plugins' jobs, and the data-migration runner, are the kernel's; their screens and admin actions are the operations module's: `shade/kernel/queue/README.md`, `shade/kernel/upgrades/README.md`) and its module switch, fault boundary and provider readiness (the `module_switches` and `provider_settings` tables, where a row naming no module stops the start, and the round that pauses a failing module, counting errors and raising its alert through ports the errors part sets, audited through the audit part's writer; the health screens and the settings screens stay in their modules: `shade/kernel/README.md`, `shade/kernel/providers/README.md`); point 1.3 for permissions (each module declares its own actions, default grants, system grants and steps in a `shared/permissions.ts`, gathered in `shade/exports/permissions.ts`; the kernel keeps the mechanism, `modules.manage` and no module's list); point 8.3's cost (the principal and a plugin's capability state are read once per request or queued job's try, and dropped when it ends, so one long try keeps its reads until it ends, as a request does; a schedule run is a transaction and keeps nothing: `shade/kernel/README.md`); point 8.1's scoped handle, in part (the kernel's handle, scoped to an owner, `kernel` or `package:<name>`, and the one tenant, `main`, which it sets on the connection inside each statement's transaction; the contexts the kernel makes for its own work and for plugins carry it (the system's, the root's, and a plugin's for the caller or as itself), and the content API's reads run in one read-only transaction as the kernel; a request's own context, and with it the admin's routes and the public routes outside the content API, still carries the unscoped handle: request contexts are scoped as modules move onto their `db(ctx)` accessors, before row-level security is turned on; the architecture test refuses the driver, the client and `.$client` outside the files that open and close pools before any context exists, and the scope's settings named anywhere but the handle's own file, or a role named outside the kernel; each module's front door takes the caller's context and runs its statements through its own `db(ctx)`, so they run as that module, and the architecture test refuses a front-door function that takes a handle first, a module reaching another's accessor, and `ctx.db` in module code outside the files a list that only shrinks names; the policies of point 8.2 read the settings: `shade/kernel/README.md`); point 8.2's row-level security and point 12's tenant check (every table under it, by owner and tenant, deny by default, the start and `doctor` checking it: `shade/kernel/README.md`, "Row-level security"); the rest is built in steps (point 14). Point 15's rename, when it lands, amends [0011](0011-trusted-and-untrusted-plugins.md) points 1, 2, 3, 10, 16 and 17, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2 and 23, [0010](0010-permissions.md) points 1 and 26, [0002](0002-what-belongs-in-core.md) points 3, 5 and 19, [0001](0001-what-shade-is.md) point 4, and the titles of 0011, 0012 and [0013](0013-capabilities-shade-gives-plugins.md). The record amends
+**Status: Accepted** (2 December 2026, Dimitri; point 15 on 3 December 2026). Built so far: point 3.1's move (contacts are in their own folder), the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`), point 1.1's jobs (the queue's outbox, relay and plugins' jobs, and the data-migration runner, are the kernel's; their screens and admin actions are the operations module's: `shade/kernel/queue/README.md`, `shade/kernel/upgrades/README.md`) and its event bus (the catalogue, emitting one in its change's transaction, subscriptions and their delivery, and the `events` table, are the kernel's: `shade/kernel/events/`; the failed-deliveries screen and resend are the errors module's, reading the kernel's records through its front door) and its module switch, fault boundary and provider readiness (the `module_switches` and `provider_settings` tables, where a row naming no module stops the start, and the round that pauses a failing module, counting errors and raising its alert through ports the errors part sets, audited through the audit part's writer; the health screens and the settings screens stay in their modules: `shade/kernel/README.md`, `shade/kernel/providers/README.md`); point 1.3 for permissions (each module declares its own actions, default grants, system grants and steps in a `shared/permissions.ts`, gathered in `shade/exports/permissions.ts`; the kernel keeps the mechanism, `modules.manage` and no module's list); point 8.3's cost (the principal and a plugin's capability state are read once per request or queued job's try, and dropped when it ends, so one long try keeps its reads until it ends, as a request does; a schedule run is a transaction and keeps nothing: `shade/kernel/README.md`); point 8.1's scoped handle, in part (the kernel's handle, scoped to an owner, `kernel` or `package:<name>`, and the one tenant, `main`, which it sets on the connection inside each statement's transaction; the contexts the kernel makes for its own work and for plugins carry it (the system's, the root's, and a plugin's for the caller or as itself), and the content API's reads run in one read-only transaction as the kernel; a request's own context, and with it the admin's routes and the public routes outside the content API, still carries the unscoped handle: request contexts are scoped as modules move onto their `db(ctx)` accessors, before row-level security is turned on; the architecture test refuses the driver, the client and `.$client` outside the files that open and close pools before any context exists, and the scope's settings named anywhere but the handle's own file, or a role named outside the kernel; each module's front door takes the caller's context and runs its statements through its own `db(ctx)`, so they run as that module, and the architecture test refuses a front-door function that takes a handle first, a module reaching another's accessor, and `ctx.db` in module code outside the files a list that only shrinks names; the policies of point 8.2 read the settings: `shade/kernel/README.md`); point 8.2's row-level security and point 12's tenant check (every table under it, by owner and tenant, deny by default, the start and `doctor` checking it: `shade/kernel/README.md`, "Row-level security"); the rest is built in steps (point 14). Point 15's rename, when it lands, amends [0011](0011-trusted-and-untrusted-plugins.md) points 1, 2, 3, 10, 16 and 17, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2 and 23, [0010](0010-permissions.md) points 1 and 26, [0002](0002-what-belongs-in-core.md) points 3, 5 and 19, [0001](0001-what-shade-is.md) point 4, and the titles of 0011, 0012 and [0013](0013-capabilities-shade-gives-plugins.md). The record amends
 [0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12, 19 and 24;
 [0003](0003-the-code-and-the-api.md) points 3, 5 to 9 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12 and
 its programs threat row; [0005](0005-releases-docs-and-the-native-flake.md) point 1;
@@ -68,7 +68,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
       ([0011](0011-trusted-and-untrusted-plugins.md) point 3 holds). A change to the SDK lands in them in the same step.
    3. Each package names the SHADE versions it works with, and installing refuses a mismatch, as today.
 5. **Flavours are signed data in the official catalogue.**
-1. A flavour is a manifest: the official packages it installs, with version ranges, the default language, default
+   1. A flavour is a manifest: the official packages it installs, with version ranges, the default language, default
       settings (point 3's switches among them) and optional sample content: a few neutral pages, products or a service,
       marked as samples and removable in one action. First: website, shop, bookings; "bare" installs nothing.
    2. The official catalogue is a static index of the official packages, with their hashes, and of the flavours,
@@ -87,12 +87,27 @@ production, so no migration is needed. It changes the shape only: the stack, the
    7. The catalogue's signed files, and no source, are published in a public repository of their own and served from
       the project's own address in the EU by default, with GitHub as a fallback the owner can allow. Every plugin in
       a public flavour has a public source repository before that flavour ships.
+   8. *As built (16 December 2026, batch RS6h):* the release job is the workspace's `pnpm module-catalogue`
+      (`shade-workspace/scripts/module-catalogue`): it builds each official module with `shade-module build --release`
+      (a direct `fetch` in the module's own code is an error in a release build, a warning otherwise), signs the
+      packages, the flavours, the sample content and the revocation list with the release key asked for at run time
+      (never stored by the script), writes the index and the revocation list, and copies the signed files, and no
+      source, into a checkout of `shade-catalogue` for the maintainer to push; a dry run signs with a throwaway test
+      key. The website module's Google-Fonts import goes through the SDK's network capability (`moduleFetch`).*
 6. **Trust by who signed, never by where a package lives.**
    1. **Official**: the project signs its packages, the catalogue and the flavours with a release key when it
       releases them, on the maintainer's own machine: the main key never on a server, the backup kept offline
       ([0011](0011-trusted-and-untrusted-plugins.md) point 5). The image carries the public keys only, a
       main and a backup; a new key comes only with a new image. An official server package installs trusted with no
       key pair of the operator's and no approval; the consent screen still shows its capabilities.
+      *As built (16 December 2026, batch RS6a):* the image carries them in `shade/kernel/modules/release-keys.json`,
+      read at start and never from the environment; `trustOf` works the signer `official` out of a server
+      package signed by a release key (`kind: "package"` inside the signed bytes), trusted with no approval, beside
+      `signature` and `approval`; the install, consent and Plugins screens label the signer "Official", and
+      `module_packages.signer` keeps the signer a package was installed under. Tests put a test key list in
+      through a test-only setter of `@shadestack/core/testing`, which no production entry point exports (the
+      architecture test holds it); the production list is empty until the project's keys exist, so no package is
+      official and everything works as without them.
    2. **The operator's**: keys the operator lists, or an admin's approval, as
       [0011](0011-trusted-and-untrusted-plugins.md) points 5 and 6 decide, for the operator's own server plugins. Such
       a plugin runs trusted exactly as an official one does; only the signer's label differs.
@@ -112,6 +127,10 @@ production, so no migration is needed. It changes the shape only: the stack, the
    2. A program runs in a plain container with its limits and confinement; gVisor goes, since a program may be in
       any language and the admin who approves it knows what is added. No program is called trusted, and the host's
       records change with it, as does the programs row of [0004](0004-an-instance.md)'s threat model.
+   - *As built (16 December 2026):* the `trusted` flag and `isolation` are gone from SHADE's `programHost` registrations
+     (`kernel/ports.ts`, `features/programs/server/host.ts` and `memory-host.ts`, the API's adapter and the tests); a
+     registration is `{ declaration }` only, and shade-programs runs every program in a plain container as a non-root
+     user (shade-programs#34, plus the non-root run flag).*
 8. **Security at the data boundary.**
    1. No module gets the raw database client; the architecture test makes the import impossible. Every request and
       job gets a scoped data handle carrying the actor, their capabilities and a tenant (point 12).
@@ -145,9 +164,28 @@ production, so no migration is needed. It changes the shape only: the stack, the
 9. **Audit and refusals hear the bus.**
    1. The audit log and the refusal recorder ([0018](0018-errors-alerts-and-security-testing.md) point 6) become
       subscribers of the bus instead of calls each feature must remember. Outgoing webhooks stay one subscriber.
+      **Built 16 December 2026 (RS4d):** a refusal is `kernel.refusal.recorded`, an immediate-only, core-only event
+      outside any transaction (`emitImmediate`, a new kernel function for events with no change to commit with) —
+      never stored in `events`, never durable, never heard by a plugin or a webhook, never part of a chain. The
+      kernel's `recordRefusal` (in `kernel/events/refusals.ts`) emits it and is the one recorder; the audit module's
+      immediate subscriber applies the window rule (one entry for the first refusal of a subject in its window, the
+      marker on the counters port) and the errors module's keeps the surge counts per account and plugin per hour
+      for the alert rules. Recording never throws and never changes the answer: a subscriber that fails is logged.
+      `recordModuleRefusal` keeps its SDK name and signature and emits the same event.
    2. An audit entry is still written in the transaction of the change it records, before any other subscriber runs,
       so no change commits without it. This amends [0014](0014-one-event-bus-and-realtime.md) point 7 ("the audit log
-      is a record, not a bus").
+      is a record, not a bus"). **Built 3 December 2026 (RS4b):** the bus has a third, in-transaction kind of delivery
+      (`shade/kernel/events/subscriptions.ts`, `IN_TRANSACTION_SUBSCRIBERS`, holding `audit`; a module or plugin
+      registering one is refused at start), `recordAudit` and `recordAuditAlone` live in the kernel
+      (`shade/kernel/events/audit.ts`) and emit an audit record on the bus, and the audit module's in-transaction
+      subscriber writes `audit_log` in the same transaction. Without that subscriber the kernel refuses the record
+      (it throws), never drops it. The kernel's writer port for audit from RS1f is gone: the fault boundary, the module
+      switch and the upgrades call the kernel's `recordAudit` like everyone else. **Built 16 December 2026 (RS4c):**
+      every core call site imports `recordAudit` from the kernel (`kernel/events/index.ts`; the audit module's front
+      door no longer re-exports it, and the architecture test refuses an import of `features/audit/server/audit.ts`
+      outside the audit module), and an event declaration may carry its audit line (`audit: { action, summary(data) }`,
+      or `false` with a reason, on `defineEvent` and on a module's `emits`): emitted, the bus records the entry in the
+      change's transaction, so the places that both emit and record drop the second call.
 10. **Declare an entity once, generate the rest.**
     1. A module declares each entity in Zod; from it come the table, the API routes, the permission names, the admin
        list and form views, the export format and the events. Hand-written code is for behaviour, with escape hatches

@@ -19,6 +19,7 @@ export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slu
 export { ContentSource, ContentSources, withContentSources } from '../kernel/content-sources.ts'
 // Entries, trash, media and the content the site reads.
 export { CreateEntryInput, EntryGroupsInput, EntryListQuery, type PublishedEntry, PublishedEntryListQuery, PublishEntryInput, SaveEntryInput } from '../features/entries/shared/entries.ts'
+export { RecordListQuery, type EntityDescriptor, type EntityListColumn, type EntityListFilter, type RecordPage, type RecordRow } from '../features/entries/shared/records.ts'
 export { TrashQuery } from '../features/trash/shared/trash.ts'
 export { CropMediaInput, MAX_PLAYABLE_UPLOAD_BYTES, MAX_UPLOAD_BYTES, MediaListQuery, PublishedMedia, SVG_CSP, UpdateMediaInput } from '../features/media/shared/media.ts'
 export { PublishedSiteData, PublishedSiteWords } from '../features/content-delivery/shared/public.ts'
@@ -83,6 +84,9 @@ export {
   UntrustedModuleSettings,
   UpdateModuleSettingsInput
 } from '../features/packages/shared/index.ts'
+// The flavours and the first run (batches RS6c and RS6d): the flavour ids and the first run's input and views.
+export { BARE_FLAVOUR, FLAVOUR_IDS, REVOCATIONS_PATH, type FlavourId, type FlavourManifest, type FlavourInstallReport, type FlavourPackage } from '../features/packages/shared/flavour.ts'
+export { FirstRunChoice, FIRST_RUN_LANGUAGES, type FirstRunFlavour, type FirstRunOverview, type FirstRunResult } from '../features/packages/shared/first-run.ts'
 export { RetryOutsideServiceInput } from '../features/health/shared/health.ts'
 // Data, paths, email, mailing lists and contacts.
 export { DataItem, type DataResult, type ItemField } from '../features/data/shared/sources.ts'
@@ -93,13 +97,12 @@ export { BulkSubscribersQuery } from '../business/mailing-lists/shared/mailing-l
 // Accounts, organisations, links and webhooks.
 export { AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSettings, AccountSignInInput, AccountSignUpInput, ConfirmAccountAddressInput, UpdateAccountInput } from '../features/accounts/shared/accounts.ts'
 export { type AccountRoleGrant, GiveAccountRoleInput } from '../features/accounts/shared/roles.ts'
-export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, RenameOrganisationInput, TeamCreateOrganisationInput } from '../features/accounts/shared/organisations.ts'
+export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, OrganisationViewQuery, RenameOrganisationInput, TeamCreateOrganisationInput } from '../features/accounts/shared/organisations.ts'
 export { LinkInput, LinkView, RedeemLinkInput } from '../business/codes/shared/codes.ts'
-export { ContactListQuery } from '../features/contacts/shared/contacts.ts'
 export { UpdateWebhookEndpointInput, WebhookEndpointInput } from '../features/webhooks/shared/webhooks.ts'
 // Channels, events, programs, retention, dashboard, consent and privacy.
 export { ChannelInput, UpdateChannelInput } from '../features/channels/shared/channels.ts'
-export { EventDeliveriesQuery } from '../features/events/shared/events.ts'
+export { EventDeliveriesQuery } from '../kernel/events/shared/events.ts'
 export { ApproveProgramInput, RegisterProgramInput } from '../features/programs/shared/programs.ts'
 export { UpdateRetentionInput } from '../features/retention/shared/retention.ts'
 export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../features/dashboard/shared/dashboard.ts'
@@ -113,7 +116,7 @@ export { VatNumberCheckInput, VatRateChange } from '../business/tax/shared/setti
 export { type AccountId, toAccountId } from '../kernel/identity/ids.ts'
 // Fields, search, locations and releases.
 export { fieldShown } from '../fields/base.ts'
-export { type FieldDescriptor } from '../fields/descriptor.ts'
+export { type FieldDescriptor, type FieldKind } from '../fields/descriptor.ts'
 export { LinkValue } from '../fields/values.ts'
 export { type SearchHighlight, type SearchHit, SearchQuery, type SearchResult } from '../features/search/shared/search.ts'
 export { LocationInput, UpdateLocationInput } from '../business/locations/shared/locations.ts'

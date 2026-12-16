@@ -3,7 +3,7 @@ export { setEntryLinks } from './outside.ts'
 export { type SaveCheck } from './save-checks.ts'
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from './field-checks.ts'
 export { type PublishCheck, type PublishPrecheck } from './publish-checks.ts'
-export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, listPublishedSummaries, lockLatestVersion, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
+export { createEntry, deleteEntry, getEntry, getEntryReferrers, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, listPublishedSummaries, lockLatestVersion, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
 export { column, resolveModel } from './model.ts'
 export { aiVersionsIn, aiVersionWithPrevious, writtenByAi, type AiVersionRow } from './ai-versions.ts'
 // Core previews (C14): a version, a draft too, in the published shape, for content delivery's preview read.
@@ -19,6 +19,12 @@ export { entryIdsPage, readSearchSource, type SearchVersion } from './searching.
 export { registerEntrySearch, type EntrySearchRequest } from './search-registry.ts'
 // What an instance's export reads of each collection (decision 0007 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
+// What an instance's export writes of each registered entity, from its declaration (RS5d): the row's fields in
+// declaration order, a reference by id (`entityDataOf`), and back to columns on the import (`entityColumnsOf`).
+export { entityColumnsOf, entityDataOf } from './entities.ts'
+// The generated record service of a record entity (RS5b), for a module to declare its own entity with (RS5i): the
+// service to register (`registerEntityService`), and the dispatchers the API's generated routes serve.
+export { entityServiceOf, listEntityRecords, getEntityRecord, createEntityRecord, patchEntityRecord, deleteEntityRecord, descriptorEntityRecord, recordService, registerEntityService, unregisterEntityServices, registeredEntities } from './entities.ts'
 // The versions something waits to publish (E4 point 2): core's parts register theirs, modules through `keptVersions`.
 export { versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
 // Publishing several entries at once, all or nothing (E4 point 1), and what a caller's own transaction needs for it.

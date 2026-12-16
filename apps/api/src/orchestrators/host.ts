@@ -60,7 +60,7 @@ export function createHostAdapter(options: HostAdapterOptions): ProgramHost {
 
   return {
     list: async () => (await request<{ programs: HostedProgram[] }>('GET', '/v1/programs')).programs,
-    register: async (declaration, trusted) => (await request<{ program: HostedProgram }>('POST', '/v1/programs', { declaration, trusted })).program,
+    register: async declaration => (await request<{ program: HostedProgram }>('POST', '/v1/programs', { declaration })).program,
     // The program's token on SHADE's API goes in the body, never in the address (the host keeps it, 0600).
     start: async (name, token) => (await request<{ program: HostedProgram }>('POST', path(name, '/start'), { token })).program,
     stop: async name => (await request<{ program: HostedProgram }>('POST', path(name, '/stop'))).program,

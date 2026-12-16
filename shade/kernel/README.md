@@ -21,7 +21,7 @@ and fault boundary. Features use it; it does not depend on a feature. Each featu
 | `log.ts`, `log-context.ts`, `trace.ts`, `metrics.ts`, `scrub.ts` | Logs, traces and metrics, and what is scrubbed from them. |
 | `breaker.ts`, `outbound.ts`, `outbound-limit.ts`, `outbound-errors.ts`, `internal-networks.ts`, `backoff.ts` | Circuit breakers, outbound calls with limits, refused internal addresses, retry timing. |
 | `connections.ts` | Long-lived connections of a process. |
-| `schedules/`, `processes/`, `modules/thread-tasks.ts`, `queue/` | Cron and interval schedules, the process supervisor, thread tasks, the queue (see its README). |
+| `schedules/`, `processes/`, `modules/thread-tasks.ts`, `queue/`, `events/` | Cron and interval schedules, the process supervisor, thread tasks, the queue and the event bus (each has its own README). |
 | `modules/` | The module loader, manifest parts, `define.ts`, switches, `requires`, contributions, signing, trust, capabilities, the fault boundary. |
 | `registry.ts`, `ports.ts`, `feature.ts`, `module-switch.ts` | Feature registration, the ports features share, the module switch. |
 | `protection/`, `providers/`, `upgrades/` | Abuse protection, provider readiness and upgrades (each has its own README). |

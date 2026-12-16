@@ -25,6 +25,8 @@ describe('the console commands', () => {
     const commands = new Set(all.filter(file => SELF_RUNNING.test(readFileSync(file, 'utf8'))))
     expect(commands.size).toBeGreaterThan(5)
     expect(bundled.has(join(src, 'console', 'install.ts'))).toBe(true)
+    // `shade module install <file>` (batch RS6e) runs from the image's layout too: console/module.mjs is bundled.
+    expect(bundled.has(join(src, 'console', 'module.ts'))).toBe(true)
     const inBundles = all.filter(file => bundled.has(file) || !file.startsWith(consoleDir))
     const importers = inBundles.flatMap(file => [...readFileSync(file, 'utf8').matchAll(/from '(\.{1,2}\/[^']+)'/g)]
       .map(match => resolve(dirname(file), match[1]!))

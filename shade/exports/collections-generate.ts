@@ -1,6 +1,9 @@
 /*
- * `@shadestack/core/collections/generate`: what the API's collection generator (`generate:collections`) needs to turn
- * collection configs into Drizzle tables. Exactly the names something outside core imports through this entry point.
+ * `@shadestack/core/collections/generate`: what the API's table generator (`pnpm db:entities`, `pnpm db:collections`
+ * its old alias) needs to turn collections into Drizzle tables. Exactly the names something outside core imports
+ * through this entry point. The entity declaration itself and the entity renderer are `@shadestack/core/entities`
+ * and `@shadestack/core/entities/generate`; a collection is planned through `planEntity` like every entity.
  */
-export { planCollection } from '../features/entries/shared/plan.ts'
+export { contentEntity } from '../features/entries/shared/define.ts'
+export { collectionPlanOf, planCollection, planEntity, type CollectionPlan, type EntityPlan } from '../features/entries/shared/plan.ts'
 export { renderDrizzleSchema } from '../features/entries/server/generate/render.ts'

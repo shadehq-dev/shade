@@ -240,16 +240,18 @@ export interface ConnectionStatus {
 
 /**
  * The usage limits' check before a write the kernel makes for a module (decision 0004 point 15): a module's new job
- * (`enqueueJob`) under the `queued-jobs` limit. CONFLICT past the maximum. The limits part sets it
+ * (`enqueueJob`), and its event's deliveries (`emit`), under the `queued-jobs` limit, for `adding` of them.
+ * CONFLICT past the maximum. The limits part sets it
  * (`setRoomCheck` in `kernel/queue/module-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
  */
-export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs') => Promise<void>
+export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs', adding?: number) => Promise<void>
 
 /*
  * What the kernel's fault boundary (`kernel/modules/fault-boundary.ts`, decision 0003 point 20.6) asks of the modules,
- * so the kernel names none (decision 0019 point 1.3). The errors part sets the first two (`setModuleFaultPorts`), the
- * audit part the third (`setModuleSwitchAudit` in `kernel/modules/module-switches.ts`), each when it loads. With one
- * missing, the round and a pause refuse to run rather than pause unseen or count nothing.
+ * so the kernel names none (decision 0019 point 1.3). The errors part sets them (`setModuleFaultPorts`), when it loads.
+ * With them missing, the round and a pause refuse to run rather than pause unseen or count nothing. Audit needs no port:
+ * since RS4b the kernel records through its own `recordAudit` (decision 0019 point 9), and the audit module hears the
+ * record on the bus.
  */
 
 /** The errors recorded for each part's schedules and jobs, per hour, from the hour of `from` on (`error_log.feature`). */
@@ -257,13 +259,6 @@ export type PartErrorHours = (db: DbOrTx, from: Date) => Promise<{ part: string,
 
 /** Raises the `module-health` alert as the system: one line per module it names (throttled, emailed and switchable like every alert). */
 export type ModuleAlert = (ctx: ServiceContext, finding: { count: number, items: string[] }, now: Date) => Promise<void>
-
-/** One audit entry, written in the transaction (`ctx.db`) of the change it records: a module paused by SHADE. */
-export type AuditWrite = (
-  ctx: { readonly db: DbOrTx },
-  by: Pick<ServiceContext, 'actor' | 'via'>,
-  entry: { action: string, targetType: string, targetId?: string | null, summary: string, meta?: Record<string, unknown> }
-) => Promise<void>
 
 /*
  * The ports for work in flight (decision 0007 point 3): leases, the queue, messages between containers, counters and
@@ -502,8 +497,6 @@ export interface HostedProgram {
   status: HostedProgramStatus
   /** Whether it should run: the host starts it again after a restart of its own. */
   desired: 'running' | 'stopped'
-  /** `gvisor` for an untrusted program under gVisor, `container` otherwise. */
-  isolation: 'gvisor' | 'container'
   restarts: number
   /** Why it failed or was refused, in a sentence (English, from the host). */
   error?: string
@@ -567,7 +560,7 @@ export class ProgramHostError extends Error {
 export interface ProgramHost {
   list(): Promise<HostedProgram[]>
   /** Registers an approved declaration; a stopped or failed program takes it, a running one is a CONFLICT. */
-  register(declaration: unknown, trusted: boolean): Promise<HostedProgram>
+  register(declaration: unknown): Promise<HostedProgram>
   /**
    * Starts it with its token on SHADE's API (step H6: a new one at every start), which the host keeps and gives the
    * container as `SHADE_TOKEN`, beside `SHADE_API_URL`. The answer comes at once; the pull, scan and run go on (follow

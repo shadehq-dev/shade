@@ -11,7 +11,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
-import { eventInView, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { eventInView, type ShadeEvent } from '../../../../kernel/events/index.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
@@ -73,7 +73,7 @@ describe('entry events (decision 0014)', () => {
       ['entries.entry.published', { collection: PAGES, versionId: published.meta.publishedVersionId, status: 'published', title: 'Over ons!' }],
       ['entries.entry.unpublished', { collection: PAGES, versionId: published.meta.publishedVersionId, status: 'draft', title: 'Over ons!' }],
       ['entries.entry.deleted', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!' }],
-      ['entries.entry.saved', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!', change: 'restore' }]
+      ['entries.entry.saved', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!', change: 'untrash' }]
     ])
     expect(events.every(event => event.source === 'entries' && event.subject.type === PAGES && event.subject.id === page.id)).toBe(true)
     expect(events[0]!.causedBy).toEqual({ kind: 'member', id: SYSTEM_ACTOR_ID })

@@ -25,9 +25,9 @@ const LOOKUP_COMMENT = `/**
 const SECTION_WIDTH = 101
 
 const camel = propertyName
-const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, '\\\'')}'`
+export const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, '\\\'')}'`
 
-function section(title: string): string {
+export function section(title: string): string {
   const start = `// ─── ${title} `
   return start + '─'.repeat(Math.max(3, SECTION_WIDTH - start.length))
 }
@@ -48,13 +48,7 @@ function section(title: string): string {
  */
 export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: { for?: 'core' | 'plugin' } = {}): string {
   const plugin = options.for === 'plugin'
-  const used = {
-    pgCore: new Set<string>(['pgTable']),
-    helpers: new Set<string>(),
-    tsTypes: new Map<string, string | undefined>(),
-    coreTables: new Set<string>(),
-    sql: false
-  }
+  const used = newUsed(CORE_TABLES)
   const body: string[] = []
 
   for (const plan of plans) {
@@ -86,13 +80,13 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   if (used.helpers.size) {
     imports.push(`import {\n${[...used.helpers].sort().map(name => `  ${name}`).join(',\n')}\n} from './collection-columns.sql.ts'`)
   }
-  for (const name of [...used.coreTables].sort()) imports.push(`import { ${name} } from '${CORE_TABLES[name]}'`)
+  for (const name of [...used.coreTables].sort()) imports.push(`import { ${name} } from '${used.coreTablePaths[name]}'`)
 
   return [HEADER, ...imports, '', ...body].join('\n')
 }
 
 /** Main, its children (depth first), versions, its children. */
-function tablesOf(plan: CollectionPlan): TablePlan[] {
+export function tablesOf(plan: { main: TablePlan, versions: TablePlan | null }): TablePlan[] {
   const out: TablePlan[] = []
   const visit = (table: TablePlan) => {
     out.push(table)
@@ -104,16 +98,28 @@ function tablesOf(plan: CollectionPlan): TablePlan[] {
   return out
 }
 
-type Used = {
+export type Used = {
   pgCore: Set<string>
   helpers: Set<string>
   /** Each type a JSON column names, with the module a json field declared it from (else SHADE's own). */
   tsTypes: Map<string, string | undefined>
   coreTables: Set<string>
   sql: boolean
+  /** Core tables a generated file may reference, with the import path of each as seen from that file. */
+  coreTablePaths: Record<string, string>
 }
 
-function renderTable(plan: CollectionPlan, table: TablePlan, used: Used): string {
+/** A fresh set of the renderers' bookkeeping, for one generated file. */
+export const newUsed = (coreTablePaths: Record<string, string> = {}): Used => ({
+  pgCore: new Set<string>(['pgTable']),
+  helpers: new Set<string>(),
+  tsTypes: new Map<string, string | undefined>(),
+  coreTables: new Set<string>(),
+  sql: false,
+  coreTablePaths
+})
+
+export function renderTable(plan: { singleton: boolean, versions: TablePlan | null }, table: TablePlan, used: Used): string {
   const variable = camel(table.name)
   const columns: string[] = []
   const extras: string[] = []
@@ -216,7 +222,7 @@ function renderColumn(column: ColumnPlan, used: Used): string {
   if (column.references) {
     const target = column.references.table
     const options = `{ onDelete: ${quote(column.references.onDelete)} }`
-    if (CORE_TABLES[target]) {
+    if (used.coreTablePaths[target]) {
       used.coreTables.add(target)
       out += `.references(() => ${target}.id, ${options})`
     } else {

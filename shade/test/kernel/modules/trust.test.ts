@@ -3,7 +3,7 @@ import { generateModuleKeys, signModuleFile } from '../../../features/packages/s
 import { SandboxPackageFile } from '../../../features/packages/shared/untrusted.ts'
 import { devModuleFolders, devModulesRefusal } from '../../../kernel/modules/dev.ts'
 import { validateModule } from '../../../kernel/modules/loader.ts'
-import { keyFingerprint, packageHash } from '../../../kernel/modules/signing.ts'
+import { keyFingerprint, keyFingerprintFull, packageHash } from '../../../kernel/modules/signing.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type TrustApproval, type TrustInput } from '../../../kernel/modules/trust.ts'
 
 /*
@@ -14,6 +14,9 @@ import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type TrustApproval, type
 const keys = generateModuleKeys()
 const stranger = generateModuleKeys()
 const trustedKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
+// A test release key pair, as `setReleaseKeysForTesting` gives tests (decision 0019 point 6.1, batch RS6a).
+const releaseKeys = generateModuleKeys()
+const releaseKeyList = [{ id: 'main', publicKey: releaseKeys.publicKey, slot: 'main' as const }]
 
 /** A server package (format 2) as `shade-module build` writes it, before signing. */
 const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } }
@@ -24,6 +27,7 @@ const input = (changes: Partial<TrustInput>): TrustInput => ({
   format: 2,
   file: serverPackage,
   trustedKeys,
+  releaseKeys: [],
   approvals: [],
   approvalsOn: false,
   devFolder: null,
@@ -117,6 +121,45 @@ describe('trustOf (decision 0011)', () => {
     expect(trustOf(input({ approvalsOn: false, approvals: [approvalOf(serverPackage)] }))).toBeNull()
     // Signatures are unaffected.
     expect(trustOf(input({ approvalsOn: false, file: signModuleFile(serverPackage, keys.privateKeyPem, 'rg-digital') }))).toMatchObject({ by: 'signature' })
+  })
+
+  it('trusts a server package signed by a release key of the image as official, with no approval (decision 0019 point 6.1)', () => {
+    // The release job puts `kind: "package"` inside the signed bytes; only such a file is an official server package.
+    const officialPackage = { ...serverPackage, kind: 'package' }
+    const signed = signModuleFile(officialPackage, releaseKeys.privateKeyPem, 'main')
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList }))).toEqual({ level: 'trusted', by: 'official', key: 'main' })
+    // Trusted with no operator key and no approval: the release key alone carries it, beside `signature`, unchanged.
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, trustedKeys: [] }))).toEqual({ level: 'trusted', by: 'official', key: 'main' })
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, approvalsOn: true }))).toMatchObject({ by: 'official' })
+    // Without `kind: "package"` the signed bytes are a flavour, a sample or an index: never an official server package.
+    expect(trustOf(input({ file: signModuleFile(serverPackage, releaseKeys.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
+    expect(trustOf(input({ file: signModuleFile({ ...serverPackage, kind: 'flavour' }, releaseKeys.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
+    // A release key the image doesn't carry signs nothing here; an operator-signed package is unchanged with release keys listed.
+    expect(trustOf(input({ file: signModuleFile({ ...serverPackage, kind: 'package' }, stranger.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
+    expect(trustOf(input({ file: signModuleFile(serverPackage, keys.privateKeyPem, 'rg-digital'), releaseKeys: releaseKeyList }))).toEqual({ level: 'trusted', by: 'signature', key: 'rg-digital' })
+    // Changed after signing, or with an empty release list (the production list until the project's keys exist): not official.
+    expect(trustOf(input({ file: { ...signed, version: '1.0.1' }, releaseKeys: releaseKeyList }))).toBeNull()
+    expect(trustOf(input({ file: signed, releaseKeys: [] }))).toBeNull()
+    // A sandbox package signed by a release key stays untrusted, and the signature names the release key.
+    const boxed = signModuleFile(sandboxPackage, releaseKeys.privateKeyPem, 'main')
+    expect(trustOf(input({ format: 1, file: boxed, releaseKeys: releaseKeyList }))).toEqual({ level: 'untrusted', by: 'sandbox', signedBy: 'main' })
+  })
+
+  it('leaves out a revoked package whatever signs it, and a revoked key signs nothing (decision 0019 point 6.4, batch RS6b)', () => {
+    const officialPackage = { ...serverPackage, kind: 'package' }
+    const signed = signModuleFile(officialPackage, releaseKeys.privateKeyPem, 'main')
+    const revocations = { keys: [keyFingerprintFull(releaseKeys.publicKey)], packages: [] as string[] }
+    // A revoked release key is no signer: the official package is left out, as a key taken out of the image's list is.
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, revocations }))).toBeNull()
+    // A revoked operator key signs nothing either.
+    const operatorSigned = signModuleFile(serverPackage, keys.privateKeyPem, 'rg-digital')
+    expect(trustOf(input({ file: operatorSigned, revocations: { keys: [keyFingerprintFull(keys.publicKey)], packages: [] } }))).toBeNull()
+    // A revoked package hash is left out even while its key is fine — and for a sandbox package too.
+    const boxed = signModuleFile(sandboxPackage, keys.privateKeyPem, 'rg-digital')
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, revocations: { keys: [], packages: [packageHash(signed)] } }))).toBeNull()
+    expect(trustOf(input({ format: 1, file: boxed, revocations: { keys: [], packages: [packageHash(boxed)] } }))).toBeNull()
+    // An empty revocation list changes nothing.
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, revocations: { keys: [], packages: [] } }))).toEqual({ level: 'trusted', by: 'official', key: 'main' })
   })
 
   it('trusts a development folder only outside production', () => {

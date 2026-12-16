@@ -1,4 +1,5 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
@@ -9,7 +10,6 @@ import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, serviceUnavai
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { packageHash } from '../../../kernel/modules/signing.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMemberNames, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../team/server/index.ts'
 import type { ModulePackageFile } from '../shared/packages.ts'
 import { ApproveModuleInput, ReauthenticateForApprovalInput, type AdvisoryList, type ApprovalChecks, type PendingApproval, type SecondFactors } from '../shared/trust.ts'

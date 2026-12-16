@@ -1,16 +1,18 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { planCollection } from '../../features/entries/shared/plan.ts'
+import { contentEntity } from '../../features/entries/shared/define.ts'
+import { collectionPlanOf, planEntity } from '../../features/entries/shared/plan.ts'
 import { renderDrizzleSchema } from '../../features/entries/server/generate/render.ts'
 import { validateCollections } from '../../features/entries/shared/registry.ts'
 import type { ShadeModule } from '../../kernel/modules/define.ts'
 
 /*
  * A module's collections get tables of their own (decision 0011): `shade-module collections` writes their
- * Drizzle tables to `server/collections.generated.sql.ts`, as `pnpm db:collections` does core's. The module declares
+ * Drizzle tables to `server/collections.generated.sql.ts`, as `pnpm db:entities` does core's. The module declares
  * them (`db.collectionTables`) and lists the file in its drizzle-kit schema, so `pnpm db:generate` puts the tables in
- * its own migrations next to its other tables.
+ * its own migrations next to its other tables. The name and shape stay; inside, a collection is a content entity
+ * (RS5a), planned through `planEntity` and rendered exactly as before (byte-identical).
  */
 
 /** Where the file goes, relative to the module's folder. */
@@ -32,6 +34,9 @@ export async function generateModuleCollections(dir: string): Promise<{ file: st
   if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (defineModule)`)
   const collections = plugin.collections ?? []
   validateCollections(collections)
-  writeFileSync(file, collections.length ? renderDrizzleSchema(collections.map(planCollection), { for: 'plugin' }) : EMPTY)
+  // A collection is a content entity (RS5a): declared through defineEntity with the module's name, planned
+  // through planEntity; the rendered file stays byte-identical.
+  const plans = collections.map(collection => collectionPlanOf(planEntity(contentEntity(collection, plugin.name))))
+  writeFileSync(file, plans.length ? renderDrizzleSchema(plans, { for: 'plugin' }) : EMPTY)
   return { file, collections: collections.length }
 }

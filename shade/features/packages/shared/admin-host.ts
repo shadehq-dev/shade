@@ -69,7 +69,7 @@ export const ADMIN_HOST_IMPORTS = [
  *   (module-sdk/contract.json) says which are still experimental.
  */
 export const ADMIN_HOST_COMPONENTS = [
-  'AdminFormGrid', 'AdminTopBar', 'FieldForm', 'FieldRenderer', 'RelativeTime',
+  'AdminFormGrid', 'AdminTopBar', 'EntityForm', 'EntityList', 'FieldForm', 'FieldRenderer', 'RelativeTime',
   'BarChart', 'ConnectionCard', 'ContactPanelList', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'ModuleEntrySlots', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
   'StatusBadge', 'Timeline',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',

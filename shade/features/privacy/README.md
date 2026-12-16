@@ -45,6 +45,16 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   (`server/mentions.ts`) finds a whole address in any string value or object key. It scans the column's JSON text for
   the address first (`~*`) and walks the values and keys only of the rows that hold it, so a look-up no longer walks
   every row (about 15 seconds over 140,000 rows, measured 2 December 2026).
+- Fields marked `personal` in a collection's or a record entity's declaration (RS5a): the personal-data index (RS5g,
+  the kernel's `shade/kernel/personal-data/`, the `personal_data_index` table) holds one keyed hash of each normalised
+  value — HMAC with the instance secret through the vault, never the value in clear — with its kind, entity, id, copy
+  and field path, written in the write's own transaction (`features/entries/server/personal.ts`,
+  `writeEntryPersonalData` from `writeEntry` and the publish, and the generated record service). Privacy's look-up and
+  erasure, and take-my-data, read the index instead of a scan: the `entries` source (`features/entries/server/kept-data.ts`)
+  asks `locatePersonalData` for the address's hash and erases the located values (`eraseLocatedPersonalData`, scrubbed in
+  the located copies, the index rewritten in the same transaction). The `core:personal-data-index` data migration
+  fills the table once and rebuilds it when `rotate-secrets` queues it again under the rotated secret
+  (`features/packages/server/secrets-rotation.ts`).
 
 ## Tests
 
@@ -52,6 +62,11 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   audit entries hold no address; deleting removes the person's records and nobody else's; kept kinds are counted,
   not deleted; admins only; a malformed address is refused; a person found in a module backup, which is kept; a
   visitor's own download only with a confirmed address, audited without it.
+- `shade/test/kernel/personal-data/personal-data-index.test.ts` (Postgres, RS5g): the index matches a full scan after
+  every kind of write (save, publish, unpublish, trash, restore, purge, a record entity's create, update and delete);
+  a changed or deleted value leaves no stale row; the table holds no value in clear; the data migration fills it and
+  the rotation rebuilds it under the new secret; every declared personal field is covered; privacy's look-up finds
+  what is kept and its erase scrubs it, leaving no stale row.
 - `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
   `shade/test/features/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps

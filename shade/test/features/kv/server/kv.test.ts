@@ -15,6 +15,7 @@ import { purgeExpired, updateRetention } from '../../../../features/retention/se
 import { deleteAccount } from '../../../../features/accounts/server/accounts.ts'
 import { uninstallModule } from '../../../../features/packages/server/turn-off.ts'
 import { moduleKv } from '../../../../features/kv/server/kv.ts'
+import { readCounter } from '../../../../kernel/counters/index.ts'
 import { purgeKvKeys } from '../../../../features/kv/server/purge.ts'
 import { writeAdminKvValue } from '../../../../features/kv/server/admin-values.ts'
 import { recordSpans } from '../../../testing/trace.ts'
@@ -42,7 +43,7 @@ describe('moduleKv (decision 0013)', () => {
   })
   beforeEach(async () => {
     setUntrustedModules([])
-    for (const table of [tables.moduleKvData, tables.untrustedModules, tables.modules, tables.moduleCapabilities, tables.moduleRefusals, tables.accounts, tables.auditLog]) await test.owner.delete(table)
+    for (const table of [tables.moduleKvData, tables.counters, tables.untrustedModules, tables.modules, tables.moduleCapabilities, tables.moduleRefusals, tables.accounts, tables.auditLog]) await test.owner.delete(table)
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
   })
 
@@ -189,6 +190,8 @@ describe('moduleKv (decision 0013)', () => {
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(5)
     expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason)).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The plugin\'s kv is full (5 keys)' })))
     expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.module, 'counter'))).toBe(5)
+    // The kv-keys counter kept on write says the same: five keys of the module.
+    expect(await readCounter(test.db, 'counter', 'kv-keys')).toBe(5)
     // Keys it has still change, and a deleted or expired key gives its place back.
     const kept = (await kv.list()).keys.map(item => item.key)
     await kv.set(kept[0]!, 'changed')
@@ -207,6 +210,17 @@ describe('moduleKv (decision 0013)', () => {
     await sandboxCall(bridge(), 'cards', 'kv.increment', { key: 'b' })
     await expect(sandboxCall(bridge(), 'cards', 'kv.set', { key: 'c', value: 1 })).rejects.toMatchObject({ code: 'CONFLICT', message: 'The plugin\'s kv is full (2 keys)' })
     await expect(sandboxCall(bridge(), 'cards', 'kv.set', { key: 'a', value: 'x'.repeat(256 * 1024) })).rejects.toMatchObject({ code: 'VALIDATION', message: 'The value is larger than 256 KB' })
+  })
+
+  it('lets exactly the quota through under 16 writers on one plugin\'s kv at once (RS5h)', async () => {
+    await load(counter({ data: keepsNothing, maxKeys: 6 }))
+    const kv = own()
+    const results = await Promise.allSettled(Array.from({ length: 16 }, (_, i) => kv.set(`race/${i}`, i)))
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(6)
+    expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason))
+      .toEqual(Array.from({ length: 10 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The plugin\'s kv is full (6 keys)' })))
+    expect(await readCounter(test.db, 'counter', 'kv-keys')).toBe(6)
+    expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.module, 'counter'))).toBe(6)
   })
 
   it('checks the kv capability on every call, for both kinds of plugin', async () => {

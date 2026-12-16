@@ -1,23 +1,31 @@
-import { registerMediaUsers, type MediaUser } from '../../references/server/index.ts'
+import { registerMediaUsers, referrersOf, writeReferences, type MediaUser, type ReferenceInput } from '../../../kernel/references/index.ts'
 import { columnName, getCollection, listCollections, tableName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { fieldType } from '../../../fields/index.ts'
 import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server/index.ts'
 import { childTable, column, resolveModel, type Model, type Side } from './model.ts'
-import { trashedIds } from './entry-rows.ts'
+import { idColumn, trashedIds } from './entry-rows.ts'
 import { mimeAccepted } from '../../media/shared/index.ts'
 import { entryLinks } from './outside.ts'
 import { mediaBriefsOf } from '../../media/server/index.ts'
-import { own } from './data.ts'
+import { loadData } from './mapping.ts'
+import { registerDataMigration } from '../../../kernel/upgrades/data-migrations.ts'
+import { db as contentDb, own } from './data.ts'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
  * on publish, and "who refers to this entry" before a delete. The database's foreign keys are the backstop;
  * these checks produce the account-facing errors (VALIDATION / CONFLICT with paths and titles).
+ *
+ * Who refers to something is answered from the kernel's references index (RS5f, amending decision 0008 point 9):
+ * every write stores its references in its own transaction (`writeReferences` below, called from `writeEntry`),
+ * and `findReferrers`/`findMediaUsers` read the index instead of scanning every collection. The scans stay
+ * (`scanReferrers`, `scanMediaUsers`) for the one-time data migration that fills the index and for the test that
+ * the index matches a full scan.
  */
 
 /** References found in entry data: media, other entries and pages, each with its dotted path. */
@@ -53,6 +61,40 @@ function collect(field: FieldDescriptor, value: unknown, path: string): Referenc
   const refs: References = { media: [], entries: [], links: [] }
   serverFieldType(field).references!(field, value, path, refs)
   return refs
+}
+
+/**
+ * The references in validated entry data as index rows: one per (field path, referred entity, referred id), the
+ * field path being the field's own dotted path (`seo.image`, `items.link`, `content`) — the path the scans report.
+ * Media items are referred to as the media target; relations and links as the collection they name.
+ */
+export function collectReferenceRows(fields: readonly FieldDescriptor[], data: Record<string, unknown>, base = ''): ReferenceInput[] {
+  const rows: ReferenceInput[] = []
+  const at = (name: string) => (base ? `${base}.${name}` : name)
+  for (const field of fields) {
+    const value = data[field.name]
+    if (value === null || value === undefined) continue
+    const nested = fieldType(field).nested?.(field)
+    if (!nested) {
+      if (!serverFieldType(field).references) continue
+      const found = collect(field, value, at(field.name))
+      const path = at(field.name)
+      for (const ref of found.media) rows.push({ fieldPath: path, toEntity: MEDIA_TARGET, toId: ref.id })
+      for (const ref of found.entries) rows.push({ fieldPath: path, toEntity: ref.collection, toId: ref.id })
+      for (const ref of found.links) rows.push({ fieldPath: path, toEntity: ref.collection, toId: ref.id })
+    } else if (nested.table === 'same') {
+      rows.push(...collectReferenceRows(nested.fields, value as Record<string, unknown>, at(field.name)))
+    } else {
+      // A list's items share the field's path, as the scans report it.
+      for (const item of value as Record<string, unknown>[]) rows.push(...collectReferenceRows(nested.fields, item, at(field.name)))
+    }
+  }
+  return rows
+}
+
+/** Stores an entry's references in the index, in the write's transaction: `state` is the copy written. */
+export async function writeEntryReferences(tx: DbOrTx, slug: string, id: string, state: 'latest' | 'published', fields: readonly FieldDescriptor[], data: Record<string, unknown>): Promise<void> {
+  await writeReferences(tx, { entity: slug, id }, state, collectReferenceRows(fields, data))
 }
 
 const unique = <T>(values: T[]) => [...new Set(values)]
@@ -110,7 +152,7 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
   return issues
 }
 
-/** Pseudo target for `referrers`: columns that can hold a media id (image/file fields, trees). */
+/** Pseudo target for `referrer`: columns that can hold a media id (image/file fields, trees). */
 
 /** A column that can point at an entry of the target collection, and the chain of tables up to its side's root. */
 interface Referrer {
@@ -163,12 +205,12 @@ async function rootIds(db: DbOrTx, referrer: Referrer, condition: SQL): Promise<
 }
 
 /**
- * Entries (working copies and published versions) of any registered collection that refer to entry `id` of
- * `targetSlug` — relations, page links and page links inside trees. The entry itself is excluded, and so are entries
- * in the trash unless `trashed` (deleting forever: their rows still hold the reference), named "(in the trash)".
- * Returns readable labels such as `Page "About us"` or `Navigation`, for a CONFLICT message.
+ * The full scan behind `findReferrers`: entries (working copies and published versions) of any registered collection
+ * that refer to entry `id` of `targetSlug` — relations, page links and page links inside trees. The entry itself is
+ * excluded, and so are entries in the trash unless `trashed`. Kept for the data migration that fills the references
+ * index and for the test that the index matches the scan; the services read the index (`findReferrers`).
  */
-export async function findReferrers(db: DbOrTx, targetSlug: string, id: string, options: { trashed?: boolean } = {}): Promise<string[]> {
+export async function scanReferrers(db: DbOrTx, targetSlug: string, id: string, options: { trashed?: boolean } = {}): Promise<string[]> {
   const labels: string[] = []
   for (const config of listCollections()) {
     const model = resolveModel(config.slug)
@@ -203,13 +245,50 @@ export async function findReferrers(db: DbOrTx, targetSlug: string, id: string, 
   return labels
 }
 
+/**
+ * Entries (working copies and published versions) of any registered collection that refer to entry `id` of
+ * `targetSlug`, read from the references index: relations, page links and links inside json fields, in working copies
+ * or published versions. The entry itself is excluded, and so are entries in the trash unless `trashed` (deleting
+ * forever: their rows still hold the reference), named "(in the trash)". Returns readable labels such as
+ * `Page "About us"` or `Navigation`, for a CONFLICT message.
+ */
+export async function findReferrers(db: DbOrTx, targetSlug: string, id: string, options: { trashed?: boolean } = {}): Promise<string[]> {
+  const rows = await referrersOf(db, targetSlug, id)
+  const hits = new Map<string, Set<string>>()
+  for (const row of rows) {
+    if (row.fromEntity === targetSlug && row.fromId === id) continue
+    const ids = hits.get(row.fromEntity) ?? new Set<string>()
+    ids.add(row.fromId)
+    hits.set(row.fromEntity, ids)
+  }
+  const labels: string[] = []
+  for (const config of listCollections()) {
+    const entryIds = hits.get(config.slug)
+    if (!entryIds?.size) continue
+    const model = resolveModel(config.slug)
+    const trashed = model.singleton ? new Set<string>() : await trashedIds(db, config.slug, [...entryIds])
+    if (!options.trashed) for (const trashedId of trashed) entryIds.delete(trashedId)
+    if (!entryIds.size) continue
+    if (model.singleton) {
+      labels.push(config.labels.singular)
+      continue
+    }
+    const title = model.titleField ? column(model.main.table, columnName(model.titleField)) : null
+    const idCol = column(model.main.table, 'id')
+    const rows = await db.select({ id: idCol, ...(title ? { title } : {}) }).from(model.main.table).where(inArray(idCol, [...entryIds])) as { id: string, title?: string | null }[]
+    for (const row of rows) labels.push(`${config.labels.singular} "${row.title || 'Untitled'}"${trashed.has(String(row.id)) ? ' (in the trash)' : ''}`)
+  }
+  return labels
+}
+
 /** An entry that uses a media item, in its working copy (`latest`) and/or its published version. */
 
 /**
- * Entries of every registered collection whose working copy or published version references media `id`
- * (image/file fields, `mediaId` inside trees). Older history does not count.
+ * The full scan behind `findMediaUsers`: entries of every registered collection whose working copy or published
+ * version references media `id` (image/file fields, `mediaId` inside trees). Older history does not count. Kept for
+ * the data migration that fills the references index and for the test that the index matches the scan.
  */
-async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
+export async function scanMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
   const accounts: MediaUser[] = []
   for (const config of listCollections()) {
     const model = resolveModel(config.slug)
@@ -256,5 +335,101 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
   return accounts
 }
 
-// Media asks which entries use an item (decision 0003).
+/**
+ * Entries of every registered collection whose working copy or published version references media `id`, read from
+ * the references index (image/file fields, `mediaId` inside json fields). Older history does not count.
+ */
+async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
+  const rows = await referrersOf(db, MEDIA_TARGET, id)
+  const hits = new Map<string, Map<string, { in: Set<'latest' | 'published'>, locations: Set<string> }>>()
+  for (const row of rows) {
+    const perEntry = hits.get(row.fromEntity) ?? new Map<string, { in: Set<'latest' | 'published'>, locations: Set<string> }>()
+    const hit = perEntry.get(row.fromId) ?? { in: new Set(), locations: new Set() }
+    hit.in.add(row.state)
+    hit.locations.add(row.fieldPath)
+    perEntry.set(row.fromId, hit)
+    hits.set(row.fromEntity, perEntry)
+  }
+  const accounts: MediaUser[] = []
+  for (const config of listCollections()) {
+    const perEntry = hits.get(config.slug)
+    if (!perEntry?.size) continue
+    const model = resolveModel(config.slug)
+    const trashed = model.singleton ? new Set<string>() : await trashedIds(db, config.slug, [...perEntry.keys()])
+    const titles = new Map<string, string>()
+    if (!model.singleton && model.titleField) {
+      const title = column(model.main.table, columnName(model.titleField))
+      const idColumn = column(model.main.table, 'id')
+      const titleRows = await db.select({ id: idColumn, title }).from(model.main.table).where(inArray(idColumn, [...perEntry.keys()])) as { id: string, title: string | null }[]
+      for (const row of titleRows) titles.set(String(row.id), row.title || 'Untitled')
+    }
+    for (const [entryId, hit] of perEntry) {
+      accounts.push({
+        collection: config.slug,
+        id: entryId,
+        title: model.singleton ? config.labels.singular : titles.get(entryId) ?? 'Untitled',
+        in: (['latest', 'published'] as const).filter(state => hit.in.has(state)),
+        locations: [...hit.locations],
+        ...(trashed.has(entryId) ? { trashed: true } : {})
+      })
+    }
+  }
+  return accounts
+}
+
+// Media asks which entries use an item (decision 0003): the entries answer from the references index.
 registerMediaUsers('entries', own(findMediaUsers))
+
+// ─── the data migration that fills the index ────────────────────────────────────────────────────────────
+
+/** How many entries one batch of the index's data migration writes. */
+const INDEX_BATCH = 200
+
+/**
+ * Fills the references index once (RS5f): every collection's entries, their working copy's references (`latest`)
+ * and, where one is published, the published version's (`published`), scanned the old way. A batch at a time, the
+ * cursor naming the collection and the last entry id it did.
+ */
+registerDataMigration('references-index', {
+  version: 1,
+  pauseMs: 200,
+  run: async (ctx, { cursor, signal }) => {
+    const tx = contentDb(ctx)
+    const at = (cursor ?? {}) as { collection?: string, lastId?: string }
+    const slugs = listCollections().map(config => config.slug).sort()
+    let index = at.collection ? slugs.indexOf(at.collection) : 0
+    if (index < 0) index = slugs.length
+    let processed = 0
+    let last: { collection: string | null, lastId: string | null } = { collection: at.collection ?? null, lastId: at.lastId ?? null }
+    for (; index < slugs.length && processed < INDEX_BATCH; index++) {
+      const slug = slugs[index]!
+      const model = resolveModel(slug)
+      const id = idColumn(model)
+      const wanted = INDEX_BATCH - processed
+      const rows = await tx.select().from(model.main.table)
+        .where(last.collection === slug && last.lastId ? gt(id, last.lastId as never) : undefined)
+        .orderBy(asc(id)).limit(wanted) as Record<string, unknown>[]
+      for (const row of rows) {
+        signal.throwIfAborted()
+        const key = String(row.id)
+        const [data] = await loadData(tx, model.main, model.fields, [row as never])
+        await writeReferences(tx, { entity: slug, id: key }, 'latest', collectReferenceRows(model.fields, data!))
+        const publishedVersionId = row.publishedVersionId as string | null
+        if (publishedVersionId && model.versions) {
+          const versionRows = await tx.select().from(model.versions.table)
+            .where(and(eq(column(model.versions.table, 'id'), publishedVersionId), eq(column(model.versions.table, 'parent_id'), key as never))) as Record<string, unknown>[]
+          if (versionRows[0]) {
+            const [snapshot] = await loadData(tx, model.versions, model.fields, [versionRows[0] as never])
+            await writeReferences(tx, { entity: slug, id: key }, 'published', collectReferenceRows(model.fields, snapshot!))
+          }
+        }
+        last = { collection: slug, lastId: key }
+        processed++
+      }
+      if (rows.length < wanted) continue
+      break
+    }
+    const done = index >= slugs.length
+    return { cursor: done ? null : last, done, processed }
+  }
+})

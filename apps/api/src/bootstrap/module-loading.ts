@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { dataMigrationRecords, modulePackagesForStart, type ErrorReport, type LoadedModulePackage } from '@shadestack/core/services'
+import { dataMigrationRecords, modulePackagesForStart, revocationsAtStart, revocationsOf, type ErrorReport, type LoadedModulePackage } from '@shadestack/core/services'
 import { contractProblems, moduleHasMigrated } from '@shadestack/core/upgrades'
 import { loadDevModules, trustOf, withDevModules, withRequirementsMet, type ModuleTrust, type ShadeModule } from '@shadestack/core/installed'
 import type { ModulePackageLeftOut } from '@shadestack/core/schema'
@@ -23,10 +23,12 @@ export interface ModulesAtStart {
   leftOutPackages: Record<string, ModulePackageLeftOut>
   moduleTrust: Record<string, ModuleTrust>
   moduleEntries: ModuleEntry[]
+  /** The revocations in force at this start (decision 0019 points 6.4 and 6.5, batch RS6b): the stored ones and the image's list. */
+  revocations: { keys: string[], packages: string[] }
 }
 
 /** Before anything is loaded. */
-export const NO_PLUGINS_AT_START: ModulesAtStart = { loadedPackages: {}, installedPackages: [], leftOutPackages: {}, moduleTrust: {}, moduleEntries: [] }
+export const NO_PLUGINS_AT_START: ModulesAtStart = { loadedPackages: {}, installedPackages: [], leftOutPackages: {}, moduleTrust: {}, moduleEntries: [], revocations: { keys: [], packages: [] } }
 
 /**
  * The modules whose `contractAfter` names a data migration of their own that is not done at that version (decision
@@ -65,7 +67,10 @@ export async function loadInstalledAndDevModules(
     log.warn(warning)
     await reportError({ source: `package:${name}`, plugin: name, error: loadFailure(message) })
   }
-  const { packages, skipped, trust } = await modulePackagesForStart({ db }, config.trustedModuleKeys, { approvalsOn: config.moduleApprovals })
+  // The revocations in force: the stored ones plus the image's signed list, applied at start (batch RS6b); a revoked
+  // key's or hash's package is left out below, as a removed operator key's is.
+  const revocations = revocationsOf(await revocationsAtStart({ db }, config.releaseKeys))
+  const { packages, skipped, trust } = await modulePackagesForStart({ db }, config.trustedModuleKeys, { approvalsOn: config.moduleApprovals, releaseKeys: config.releaseKeys, revocations })
   for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
   registerPackageImports([config.MODULE_PACKAGES_DIR])
   const unpacked = unpackModulePackages(packages, config.MODULE_PACKAGES_DIR)
@@ -110,14 +115,15 @@ export async function loadInstalledAndDevModules(
     moduleTrust: {
       ...Object.fromEntries(running.flatMap(({ plugin, pkg }) => trust[pkg.name] ? [[plugin.name, trust[pkg.name]!]] : [])),
       ...Object.fromEntries(devLoaded.flatMap(({ plugin, dir }) => {
-        const folder = trustOf({ format: 2, file: {}, trustedKeys: config.trustedModuleKeys, approvals: [], approvalsOn: false, devFolder: dir })
+        const folder = trustOf({ format: 2, file: {}, trustedKeys: config.trustedModuleKeys, releaseKeys: config.releaseKeys, approvals: [], approvalsOn: false, devFolder: dir })
         return folder ? [[plugin.name, folder]] : []
       }))
     },
     moduleEntries: met.plugins.flatMap(({ name }) => {
       const dir = dirs[name]
       return dir ? [{ name, dir, entry: join(dir, fromFolder.has(name) ? 'module.ts' : 'module.mjs') }] : []
-    })
+    }),
+    revocations
   }
   return { list: met.plugins, dirs, atStart }
 }

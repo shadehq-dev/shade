@@ -116,6 +116,7 @@ export type { ModuleHealth } from '../../features/health/shared/health.ts'
 export * from '../../features/ai/server/ai-changes.ts'
 // An MCP tool call with every check, which the MCP server runs for each call (decision 0010 point 15).
 export { runMcpTool } from '../../features/ai/server/mcp/server.ts'
+export { recordAudit, recordAuditAlone } from '../../kernel/events/audit.ts'
 export * from '../../features/audit/server/audit.ts'
 export * from '../../features/audit/server/refusals.ts'
 export { contentModel, registerContentModel } from '../../features/entries/server/content-model.ts'
@@ -183,7 +184,9 @@ export * from '../../features/packages/server/packages.ts'
 export { keptPackageSwitch, listModulePackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../../features/packages/server/package-versions.ts'
 export * from '../../features/packages/server/module-pages.ts'
 export * from '../../features/packages/server/admin-parts.ts'
-export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, type CatalogueConfig } from '../../features/packages/server/catalogue.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../../features/packages/server/catalogue.ts'
+export { installFlavour, type FlavourConfig } from '../../features/packages/server/flavour.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../../features/packages/server/catalogue-fetch.ts'
 export { instanceTrust, moduleTrustView, type InstanceTrustConfig } from '../../features/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export { approvalPasskeyOptions, approvalReview, approveModulePackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokeModuleApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../../features/packages/server/approvals.ts'
@@ -219,7 +222,7 @@ export * from '../../features/accounts/server/accounts.ts'
 export * from '../../features/accounts/server/auth-loader.ts'
 export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../../features/accounts/server/organisations.ts'
 export { assignAccountRoleAs, changeOrganisationRole, organisationRoles, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../../features/accounts/server/roles.ts'
-export { confirmContact, findOrAddContact, getContact, listContacts } from '../../features/contacts/server/contacts.ts'
+export { confirmContact, findOrAddContact } from '../../features/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../../business/locations/server/locations.ts'
@@ -237,7 +240,7 @@ export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataM
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../../kernel/queue/queue.ts'
 export { moduleOfJobQueue } from '../../kernel/queue/module-jobs.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
-export { listFailedEventDeliveries, resendFailedEventDelivery } from '../../features/events/server/index.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from '../../features/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
 export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChannelDeliveries, listChannelKinds, listChannels, resendChannelDelivery, sendChannelMessage, sendTestMessage, setChannelSeams, updateChannel } from '../../features/channels/server/index.ts'
 // Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a module's events.

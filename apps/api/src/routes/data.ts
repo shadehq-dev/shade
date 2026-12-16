@@ -18,6 +18,7 @@ export function dataRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .post('/collections/:slug', doc({ summary: 'Creates an entry (write)', body: CreateEntryInput }), collections.store)
     .get('/collections/:slug/:id', doc({ summary: 'One entry with its latest version' }), collections.show)
     .put('/collections/:slug/:id', doc({ summary: 'Saves an entry (write)', body: SaveEntryInput }), collections.update)
+    .patch('/collections/:slug/:id', doc({ summary: 'Patches an entry: only the fields sent change (write)', body: SaveEntryInput }), collections.patch)
     .delete('/collections/:slug/:id', doc({ summary: 'Deletes an entry (write)' }), collections.destroy)
     .post('/collections/:slug/:id/publish', doc({ summary: 'Publishes an entry (write)', body: PublishEntryInput }), collections.publish)
     .post('/collections/:slug/:id/unpublish', doc({ summary: 'Unpublishes an entry (write)' }), collections.unpublish)

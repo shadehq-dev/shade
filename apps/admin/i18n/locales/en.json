@@ -59,6 +59,7 @@
     "untitled": "Untitled",
     "loading": "Loading…",
     "list": {
+      "search": "Search…",
       "loadFailed": "This could not be loaded.",
       "noAccess": "You do not have access to this list.",
       "noMatches": "Nothing matches “{query}”",
@@ -68,6 +69,22 @@
       "filtersOn": "Filters ({count} on)",
       "removeFilter": "Remove the filter: {filter}",
       "done": "Done"
+    },
+    "entities": {
+      "new": "New {item}",
+      "empty": "Nothing here yet",
+      "notFound": "This list does not exist",
+      "created": "Created",
+      "saved": "Saved",
+      "createdToast": "{item} created",
+      "savedToast": "{item} saved",
+      "deletedToast": "{item} deleted",
+      "deleteTitle": "Delete {item}",
+      "deleteDescription": "It goes to the trash where the module says so, and is gone for good when the trash is emptied.",
+      "deleteConfirm": "Delete",
+      "page": "Page {page}",
+      "previous": "Previous",
+      "next": "Next"
     },
     "validation": {
       "email": "Enter a valid email address, such as name{'@'}example.org",
@@ -201,6 +218,15 @@
         "withName": "{greeting}, {name}"
       },
       "intro": "Here is what is going on.",
+      "sample": {
+        "title": "Sample content in place ({count} items)",
+        "description": "The flavour's sample pages, posts, images and forms are on this instance. Remove them in one action — what you made yourself stays.",
+        "remove": "Remove sample content",
+        "removeTitle": "Remove the sample content?",
+        "removeDescription": "Every page, post, image and form the flavour's sample content imported is deleted (to the trash where the module has one). What you made yourself stays.",
+        "removed": "The sample content was removed",
+        "removeFailed": "The sample content could not be removed"
+      },
       "actions": {
         "mediaLibrary": "Media library"
       },

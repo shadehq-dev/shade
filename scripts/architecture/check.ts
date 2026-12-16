@@ -1,6 +1,6 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
 import { tableImports } from './tables.ts'
-import { ASSEMBLERS, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, RUNTIME_LIBRARY_TYPE_IMPORTS, SEPARATE_PARTS, type Part } from './map.ts'
+import { ASSEMBLERS, CLOSED_PART_FILES, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, RUNTIME_LIBRARY_TYPE_IMPORTS, SEPARATE_PARTS, type Part } from './map.ts'
 
 /*
  * The architecture rules (decisions 0003 and 0019) as checks on an import graph. Each finding has a stable key, so the
@@ -167,6 +167,20 @@ export function crossedSides(graph: Graph, pairs: readonly (readonly [string, st
       if ((from === a && to === b) || (from === b && to === a)) found.add(`${edge.from} -> ${edge.to}`)
     }
     for (const [x, y] of [[a, b], [b, a]] as const) if (needsOf(x).includes(y)) found.add(`feature.ts: ${x} needs ${y}`)
+  }
+  return [...found].sort()
+}
+
+/**
+ * Imports of a part's closed file (map.ts, CLOSED_PART_FILES) from outside its part, as `from -> to` lines, sorted.
+ * Never accepted, never in the baseline.
+ */
+export function closedFileImports(graph: Graph, closed: Readonly<Record<string, string>> = CLOSED_PART_FILES): string[] {
+  const found = new Set<string>()
+  for (const edge of graph.imports) {
+    if (!(edge.to in closed)) continue
+    if (partOf(edge.from) === partOf(edge.to)) continue
+    found.add(`${edge.from} -> ${edge.to}`)
   }
   return [...found].sort()
 }

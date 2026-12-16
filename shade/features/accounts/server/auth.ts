@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import { createHash } from 'node:crypto'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
@@ -11,11 +12,11 @@ import * as z from 'zod'
 import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { accountCredentials, accountLogins, accounts, accountSessions, accountVerifications } from './accounts.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
-import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { accountSignedIn } from './sign-in.ts'
 import { ConfirmAccountAddressInput, type AccountNewPasswordInput, type AccountPasswordInput, type AccountPasswordResetInput, type AccountSignInInput, type AccountSignUpInput } from '../shared/accounts.ts'
 import { hasRoom } from '../../limits/server/index.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 // What counts toward the accounts limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, ACCOUNT_AUTH_PATH, ACCOUNT_FRESH_SECONDS, ACCOUNT_PASSWORD_MAX, ACCOUNT_PASSWORD_MIN, ACCOUNT_SESSION_TTL_SECONDS, type AccountAuthOptions } from './auth-common.ts'
@@ -152,9 +153,14 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // one is when the new account gets its password (`account.create.before`, below).
           // Then SHADE's own row of the account (`accounts`) is made first, and Better Auth's copy takes its id.
           before: async (user) => {
-            if (!await db(options).transaction(tx => hasRoom({ db: tx }, 'accounts'))) throw accountsLimitReached()
-            const [account] = await db(options).insert(accounts).values({ email: user.email.toLowerCase(), name: user.name }).returning({ id: accounts.id })
-            return { data: { id: account!.id } }
+            const accountId = await db(options).transaction(async (tx) => {
+              if (!await hasRoom({ db: tx }, 'accounts')) throw accountsLimitReached()
+              const [account] = await tx.insert(accounts).values({ email: user.email.toLowerCase(), name: user.name }).returning({ id: accounts.id })
+              // The accounts counter (RS5h): one more account, in the same transaction as its row.
+              await bumpCounter(tx, USAGE_OWNER, 'accounts', 1)
+              return account!.id
+            })
+            return { data: { id: accountId } }
           }
         },
         delete: {
@@ -163,6 +169,8 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           after: async (user) => {
             await db(options).transaction(async (tx) => {
               await tx.delete(accounts).where(eq(accounts.id, user.id))
+              // The accounts counter (RS5h): one account fewer, in the same transaction.
+              await bumpCounter(tx, USAGE_OWNER, 'accounts', -1)
               await audit(tx, user.id, 'accounts.delete', 'An account deleted their own account')
             })
           }
@@ -217,6 +225,8 @@ async function keepNewAccount(tx: DbOrTx, accountId: string): Promise<boolean> {
   const [linked] = await tx.select({ id: accountCredentials.id }).from(accountCredentials).where(eq(accountCredentials.accountId, accountId)).limit(1)
   if (linked) return true
   await tx.delete(accounts).where(eq(accounts.id, accountId))
+  // The accounts counter (RS5h): the refused sign-up's row is gone, so is its count.
+  await bumpCounter(tx, USAGE_OWNER, 'accounts', -1)
   return false
 }
 

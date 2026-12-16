@@ -1,90 +1,74 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
-import * as z from 'zod'
+import { readdir } from 'node:fs/promises'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
-import { FinishModuleSetupInput, PURPOSES_FILE, PurposesFile, type CataloguePackage, type ModuleCatalogue } from '../shared/catalogue.ts'
-import { MAX_PLUGIN_PACKAGE_BYTES } from '../shared/packages.ts'
+import { verifyCatalogueIndex } from '../../../kernel/modules/catalogue-index.ts'
+import { compareVersions } from '../../../kernel/modules/compat.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import type { OutboundSeams } from '../../../kernel/outbound.ts'
+import type { ModuleCatalogue } from '../shared/catalogue.ts'
+import { FinishModuleSetupInput } from '../shared/catalogue.ts'
+import { FlavourManifest } from '../shared/flavour.ts'
+import { catalogueSourceOf, fetchCatalogueIndex, fetchCataloguePackage } from './catalogue-fetch.ts'
 import { moduleSetup } from './catalogue.sql.ts'
 import { modulePackages } from './packages.sql.ts'
-import { signatureOf } from './signatures.ts'
 import { untrustedModules } from './untrusted.sql.ts'
-import { withDb, inTransaction } from '../../../kernel/context.ts'
 import { db } from './data.ts'
 
 /*
- * The module catalogue and the first-run step (decision 0011 point 10). The operator puts a folder in the image
- * (`SHADE_MODULE_CATALOGUE`): module packages, one `<name>.json` each, and `purposes.json`. A new instance asks what
- * the site is for from it; the admin's choice installs each package through the path a manual upload takes, with its
- * own check, consent and trust. Core reads only files: no outside call, and no module named here.
+ * The module catalogue and its first-run step's API (decision 0011 point 10, amended by batch RS6c).
+ * `SHADE_MODULE_CATALOGUE` names an address (the default when a flavour is chosen and nothing is set) or a folder
+ * (the mirror); core reads the signed `index.json` there through the catalogue's fetch (`catalogue-fetch.ts`) — the
+ * flavours' manifests and the packages, each checked against the image's release keys (batch RS6b). The old
+ * `purposes.json` is gone: the step lists the flavours, and a flavour installs through the pipeline (`flavour.ts`).
+ * The dashboard step that read `purposes.json` is gone too (RS6d builds the first run on the owner link); this API
+ * stays for it.
  */
 
 /** What the API passes from its configuration. */
 export interface CatalogueConfig {
-  /** `SHADE_MODULE_CATALOGUE`: the folder, or null when it isn't set. */
+  /** `SHADE_MODULE_CATALOGUE`: the address or folder, or null when it isn't set. */
   catalogue: string | null
   /** `SHADE_PACKAGE_APPROVAL`. */
   approvalsOn: boolean
 }
 
-/** The fields of a package file the step lists; the install path checks the whole file again. */
-const ListedPackage = z.object({
-  format: z.union([z.literal(1), z.literal(2)]),
-  name: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).min(2).max(40),
-  version: z.string().min(1).max(40),
-  description: z.string().max(300).default(''),
-  requires: z.record(z.string(), z.string()).optional()
-})
-
-/** The package files in the folder, by name; none when the folder is missing. */
-async function packageFiles(dir: string): Promise<Map<string, string>> {
-  let entries: string[]
+/** Whether the folder source exists and holds an index; an address always may. */
+async function folderHasCatalogue(dir: string): Promise<boolean> {
   try {
-    entries = await readdir(dir)
+    return (await readdir(dir)).includes('index.json')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Map()
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
     throw error
   }
-  return new Map(entries.filter(entry => entry.endsWith('.json') && entry !== PURPOSES_FILE).sort().map(entry => [entry.slice(0, -'.json'.length), join(dir, entry)]))
-}
-
-/** A package file, parsed; an error naming the file when it is too large or not JSON. */
-async function readPackageFile(path: string): Promise<Record<string, unknown>> {
-  if ((await stat(path)).size > MAX_PLUGIN_PACKAGE_BYTES) throw new Error(`The plugin catalogue's ${path} is larger than a package may be`)
-  const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`The plugin catalogue's ${path} is not a package file`)
-  return parsed as Record<string, unknown>
 }
 
 /**
- * Reads the catalogue: its purposes and packages, each with the path a manual upload of it takes. Null when the
- * folder isn't set, is missing or holds no package. A broken `purposes.json` or package file is an error naming it:
- * the operator built the image wrong.
+ * Reads the catalogue: its flavours and packages from the signed index, verified against the image's release keys.
+ * Null when no source is configured, or a folder that is missing or holds no index. A broken or forged index is an
+ * error naming it: the operator pointed at the wrong place, or the catalogue was altered.
  */
-export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'trustedModuleKeys'>, config: CatalogueConfig): Promise<ModuleCatalogue | null> {
-  if (!config.catalogue) return null
-  const files = await packageFiles(config.catalogue)
-  if (!files.size) return null
-  const purposesPath = join(config.catalogue, PURPOSES_FILE)
-  const purposes = PurposesFile.safeParse(JSON.parse(await readFile(purposesPath, 'utf8')))
-  if (!purposes.success) throw new Error(`The plugin catalogue's ${PURPOSES_FILE} is not valid: ${purposes.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`)
-  const packages: CataloguePackage[] = []
-  for (const [name, path] of files) {
-    const file = await readPackageFile(path)
-    const listed = ListedPackage.safeParse(file)
-    if (!listed.success || listed.data.name !== name) throw new Error(`The plugin catalogue's ${path} is not a package named ${name}`)
-    const signer = signatureOf(file, ctx.trustedModuleKeys ?? []).status
-    const installPath = listed.data.format === 1 ? 'sandbox' : signer === 'trusted' ? 'package' : config.approvalsOn ? 'approval' : 'package'
-    packages.push({ name, version: listed.data.version, description: listed.data.description, requires: Object.keys(listed.data.requires ?? {}), signer, path: installPath })
+export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'releaseKeys'>, config: Pick<CatalogueConfig, 'catalogue'>, seams?: OutboundSeams): Promise<ModuleCatalogue | null> {
+  const source = catalogueSourceOf(config.catalogue)
+  if (!source) return null
+  if (source.kind === 'folder' && !await folderHasCatalogue(source.dir)) return null
+  const index = verifyCatalogueIndex(await fetchCatalogueIndex(source, seams), ctx.releaseKeys ?? [])
+  const flavours: ModuleCatalogue['flavours'] = []
+  for (const raw of index.flavours) {
+    const parsed = FlavourManifest.safeParse(raw)
+    if (parsed.success) flavours.push(parsed.data)
   }
-  return { purposes: purposes.data.purposes, offered: purposes.data.offered, packages }
+  return {
+    flavours,
+    packages: index.packages.map(entry => ({ name: entry.name, version: entry.version, signer: 'official' as const, path: 'package' as const }))
+  }
 }
 
-/** Whether the step is still to come: not gone through, and no module installed (by hand, say). */
-async function setupOpen(ctx: ServiceContext): Promise<boolean> {
+/** Whether the first-run step is still to come: not gone through, and no module installed (by hand, say). No permission check: the first-run services read it after their own `packages.manage` check (batch RS6d, `first-run.ts`). */
+export async function moduleSetupOpen(ctx: DataContext): Promise<boolean> {
   const [finished] = await db(ctx).select({ id: moduleSetup.id }).from(moduleSetup).limit(1)
   if (finished) return false
   const [trusted] = await db(ctx).select({ name: modulePackages.name }).from(modulePackages).limit(1)
@@ -94,25 +78,30 @@ async function setupOpen(ctx: ServiceContext): Promise<boolean> {
 }
 
 /**
- * What the first-run step shows (`GET /api/packages/catalogue`): the catalogue while the step is to come, else null.
+ * What the first-run step shows (`GET /api/packages/setup`): the catalogue while the step is to come, else null.
  * Permission: `packages.manage`.
  */
-export async function moduleSetupCatalogue(ctx: ServiceContext, config: CatalogueConfig): Promise<ModuleCatalogue | null> {
+export async function moduleSetupCatalogue(ctx: ServiceContext, config: CatalogueConfig, seams?: OutboundSeams): Promise<ModuleCatalogue | null> {
   assertCan(ctx.actor, 'packages.manage')
-  if (!config.catalogue || !await setupOpen(ctx)) return null
-  return readModuleCatalogue(ctx, config)
+  if (!config.catalogue || !await moduleSetupOpen(ctx)) return null
+  return readModuleCatalogue(ctx, config, seams)
 }
 
 /**
- * One catalogue package's file, exactly as the operator put it there, for the install path a manual upload takes.
- * Permission: `packages.manage`. NOT_FOUND when the catalogue has no package of that name.
+ * One catalogue package's file, exactly as the catalogue holds it, for the install path a manual upload takes. The
+ * version is the index's newest of the name. Permission: `packages.manage`. NOT_FOUND when the catalogue has no
+ * package of that name.
  */
-export async function cataloguePackageFile(ctx: ServiceContext, config: CatalogueConfig, name: string): Promise<Record<string, unknown>> {
+export async function cataloguePackageFile(ctx: ServiceContext, config: CatalogueConfig, name: string, seams?: OutboundSeams): Promise<Record<string, unknown>> {
   assertCan(ctx.actor, 'packages.manage')
-  // Only a name the folder lists: never a path built from the request.
-  const path = config.catalogue ? (await packageFiles(config.catalogue)).get(name) : undefined
-  if (!path) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The plugin catalogue has no such package')
-  return readPackageFile(path)
+  const source = catalogueSourceOf(config.catalogue)
+  if (!source) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The plugin catalogue has no such package')
+  const index = verifyCatalogueIndex(await fetchCatalogueIndex(source, seams), ctx.releaseKeys ?? [])
+  const versions = index.packages.filter(entry => entry.name === name).map(entry => entry.version)
+  if (!versions.length) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The plugin catalogue has no such package')
+  const version = versions.sort(compareVersions).at(-1)!
+  // Only the fixed path the index's entry names: never a path built from the request.
+  return await fetchCataloguePackage(source, name, version, seams) as Record<string, unknown>
 }
 
 /**

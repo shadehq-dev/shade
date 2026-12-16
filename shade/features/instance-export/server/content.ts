@@ -1,10 +1,10 @@
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { recordAuditAlone } from '../../../kernel/events/index.ts'
 import { openSnapshot, type Snapshot } from '../../../kernel/db/snapshot.ts'
 import { forbidden } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { whenStreamEnds } from '../../../kernel/tickets.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
-import { recordAuditAlone } from '../../audit/server/index.ts'
 import { exportedModules } from '../../packages/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { hostOf, manifestFor, type InstanceExport } from './export.ts'
@@ -14,7 +14,7 @@ import { db } from './data.ts'
 
 /*
  * A content export (decision 0007 point 11.12): an instance's content and settings without any person, for a developer's
- * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/1`, its
+ * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/2`, its
  * manifest's `scope` is `content`), from the same allow-lists, in one snapshot, measured then streamed. It holds no team
  * members or accounts, no secret, and of each module only its settings without secrets. The console only
  * (`export --content`): an operator with the server's environment, so no signing in again and no email; audited.

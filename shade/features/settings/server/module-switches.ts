@@ -1,4 +1,5 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -6,7 +7,6 @@ import { isSwitchableModule, knownModules, switchableModules } from '../../../ke
 import { lockModuleSwitch, moduleSwitchRow, moduleSwitchRows, refreshModuleSwitch, writeModuleSwitch } from '../../../kernel/modules/module-switches.ts'
 import { notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { SetModuleInput, type ModuleInfo } from '../shared/module-switches.ts'
 import { inTransaction } from '../../../kernel/context.ts'
 import { db } from './data.ts'

@@ -1,4 +1,5 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
+import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import { changelogBetween } from '../shared/changelog.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { asc, eq, sql } from 'drizzle-orm'
@@ -7,6 +8,7 @@ import { asModule, moduleReaderContext, systemContext, type ServiceContext, with
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import type { Counters } from '../../../kernel/ports.ts'
 import { db as moduleDb } from './data.ts'
 import { forbidden, fromZodError, notFound, parseInput, refusedModule, refusedReason, validation } from '../../../kernel/errors.ts'
 
@@ -17,7 +19,6 @@ import { REALTIME_TOPIC, type ModuleRequest, type ModuleRoute, type ShadeModule 
 import { installedModules, isUntrustedModule, validateModule } from '../../../kernel/modules/loader.ts'
 import { parseCron, shortestCronGapMinutes, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 import { openSealed } from '../../../kernel/vault.ts'
-import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { sendRealtimeUpdate } from '../../realtime/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'
@@ -26,7 +27,7 @@ import { kvRowsOf, moduleKv, type KvValue } from '../../kv/server/index.ts'
 import { moduleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
-import type { ShadeEvent } from '../../events/shared/index.ts'
+import type { ShadeEvent } from '../../../kernel/events/shared/index.ts'
 import { readModuleModel } from '../../content-delivery/server/index.ts'
 import { switchInstalledModule } from './modules.ts'
 import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, forgetCapabilityStates, needCapability, optionalOn, recordCapabilityStates } from './capabilities.ts'
@@ -300,11 +301,12 @@ export async function getUntrustedModuleSettings(ctx: ServiceContext): Promise<U
 /**
  * The file's signature, checked over the file exactly as it was uploaded (parsing fills in defaults, which would
  * change the signed bytes); then whether it may be installed: untrusted modules are allowed, or it is signed with a
- * trusted key.
+ * trusted key — or with a release key of the image (decision 0019 point 6.1), which a sandbox package signed by the
+ * project installs under even while untrusted modules are not allowed, as one signed by an operator key does.
  */
 async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<ModuleSignatureStatus> {
   const signature = file && typeof file === 'object' && !Array.isArray(file)
-    ? signatureOf(file as Record<string, unknown>, ctx.trustedModuleKeys ?? [])
+    ? signatureOf(file as Record<string, unknown>, [...ctx.trustedModuleKeys ?? [], ...(ctx.releaseKeys ?? []).map(key => ({ name: key.id, publicKey: key.publicKey }))])
     : { status: 'unsigned' as const, key: null }
   if (signature.status !== 'trusted' && !await untrustedAllowed(moduleDb(ctx))) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
   return signature
@@ -537,11 +539,11 @@ async function untrustedState(db: DbOrTx, plugin: string): Promise<'missing' | '
  * That the untrusted module is installed (NOT_FOUND) and on (FORBIDDEN, counted for the module), before anything else
  * is looked at: off means unreachable (decision 0011), also while its sandbox has not stopped it yet.
  */
-async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
-  const state = await untrustedState(db, plugin)
+async function assertUntrusted(ctx: DataContext & { counters?: Counters }, plugin: string): Promise<void> {
+  const state = await untrustedState(moduleDb(ctx), plugin)
   if (state === 'missing') throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   if (state === 'off') {
-    await recordPermissionRefusal({ db }, { kind: 'package', plugin, action: 'package.off', reason: 'switched-off' })
+    await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'package.off', reason: 'switched-off' })
     throw forbidden(`The ${plugin} plugin is switched off`)
   }
 }
@@ -634,8 +636,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * VALIDATION for bad parameters.
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  await assertUntrusted(moduleDb(ctx), plugin)
-  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(moduleDb(ctx), plugin, capability)
+  await assertUntrusted(ctx, plugin)
+  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(ctx, plugin, capability)
   // The module's own reader (as its read models read): the module's actor, reading only, recorded as its context.
   const reader = moduleReaderContext(ctx as ServiceContext, plugin, 'api')
 

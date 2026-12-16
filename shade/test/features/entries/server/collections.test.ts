@@ -20,6 +20,7 @@ import {
   listEntries,
   listEntryVersions,
   listPublicEntries,
+  patchEntry,
   publishEntry,
   restoreEntryVersion,
   saveEntry,
@@ -27,7 +28,7 @@ import {
 } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
+import { subscribe, unsubscribe } from '../../../../kernel/events/index.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { testContext } from '../../../testing/context.ts'
 
@@ -287,6 +288,22 @@ describe('collection service', () => {
 
     await expectCode(saveEntry(admin(), MENU, '2', { data, baseVersionId: null }), 'NOT_FOUND')
     await expectCode(deleteEntry(admin(), MENU, '1'), 'VALIDATION')
+  })
+
+  it('patches an entry: only the fields sent change, the rest keep what they hold (RS5b)', async () => {
+    const page = await createPage('Patch me', 'patch-me', tree(heading('h1', 'Old words')))
+    const patched = await patchEntry(admin(), PAGES, page.id, { data: { title: 'Patched' }, baseVersionId: page.meta.latestVersionId })
+    // The title changed; the slug and the tree are as they were.
+    expect(patched.data.title).toBe('Patched')
+    expect(patched.data.slug).toBe('patch-me')
+    expect((patched.data.content as unknown[])).toEqual(page.data.content)
+    // The patch is a save: a snapshot, the event, and the same conflict rule on the base version.
+    expect(patched.meta.latestVersionId).not.toBe(page.meta.latestVersionId)
+    await expectCode(patchEntry(admin(), PAGES, page.id, { data: { title: 'Again' }, baseVersionId: page.meta.latestVersionId }), 'CONFLICT')
+    // A field the fields' schemas refuse is refused as on a save.
+    await expectCode(patchEntry(admin(), PAGES, page.id, { data: { slug: 'not a slug!' }, baseVersionId: patched.meta.latestVersionId }), 'VALIDATION')
+    // Nobody else's entry, and a missing one: NOT_FOUND, as a save.
+    await expectCode(patchEntry(admin(), PAGES, '00000000-0000-4000-8000-000000000000ff', { data: { title: 'No' }, baseVersionId: null }), 'NOT_FOUND')
   })
 
   it('refuses to delete a page that is still linked, from fields or json fields', async () => {

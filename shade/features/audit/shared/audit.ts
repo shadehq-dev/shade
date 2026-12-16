@@ -37,12 +37,19 @@ export type AuditQuery = z.infer<typeof AuditQuery>
 
 /**
  * An audit action: `<area>.<verb>` or longer, lowercase with dashes (`collections.pages.publish`, `collections.posts.unpublish`,
- * `webhooks.create`). Checked when an entry is recorded, so the action filter stays clean.
+ * `webhooks.create`). Checked when an entry is recorded, so the action filter stays clean. Kept in the kernel's
+ * browser-safe `kernel/events/shared/audit.ts`, which records the entry; re-exported here for the schema's readers.
  */
-export const AuditAction = z.string().max(100).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/)
+export { AuditAction } from '../../../kernel/events/shared/audit.ts'
 
 /** The most days one export covers (decision 0018 point 12.8). */
 export const AUDIT_EXPORT_MAX_DAYS = 366
+
+/**
+ * The audit list's `total` is exact up to this many entries and the cap beyond, read as "1,000+": counting exactly
+ * costs a full count of the filter on every page, and the export gives exact counts (RS4e, 3 December 2026).
+ */
+export const AUDIT_TOTAL_CAP = 1000
 
 /** An export's formats (decision 0018 point 12.3): CSV for people and spreadsheets, NDJSON for tools. */
 export const AuditExportFormat = z.enum(['csv', 'ndjson'])

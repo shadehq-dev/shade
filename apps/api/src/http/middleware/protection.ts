@@ -19,6 +19,7 @@ import {
 import type { Context, MiddlewareHandler } from 'hono'
 import { rateLimitSubject } from '../client-ip.ts'
 import { requestMeta } from './auth.ts'
+import { baseContext } from '../context.ts'
 import type { AppEnv } from '../env.ts'
 import type { Via } from '@shadestack/core/schema'
 
@@ -57,7 +58,7 @@ export interface RateLimitOptions {
  */
 export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptions): Promise<void> {
   const client = subjectOf(c, options.key)
-  const { config, db, redis } = c.var.runtime
+  const { config, redis } = c.var.runtime
   const { counters } = redis.ports
   const result = await hitRateLimit(counters, `${options.name}:${clientKey(config.APP_SECRET, client)}`, options.limit, options.windowMs)
   const resetSeconds = Math.max(0, Math.ceil((result.resetAt.getTime() - Date.now()) / 1000))
@@ -66,9 +67,10 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   c.header('RateLimit-Reset', String(resetSeconds))
   if (result.allowed) return
   if (options.audit) {
-    // The refusal stands either way: the answer stays 429, and the error log says why it isn't audited.
+    // The refusal stands either way: the answer stays 429, and the log says why it isn't audited. Recorded on the
+    // runtime's own database, never the request's transaction, so a refusal that rolls the request back is recorded.
     const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
-    await recordRefusal({ db, counters, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${options.name}: rate limit audit`, error }) }, {
+    await recordRefusal(baseContext(c.var.runtime, options.audit), {
       kind: 'rate-limit',
       via: options.audit,
       subject: `${options.name}:${client}`,
@@ -165,9 +167,8 @@ const WEBHOOK_AUDIT_WINDOW_MS = 60_000
 export async function applyWebhook(c: Context<AppEnv>, rawBody: string, name: string, scheme: WebhookScheme, secrets: readonly (string | undefined)[]): Promise<string | null> {
   const verdict = verifyWebhook(scheme, secrets, { rawBody, headers: c.req.header() })
   if (verdict.ok) return verdict.deliveryId
-  const { db, redis } = c.var.runtime
-  // The refusal stands either way: the answer stays 401, and the error log says why it isn't audited.
-  await recordRefusal({ db, counters: redis.ports.counters, report: error => void c.var.runtime.reportError({ source: 'api', scope: `${name}: webhook refusal audit`, error }) }, {
+  // The refusal stands either way: the answer stays 401, and the log says why it isn't audited.
+  await recordRefusal(baseContext(c.var.runtime, 'api'), {
     kind: 'webhook',
     via: 'api',
     subject: name,

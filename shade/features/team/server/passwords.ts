@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { ShadeError } from '../../../kernel/errors.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { recordRefusal } from '../../audit/server/index.ts'
+import { recordRefusal } from '../../../kernel/events/index.ts'
 import { db } from './data.ts'
 
 /**
@@ -27,7 +27,7 @@ export async function countPasswordCheck(ctx: ServiceContext, memberId: string):
  */
 export async function passwordCheckFailed(ctx: ServiceContext, memberId: string): Promise<void> {
   const [member] = await db(ctx).select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, memberId))
-  await recordRefusal({ db: db(ctx) }, {
+  await recordRefusal(ctx, {
     kind: 'sign-in',
     via: ctx.via,
     actor: ctx.actor,

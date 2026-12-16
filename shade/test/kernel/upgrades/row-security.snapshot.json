@@ -139,7 +139,7 @@
       "delivery",
       "email",
       "errors",
-      "events",
+      "export",
       "files",
       "kernel",
       "kv",
@@ -727,18 +727,18 @@
       "errors"
     ]
   },
-  "events": {
+  "sample_items": {
     "select": [
-      "events"
+      "export"
     ],
     "insert": [
-      "events"
+      "export"
     ],
     "update": [
-      "events"
+      "export"
     ],
     "delete": [
-      "events"
+      "export"
     ]
   },
   "module_files": {
@@ -755,7 +755,35 @@
       "files"
     ]
   },
+  "counters": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
   "data_migrations": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "events": {
     "select": [
       "kernel"
     ],
@@ -797,6 +825,20 @@
       "kernel"
     ]
   },
+  "personal_data_index": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
   "provider_settings": {
     "select": [
       "kernel"
@@ -812,6 +854,20 @@
     ]
   },
   "queue_outbox": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "references": {
     "select": [
       "kernel"
     ],
@@ -1106,6 +1162,20 @@
     ]
   },
   "module_process_status": {
+    "select": [
+      "packages"
+    ],
+    "insert": [
+      "packages"
+    ],
+    "update": [
+      "packages"
+    ],
+    "delete": [
+      "packages"
+    ]
+  },
+  "module_revocations": {
     "select": [
       "packages"
     ],

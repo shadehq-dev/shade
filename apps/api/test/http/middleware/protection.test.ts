@@ -10,6 +10,7 @@ import { applyWebhook, rateLimit, withDelivery, withIdempotency } from '../../..
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
+import { captureLog } from '../../testing/log.ts'
 
 const STANDARD_SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw'
 const STANDARD_PREVIOUS = 'whsec_bmV3IHNlY3JldCBvZiB0aGUgcHJvdmlkZXI='
@@ -112,13 +113,18 @@ describe('request protection', () => {
     }
   })
 
-  it('still answers 429 when the refusal cannot be audited, and reports why', async () => {
+  it('still answers 429 when the refusal cannot be audited, and the log says why', async () => {
     for (let i = 0; i < 2; i++) await post('/audited', '{}')
     await test.owner.execute(sql`drop table audit_log cascade`)
-    const refused = await post('/audited', '{}')
-    expect(refused.status).toBe(429)
-    expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
-    expect(reported).toMatchObject([{ source: 'api', scope: 'audited: rate limit audit' }])
+    const { lines, restore } = captureLog()
+    try {
+      const refused = await post('/audited', '{}')
+      expect(refused.status).toBe(429)
+      expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
+      expect(lines.filter(line => String(line.msg).includes('immediate subscriber failed'))).not.toHaveLength(0)
+    } finally {
+      restore()
+    }
   })
 
   it('counts an IPv6 /64 as one client, so changing the address does not reset the budget', async () => {
@@ -220,7 +226,12 @@ describe('request protection', () => {
     expect((await audited()).map(entry => entry.meta)).toContainEqual({ reason: 'no-signature' })
     await test.owner.execute(sql`drop table audit_log cascade`)
     vi.setSystemTime(Date.now() + 60_000)
-    expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
-    expect(reported).toMatchObject([{ source: 'api', scope: 'hook: webhook refusal audit' }])
+    const { lines, restore } = captureLog()
+    try {
+      expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
+      expect(lines.filter(line => String(line.msg).includes('immediate subscriber failed'))).not.toHaveLength(0)
+    } finally {
+      restore()
+    }
   })
 })

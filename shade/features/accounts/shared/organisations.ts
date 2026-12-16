@@ -56,11 +56,23 @@ export const Organisation = z.object({
   id: Id,
   name: z.string(),
   createdAt: Timestamp,
+  /** The page asked for (RS5i: the view no longer returns every member and invite); `membersTotal` says how many there are. */
   members: z.array(OrganisationMember),
+  membersTotal: z.number().int(),
   /** Empty for a member: only owners, managers and the team see them. */
-  invites: z.array(OrganisationInvite)
+  invites: z.array(OrganisationInvite),
+  invitesTotal: z.number().int()
 })
 export type Organisation = z.infer<typeof Organisation>
+
+/** The page of one organisation's members and invitations (RS5i): each its own page, the first 100 by default. */
+export const OrganisationViewQuery = z.object({
+  membersPage: z.coerce.number().int().min(1).default(1),
+  membersPerPage: z.coerce.number().int().min(1).max(100).default(100),
+  invitesPage: z.coerce.number().int().min(1).default(1),
+  invitesPerPage: z.coerce.number().int().min(1).max(100).default(100)
+})
+export type OrganisationViewQuery = z.infer<typeof OrganisationViewQuery>
 
 /** An organisation the signed-in account belongs to, with their own place in it. */
 export const MyOrganisation = z.object({

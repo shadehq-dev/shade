@@ -1,10 +1,10 @@
 import { and, count, desc, eq, getTableName, inArray, lt } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { entryLimitOf, getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import { accountIdOf } from './announce.ts'
@@ -13,6 +13,9 @@ import { emitEntryEvent } from './events.ts'
 import { loadData } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
+import { deleteReferences } from '../../../kernel/references/index.ts'
+import { deletePersonalData } from '../../../kernel/personal-data/index.ts'
+import { bumpCounter } from '../../../kernel/counters/index.ts'
 import { titleOf } from './title.ts'
 import { entryTrash } from './trash.sql.ts'
 import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
@@ -67,15 +70,13 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: accountIdOf(ctx) } as never)
         .where(eq(idColumn(model), key))
+      // The references index (RS5f): nothing is published now. The working copy's references stay: its rows stay.
+      await deleteReferences(tx, slug, String(key), 'published')
+      // The personal-data index (RS5g): the published version's personal values go with it; the working copy's stay.
+      await deletePersonalData(tx, slug, String(key), 'published')
     }
     await tx.insert(entryTrash).values({ collection: slug, entryId: String(key), title, deletedBy: accountIdOf(ctx) })
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.trash`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Moved ${model.config.labels.singular.toLowerCase()} "${title}" to the trash`,
-      meta: { title }
-    })
+    // Audited by the `entries.entry.deleted` event's audit line (events.ts): `collections.<slug>.trash`.
     // About its last version (Dimitri, 16 November 2026), so the full view reads what was deleted.
     const deleted = toEntry(model, row, data!)
     await emitEntryEvent(withDb(ctx, tx), 'deleted', model, deleted, deleted.meta.latestVersionId)
@@ -112,15 +113,9 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
       throw conflict({ key: 'entries.errors.usesTrashed', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} uses something that is in the trash. Restore that first.`)
     }
     await tx.delete(entryTrash).where(and(eq(entryTrash.collection, slug), eq(entryTrash.entryId, trashed.entryId)))
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.untrash`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Restored ${model.config.labels.singular.toLowerCase()} "${trashed.title}" from the trash`,
-      meta: { title: trashed.title }
-    })
+    // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.restore`.
     const restored = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId, 'restore')
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId, 'untrash')
     return restored
   })
   return entry
@@ -137,6 +132,12 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
     throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
   }
   await tx.delete(model.main.table).where(eq(idColumn(model), key))
+  // The entries counter (RS5h): one entry of this collection fewer, in the same transaction.
+  await bumpCounter(tx, model.slug, 'entries', -1)
+  // The references index (RS5f): the entry is gone, its references with it.
+  await deleteReferences(tx, model.slug, String(key))
+  // The personal-data index (RS5g): the entry is gone, its personal values with it.
+  await deletePersonalData(tx, model.slug, String(key))
   await forgetEntryGroups(tx, model.slug, key)
   await tx.delete(entryTrash).where(and(eq(entryTrash.collection, model.slug), eq(entryTrash.entryId, trashed.entryId)))
   return trashed.title

@@ -28,6 +28,8 @@ export {
   rootContext,
   type ServiceContext
 } from '../kernel/context.ts'
+// A module's own way to its rows (decision 0019 point 8.1): `moduleData(<module>)` for a generated entity's service.
+export { moduleData } from '../kernel/data/module-data.ts'
 // The structured logger and the request id of what is running (decision 0018 point 11).
 export { configureCoreLocales } from '../kernel/messages.ts'
 export { configureLog, log, loggerFor, logHereOnly } from '../kernel/log.ts'
@@ -179,8 +181,10 @@ export {
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
 export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
-export { listAudit, listAuditActions, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
-export { recordRefusal } from '../features/audit/server/refusals.ts'
+export { listAudit, listAuditActions } from '../features/audit/server/index.ts'
+export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
+// The refusal recorder is the kernel's since RS4d (decision 0018 point 6): it emits `kernel.refusal.recorded` on the bus.
+export { recordRefusal, type RefusalContext, type RefusalRecord } from '../kernel/events/index.ts'
 
 export { publicCollectionSchemas } from '../features/entries/server/published.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
@@ -189,17 +193,36 @@ export {
   deleteEntry,
   getEntry,
   compareEntryVersions,
+  getEntryReferrers,
   getEntryVersion,
   getPublicEntry,
   getSingleton,
   listEntries,
   listEntryVersions,
   listPublicEntries,
+  patchEntry,
   publishEntry,
   restoreEntryVersion,
   saveEntry,
   unpublishEntry
 } from '../features/entries/server/collections.ts'
+// The generated record service (RS5b): one per registered record entity, served on its generated routes.
+export {
+  createEntityRecord,
+  deleteEntityRecord,
+  descriptorEntityRecord,
+  entityDescriptorOf,
+  entityPathOf,
+  entityServiceOf,
+  getEntityRecord,
+  listEntityRecords,
+  patchEntityRecord,
+  recordService,
+  registeredEntities,
+  registerEntityService,
+  unregisterEntityServices
+} from '../features/entries/server/entities.ts'
+export { entityRoutes, type EntityRoute } from '../features/entries/server/entity-routes.ts'
 // Who else has an entry open (decision 0014 point 11): the admin's editors, on team members' screens.
 export {
   entryPresence,
@@ -241,6 +264,7 @@ export {
   getMedia,
   getMediaUsage,
   listMedia,
+  listUnusedMedia,
   replaceMedia,
   updateMedia,
   uploadMedia
@@ -383,6 +407,39 @@ export {
   signModuleFile,
   type TrustedModuleKey
 } from '../features/packages/server/signatures.ts'
+// The release keys of the image (`release-keys.json`, read at start, never from the environment; decision 0019 point 6.1).
+export { loadReleaseKeys, type ReleaseKey } from '../kernel/modules/release-keys.ts'
+// The signed catalogue index and revocation list (decision 0019 points 5, 6.4 and 6.5, batch RS6b): formats, checks and the image's list.
+export {
+  applyRevocationList,
+  checkIndexedPackage,
+  emptyRevocationState,
+  indexEntryOf,
+  isKeyRevoked,
+  isPackageRevoked,
+  loadImageRevocations,
+  parseImageRevocationsFile,
+  revocationsOf,
+  revocationStateOf,
+  verifyCatalogueIndex,
+  verifyRevocationList,
+  INDEX_FILE,
+  REVOCATIONS_FILE,
+  SIGNED_KINDS,
+  type CatalogueIndex,
+  type CatalogueIndexEntry,
+  type RevocationList,
+  type RevocationState,
+  type RevokedKey
+} from '../kernel/modules/catalogue-index.ts'
+// The stored revocations (`module_revocations`, adds only) and their application at start (batch RS6b).
+export {
+  applyFetchedRevocationList,
+  applyRevocationListToDb,
+  currentRevocations,
+  revocationsAtStart,
+  storedRevocationState
+} from '../features/packages/server/revocations.ts'
 export {
   describeUnlisted,
   hasUnlistedCapabilities,
@@ -415,7 +472,19 @@ export {
   saveUntrustedModulePage
 } from '../features/packages/server/module-pages.ts'
 export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/server/admin-parts.ts'
-export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue } from '../features/packages/server/catalogue.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, moduleSetupOpen, readModuleCatalogue, type CatalogueConfig } from '../features/packages/server/catalogue.ts'
+// The first run on the owner link and `SHADE_FLAVOUR` (decision 0019 point 5.5, batch RS6d).
+export { applyConfiguredFlavour, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../features/packages/server/first-run.ts'
+// The flavours, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
+export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../features/packages/server/flavour.ts'
+// RS6f: a flavour's sample content, imported from the catalogue's signed file and removed in one action.
+export { importSampleContent, ImportSampleInput, type SampleImportReport } from '../features/packages/server/sample.ts'
+export { removeSampleContent, sampleContentState, type SampleContentState, type SampleRemoval } from '../features/instance-export/server/sample.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, fetchRevocationList, type CatalogueSource } from '../features/packages/server/catalogue-fetch.ts'
+// Offline (batch RS6e): the mirror's daily revocation fetch, and `shade module install <file>` through the upload's path.
+export { revocationFetchSchedule, REVOCATION_FETCH_INTERVAL_MS, type RevocationFetchConfig } from '../features/packages/server/revocation-fetch.ts'
+export { installModulePackageFromFile } from '../features/packages/server/console-install.ts'
+export { checkFlavourList, verifyFlavourList, type FlavourList, type FlavourListModule, type FlavourManifestLike, type FlavourPlan } from '../kernel/modules/flavour-list.ts'
 export { instanceTrust } from '../features/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export {
@@ -537,7 +606,6 @@ export {
   takeAccountRole,
   accountRolesFor
 } from '../features/accounts/server/roles.ts'
-export { getContact, listContacts } from '../features/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'
@@ -559,7 +627,7 @@ export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, qu
 export { moduleOfJobQueue } from '../kernel/queue/module-jobs.ts'
 export { cancelQueuedJob, type QueueReport, readQueueReport } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
-export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
 export {
   createChannel,

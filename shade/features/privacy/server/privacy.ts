@@ -1,12 +1,13 @@
 import { getTableName } from 'drizzle-orm'
+import { recordAuditAlone } from '../../../kernel/events/index.ts'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput, unauthorized } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAuditAlone } from '../../audit/server/index.ts'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy.ts'
 import { db } from './data.ts'
+import { eraseEventsNaming, findEventsNaming } from '../../../kernel/events/kept-data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -354,6 +355,15 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
   })
   return result
 }
+
+// The kernel's event bus: a module's event may name a person in its data (decision 0017), found and erased through
+// the kernel's functions over its table, so privacy reads no table of its own.
+registerPersonalData({
+  key: 'events',
+  label: 'privacy.kinds.events',
+  find: async (ctx, email) => findEventsNaming(db(ctx), email),
+  erase: async (ctx, email) => eraseEventsNaming(db(ctx), email)
+})
 
 // ─── sources ────────────────────────────────────────────────────────────────────────────────────────────────────
 // Every part registers what it keeps (its `server/kept-data.ts`, cleanup step 5); privacy reads no table of its own.

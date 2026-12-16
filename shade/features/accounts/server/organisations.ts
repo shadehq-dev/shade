@@ -1,4 +1,6 @@
 import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm'
+import type * as z from 'zod'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -7,12 +9,12 @@ import { toAccountId, toOrganisationId, type AccountId, type OrganisationId } fr
 import { assertCan } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import {
   ChangeMembershipInput,
   CreateOrganisationInput,
   InviteToOrganisationInput,
   OrganisationListQuery,
+  OrganisationViewQuery,
   RenameOrganisationInput,
   TeamCreateOrganisationInput,
   type MyOrganisation,
@@ -20,7 +22,8 @@ import {
   type Organisation,
   type OrganisationKept,
   type OrganisationRank,
-  type OrganisationSummary
+  type OrganisationSummary,
+  type OrganisationViewQuery as OrganisationView
 } from '../shared/organisations.ts'
 import { mayAccountsCreateOrganisations } from './accounts.ts'
 import { accounts } from './accounts.sql.ts'
@@ -59,6 +62,9 @@ const signedIn = (account: SignedInOrganisationAccount | null | undefined): Acco
 
 const organisationNotFound = () => notFound({ key: 'accounts.organisations.errors.notFound' }, 'Organisation not found')
 
+/** The first page of members and invitations, when a view asks for none (RS5i). */
+const DEFAULT_ORGANISATION_VIEW: OrganisationView = { membersPage: 1, membersPerPage: 100, invitesPage: 1, invitesPerPage: 100 }
+
 /** The organisation, locked until the transaction ends so two changes of its members never cross. NOT_FOUND. */
 async function lockOrganisation(tx: DbOrTx, id: string): Promise<typeof organisations.$inferSelect> {
   const key = toOrganisationId(id)
@@ -88,8 +94,12 @@ async function placeOf(db: DbOrTx, organisationId: OrganisationId, by: Organisat
 const audit = (db: DbOrTx, ctx: ServiceContext, organisationId: OrganisationId, by: OrganisationActor, summary: string, meta: Record<string, unknown> = {}) =>
   recordAudit({ db: db }, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary, meta: { ...meta, by: 'team' in by ? 'team' : { account: by.account } } })
 
-/** One organisation as `by` sees it: emails and invitations only for the team, owners and managers. */
-async function viewOf(db: DbOrTx, row: typeof organisations.$inferSelect, place: OrganisationRank | null): Promise<Organisation> {
+/**
+ * One organisation as `by` sees it: emails and invitations only for the team, owners and managers. The members and
+ * invitations come as the page `query` asks for (RS5i: the view no longer returns every member and invite), with their
+ * totals, so a caller can page the rest.
+ */
+async function viewOf(db: DbOrTx, row: typeof organisations.$inferSelect, place: OrganisationRank | null, query: OrganisationViewQuery = DEFAULT_ORGANISATION_VIEW): Promise<Organisation> {
   const seesAll = place !== 'member'
   const members = await db.select({ accountId: organisationMembers.accountId, name: accounts.name, email: accounts.email, rank: organisationMembers.rank, since: organisationMembers.createdAt })
     .from(organisationMembers).innerJoin(accounts, eq(accounts.id, organisationMembers.accountId))
@@ -99,12 +109,18 @@ async function viewOf(db: DbOrTx, row: typeof organisations.$inferSelect, place:
     ? await db.select().from(organisationInvites).where(eq(organisationInvites.organisationId, row.id)).orderBy(desc(organisationInvites.createdAt), asc(organisationInvites.id))
     : []
   const now = Date.now()
+  const memberPage = pageOf({ page: query.membersPage, perPage: query.membersPerPage })
+  const invitePage = pageOf({ page: query.invitesPage, perPage: query.invitesPerPage })
+  const memberRows = members.slice(memberPage.offset, memberPage.offset + memberPage.limit)
+  const inviteRows = invites.slice(invitePage.offset, invitePage.offset + invitePage.limit)
   return {
     id: row.id,
     name: row.name,
     createdAt: toIso(row.createdAt),
-    members: members.map(member => ({ accountId: member.accountId, name: member.name, email: seesAll ? member.email : null, rank: member.rank, since: toIso(member.since) })),
-    invites: invites.map(invite => ({ id: invite.id, email: invite.email, rank: invite.rank, expiresAt: toIso(invite.expiresAt), expired: invite.expiresAt.getTime() <= now, createdAt: toIso(invite.createdAt) }))
+    members: memberRows.map(member => ({ accountId: member.accountId, name: member.name, email: seesAll ? member.email : null, rank: member.rank, since: toIso(member.since) })),
+    membersTotal: members.length,
+    invites: inviteRows.map(invite => ({ id: invite.id, email: invite.email, rank: invite.rank, expiresAt: toIso(invite.expiresAt), expired: invite.expiresAt.getTime() <= now, createdAt: toIso(invite.createdAt) })),
+    invitesTotal: invites.length
   }
 }
 
@@ -125,13 +141,13 @@ export async function listOrganisations(ctx: ServiceContext, query: Organisation
   return { items: rows.map(row => ({ id: row.id, name: row.name, members: Number(row.members), createdAt: toIso(row.createdAt) })), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** One organisation with its members and invitations. Permission `accounts.organisations.read`. NOT_FOUND. */
-export async function getOrganisation(ctx: ServiceContext, id: string): Promise<Organisation> {
+/** One organisation with its members and invitations, paged (RS5i). Permission `accounts.organisations.read`. NOT_FOUND. */
+export async function getOrganisation(ctx: ServiceContext, id: string, query?: z.input<typeof OrganisationViewQuery>): Promise<Organisation> {
   assertCan(ctx.actor, 'accounts.organisations.read')
   const key = toOrganisationId(id)
   const [row] = key ? await db(ctx).select().from(organisations).where(eq(organisations.id, key)) : []
   if (!row) throw organisationNotFound()
-  return viewOf(db(ctx), row, null)
+  return viewOf(db(ctx), row, null, parseInput(OrganisationViewQuery, query ?? {}))
 }
 
 /** The organisations an account belongs to, for its row on the Accounts screen. Permission `accounts.organisations.read`. */

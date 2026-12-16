@@ -3,7 +3,7 @@ export { getPublicMedia, publicMediaById } from './public.ts'
 // The library's own services, for the module SDK's content services (decision 0011): permission-checked and audited.
 export { findMediaTypes, getMedia, importMedia, listMedia, updateMedia, uploadMedia, type UploadedFile } from './media.ts'
 // Its part of the trash (decision 0008 point 14): the Trash screen and retention's `trash` kind are the trash feature's.
-export { purgeExpiredMedia, purgeMedia, trashedMedia } from './trash.ts'
+export { deleteMedia, purgeExpiredMedia, purgeMedia, trashedMedia } from './trash.ts'
 export { mediaBriefsOf, mediaIdsByFilename } from './directory.ts'
 // The keys the media table points at, for a backup of an instance with S3 media (decision 0007 point 9.2).
 export { mediaStorageKeys } from './keys.ts'

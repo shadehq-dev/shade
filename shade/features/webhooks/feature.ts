@@ -1,6 +1,6 @@
 import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
-  needs: ['audit', 'errors', 'events', 'privacy', 'retention'],
+  needs: ['errors', 'privacy', 'retention'],
   tables: ['webhookDeliveries', 'webhookEndpoints']
 })

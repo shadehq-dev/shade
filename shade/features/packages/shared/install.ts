@@ -15,10 +15,10 @@ import type { ModuleConsent } from './untrusted.ts'
 /** How a module arrives, which decides who vouches for it and how the admin confirms. */
 export type InstallPath = 'package' | 'approval' | 'sandbox'
 
-/** Who vouches for it: a trusted key, the admin approving it, or nobody (a sandbox package, unsigned or by an unknown key). */
+/** Who vouches for it: a release key of the image (official), a trusted key, the admin approving it, or nobody (a sandbox package, unsigned or by an unknown key). */
 export interface InstallSigner {
-  status: 'trusted' | 'approval' | 'unknown' | 'unsigned'
-  /** The key that signed it, when it was signed. */
+  status: 'official' | 'trusted' | 'approval' | 'unknown' | 'unsigned'
+  /** The key that signed it, when it was signed: a release key's id for an official package. */
   key: string | null
 }
 
@@ -53,7 +53,7 @@ export interface InstallConsent {
   staged: string | null
 }
 
-/** A server package's summary on the install screen: signed by a trusted key (`package`) or approved (`approval`). */
+/** A server package's summary on the install screen: official (a release key signed it), signed by a trusted key (`package`) or approved (`approval`). */
 export function packageInstallConsent(summary: ModulePackageSummary, path: 'package' | 'approval'): InstallConsent {
   return {
     path,
@@ -62,7 +62,7 @@ export function packageInstallConsent(summary: ModulePackageSummary, path: 'pack
     description: summary.description,
     author: null,
     previousVersion: summary.previousVersion,
-    signer: path === 'approval' ? { status: 'approval', key: null } : { status: 'trusted', key: summary.signedBy },
+    signer: path === 'approval' ? { status: 'approval', key: null } : summary.official ? { status: 'official', key: summary.signedBy } : { status: 'trusted', key: summary.signedBy },
     losesSignature: false,
     replacesDevelopment: summary.replaces === 'development',
     capabilities: summary.consent,
