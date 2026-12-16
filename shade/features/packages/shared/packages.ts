@@ -150,6 +150,8 @@ export interface KeptPackageSwitch extends KeptModulePackage {
  * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
  * - `approval`: installed by an admin's approval (decision 0011 point 6) that no longer holds: approvals are switched
  *   off on this instance (`SHADE_PACKAGE_APPROVAL`), the approval was revoked, or the stored file is not the approved one.
+ * - `revoked`: its signing key or its own hash is on a signed revocation list (decision 0019 points 6.4 and 6.5, batch
+ *   RS6b), as a key taken out of the configuration is.
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `capabilities`: its code needs more than its signed capabilities or uses, what the admin agreed to (decision
@@ -161,7 +163,7 @@ export interface KeptPackageSwitch extends KeptModulePackage {
  * - `contract`: a data migration it must find done (`contractAfter`) is not done yet, or its manifest names other
  *   marks than its signed list (decision 0004 point 6.1).
  */
-export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'shade', 'modules', 'capabilities', 'requires', 'load', 'contract'] as const
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'revoked', 'shade', 'modules', 'capabilities', 'requires', 'load', 'contract'] as const
 export type ModulePackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
 
 /** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */

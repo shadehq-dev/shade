@@ -48,12 +48,13 @@ describe('SHADE’s architecture', () => {
   })
 
   // Decision 0019 point 6.1 (batch RS6a): the release keys' test-only setter is exported from `@shadestack/core/testing`
-  // alone, so a production container has no way to add a key: no production source references it.
+  // alone, so a production container has no way to add a key: no production source references it. The image's
+  // revocation list's setter has the same rule (points 6.4 and 6.5, batch RS6b).
   it('keeps the release keys’ test setter out of the production sources', () => {
     const reader = fileReader(SHADE_ROOT)
     const offenders = graph.files.filter(file =>
-      !file.startsWith('test/') && file !== 'exports/testing.ts' && file !== 'kernel/modules/release-keys.ts'
-      && reader(file).includes('setReleaseKeysForTesting'))
+      !file.startsWith('test/') && file !== 'exports/testing.ts' && file !== 'kernel/modules/release-keys.ts' && file !== 'kernel/modules/catalogue-index.ts'
+      && (reader(file).includes('setReleaseKeysForTesting') || reader(file).includes('setImageRevocationsForTesting')))
     expect(offenders, `Only exports/testing.ts re-exports the test-only setter:\n${list(offenders)}`).toEqual([])
   })
 

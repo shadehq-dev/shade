@@ -96,6 +96,9 @@ export function writeLicences(outdir = `${root}dist`) {
   // The release keys of the image (decision 0019 point 6.1): the kernel reads this file at start, beside the bundle
   // or one folder up (its chunks), never from the environment.
   copyFileSync(`${repo}shade/kernel/modules/release-keys.json`, `${outdir}/release-keys.json`)
+  // The image's signed revocation list (decision 0019 points 6.4 and 6.5, batch RS6b): read and verified at start,
+  // beside the release keys; null until the release job signs the first list.
+  copyFileSync(`${repo}shade/kernel/modules/revocations.json`, `${outdir}/revocations.json`)
   writeFileSync(`${outdir}/third-party-licences.json`, `${JSON.stringify(thirdPartyLicences(), null, 2)}
 `)
 }

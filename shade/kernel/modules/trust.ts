@@ -1,5 +1,5 @@
 import type { ReleaseKey } from './release-keys.ts'
-import { packageHash, verifiedSigner } from './signing.ts'
+import { keyFingerprintFull, packageHash, verifiedSigner } from './signing.ts'
 
 /*
  * Whether a module is trusted or untrusted (decision 0011): SHADE decides it from the package and the instance's
@@ -54,6 +54,12 @@ export interface TrustInput {
   trustedKeys: readonly { name: string, publicKey: string }[]
   /** The release keys of the image (`release-keys.json`, read at start, never from the environment). */
   releaseKeys: readonly ReleaseKey[]
+  /**
+   * The revocations in force (decision 0019 points 6.4 and 6.5, batch RS6b): revoked key fingerprints (full SHA-256 of
+   * the raw public key) and revoked package hashes, from the image's list and `module_revocations`. A revoked key
+   * signs nothing here, as a key taken out of the lists is today, and a revoked hash is left out whatever signs it.
+   */
+  revocations?: { keys: readonly string[], packages: readonly string[] }
   /** The approvals of `module_approvals`, revoked ones included. */
   approvals: readonly TrustApproval[]
   /** `SHADE_PACKAGE_APPROVAL`. */
@@ -69,20 +75,26 @@ export interface TrustInput {
  */
 export function trustOf(input: TrustInput): ModuleTrust | null {
   const { format, file, trustedKeys, releaseKeys, approvals, approvalsOn, devFolder } = input
-  const releaseSigners = releaseKeys.map(key => ({ name: key.id, publicKey: key.publicKey }))
+  // A revoked package hash is left out whatever signs it; a revoked key signs nothing here, as a key taken out of
+  // the lists is today (decision 0019 point 6.4, batch RS6b).
+  const revokedKeys = new Set(input.revocations?.keys ?? [])
+  const trusted = trustedKeys.filter(key => !revokedKeys.has(keyFingerprintFull(key.publicKey)))
+  const release = releaseKeys.filter(key => !revokedKeys.has(keyFingerprintFull(key.publicKey)))
+  if (input.revocations?.packages.includes(packageHash(file))) return null
+  const releaseSigners = release.map(key => ({ name: key.id, publicKey: key.publicKey }))
   // A signature says who made a sandbox package, never what it may do (decision 0011 point 7): a release key names
   // its maker like an operator's key does, and such a sandbox package installs even while untrusted modules are
   // not allowed.
-  if (format === 1) return { level: 'untrusted', by: 'sandbox', signedBy: verifiedSigner(file, trustedKeys) ?? verifiedSigner(file, releaseSigners) }
+  if (format === 1) return { level: 'untrusted', by: 'sandbox', signedBy: verifiedSigner(file, trusted) ?? verifiedSigner(file, releaseSigners) }
   // Set only outside production (`devModulesRefusal`): the module runs from its own folder, not from a package.
   if (devFolder !== null) return { level: 'trusted', by: 'development', folder: devFolder }
   // A server package's file that says it is something else is no server package.
   if (file.format !== 2) return null
-  const signer = verifiedSigner(file, trustedKeys)
+  const signer = verifiedSigner(file, trusted)
   if (signer) return { level: 'trusted', by: 'signature', key: signer }
   // A release key signs the project's own server packages only when the signed bytes say so (`kind: "package"`,
   // which the release job puts inside them): a signed flavour, sample or index is never an official server package.
-  // A revoked key is named by a later list (batch RS6b); until then every release key of the image signs.
+  // A revoked release key signs nothing here (filtered above, batch RS6b).
   if (file.kind === 'package') {
     const official = verifiedSigner(file, releaseSigners)
     if (official) return { level: 'trusted', by: 'official', key: official }

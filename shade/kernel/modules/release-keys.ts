@@ -20,6 +20,12 @@ export interface ReleaseKey {
   id: string
   /** The raw 32-byte Ed25519 public key in base64. */
   publicKey: string
+  /**
+   * The slot the image's file gives the key: `main` or `backup` (batch RS6b, decision 0019 points 6.4 and 6.5: the
+   * backup may revoke the main key, the main key never the backup, so which slot a key holds decides what its lists
+   * may revoke).
+   */
+  slot: 'main' | 'backup'
 }
 
 /** The shipped `release-keys.json`: each slot null until the project's key exists. */
@@ -59,7 +65,7 @@ export function parseReleaseKeysFile(json: unknown): ReleaseKey[] {
     } catch (error) {
       throw new Error(`release-keys.json: the public key of "${slot}" is not an Ed25519 public key`, { cause: error })
     }
-    keys.push({ id: entry.id, publicKey: entry.publicKey })
+    keys.push({ id: entry.id, publicKey: entry.publicKey, slot })
   }
   return keys
 }

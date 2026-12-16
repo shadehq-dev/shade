@@ -3,7 +3,7 @@ import { generateModuleKeys, signModuleFile } from '../../../features/packages/s
 import { SandboxPackageFile } from '../../../features/packages/shared/untrusted.ts'
 import { devModuleFolders, devModulesRefusal } from '../../../kernel/modules/dev.ts'
 import { validateModule } from '../../../kernel/modules/loader.ts'
-import { keyFingerprint, packageHash } from '../../../kernel/modules/signing.ts'
+import { keyFingerprint, keyFingerprintFull, packageHash } from '../../../kernel/modules/signing.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type TrustApproval, type TrustInput } from '../../../kernel/modules/trust.ts'
 
 /*
@@ -16,7 +16,7 @@ const stranger = generateModuleKeys()
 const trustedKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
 // A test release key pair, as `setReleaseKeysForTesting` gives tests (decision 0019 point 6.1, batch RS6a).
 const releaseKeys = generateModuleKeys()
-const releaseKeyList = [{ id: 'main', publicKey: releaseKeys.publicKey }]
+const releaseKeyList = [{ id: 'main', publicKey: releaseKeys.publicKey, slot: 'main' as const }]
 
 /** A server package (format 2) as `shade-module build` writes it, before signing. */
 const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } }
@@ -143,6 +143,23 @@ describe('trustOf (decision 0011)', () => {
     // A sandbox package signed by a release key stays untrusted, and the signature names the release key.
     const boxed = signModuleFile(sandboxPackage, releaseKeys.privateKeyPem, 'main')
     expect(trustOf(input({ format: 1, file: boxed, releaseKeys: releaseKeyList }))).toEqual({ level: 'untrusted', by: 'sandbox', signedBy: 'main' })
+  })
+
+  it('leaves out a revoked package whatever signs it, and a revoked key signs nothing (decision 0019 point 6.4, batch RS6b)', () => {
+    const officialPackage = { ...serverPackage, kind: 'package' }
+    const signed = signModuleFile(officialPackage, releaseKeys.privateKeyPem, 'main')
+    const revocations = { keys: [keyFingerprintFull(releaseKeys.publicKey)], packages: [] as string[] }
+    // A revoked release key is no signer: the official package is left out, as a key taken out of the image's list is.
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, revocations }))).toBeNull()
+    // A revoked operator key signs nothing either.
+    const operatorSigned = signModuleFile(serverPackage, keys.privateKeyPem, 'rg-digital')
+    expect(trustOf(input({ file: operatorSigned, revocations: { keys: [keyFingerprintFull(keys.publicKey)], packages: [] } }))).toBeNull()
+    // A revoked package hash is left out even while its key is fine — and for a sandbox package too.
+    const boxed = signModuleFile(sandboxPackage, keys.privateKeyPem, 'rg-digital')
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, revocations: { keys: [], packages: [packageHash(signed)] } }))).toBeNull()
+    expect(trustOf(input({ format: 1, file: boxed, revocations: { keys: [], packages: [packageHash(boxed)] } }))).toBeNull()
+    // An empty revocation list changes nothing.
+    expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, revocations: { keys: [], packages: [] } }))).toEqual({ level: 'trusted', by: 'official', key: 'main' })
   })
 
   it('trusts a development folder only outside production', () => {
