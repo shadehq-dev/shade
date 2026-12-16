@@ -38,6 +38,7 @@ const NOT_SECRET: Record<string, string> = {
   'idempotency_keys.request_hash': 'the hash of a request body, to spot a different one under the same key',
   'module_approvals.hash': 'the hash of an approved package',
   'module_package_pending.hash': 'the hash of an uploaded package',
+  'module_revocations.value': 'the revoked hash or key fingerprint, never a credential (RS6b)',
   'programs.token_id': 'which token a program holds, by id',
   'module_kv.value': 'a plugin\'s stored value (its secrets are sealed in modules.secrets)',
   'notifications.key': 'a plugin\'s key for a notification',
