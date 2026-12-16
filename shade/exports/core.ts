@@ -472,7 +472,9 @@ export {
   saveUntrustedModulePage
 } from '../features/packages/server/module-pages.ts'
 export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/server/admin-parts.ts'
-export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../features/packages/server/catalogue.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, moduleSetupOpen, readModuleCatalogue, type CatalogueConfig } from '../features/packages/server/catalogue.ts'
+// The first run on the owner link and `SHADE_FLAVOUR` (decision 0019 point 5.5, batch RS6d).
+export { applyConfiguredFlavour, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../features/packages/server/first-run.ts'
 // The flavours, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
 export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../features/packages/server/flavour.ts'
 // RS6f: a flavour's sample content, imported from the catalogue's signed file and removed in one action.

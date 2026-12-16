@@ -2,7 +2,8 @@
 # shade: sets up and updates SHADE on a server of your own (shade-docs: content/2.run/2.own-server.md).
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
-#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin] [--force]
+#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
+#                 [--flavour <website|shop|bookings|bare>] [--force]
 #   shade update  [--version <version> | --image <ref>] [--timeout <seconds>] [--maintenance]
 #   shade doctor  [--json]
 #

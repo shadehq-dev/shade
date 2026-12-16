@@ -5,7 +5,8 @@ import { OwnerSetupInput } from '../../shared/auth'
 /**
  * The owner's account on a fresh instance (decision 0009 point 2): open only while no team member exists, on the
  * admin's own address, with the one-time code from the startup log. Once the owner exists the API answers 404 here,
- * and this page leads to sign-in. After creating it, the owner is signed in and led to set up two-factor or a passkey.
+ * and this page leads to sign-in. After creating it, the owner is signed in and led to the first run (batch RS6d);
+ * two-factor or a passkey comes after that.
  */
 definePageMeta({ layout: false, public: true })
 const { t } = useI18n()
@@ -28,7 +29,9 @@ async function onSubmit() {
     const { repeat: _repeat, ...body } = state
     await $fetch('/api/auth/owner-setup', { method: 'POST', body })
     await session.fetch({ force: true })
-    await navigateTo({ path: '/profile', query: { secure: 'owner' } })
+    // After the owner is made, the first run (batch RS6d) leads: language, then a flavour. `SHADE_FLAVOUR` chose
+    // already at the sign-in above, so the step then answers done and this leads home instead.
+    await navigateTo('/first-run')
   } catch (error) {
     // Someone else finished it first, in another tab or browser: signing in is what is left.
     if ((error as { statusCode?: number }).statusCode === 404) return navigateTo('/login', { replace: true })

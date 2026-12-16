@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import type { LimitName } from '@shadestack/core/schema'
+import { FLAVOUR_IDS, type FlavourId, type LimitName } from '@shadestack/core/schema'
 import { fileURLToPath } from 'node:url'
 import { loadReleaseKeys, parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type ReleaseKey, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedModuleKey } from '@shadestack/core/services'
 import { devModuleFolders, devModulesRefusal } from '@shadestack/core/installed'
@@ -155,6 +155,7 @@ const Env = z.object({
   SHADE_PACKAGE_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
   SHADE_TEST_ENTITIES: bool.default(false).describe('Test only: register the record entity of core\'s tests (`test-entities.widgets`, with its table made by the test server\'s seed) and its generated routes, so the browser tests can drive the generated admin views. Off in every real instance; never set it there.'),
   SHADE_MODULE_CATALOGUE: z.string().default('').describe('The module catalogue (decision 0011 point 10, amended by RS6c): an https:// address (https://catalogue.shadehq.dev when a flavour is chosen and this names none) or a folder in the image (the mirror), holding the signed `index.json`, the flavours\' signed lists and the packages, read through the outbound guard at fixed paths. Empty: no first-run step; a flavour install still uses the default address.'),
+  SHADE_FLAVOUR: z.enum([...FLAVOUR_IDS, '']).default('').describe('The first run\'s flavour, chosen without the screen at the owner\'s first sign-in (batch RS6d): website, shop, bookings or bare, never with sample content. Empty: ask on the first run. An unknown value stops the start with a message. On an instance already set up: nothing.'),
   SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default('').describe('The update notice\'s feed (decision 0001 point 10): an https address the operator chooses, read on the admin\'s Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.'),
   /**
    * Usage limits per instance (decision 0004 point 15): the operator's, read only from the environment so no admin raises their
@@ -416,6 +417,8 @@ export interface Config extends Env {
   testEntities: boolean
   /** `SHADE_MODULE_CATALOGUE`: the module catalogue's address or folder (the mirror), or null when it isn't set (decision 0011 point 10, amended by RS6c: a flavour install then uses the default address). */
   moduleCatalogue: string | null
+  /** `SHADE_FLAVOUR`: the first run's flavour chosen without the screen at the owner's first sign-in (batch RS6d), or null when blank ("ask"). Checked against the flavour ids at start. */
+  flavour: FlavourId | null
   /** `SHADE_UPDATE_FEED_URL`: the update notice's feed, or null when the operator chose none (the default). */
   updateFeedUrl: string | null
   /** Where visitors reach `/api/v1/account`, without trailing slash: SHADE_ACCOUNT_URL, else SHADE_API_URL. */
@@ -796,6 +799,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     moduleApprovals: value.SHADE_PACKAGE_APPROVAL,
     testEntities: value.SHADE_TEST_ENTITIES,
     moduleCatalogue: value.SHADE_MODULE_CATALOGUE || null,
+    flavour: (value.SHADE_FLAVOUR || null) as FlavourId | null,
     updateFeedUrl: value.SHADE_UPDATE_FEED_URL || null,
     limits: Object.fromEntries(Object.entries({
       'storage': value.SHADE_LIMIT_STORAGE_MB,

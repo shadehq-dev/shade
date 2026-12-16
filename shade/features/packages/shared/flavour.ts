@@ -12,6 +12,9 @@ import * as z from 'zod'
 /** The flavours a first run may offer: website, shop, bookings and bare (shop and bookings marked "coming" until RS8). */
 export const FLAVOUR_IDS = ['website', 'shop', 'bookings', 'bare'] as const
 
+/** One of the flavour ids. */
+export type FlavourId = (typeof FLAVOUR_IDS)[number]
+
 /** The bare flavour: no package, no switch, and it calls nothing (the pipeline makes no outbound call for it). */
 export const BARE_FLAVOUR = 'bare'
 

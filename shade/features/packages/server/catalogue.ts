@@ -66,8 +66,8 @@ export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'releaseKeys
   }
 }
 
-/** Whether the step is still to come: not gone through, and no module installed (by hand, say). */
-async function setupOpen(ctx: ServiceContext): Promise<boolean> {
+/** Whether the first-run step is still to come: not gone through, and no module installed (by hand, say). Exported for the first run on the owner link (batch RS6d, `first-run.ts`). */
+export async function moduleSetupOpen(ctx: ServiceContext): Promise<boolean> {
   const [finished] = await db(ctx).select({ id: moduleSetup.id }).from(moduleSetup).limit(1)
   if (finished) return false
   const [trusted] = await db(ctx).select({ name: modulePackages.name }).from(modulePackages).limit(1)
@@ -82,7 +82,7 @@ async function setupOpen(ctx: ServiceContext): Promise<boolean> {
  */
 export async function moduleSetupCatalogue(ctx: ServiceContext, config: CatalogueConfig, seams?: OutboundSeams): Promise<ModuleCatalogue | null> {
   assertCan(ctx.actor, 'packages.manage')
-  if (!config.catalogue || !await setupOpen(ctx)) return null
+  if (!config.catalogue || !await moduleSetupOpen(ctx)) return null
   return readModuleCatalogue(ctx, config, seams)
 }
 

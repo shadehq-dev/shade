@@ -14,6 +14,7 @@ import * as media from '../http/controllers/media.ts'
 import * as moduleCatalog from '../http/controllers/module-catalog.ts'
 import * as moduleSetup from '../http/controllers/module-setup.ts'
 import * as moduleFlavours from '../http/controllers/module-flavours.ts'
+import * as firstRun from '../http/controllers/first-run.ts'
 import { moduleBodyLimit, moduleDispatcher } from '../http/controllers/modules.ts'
 import { entityRoutes } from '@shadestack/core/services'
 import { rawBody } from '../http/input.ts'
@@ -333,6 +334,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/sample', moduleFlavours.sample)
     .get('/sample', moduleFlavours.sampleState)
     .post('/sample/remove', moduleFlavours.removeSample))
+
+  // The first run on the owner link (decision 0019 point 5.5, batch RS6d): the language first, then one flavour
+  // through the pipeline above, with the sample content checkbox (RS6f); null once the step is done.
+  personal.group({ prefix: '/packages/first-run' }, group => group
+    .get('', firstRun.show)
+    .post('', firstRun.choose))
 
   // Each module's capabilities (decision 0011): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/packages/capabilities' }, group => group
