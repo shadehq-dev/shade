@@ -4,7 +4,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { clearContentTags } from '../../cache/server/index.ts'
+import { emitEvent } from '../../../kernel/events/index.ts'
 import type { Media } from '../shared/media.ts'
 import { getMedia } from './media.ts'
 import { deleteOrRemember, findRow, usageOf } from './rows.ts'
@@ -48,8 +48,8 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
       summary: `Moved "${current.filename}" to the trash`,
       meta: { filename: current.filename }
     })
+    await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: current.id }, { filename: current.filename, change: 'trashed' })
   })
-  await clearContentTags(ctx, ['media'])
 }
 
 /** Puts a media item in the trash back in the library, as it was. Permission `media.delete`. NOT_FOUND. Audit `media.untrash`. */
@@ -66,8 +66,8 @@ export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Med
       summary: `Restored "${current.filename}" from the trash`,
       meta: { filename: current.filename }
     })
+    await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: current.id }, { filename: current.filename, change: 'restored' })
   })
-  await clearContentTags(ctx, ['media'])
   return getMedia(ctx, id)
 }
 

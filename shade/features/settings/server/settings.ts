@@ -14,7 +14,8 @@ import { isReadOnlyTransaction } from '../../../kernel/data/scoped.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { clearContentTags } from '../../cache/server/index.ts'
+import { emitEvent } from '../../../kernel/events/index.ts'
+import './events.ts'
 import { settings as settingsTable } from './settings.sql.ts'
 import { withDb, inTransaction } from '../../../kernel/context.ts'
 import { db, own } from './data.ts'
@@ -170,10 +171,11 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       summary: 'Updated the site settings',
       meta: { changed }
     })
+    // The modules' cache hears this and clears its `site` tag (decision 0007 point 3).
+    await emitEvent(withDb(ctx, tx), 'settings.settings.saved', { type: 'settings', id: String(ROW_ID) }, { changed })
   })
   if (changed.length) {
     ctx.rebuild.request('update site settings', ctx.actor?.id)
-    await clearContentTags(ctx, ['site'])
     // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0007 point 3), and
     // the time zone (the modules' cron schedules without one of their own run in it; decision 0013 point 13).
     if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')

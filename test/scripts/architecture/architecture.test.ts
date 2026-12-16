@@ -117,19 +117,16 @@ describe('SHADE’s architecture', () => {
       'backups -> files',
       'contacts -> accounts',
       'content -> business',
-      'content -> cache',
       'delivery -> business',
       'delivery -> consent',
       'delivery -> webhooks',
       'export -> accounts',
-      'media -> cache',
       'packages -> channels',
       'packages -> files',
       'packages -> kv',
       'packages -> notify',
       'packages -> realtime',
-      'packages -> webhooks',
-      'settings -> cache'
+      'packages -> webhooks'
     ])
   })
 

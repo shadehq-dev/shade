@@ -4,8 +4,7 @@
 import * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { clearContentTags, entryTags } from '../../cache/server/index.ts'
-import { defineEvent, emitEvent, subscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
+import { defineEvent, emitEvent, type ShadeEvent } from '../../../kernel/events/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import { idColumn, inLanguage, keyOf, readEntries, withLanguageMeta } from './entry-rows.ts'
 import type { Row } from './mapping.ts'
@@ -99,13 +98,4 @@ export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, 
     ...(change ? { change } : {})
   }
   await emitEvent(ctx, `entries.entry.${verb}`, { type: model.slug, id: entry.id }, data)
-}
-
-// The modules' cache drops what it kept of the entry and its collection (decision 0007 point 3: its tags
-// `entry:<slug>:<id>` and `collection:<slug>`) before the answer. Lost, it is repaired: a clear that could not be made
-// is owed, and every cached value reads as a miss once Redis answers again (`clearContentTags`).
-for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {
-  subscribe(`entries.entry.${verb}`, 'cache.entries', async (ctx, event) => {
-    await clearContentTags(ctx, entryTags((event.data as EntryEventData).collection, event.subject.id))
-  }, { delivery: 'immediate', repair: 'a clear that could not be made is owed: every cached value reads as a miss once Redis answers again' })
 }
