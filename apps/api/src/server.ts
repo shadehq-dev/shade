@@ -32,6 +32,9 @@ async function main(): Promise<void> {
   const config = loadConfig()
   // SHADE_MAINTENANCE=true (decision 0004 point 14.1): this container is in maintenance whatever the switch says.
   setMaintenanceForced(config.SHADE_MAINTENANCE)
+  // SHADE_TEST_ENTITIES=1 (the browser tests' servers only): the record entity of core's tests, registered before the
+  // app is built so its generated routes mount with the rest.
+  if (config.testEntities) (await import('./testing/test-entities.ts')).registerTestEntities()
   // The operator's usage limits (decision 0004 point 15): from the environment only.
   setLimits(config.limits)
   // Every line from here on is a JSON object with this container's role (decision 0018 point 11.2).

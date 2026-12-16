@@ -9,6 +9,7 @@ import { isShadeError } from '../../../kernel/errors.ts'
 import { registerActions, resetPermissions } from '../../../kernel/permissions.ts'
 import { setCustomRoles } from '../../../features/team/shared/roles.ts'
 import { entityRoutes, type EntityRoute } from '../../../features/entries/server/entity-routes.ts'
+import type { EntityDescriptor } from '../../../features/entries/shared/records.ts'
 import { recordService, registerEntityService, unregisterEntityServices } from '../../../features/entries/server/entities.ts'
 import { testContext } from '../../testing/context.ts'
 import { CREATE_WIDGETS_TABLE, widgetsEntity, widgetsTable } from '../../testing/fixtures/entities.ts'
@@ -101,6 +102,7 @@ describe('the generated record service, routes and permissions (RS5b)', () => {
       'DELETE /test-entities/widgets/:id',
       'GET /test-entities/widgets',
       'GET /test-entities/widgets/:id',
+      'GET /test-entities/widgets/descriptor',
       'PATCH /test-entities/widgets/:id',
       'POST /test-entities/widgets'
     ])
@@ -190,5 +192,37 @@ describe('the generated record service, routes and permissions (RS5b)', () => {
     const patched = await patch(locked(), created.id, { data: { title: 'Alpha two' } }) as { data: Record<string, unknown> }
     expect(patched.data).toMatchObject({ title: 'Alpha two' })
     expect(patched.data.amount).toBeUndefined()
+  })
+
+  it('serves the descriptor (RS5e) of the entity: fields, list columns, filters, sorts and permissions', async () => {
+    expect(routes.map(route => `${route.method} ${route.path}`).sort()).toContain('GET /test-entities/widgets/descriptor')
+    const descriptor = await route('GET', '/test-entities/widgets/descriptor').run(ctx(admin()), { params: {}, query: {}, body: undefined }) as EntityDescriptor
+    expect(descriptor.module).toBe('test-entities')
+    expect(descriptor.name).toBe('widgets')
+    expect(descriptor.path).toBe('/api/test-entities/widgets')
+    expect(descriptor.labels).toEqual({ singular: 'Widget', plural: 'Widgets' })
+    expect(descriptor.trash).toBe(true)
+    expect(descriptor.permissions).toEqual({
+      read: 'test-entities.widgets.read',
+      create: 'test-entities.widgets.create',
+      update: 'test-entities.widgets.update',
+      delete: 'test-entities.widgets.delete'
+    })
+    // The form's fields are the declaration's, in order; the list's columns are the scalar leaves, the group's flattened.
+    expect(descriptor.fields.map(field => field.name)).toEqual(['title', 'amount', 'published', 'kind', 'owner', 'seo'])
+    expect(descriptor.list.columns.map(column => column.path)).toEqual(['title', 'amount', 'published', 'kind', 'seo.heading'])
+    // The filters are the filterable fields with their column's type; the select's choices come along. The `refersTo`
+    // field (`owner`, stored as `owner_id`) is neither listed nor filtered.
+    expect(descriptor.list.filters).toEqual([
+      { path: 'title', label: 'Title', kind: 'text', type: 'text' },
+      { path: 'amount', label: 'Amount', kind: 'number', type: 'number' },
+      { path: 'published', label: 'Published', kind: 'toggle', type: 'boolean' },
+      { path: 'kind', label: 'Kind', kind: 'select', type: 'text', options: [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }] },
+      { path: 'seo.heading', label: 'SEO heading', kind: 'text', type: 'text' }
+    ])
+    expect(descriptor.list.search).toBe(true) // `title` is a text field asking for search
+    expect(descriptor.list.sorts).toEqual(['title', 'amount', 'published', 'kind', 'seo.heading', 'createdAt', 'updatedAt', 'id'])
+    // Read is checked: an actor with no grant of it gets nothing.
+    expect(await refusal(route('GET', '/test-entities/widgets/descriptor').run(ctx(null), { params: {}, query: {}, body: undefined }))).toContain('UNAUTHORIZED')
   })
 })
