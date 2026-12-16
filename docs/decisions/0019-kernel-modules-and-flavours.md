@@ -145,7 +145,14 @@ production, so no migration is needed. It changes the shape only: the stack, the
 9. **Audit and refusals hear the bus.**
    1. The audit log and the refusal recorder ([0018](0018-errors-alerts-and-security-testing.md) point 6) become
       subscribers of the bus instead of calls each feature must remember. Outgoing webhooks stay one subscriber.
-      (The refusals' part is to be built in RS4d.)
+      **Built 16 December 2026 (RS4d):** a refusal is `kernel.refusal.recorded`, an immediate-only, core-only event
+      outside any transaction (`emitImmediate`, a new kernel function for events with no change to commit with) —
+      never stored in `events`, never durable, never heard by a plugin or a webhook, never part of a chain. The
+      kernel's `recordRefusal` (in `kernel/events/refusals.ts`) emits it and is the one recorder; the audit module's
+      immediate subscriber applies the window rule (one entry for the first refusal of a subject in its window, the
+      marker on the counters port) and the errors module's keeps the surge counts per account and plugin per hour
+      for the alert rules. Recording never throws and never changes the answer: a subscriber that fails is logged.
+      `recordModuleRefusal` keeps its SDK name and signature and emits the same event.
    2. An audit entry is still written in the transaction of the change it records, before any other subscriber runs,
       so no change commits without it. This amends [0014](0014-one-event-bus-and-realtime.md) point 7 ("the audit log
       is a record, not a bus"). **Built 3 December 2026 (RS4b):** the bus has a third, in-transaction kind of delivery

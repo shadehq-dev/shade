@@ -10,6 +10,7 @@ import { auditLog } from './audit.sql.ts'
 import { SYSTEM_ACTOR_ID, teamMemberIdOf } from '../../../kernel/actor.ts'
 import { AUDIT_RECORD, subscribe, type AuditRecord } from '../../../kernel/events/index.ts'
 import { db } from './data.ts'
+import { subscribeRefusals } from './refusals.ts'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
@@ -45,6 +46,10 @@ export function subscribeAudit(): void {
 }
 
 subscribeAudit()
+// The refusal's audit entry (decision 0018 point 6, RS4d): the kernel's `recordRefusal` emits `kernel.refusal.recorded`,
+// and the refusal subscriber records it here. Registered beside the audit record's subscriber, so a test that
+// unsubscribed either puts it back.
+subscribeRefusals()
 
 // Since RS4c the kernel's `recordAudit` and `recordAuditAlone` are imported from the kernel
 // (`kernel/events/index.ts`), not through this door: the audit module is the record's only writer, its

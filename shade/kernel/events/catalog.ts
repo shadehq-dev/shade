@@ -60,6 +60,12 @@ export interface EventDeclaration {
    */
   immediateOnly?: true
   /**
+   * Only core's own subscribers hear it: no module or plugin may subscribe (the manifest part `on` refuses it, and
+   * `subscribe` refuses a plugin's subscription), and no webhook, which it has no external view for anyway (decision
+   * 0018 point 6: `kernel.refusal.recorded`, the security signal, is never heard outside core).
+   */
+  coreOnly?: true
+  /**
    * Heard only in the emitting transaction, by the kernel's in-transaction subscribers (`IN_TRANSACTION_SUBSCRIBERS`,
    * decision 0019 point 9: the audit record): never written to `events`, never durable or immediate, no external view,
    * so no webhook and no plugin hears it. Emitting it with no such subscriber throws: the kernel refuses it, never drops

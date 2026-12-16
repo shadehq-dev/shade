@@ -169,8 +169,9 @@ export { assertCan, can } from '../kernel/permissions.ts'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
 export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 export const recordAudit = handleFirst(auditEntry)
-// A refusal recorded once per window, and the alert rule over it (plan F2; experimental): the manifest part `alerts`.
-export { recordModuleRefusal, type ModuleRefusal } from '../features/audit/server/refusals.ts'
+// A refusal recorded once per window, and the alert rule over it (decision 0018 point 6; experimental): the
+// manifest part `alerts`. The kernel's `recordRefusal` emits it on the bus since RS4d.
+export { recordModuleRefusal, type ModuleRefusal } from '../kernel/events/index.ts'
 export type { ModuleAlertRule } from '../features/errors/server/manifest.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the module acting as itself.
 export { teamMemberIdOf }

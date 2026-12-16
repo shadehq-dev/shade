@@ -3,13 +3,13 @@ import type * as z from 'zod'
 import { moduleActor, type Actor, type Via } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { defineEvent, emitEvent, outsideEvents, recordAudit } from '../../../kernel/events/index.ts'
+import { defineEvent, emitEvent, outsideEvents, recordAudit, recordRefusal, type RefusalContext } from '../../../kernel/events/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, parseInput, refusedAction, refusedModule, refusedReason } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
-import { recordRefusal } from '../../audit/server/index.ts'
+import { subscribeRefusals } from './refusals.ts'
 import { ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
 // What this part keeps for how long (retention, privacy).
 import './kept-data.ts'
@@ -127,6 +127,10 @@ defineEvent({
   description: 'An error was recorded in the error log',
   immediateOnly: true
 })
+
+// The refusal's surge counts on the bus (decision 0018 point 6, RS4d): the kernel's `recordRefusal` emits
+// `kernel.refusal.recorded`, and the refusal subscriber counts a permission or a plugin refusal in its hour here.
+subscribeRefusals()
 
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
   const refused = refusedModule(report.error)
@@ -251,47 +255,21 @@ export type PermissionRefusal = {
 } & ({ kind: 'permission', actor: Actor } | { kind: 'package', plugin: string })
 
 /**
- * Records one permission refusal (plan F2, decision 0018 point 6): counted per account or module per hour for the
- * surge rules (`permission-refusals`, `module-refusals`), and the first of the hour also written to the audit log as
- * `refusal.permission` or `refusal.package`, with the action and reason in `meta`. The hour's count is the marker, so a
- * flood of refusals is one entry while the count keeps the exact number. Called where a refusal is answered (the API's
- * error handler, MCP) or made (the module manager's checks, the sandbox's bridge). Never throws and never changes the
- * answer: the refusal stands when it cannot be recorded, and the kernel's log says why.
+ * Records one permission refusal (decision 0018 point 6, RS4d): on the bus as `kernel.refusal.recorded`, where the errors
+ * module's immediate subscriber counts it per account or module per hour for the surge rules (`permission-refusals`,
+ * `module-refusals`) and the audit module's writes the first of the hour to the audit log as `refusal.permission` or
+ * `refusal.package`, with the action and reason in `meta`. The hour's count is kept exactly, so a flood of refusals
+ * is one entry while the count keeps the number. Called where a refusal is answered (the API's error handler, MCP) or
+ * made (the module manager's checks, the sandbox's bridge). Never throws and never changes the answer: the refusal
+ * stands when it cannot be recorded, and the kernel's log says why.
  */
-export async function recordPermissionRefusal(ctx: DataContext, refusal: PermissionRefusal, now = new Date()): Promise<void> {
+export async function recordPermissionRefusal(ctx: RefusalContext, refusal: PermissionRefusal, now = new Date()): Promise<void> {
   const action = refusal.action.slice(0, 200)
   const reason = refusal.reason ? refusal.reason.slice(0, 200) : undefined
-  let first: boolean
-  try {
-    first = refusal.kind === 'permission' ? await countForAccount(db(ctx), refusal.actor, action, now) : await countForModule(db(ctx), refusal.plugin, action, now)
-  } catch (error) {
-    log.error(`could not count a ${refusal.kind} refusal`, { error })
-    return
-  }
-  if (!first) return
   const why = reason ? `: ${reason}` : ''
-  await recordRefusal({ db: db(ctx) }, refusal.kind === 'permission'
-    ? { kind: 'permission', subject: refusal.actor.id, action: 'refusal.permission', targetType: 'action', targetId: action, summary: `Refused "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: refusal.actor, windowMs: null }
-    : { kind: 'package', subject: refusal.plugin, action: 'refusal.package', targetType: 'package', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: moduleActor(refusal.plugin), windowMs: null })
-}
-
-/** One more refusal of the account this hour; true for the hour's first. Nothing for an id that is no account. */
-async function countForAccount(db: DbOrTx, actor: Pick<Actor, 'id'>, action: string, now: Date): Promise<boolean> {
-  const id = normalizeUuid(actor.id)
-  if (!id) return false
-  const [row] = await db.insert(permissionRefusals).values({ actorId: id, hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
-    .onConflictDoUpdate({ target: [permissionRefusals.actorId, permissionRefusals.hour], set: { count: sql`${permissionRefusals.count} + 1`, lastAction: action, lastAt: now } })
-    .returning({ count: permissionRefusals.count })
-  return row?.count === 1
-}
-
-/** One more refusal of the module this hour; true for the hour's first. */
-async function countForModule(db: DbOrTx, plugin: string, action: string, now: Date): Promise<boolean> {
-  if (!plugin) return false
-  const [row] = await db.insert(moduleRefusals).values({ module: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
-    .onConflictDoUpdate({ target: [moduleRefusals.module, moduleRefusals.hour], set: { count: sql`${moduleRefusals.count} + 1`, lastAction: action, lastAt: now } })
-    .returning({ count: moduleRefusals.count })
-  return row?.count === 1
+  await recordRefusal(ctx, refusal.kind === 'permission'
+    ? { kind: 'permission', subject: refusal.actor.id, action: 'refusal.permission', targetType: 'action', targetId: action, summary: `Refused "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: refusal.actor, windowMs: HOUR_MS }
+    : { kind: 'package', subject: refusal.plugin, action: 'refusal.package', targetType: 'package', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: moduleActor(refusal.plugin), windowMs: HOUR_MS }, now.getTime())
 }
 
 /** At most this many surges are read at once: an alert lists ten lines. */

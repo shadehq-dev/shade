@@ -32,10 +32,14 @@ trigger, errors) come in part 4.
   the deleted media files emit theirs with it (`test/kernel/events/emit.test.ts`, "several at once").
   It writes one delivery per durable subscriber with the event and runs the immediate ones after the commit, so it
   needs a transaction SHADE runs (`inTransaction`; one opened by hand is refused). `principalOf(actor)` names who
-  caused it. `emit(ctx, name, subject, data)` is the SDK's: a module's own declared event, by its name in `emits`
-  (`order.paid` → `<plugin>.order.paid`); FORBIDDEN `events.errors.modulesOwn` outside a module's context; its
-  deliveries count toward the instance's queued-jobs limit through the room-check port (`kernel/queue/module-jobs.ts`,
-  set by the limits part, so the kernel names no module).
+  caused it. `emitImmediate(ctx, name, subject, data)` (RS4d) emits an immediate-only event outside any
+  transaction, in the emitting process, for what has no change to commit with: never stored, never durable, never
+  chained, and when the declaration is `coreOnly` never heard by a plugin either; its immediate subscribers run
+  before it returns and one that fails is logged, never thrown. `emit(ctx, name, subject, data)` is the SDK's: a
+  module's own declared event, by its name in `emits` (`order.paid` → `<plugin>.order.paid`); FORBIDDEN
+  `events.errors.modulesOwn` outside a module's context; its deliveries count toward the instance's queued-jobs
+  limit through the room-check port (`kernel/queue/module-jobs.ts`, set by the limits part, so the kernel names no
+  module).
 - `shade/kernel/events/manifest.ts`: the manifest part `emits` (`ModuleEventDeclaration`: `description`, `data`,
   `external`, `personal`), trusted modules only; its events with an external view are the lines of the
   `webhooks` capability on the consent (`capabilityLines`).
@@ -58,6 +62,13 @@ trigger, errors) come in part 4.
   immediate subscriber, no external view, no webhook. The audit module's in-transaction subscriber
   (`features/audit/server/audit.ts`) writes `audit_log` in the same transaction; with no subscriber the kernel
   refuses the record (it throws), never drops it. `AuditAction` and `AuditInput` live here too.
+- `shade/kernel/events/refusals.ts` (RS4d, decision 0018 point 6, [0019](../../../docs/decisions/0019-kernel-modules-and-flavours.md)
+  point 9.1): the refusal on the bus. `kernel.refusal.recorded` is declared `immediateOnly` and `coreOnly` (only
+  core's subscribers hear it; a plugin's `on` for it is refused). `recordRefusal(ctx, refusal)` emits it through
+  `emitImmediate` and never throws or changes the answer; `recordModuleRefusal(ctx, refusal, now)` keeps the SDK's
+  name and signature and emits the same event. Core's immediate subscribers record it: the audit module's
+  (`features/audit/server/refusals.ts`, the window rule on the counters port) and the errors module's
+  (`features/errors/server/refusals.ts`, the hour's counts).
 - An event's **audit line** (RS4c, same decision): `defineEvent` (and a module's `emits`) may declare
   `audit: { action, summary(data) }`, or `false` with the reason beside it. Emitted, the bus records one audit
   entry for the event in the change's transaction — once per emission of its subject, so an event written in parts
@@ -124,3 +135,7 @@ trigger, errors) come in part 4.
   commit together, the record not stored as an event; the audit insert failing rolls the change back; a rolled-back
   change leaves no entry; the entry written before any durable delivery row; a module or plugin registering an
   in-transaction subscriber refused at start; an audit record with no subscriber refused, never dropped.
+- `shade/test/kernel/events/refusals.test.ts` (RS4d, decision 0018 point 6): 1,000 refusals of one subject in a
+  window make one entry with the hour's exact count kept; every sign-in failure recorded; a refusal while Postgres
+  is down never throws; never stored in `events` or part of a chain; a plugin's `on` for the refusal refused; a
+  plugin's own refusal recorded once per window.
