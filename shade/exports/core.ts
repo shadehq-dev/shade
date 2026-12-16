@@ -483,7 +483,6 @@ export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CAT
 // Offline (batch RS6e): the mirror's daily revocation fetch, and `shade module install <file>` through the upload's path.
 export { revocationFetchSchedule, REVOCATION_FETCH_INTERVAL_MS, type RevocationFetchConfig } from '../features/packages/server/revocation-fetch.ts'
 export { installModulePackageFromFile } from '../features/packages/server/console-install.ts'
-export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, fetchRevocationList, type CatalogueSource } from '../features/packages/server/catalogue-fetch.ts'
 export { checkFlavourList, verifyFlavourList, type FlavourList, type FlavourListModule, type FlavourManifestLike, type FlavourPlan } from '../kernel/modules/flavour-list.ts'
 export { instanceTrust } from '../features/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
