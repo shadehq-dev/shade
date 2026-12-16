@@ -178,6 +178,13 @@
         "apps__admin"
       ],
       "reviewed": "2026-12-16"
+    },
+    "GHSA-p4f5-76q4-ffq7": {
+      "reason": "Vite comes with the admin app (Nuxt), and runs only when the admin is built or in local development. The image ships the admin as built static files and never starts a Vite server (decision 0004); the dev server is never exposed on a host, only localhost in development. The advisory concerns the network-exposed dev server, which no SHADE deployment runs.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-16"
     }
   }
 }
