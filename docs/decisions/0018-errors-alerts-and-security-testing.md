@@ -35,14 +35,19 @@
    signed-in team members only, never naming who; the group includes the part, so a report can never overwrite or
    reopen a group the plugin's server code made. A browser's text is never quoted in an alert or email: a visitor would
    write into admins' inboxes.
-6. **Security signals.** Refusals reach the audit log through one recorder: one entry for the first refusal of a
-   subject in a window, again in each window an attack goes on, so a flood can't fill the log; a refusal that cannot be
-   recorded still stands (the answer stays 401, 403 or 429, and the error log says why). Each failed sign-in is audited
-   every time, with the address tried and the IP as a keyed hash. Permission refusals are counted per account per hour,
-   and the first of each hour is audited with the action and the reason ([0010](0010-permissions.md) point 7); the hour's count keeps the exact number. A plugin
-   acting as itself is no account: its refusals are counted and audited once an hour per plugin, never for the accounts'
-   alert, and a refused outgoing call is counted where it is refused, so catching the refusal hides nothing. A
-   breaker's refusal is never counted (point 13.9).
+6. **Security signals.** Refusals reach the audit log through one recorder on the event bus: the kernel's
+   `recordRefusal` emits `kernel.refusal.recorded`, an immediate-only event outside any transaction — never stored as
+   an event, never durable, never heard by a plugin or a webhook, never part of a chain — and the audit module's
+   immediate subscriber writes the entry: one entry for the first refusal of a subject in a window, again in each
+   window an attack goes on, so a flood can't fill the log; a refusal that cannot be recorded still stands (the
+   answer stays 401, 403 or 429, and the log says why). Each failed sign-in is audited
+   every time, with the address tried and the IP as a keyed hash. Permission refusals are counted per account per
+   hour by the errors module's immediate subscriber (`permission_refusals`, `module_refusals`, the hour's exact
+   count), and the first of each hour is audited with the action and the reason
+   ([0010](0010-permissions.md) point 7). A plugin
+   acting as itself is no account: its refusals are counted and audited once an hour per plugin, never for the
+   accounts' alert, and a refused outgoing call is counted where it is refused, so catching the refusal hides
+   nothing. A breaker's refusal is never counted (point 13.9).
 7. **Security alerts**, checked every minute as the system actor ([0010](0010-permissions.md) point 16). Each rule is
    registered by the part whose records it reads, with its title and help in both admin languages, so a new part adds
    a rule without changing errors; it is `checked` (the schedule runs it) or `raised` (by the part that alone knows; raising a rule not registered so is refused). The refusal rules are registered where the refusals are made.

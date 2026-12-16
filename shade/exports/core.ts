@@ -181,7 +181,8 @@ export { listOutsideServices, retryOutsideService } from '../features/health/ser
 export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
 export { listAudit, listAuditActions } from '../features/audit/server/index.ts'
 export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
-export { recordRefusal } from '../features/audit/server/refusals.ts'
+// The refusal recorder is the kernel's since RS4d (decision 0018 point 6): it emits `kernel.refusal.recorded` on the bus.
+export { recordRefusal, type RefusalContext, type RefusalRecord } from '../kernel/events/index.ts'
 
 export { publicCollectionSchemas } from '../features/entries/server/published.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.

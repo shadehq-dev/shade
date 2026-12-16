@@ -150,10 +150,12 @@ export function subscribe(name: string, key: string, handle: DurableHandler | Im
   const extra = { ...(feature ? { feature } : {}), ...(plugin ? { plugin } : {}) }
   if (options.delivery === 'immediate') {
     if (!options.repair?.trim()) throw new Error(`The immediate subscription ${key} to ${name} must name its repair: what puts it right when it is lost`)
+    if (eventDeclaration(name)?.coreOnly && plugin) throw new Error(`The subscription ${key} to ${name} is refused: ${name} is heard by core alone, never by a plugin`)
     subscriptions.register(`${name}#${key}`, { name, key, delivery: 'immediate', repair: options.repair, handle: handle as ImmediateHandler, ...extra })
     return
   }
   if (eventDeclaration(name)?.immediateOnly) throw new Error(`${name} is heard immediately only: ${key} subscribes with { delivery: 'immediate', repair }`)
+  if (eventDeclaration(name)?.coreOnly) throw new Error(`${name} is heard by core alone: no plugin subscribes to it`)
   if (eventDeclaration(name)?.transactionOnly) throw new Error(`${name} is a transaction-only record: ${key} hears it only as the kernel's in-transaction subscriber, with { delivery: 'transaction' }`)
   const view = options.view
   subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name, options.claimsHere), handle: handle as DurableHandler, ...extra, ...(view ? { view } : {}) })
@@ -191,7 +193,7 @@ export function subscribeAll(key: string, match: EventMatch, handle: DurableHand
 export function subscribersOf(name: string): Subscription[] {
   const declaration = eventDeclaration(name)
   return subscriptions.values().filter(subscription => subscription.name === name
-    || (subscription.name === '*' && subscription.delivery === 'durable' && !!declaration && !declaration.immediateOnly && !declaration.transactionOnly && !!subscription.match?.(declaration)))
+    || (subscription.name === '*' && subscription.delivery === 'durable' && !!declaration && !declaration.immediateOnly && !declaration.transactionOnly && !declaration.coreOnly && !!subscription.match?.(declaration)))
 }
 
 /** Whether a subscriber runs now: an immediate one is skipped while its feature is off (a durable one waits instead). */

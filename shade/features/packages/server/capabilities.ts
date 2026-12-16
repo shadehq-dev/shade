@@ -6,6 +6,7 @@ import { moduleOfContext, stepCache, type ServiceContext, withDb, inTransaction 
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import type { Counters } from '../../../kernel/ports.ts'
 import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import {
@@ -407,12 +408,13 @@ export async function activeCapabilityParams(ctx: ServiceContext, capability: Ca
 /**
  * The bridge's check before an untrusted module's call (as `need()` in `sandboxCall` was): FORBIDDEN unless the module
  * has `capability` active. The bridge answers the sandbox, not the API's error handler, so the refusal is counted for
- * the module here.
+ * the module here. Takes a context (its database and, when it has one, its counters port), so the refusal is also
+ * audited once an hour.
  */
-export async function needCapability(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<void> {
-  const why = await missingReason(db, plugin, capability)
+export async function needCapability(ctx: DataContext & { counters?: Counters }, plugin: string, capability: CapabilityName): Promise<void> {
+  const why = await missingReason(db(ctx), plugin, capability)
   if (!why) return
-  await recordPermissionRefusal({ db }, { kind: 'package', plugin, action: `capability.${capability}`, reason: why })
+  await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: `capability.${capability}`, reason: why })
   throw refusal(plugin, capability, why)
 }
 

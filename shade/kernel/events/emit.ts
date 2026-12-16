@@ -3,6 +3,7 @@ import type { Actor } from '../actor.ts'
 import { afterCommit, moduleOfContext, type ServiceContext } from '../context.ts'
 import { forbidden } from '../errors.ts'
 import { currentRequestId } from '../log-context.ts'
+import { log } from '../log.ts'
 import type { EventPrincipal, EventSubject, ShadeEvent } from './shared/events.ts'
 import { announceJobs, enqueueMany } from '../queue/queue.ts'
 import { assertRoom } from '../queue/module-jobs.ts'
@@ -28,6 +29,9 @@ import { isHeard, subscribersOf, IN_TRANSACTION_SUBSCRIBERS } from './subscripti
  * An event whose declaration carries an audit line (`audit`) is also recorded as an audit entry here, in the same
  * transaction, before any other subscriber runs: the one audit path, so a change that emits needs no `recordAudit`
  * call beside it.
+ *
+ * `emitImmediate` is the other way to emit: an immediate-only event, outside any transaction, for what has no change
+ * to commit with (a refusal, `kernel.refusal.recorded` in `refusals.ts`). Never stored, never durable, never chained.
  */
 
 /** The most an event's data may be, as JSON (decision 0014 point 8). */
@@ -81,6 +85,7 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
   const checked = list.map(({ name, subject, data }) => {
     const declaration = eventDeclaration(name)
     if (!declaration) throw new Error(`The event ${name} is not declared`)
+    if (declaration.coreOnly) throw new Error(`The event ${name} is heard by core alone and is never stored: emit it outside any transaction with emitImmediate`)
     // What the schema parsed is what is stored and sent: keys it strips never reach a subscriber or a webhook.
     let parsed: unknown = data
     if (declaration.data) {
@@ -181,6 +186,53 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     }
   })
   return checked.map(item => heard.get(item.id)!)
+}
+
+/**
+ * Emits an immediate-only event (`immediateOnly`), outside any transaction and in the emitting process, for what has
+ * no change to commit with (decision 0018 point 6: a refusal, `kernel.refusal.recorded`). The event is never written to
+ * `events`, never durable, never heard by a webhook, never part of a chain, and when its declaration is `coreOnly`
+ * never heard by a plugin either. Its immediate subscribers run here, in registration order, before it returns; one
+ * that fails is logged, never thrown. Refused (an error: a mistake in the code that emits) for an event nobody
+ * declares, one that is not immediate-only, data that doesn't fit its declaration or is over 64 KB, and while another
+ * event is being handled (a chain).
+ */
+export async function emitImmediate(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown, at = new Date()): Promise<ShadeEvent> {
+  const declaration = eventDeclaration(name)
+  if (!declaration) throw new Error(`The event ${name} is not declared`)
+  if (!declaration.immediateOnly) throw new Error(`The event ${name} is not heard immediately only: emit it in the transaction of its change with emitEvent`)
+  const parent = handledEvent()
+  if (parent) throw new Error(`The event ${name} is never part of a chain: it is emitted while the event ${parent.id} is being handled`)
+  let parsed: unknown = data
+  if (declaration.data) {
+    const fits = declaration.data.safeParse(data)
+    if (!fits.success) throw new Error(`The data of ${name} does not fit its declaration: ${fits.error.message}`)
+    parsed = fits.data
+  }
+  const json = JSON.stringify(parsed ?? null)
+  if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
+  const event: ShadeEvent = {
+    id: globalThis.crypto.randomUUID(),
+    name,
+    source: declaration.source,
+    subject,
+    at: at.toISOString(),
+    causedBy: principalOf(ctx.actor ?? null),
+    requestId: ctx.requestId ?? currentRequestId() ?? null,
+    data: JSON.parse(json) as unknown
+  }
+  const logger = ctx.log ?? log
+  for (const subscriber of subscribersOf(name)) {
+    if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
+    if (subscriber.plugin && declaration.coreOnly) continue
+    try {
+      await subscriber.handle(ctx, event)
+    } catch (error) {
+      // At most once, and never thrown: what the subscriber missed is its repair's to put right.
+      logger.warn('an immediate subscriber failed', { event: name, subscriber: subscriber.key, repair: subscriber.repair, error })
+    }
+  }
+  return event
 }
 
 /**

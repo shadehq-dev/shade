@@ -17,9 +17,8 @@ import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, par
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, listActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../kernel/permissions.ts'
 import { dataTokenActions, isDataTokenCollection } from '../../entries/shared/index.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { recordRefusal } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
-import { emitEvent, recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
+import { emitEvent, recordAudit, recordAuditAlone, recordRefusal } from '../../../kernel/events/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { forgetPasswordLinks, invitationThroughProvider, sendInvitation } from './password-links.ts'
 import { countPasswordCheck, passwordCheckFailed } from './passwords.ts'
@@ -229,7 +228,7 @@ export async function oidcSignInFailed(ctx: ServiceContext, attempt: { provider:
  * The refusal stands when it cannot be recorded.
  */
 async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, provider?: string, ip?: string | null }): Promise<void> {
-  await recordRefusal({ db: db(ctx) }, {
+  await recordRefusal(ctx, {
     kind: 'sign-in',
     via: 'admin',
     subject: attempt.method,

@@ -8,6 +8,7 @@ import { asModule, moduleReaderContext, systemContext, type ServiceContext, with
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import type { Counters } from '../../../kernel/ports.ts'
 import { db as moduleDb } from './data.ts'
 import { forbidden, fromZodError, notFound, parseInput, refusedModule, refusedReason, validation } from '../../../kernel/errors.ts'
 
@@ -537,11 +538,11 @@ async function untrustedState(db: DbOrTx, plugin: string): Promise<'missing' | '
  * That the untrusted module is installed (NOT_FOUND) and on (FORBIDDEN, counted for the module), before anything else
  * is looked at: off means unreachable (decision 0011), also while its sandbox has not stopped it yet.
  */
-async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
-  const state = await untrustedState(db, plugin)
+async function assertUntrusted(ctx: DataContext & { counters?: Counters }, plugin: string): Promise<void> {
+  const state = await untrustedState(moduleDb(ctx), plugin)
   if (state === 'missing') throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   if (state === 'off') {
-    await recordPermissionRefusal({ db }, { kind: 'package', plugin, action: 'package.off', reason: 'switched-off' })
+    await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'package.off', reason: 'switched-off' })
     throw forbidden(`The ${plugin} plugin is switched off`)
   }
 }
@@ -634,8 +635,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * VALIDATION for bad parameters.
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  await assertUntrusted(moduleDb(ctx), plugin)
-  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(moduleDb(ctx), plugin, capability)
+  await assertUntrusted(ctx, plugin)
+  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(ctx, plugin, capability)
   // The module's own reader (as its read models read): the module's actor, reading only, recorded as its context.
   const reader = moduleReaderContext(ctx as ServiceContext, plugin, 'api')
 

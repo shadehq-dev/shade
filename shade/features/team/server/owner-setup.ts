@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto'
-import { recordAudit } from '../../../kernel/events/index.ts'
+import { recordAudit, recordRefusal } from '../../../kernel/events/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -7,7 +7,6 @@ import { notFound, parseInput, serviceUnavailable, unauthorized } from '../../..
 import { hashPassword } from '../../../kernel/passwords.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { isUniqueViolation } from '../../../kernel/service-helpers.ts'
-import { recordRefusal } from '../../audit/server/index.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 import { OwnerSetupInput } from '../shared/auth.ts'
 import { storePasswordHash } from './auth-store.ts'
@@ -115,7 +114,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
 
 /** A wrong code, audited as a failed sign-in so the failed sign-ins' alert counts it (decision 0018). */
 async function codeRefused(ctx: ServiceContext, ip: string | null | undefined): Promise<void> {
-  await recordRefusal({ db: db(ctx) }, {
+  await recordRefusal(ctx, {
     kind: 'sign-in',
     via: 'admin',
     subject: 'owner-code',

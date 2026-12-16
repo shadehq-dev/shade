@@ -17,12 +17,13 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
     are imported from `kernel/events/index.ts` since RS4c — this file is closed to other parts (the architecture
     test refuses an import of it outside the audit module); `listAudit(ctx, query)`, `listAuditActions(ctx)`;
     `screenFilter` (the screen's filters as a condition, which the export shares) and `toAuditEntry`.
-  - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0018 point 6): a refusal as an audit entry,
-    one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed window marked on the
-    counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason` in `meta`. It never
-    throws: a refusal stands when it cannot be recorded, and `report` (else the log) says why. The API's rate limits
-    (`protection.rate-limited`), its incoming webhooks (`protection.webhook-refused`) and the team's failed sign-ins
-    (`team.login-failed`, every one) record through it.
+  - `server/refusals.ts` — the audit module's immediate subscriber of the refusal (RS4d, decision 0018 point 6): the
+    kernel's `recordRefusal` (in `kernel/events/refusals.ts`) emits `kernel.refusal.recorded`, and this subscriber
+    writes the entry, one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed
+    window marked on the counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason`
+    in `meta`. It never throws: a refusal stands when it cannot be recorded, and the log says why. The API's rate
+    limits (`protection.rate-limited`), its incoming webhooks (`protection.webhook-refused`) and the team's failed
+    sign-ins (`team.login-failed`, every one) record through the kernel's recorder.
   - `server/export.ts` — the file of an export (decision 0018 point 12): `writeAuditExport(db, query, format, counted?)` reads by
     keyset (`created_at`, `id`, the cursor kept to the microsecond) in pages of `AUDIT_EXPORT_PAGE`, oldest first, and
     writes CSV (byte order mark, RFC 4180, CRLF, `csvCell` puts `'` before a leading `=`, `+`, `-`, `@`, tab or carriage
@@ -72,9 +73,10 @@ put
 Postgres integration tests, and one Playwright test:
 
 - `shade/test/features/audit/server/audit.test.ts` — the day filters (UTC, both ends included), the list of recorded actions, a malformed action refused, `audit.read` needed.
-- `shade/test/features/audit/server/refusals.test.ts` — 1,000 refusals of one subject in a window make one entry, the next
-  window and another subject an entry each; every refusal without a window, with its reason; never a throw when it
-  cannot record.
+- `shade/test/kernel/events/refusals.test.ts` — 1,000 refusals of one subject in a window make one entry (and the
+  hour's exact count is kept), the next window and another subject an entry each; every refusal without a window,
+  with its reason; never a throw when it cannot record; the event is never stored or chained, and a plugin's `on`
+  for it is refused.
 - the website module's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
   target; the publish note.
 - `shade-plugin-commerce` `test/server/service.test.ts` — an expired order recorded by the schedule.
