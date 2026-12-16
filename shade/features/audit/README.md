@@ -11,8 +11,11 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
   and `audit.export` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - **Code:** `shade/features/audit/`
   - `server/audit.sql.ts` — table `audit_log`; `via` uses the `via` enum from `kernel/identity/identity.sql.ts`, and `actor_id` refers to its `team_members` table: audit uses no team code.
-  - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
-    `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
+  - `server/audit.ts` — the audit module's in-transaction subscriber of the bus's audit record (RS4b, decision 0019
+    point 9): it writes `audit_log` in the transaction of the change the kernel's `recordAudit` records, and
+    re-exports the kernel's `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `AuditInput` and
+    `SYSTEM_ACTOR_ID` for one batch (removed in RS4c, when the call sites import the kernel's); `listAudit(ctx, query)`,
+    `listAuditActions(ctx)`; `screenFilter` (the screen's filters as a condition, which the export shares) and
     `toAuditEntry`.
   - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0018 point 6): a refusal as an audit entry,
     one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed window marked on the
@@ -113,9 +116,11 @@ Facts the guide used to give, kept here for developers.
   jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
   `shade/features/audit/admin/pages/audit.vue`.
-- `recordAudit(tx, ctx, entry)` is a single insert inside the service's transaction, so an entry exists only if the
-  change committed and a failing audit insert rolls the change back. It refuses a handle that is not a transaction, as
-  `emitEvent` does: a service records the entry in the `inTransaction` of its change. Where there is no SHADE
+- `recordAudit(tx, ctx, entry)` (the kernel's since RS4b, re-exported here for one batch) emits an audit record on
+  the bus, and this module's in-transaction subscriber writes the row inside the service's transaction, so an entry
+  exists only if the change committed and a failing audit insert rolls the change back. It refuses a handle that is
+  not a transaction, as `emitEvent` does: a service records the entry in the `inTransaction` of its change. Without
+  this module loaded, the kernel refuses the record (it throws), never drops it. Where there is no SHADE
   transaction to join, `recordAuditAlone(db, ctx, entry)` writes the entry in a short transaction of its own, right
   after what it records: changes Better Auth makes through its own connection (two-factor on or off, one's own password,
   passkeys, sign-out, an account's address confirmed with the link), an email that went (an invitation, a password,

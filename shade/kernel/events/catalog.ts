@@ -49,6 +49,13 @@ export interface EventDeclaration {
    */
   immediateOnly?: true
   /**
+   * Heard only in the emitting transaction, by the kernel's in-transaction subscribers (`IN_TRANSACTION_SUBSCRIBERS`,
+   * decision 0019 point 9: the audit record): never written to `events`, never durable or immediate, no external view,
+   * so no webhook and no plugin hears it. Emitting it with no such subscriber throws: the kernel refuses it, never drops
+   * it.
+   */
+  transactionOnly?: true
+  /**
    * The module that never hears this one, whatever its `on` says (`packages.module.switched`: a module's own switch-off,
    * which waited while it was off and is over once it hears it); null for none.
    */

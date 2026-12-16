@@ -145,9 +145,16 @@ production, so no migration is needed. It changes the shape only: the stack, the
 9. **Audit and refusals hear the bus.**
    1. The audit log and the refusal recorder ([0018](0018-errors-alerts-and-security-testing.md) point 6) become
       subscribers of the bus instead of calls each feature must remember. Outgoing webhooks stay one subscriber.
+      (The refusals' part is to be built in RS4d.)
    2. An audit entry is still written in the transaction of the change it records, before any other subscriber runs,
       so no change commits without it. This amends [0014](0014-one-event-bus-and-realtime.md) point 7 ("the audit log
-      is a record, not a bus").
+      is a record, not a bus"). **Built 3 December 2026 (RS4b):** the bus has a third, in-transaction kind of delivery
+      (`shade/kernel/events/subscriptions.ts`, `IN_TRANSACTION_SUBSCRIBERS`, holding `audit`; a module or plugin
+      registering one is refused at start), `recordAudit` and `recordAuditAlone` live in the kernel
+      (`shade/kernel/events/audit.ts`) and emit an audit record on the bus, and the audit module's in-transaction
+      subscriber writes `audit_log` in the same transaction. Without that subscriber the kernel refuses the record
+      (it throws), never drops it. The kernel's writer port for audit from RS1f is gone: the fault boundary, the module
+      switch and the upgrades call the kernel's `recordAudit` like everyone else.
 10. **Declare an entity once, generate the rest.**
     1. A module declares each entity in Zod; from it come the table, the API routes, the permission names, the admin
        list and form views, the export format and the events. Hand-written code is for behaviour, with escape hatches

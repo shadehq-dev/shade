@@ -47,7 +47,16 @@ trigger, errors) come in part 4.
   `full` view and runs the handler as the system, inside the event (`runInEvent`). With a `feature`, its deliveries
   wait while an admin has it off. **Immediate**: run by `emitEvent` after the commit (`afterCommit`), at most once,
   with the event as stored and no `db`; it must name its `repair`; one that fails is logged and the next still runs;
-  skipped while its feature is off.
+  skipped while its feature is off. **Transaction** (RS4b, decision 0019 point 9): run by `emitEvent` inside the
+  caller's transaction, before it returns, in registration order, before the durable deliveries are written; a failure
+  throws and the change rolls back. Only the kernel's list `IN_TRANSACTION_SUBSCRIBERS` (holding `audit`) may
+  register one — a module or a plugin that tries is refused at start — and only for a transaction-only record.
+- `shade/kernel/events/audit.ts`: the audit record (RS4b, decision 0019 point 9, amending decision 0014 points 4
+  and 7). `recordAudit(ctx, by, entry)` and `recordAuditAlone(ctx, by, entry)` keep their names and signatures and
+  emit `kernel.audit.recorded`, a transaction-only message on the bus: not written to `events`, no durable or
+  immediate subscriber, no external view, no webhook. The audit module's in-transaction subscriber
+  (`features/audit/server/audit.ts`) writes `audit_log` in the same transaction; with no subscriber the kernel
+  refuses the record (it throws), never drops it. `AuditAction` and `AuditInput` live here too.
 - `shade/kernel/events/module-subscriptions.ts`: modules' subscriptions. The manifest part `on` (each key a
   catalog event's full name, never the module's own; a `ModuleEventListener` or `{ handler, delivery, repair }`,
   `ModuleSubscription`) with the capability `subscribe` (moved here from webhooks; its lines `hears <event>`).
@@ -105,3 +114,7 @@ trigger, errors) come in part 4.
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
 - `shade/test/kernel/events/adapters.test.ts`: realtime topics from events; `errors.error.reported` immediate
   only and outside chains; a failing forwarder never reports itself; privacy finding and erasing events.
+- `shade/test/kernel/events/in-transaction.test.ts` (RS4b, decision 0019 point 9): an audited change and its entry
+  commit together, the record not stored as an event; the audit insert failing rolls the change back; a rolled-back
+  change leaves no entry; the entry written before any durable delivery row; a module or plugin registering an
+  in-transaction subscriber refused at start; an audit record with no subscriber refused, never dropped.
