@@ -1,70 +1,13 @@
-import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import { TeamRole, Via } from '../actor.ts'
-import type { Grant } from '../permissions.ts'
-import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
+import { pgEnum } from 'drizzle-orm/pg-core'
+import { Via } from '../actor.ts'
+import { enumValues } from '../db/columns.ts'
 
 /*
- * Who can act in SHADE, as the kernel knows it (decision 0003): the team's table, their roles and the surfaces a
- * call comes through. What an actor is (`kernel/actor.ts`) is stored here, so every part may refer to a team member
- * (audit's actor, a version's author) without using the team part. Signing in, tokens and managing team members stay
- * in the team part (features/team), with Better Auth's tables (its own copy of a member, `team_logins`, among them).
+ * Who can act in SHADE, as the kernel knows it (decision 0003): the surfaces a call comes through. What an actor is
+ * (`kernel/actor.ts`) and the ids of the two sides (`kernel/identity/ids.ts`) stay here. The team's two tables
+ * (`team_members`, `team_roles`) moved to the team's own `*.sql.ts` (modules/team/team/server/identity.sql.ts) in
+ * RS9b: only the team declares, reads, writes and joins them, and the kernel holds a foreign key to a team member
+ * through the team's front door where it must (KERNEL_TEAM_DOOR_USES in scripts/architecture/map.ts).
  */
 
-export const roleEnum = pgEnum('role', enumValues(TeamRole))
 export const viaEnum = pgEnum('via', enumValues(Via))
-
-/**
- * Custom roles (decision 0010): a named set of grants (decision 0010 point 3), made by an admin on the Roles screen or
- * declared by a module. An editor with one holds exactly these grants instead of the editor defaults.
- */
-export const teamRoles = pgTable('team_roles', {
-  /** `blog-editor`. */
-  key: text('key').primaryKey(),
-  name: text('name').notNull(),
-  description: text('description').notNull().default(''),
-  /**
-   * Its grants (decision 0010 point 2): each an action, with the conditions that narrow it: `fields` on a collection's
-   * grants (field rules, decision 0010 point 18), `entries` on its update, delete and publish (entry limits, point 17),
-   * `roles` on a module role's `team.roles.give` (the roles a holder gives and takes on the Team screen).
-   */
-  grants: jsonb('grants').$type<Grant[]>().notNull().default([]),
-  /**
-   * Module roles: the module that declares the role in its manifest (`permissions.roles`), whose key is then
-   * `<module>.<role>`; null for a role an admin made. Its actions are only the module's own.
-   */
-  module: text('module'),
-  /** A module role's actions it always holds (its manifest's `required`): an admin can't remove them. */
-  required: jsonb('required').$type<string[]>().notNull().default([]),
-  /**
-   * A module role's default actions as last declared (its manifest's `actions`): an update adds the ones it newly
-   * declares, and never puts back one an admin took off.
-   */
-  declared: jsonb('declared').$type<string[]>().notNull().default([]),
-  createdAt: createdAt(),
-  updatedAt: updatedAt()
-})
-
-export const teamMembers = pgTable('team_members', {
-  id: id(),
-  /** Stored lowercase (normalised by the `CreateAccountInput` schema). */
-  email: text('email').notNull().unique(),
-  name: text('name').notNull(),
-  role: roleEnum('role').notNull(),
-  /** Editors only: a custom role whose actions replace the editor defaults (decision 0010). */
-  customRole: text('custom_role').references(() => teamRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
-  active: boolean('active').notNull().default(true),
-  /**
-   * Module roles: deactivated because their module's role went with the module. They stay unable to sign in until an
-   * admin gives them a role (the editor defaults chosen on purpose count) in the request that reactivates them.
-   */
-  needsRole: boolean('needs_role').notNull().default(false),
-  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
-  /** The admin language the editor chose (`en`, `nl`); emails to them use it. Null until they choose. */
-  locale: text('locale'),
-  /** The theme they chose for their admin (`Theme`, features/team/shared/appearance.ts); null until they save one. */
-  appearance: jsonb('appearance').$type<Record<string, unknown>>(),
-  /** The admin pages they pinned under the Inbox, in order (paths; `features/team/shared/pinned-pages.ts`); empty until they pin one. */
-  pinnedPages: jsonb('pinned_pages').$type<string[]>().notNull().default([]),
-  createdAt: createdAt(),
-  updatedAt: updatedAt()
-})
