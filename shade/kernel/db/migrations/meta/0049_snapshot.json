@@ -1,6 +1,6 @@
 {
-  "id": "5433c381-1ec7-46d2-b5a4-0ee71530c894",
-  "prevId": "4a49b400-bde0-4834-bc29-a3aff9cb3d5a",
+  "id": "f134f452-9487-4cd5-a862-f9890126441e",
+  "prevId": "d45a9705-aaaa-48b9-97c3-cbc17205381a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -429,6 +429,82 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.personal_data_index": {
+      "name": "personal_data_index",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity": {
+          "name": "entity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_path": {
+          "name": "field_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "personal_data_index_hash_idx": {
+          "name": "personal_data_index_hash_idx",
+          "columns": [
+            {
+              "expression": "hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "personal_data_index_entity_id_state_field_path_hash_pk": {
+          "name": "personal_data_index_entity_id_state_field_path_hash_pk",
+          "columns": [
+            "entity",
+            "id",
+            "state",
+            "field_path",
+            "hash"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
