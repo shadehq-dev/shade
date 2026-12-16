@@ -20,5 +20,5 @@ export function registerTestEntities(): void {
     namespaces: ['test-entities'],
     actions: entityActionsOf([widgetsEntity]) as never
   }])
-  registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, data: moduleData('test-entities') }))
+  registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
 }
