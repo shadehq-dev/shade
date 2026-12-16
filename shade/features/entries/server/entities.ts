@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { fieldType, type FieldDescriptor } from '../../../fields/index.ts'
 import { serverFieldType, type FilterValueType } from '../../../fields/server/index.ts'
 import { entityActionNames, type EntityDeclaration, type EntityVerb } from '../../../kernel/entities/index.ts'
+import { emitEvents } from '../../../kernel/events/index.ts'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { ModuleData } from '../../../kernel/data/module-data.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
@@ -16,6 +17,7 @@ import { columnName, propertyName } from '../shared/naming.ts'
 import { buildEntrySchema, mergePatch } from '../shared/zod.ts'
 import { toColumns, type Data, type Row } from './mapping.ts'
 import { underData } from './validate.ts'
+import { entityEventName, entityEventSubject, registerEntityEvents, unregisterEntityEvents } from './entity-events.ts'
 
 /*
  * The generated record service (RS5b): one per record entity, made from the declaration in the kernel and run on the
@@ -25,6 +27,11 @@ import { underData } from './validate.ts'
  * entity's action to their own rows sees only their own), and every write checks the field kinds' schemas and the
  * module's save checks (`checks`). The permission names come from the declaration (`<module>.<entity>.<verb>`,
  * renamed or merged by `permissions`).
+ *
+ * Every write also emits the entity's events (RS5c: `<module>.<entity>.created`, `.updated`, `.deleted`, declared by
+ * `registerEntityEvents` beside this service) in the write's transaction, so the event exists exactly when the change
+ * committed — and each event's audit line records the write's audit entry in the same transaction, with no
+ * `recordAudit` call.
  *
  * The entity's fields must live in its main table: scalar fields and groups (`nested.table === 'same'`). A field that
  * plans a child table (a repeater, a many relation) is refused at registration — the first hand-written entities
@@ -78,11 +85,13 @@ export function registerEntityService(entity: EntityDeclaration, service: Record
   for (const condition of entity.conditions ?? []) {
     if (!ROW_CONDITIONS.has(condition)) throw new Error(`Entity "${key}": unknown row condition "${condition}" (known: ${[...ROW_CONDITIONS.keys()].join(', ')})`)
   }
+  registerEntityEvents(entity)
   registered.set(key, { entity, service })
 }
 
-/** Forgets every registered entity (the catalog loads again). */
+/** Forgets every registered entity and its generated events (the catalog loads again). */
 export function unregisterEntityServices(): void {
+  unregisterEntityEvents()
   registered.clear()
 }
 
@@ -499,6 +508,8 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         const actorId = ctx.actor?.id ?? null
         const [saved] = await tx.insert(table).values({ ...toRecordColumns(entity, data), createdBy: actorId, updatedBy: actorId } as never).returning() as Row[]
         for (const saveCheck of entity.checks ?? []) await saveCheck(ctx, tx, entity.name, null, data)
+        // RS5c: the entity's event, in the write's transaction, with its audit line recorded by the bus.
+        await emitEvents(inTx, [{ name: entityEventName(entity, 'created'), subject: entityEventSubject(entity, String(saved!.id)), data }])
         return recordRow(entity, columns, saved!, rules)
       })
     },
@@ -521,6 +532,8 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         await tx.update(table).set({ ...toRecordColumns(entity, data), updatedBy: ctx.actor?.id ?? null } as never).where(eq(columns.id, key))
         for (const saveCheck of entity.checks ?? []) await saveCheck(ctx, tx, entity.name, key, data)
         const [saved] = await tx.select().from(table).where(eq(columns.id, key)) as Row[]
+        // RS5c: the entity's event, in the write's transaction, with its audit line recorded by the bus.
+        await emitEvents(inTx, [{ name: entityEventName(entity, 'updated'), subject: entityEventSubject(entity, key), data }])
         return recordRow(entity, columns, saved!, rules)
       })
     },
@@ -532,13 +545,16 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
       await inTransaction(ctx, async (inTx) => {
         const tx = handle.db(inTx)
         const conditions = and(eq(columns.id, key), ...baseConditions(entity, columns, table, ctx.actor, action, 'all'))
+        const rows = await tx.select().from(table).where(conditions) as Row[]
+        const stored = rows[0]
+        if (!stored) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
         if (columns.deletedAt) {
-          const [updated] = await tx.update(table).set({ deletedAt: new Date() } as never).where(conditions).returning({ id: columns.id }) as { id: string }[]
-          if (!updated) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
+          await tx.update(table).set({ deletedAt: new Date() } as never).where(eq(columns.id, key))
         } else {
-          const removed = await tx.delete(table).where(conditions)
-          if (!removed.count) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
+          await tx.delete(table).where(eq(columns.id, key))
         }
+        // RS5c: the entity's event about the row as it was, in the write's transaction, with its audit line.
+        await emitEvents(inTx, [{ name: entityEventName(entity, 'deleted'), subject: entityEventSubject(entity, key), data: recordData(entity, stored) }])
       })
     }
   }
