@@ -16,7 +16,7 @@ import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountR
 import { onOrganisationLeave } from './organisation-members.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { ListQuery, type Paginated } from '../../../kernel/common.ts'
+import type { Paginated } from '../../../kernel/common.ts'
 import { toTeamMemberId, type AccountId } from '../../../kernel/identity/ids.ts'
 import { AccountRoleHoldersQuery, GiveAccountRoleInput, type AccountRoleOption, type AccountRoleGrant } from '../shared/roles.ts'
 import { ChangeOrganisationRoleInput, type OrganisationRoles } from '../shared/organisations.ts'

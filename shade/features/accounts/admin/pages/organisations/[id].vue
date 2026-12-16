@@ -199,7 +199,12 @@ const inviteColumns = computed<TableColumn<OrganisationInvite>[]>(() => [
               :columns="inviteColumns"
               :get-row-id="(one: OrganisationInvite) => one.id"
             />
-            <ListPager v-if="organisation.invites.length" v-model:page="invitesPage" :total="organisation.invitesTotal" :per-page="100" />
+            <ListPager
+              v-if="organisation.invites.length"
+              v-model:page="invitesPage"
+              :total="organisation.invitesTotal"
+              :per-page="100"
+            />
             <form v-if="manages" class="flex flex-col gap-2 sm:flex-row sm:items-end" @submit.prevent="sendInvite">
               <UFormField :label="t('accounts.organisations.columns.email')" class="flex-1">
                 <UInput

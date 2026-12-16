@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EntityDescriptor } from '@shadestack/core/schema'
+import type { EntityDescriptor } from '../../../entries/shared/records.ts'
 import type { Frontend } from '../../shared/frontends'
 import { isCdnDriver, PURGE_DRIVERS, type PurgeDriverName, type PurgeFront, type PurgeTarget, type PurgeTargetCreated, type PurgeTargetList } from '../../shared/purge-targets'
 
@@ -319,8 +319,8 @@ function whenPurged(target: PurgeTarget): string {
     <template #body>
       <EntityForm
         v-if="purgeDescriptor && editing"
-        :descriptor="purgeDescriptor"
         :id="editing"
+        :descriptor="purgeDescriptor"
         data-testid="purge-edit-form"
         @saved="edited"
         @deleted="edited"

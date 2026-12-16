@@ -7,13 +7,13 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { confirmAccountContact, confirmContact, findOrAddContact } from '../../../../features/contacts/server/contacts.ts'
 import { getEntityRecord, listEntityRecords } from '../../../../features/entries/server/entities.ts'
+import { erasePersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { insertAccounts } from '../../../testing/accounts.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
 
 // The People screen's list and one contact are the contacts record entity's generated service (RS5i).
 const getContact = (ctx: ServiceContext, id: string) => getEntityRecord(ctx, 'contacts', 'contacts', id).then(row => row.data)
 const listContacts = (ctx: ServiceContext, query: Record<string, string> = {}) => listEntityRecords(ctx, 'contacts', 'contacts', query)
-import { erasePersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { insertAccounts } from '../../../testing/accounts.ts'
-import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('contacts (decision 0002 point 24)', () => {
   let test: TestDatabase

@@ -1,6 +1,6 @@
 import { defineEntity, validateEntities, type EntityField } from '../../../kernel/entities/index.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
-import { recordService, registerEntityService } from '../../entries/server/entities.ts'
+import { recordService, registerEntityService } from '../../entries/server/index.ts'
 import { contacts } from './contacts.sql.ts'
 
 /*

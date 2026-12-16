@@ -1,6 +1,6 @@
 import { defineEntity, validateEntities, type EntityField } from '../../../kernel/entities/index.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
-import { recordService, registerEntityService } from '../../entries/server/entities.ts'
+import { recordService, registerEntityService } from '../../entries/server/index.ts'
 import { PURGE_DRIVERS, PURGE_FRONTS } from '../shared/purge-targets.ts'
 import { purgeTargets } from './purge-targets.sql.ts'
 

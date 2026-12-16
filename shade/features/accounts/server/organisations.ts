@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm'
-import * as z from 'zod'
+import type * as z from 'zod'
 import { recordAudit } from '../../../kernel/events/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'

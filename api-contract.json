@@ -4,7 +4,8 @@
     "0.1.0": [
       "The form builder's route POST /api/v1/user/forms/{id}/submit is gone: forms are the forms plugin's (decision 0002 point 3, batch E3a)",
       "Payments moved to the official payments plugin (batch E2, 18 November 2026): core no longer serves POST /api/v1/user/payments/webhook; with the plugin installed, the same address is its public route.",
-      "Names for people (batch AC1, 19 November 2026): the site's sign-in API is /api/v1/account/* (was /api/v1/user/*), its own-account routes /delete, /confirm, /data and /consent-receipt sit directly under it, the session answer says account (was user) and the auth scheme is accountSession (was userSession); the team member's own routes /api/account/* are /api/me/*; the admin's /api/users/* are /api/accounts/*; no deprecation before 0.1.0 (decision 0012)"
+      "Names for people (batch AC1, 19 November 2026): the site's sign-in API is /api/v1/account/* (was /api/v1/user/*), its own-account routes /delete, /confirm, /data and /consent-receipt sit directly under it, the session answer says account (was user) and the auth scheme is accountSession (was userSession); the team member's own routes /api/account/* are /api/me/*; the admin's /api/users/* are /api/accounts/*; no deprecation before 0.1.0 (decision 0012)",
+      "An organisation's members and invitations come paged (batch RS5i, 16 December 2026): the first 100 of each, with membersTotal and invitesTotal beside them, and membersPage/membersPerPage/invitesPage/invitesPerPage query parameters to ask for the rest; no deprecation before 0.1.0"
     ]
   },
   "schemes": {
@@ -378,6 +379,11 @@
             },
             "type": "array"
           },
+          "invitesTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "members": {
             "items": {
               "additionalProperties": false,
@@ -421,6 +427,11 @@
             },
             "type": "array"
           },
+          "membersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -437,7 +448,9 @@
           "createdAt",
           "id",
           "invites",
+          "invitesTotal",
           "members",
+          "membersTotal",
           "name",
           "rank"
         ],
@@ -513,6 +526,11 @@
             },
             "type": "array"
           },
+          "invitesTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "members": {
             "items": {
               "additionalProperties": false,
@@ -556,6 +574,11 @@
             },
             "type": "array"
           },
+          "membersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -572,7 +595,9 @@
           "createdAt",
           "id",
           "invites",
+          "invitesTotal",
           "members",
+          "membersTotal",
           "name",
           "rank"
         ],
@@ -677,6 +702,11 @@
             },
             "type": "array"
           },
+          "invitesTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "members": {
             "items": {
               "additionalProperties": false,
@@ -720,6 +750,11 @@
             },
             "type": "array"
           },
+          "membersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -736,7 +771,9 @@
           "createdAt",
           "id",
           "invites",
+          "invitesTotal",
           "members",
+          "membersTotal",
           "name",
           "rank"
         ],
@@ -838,6 +875,11 @@
             },
             "type": "array"
           },
+          "invitesTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "members": {
             "items": {
               "additionalProperties": false,
@@ -881,6 +923,11 @@
             },
             "type": "array"
           },
+          "membersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -897,7 +944,9 @@
           "createdAt",
           "id",
           "invites",
+          "invitesTotal",
           "members",
+          "membersTotal",
           "name",
           "rank"
         ],
@@ -979,6 +1028,11 @@
             },
             "type": "array"
           },
+          "invitesTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "members": {
             "items": {
               "additionalProperties": false,
@@ -1022,6 +1076,11 @@
             },
             "type": "array"
           },
+          "membersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -1038,7 +1097,9 @@
           "createdAt",
           "id",
           "invites",
+          "invitesTotal",
           "members",
+          "membersTotal",
           "name",
           "rank"
         ],
@@ -1203,6 +1264,11 @@
             },
             "type": "array"
           },
+          "invitesTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "members": {
             "items": {
               "additionalProperties": false,
@@ -1246,6 +1312,11 @@
             },
             "type": "array"
           },
+          "membersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -1262,7 +1333,9 @@
           "createdAt",
           "id",
           "invites",
+          "invitesTotal",
           "members",
+          "membersTotal",
           "name",
           "rank"
         ],

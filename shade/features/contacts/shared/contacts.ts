@@ -19,5 +19,3 @@ export const FindOrAddContactInput = z.object({
   language: ContactLanguage.nullish()
 })
 export type FindOrAddContactInput = z.infer<typeof FindOrAddContactInput>
-
-

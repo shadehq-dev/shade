@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RecordRow } from '@shadestack/core/schema'
+import type { RecordRow } from '../../../../entries/shared/records.ts'
 
 definePageMeta({ can: 'private.read' })
 

@@ -94,7 +94,7 @@ export { BulkSubscribersQuery } from '../business/mailing-lists/shared/mailing-l
 // Accounts, organisations, links and webhooks.
 export { AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSettings, AccountSignInInput, AccountSignUpInput, ConfirmAccountAddressInput, UpdateAccountInput } from '../features/accounts/shared/accounts.ts'
 export { type AccountRoleGrant, GiveAccountRoleInput } from '../features/accounts/shared/roles.ts'
-export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, RenameOrganisationInput, TeamCreateOrganisationInput } from '../features/accounts/shared/organisations.ts'
+export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, OrganisationViewQuery, RenameOrganisationInput, TeamCreateOrganisationInput } from '../features/accounts/shared/organisations.ts'
 export { LinkInput, LinkView, RedeemLinkInput } from '../business/codes/shared/codes.ts'
 export { UpdateWebhookEndpointInput, WebhookEndpointInput } from '../features/webhooks/shared/webhooks.ts'
 // Channels, events, programs, retention, dashboard, consent and privacy.

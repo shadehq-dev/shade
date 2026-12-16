@@ -27,6 +27,16 @@ export type Actor = typeof ACTORS[number]
 
 const TABLE = `
 route                                                              anonymous account editor custom read build data data-read data-custom mcp mcp-admin automation admin
+DELETE /api/contacts/:id                                           401       401     403    403    401  401   401  401       401         401 401       403        404
+GET /api/contacts/descriptor                                       401       401     403    403    401  401   401  401       401         401 401       403        200
+GET /api/fiscal-records                                            401       401     403    403    401  401   401  401       401         401 401       403        200
+GET /api/fiscal-records/:id                                        401       401     403    403    401  401   401  401       401         401 401       403        404
+GET /api/fiscal-records/descriptor                                 401       401     403    403    401  401   401  401       401         401 401       403        200
+GET /api/purge-targets/:id                                         401       401     403    403    401  401   401  401       401         401 401       403        404
+GET /api/purge-targets/descriptor                                  401       401     403    403    401  401   401  401       401         401 401       403        200
+PATCH /api/contacts/:id                                            401       401     403    403    401  401   401  401       401         401 401       403        422
+PATCH /api/purge-targets/:id                                       401       401     403    403    401  401   401  401       401         401 401       403        422
+POST /api/contacts                                                 401       401     403    403    401  401   401  401       401         401 401       403        422
 DELETE /api/channels/:id                                           401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -100,8 +110,8 @@ GET /api/collections/:slug/:id/versions/:versionId/changes#pages   401       401
 GET /api/collections/:slug/singleton                               401       401  422    422    401  401   401  401       401         401 401       422        422
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       403        422
 GET /api/consent/configurations                                    401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/contacts                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
-GET /api/contacts/:id                                              401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/contacts                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/contacts/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/email/lists                                               401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/email/lists/:plugin/:list                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -442,8 +452,7 @@ PATCH /api/v1/data/collections/:slug/:id                           401       401
 PATCH /api/v1/data/collections/:slug/:id#pages                     401       401  401    401    401  401   403  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401        401
-PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
-`
+PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404`
 
 function parse(table: string): Record<string, Record<Actor, number>> {
   const [header, ...lines] = table.trim().split('\n').map(line => line.trim()).filter(Boolean)
