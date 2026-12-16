@@ -143,11 +143,11 @@ function confirm() {
         <slot name="notice" />
 
         <template v-if="consent">
-          <!-- Who vouches for it (decision 0011): a signature says who made it, an approval who checked it; neither says what it may do. -->
+          <!-- Who vouches for it (decision 0011, 0019 point 6.1): official, a signature or an approval says who made it or checked it; neither says what it may do. -->
           <UAlert
-            :color="consent.signer.status === 'trusted' || consent.signer.status === 'approval' ? 'success' : 'warning'"
+            :color="consent.signer.status === 'official' || consent.signer.status === 'trusted' || consent.signer.status === 'approval' ? 'success' : 'warning'"
             variant="subtle"
-            :icon="consent.signer.status === 'trusted' || consent.signer.status === 'approval' ? 'i-lucide-badge-check' : 'i-lucide-shield-alert'"
+            :icon="consent.signer.status === 'official' || consent.signer.status === 'trusted' || consent.signer.status === 'approval' ? 'i-lucide-badge-check' : 'i-lucide-shield-alert'"
             :description="t(`packages.install.signer.${consent.signer.status}`, { key: consent.signer.key ?? '' })"
             data-testid="plugin-install-signature"
           />

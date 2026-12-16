@@ -23,6 +23,7 @@ const summary: ModulePackageSummary = {
   shade: '^0.1.0',
   staged: false,
   signedBy: 'rg-digital',
+  official: false,
   replaces: 'development',
   previousVersion: '1.0.0',
   capabilities: {},
@@ -68,6 +69,8 @@ describe('the one install screen\'s consent', () => {
       changelog: [{ version: '1.1.0', notes: 'Cards for posts.' }]
     })
     expect(packageInstallConsent({ ...summary, signedBy: null }, 'approval').signer).toEqual({ status: 'approval', key: null })
+    // An official package (a release key signed it, decision 0019 point 6.1): the screen labels the signer "Official".
+    expect(packageInstallConsent({ ...summary, official: true, signedBy: 'main' }, 'package').signer).toEqual({ status: 'official', key: 'main' })
   })
 
   it('reads a sandbox package as untrusted, with who signed it and nothing a trusted plugin has', () => {

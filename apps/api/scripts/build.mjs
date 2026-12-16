@@ -93,6 +93,9 @@ export function writeLicences(outdir = `${root}dist`) {
   copyFileSync(`${repo}NOTICE`, `${outdir}/NOTICE`)
   mkdirSync(`${outdir}/apps/admin`, { recursive: true })
   copyFileSync(`${repo}apps/admin/LICENSE`, `${outdir}/apps/admin/LICENSE`)
+  // The release keys of the image (decision 0019 point 6.1): the kernel reads this file at start, beside the bundle
+  // or one folder up (its chunks), never from the environment.
+  copyFileSync(`${repo}shade/kernel/modules/release-keys.json`, `${outdir}/release-keys.json`)
   writeFileSync(`${outdir}/third-party-licences.json`, `${JSON.stringify(thirdPartyLicences(), null, 2)}
 `)
 }

@@ -98,6 +98,38 @@ test('shows the instance’s trust and each module’s trust badge', async ({ pa
   await expect(meaning).not.toContainText('hash')
 })
 
+/*
+ * The "official" signer (decision 0019 point 6.1, batch RS6a): e2e/server.ts gives this instance's API the test
+ * release key through its release-keys.json, and fixtures/official-probe-0.0.1.shade-module.json is signed by it (id
+ * `main`, `kind: "package"` inside the signed bytes). It installs trusted with no operator key and no approval, and
+ * the screens label the signer "Official".
+ */
+test('a release-signed package installs as official, and the screens label its signer Official', async ({ page }) => {
+  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/packages/server')
+  await page.goto('/modules')
+  expect((await listed).ok()).toBe(true)
+  const panel = page.getByTestId('module-packages')
+
+  await panel.getByTestId('module-packages-file').setInputFiles(fixture('official-probe-0.0.1.shade-module.json'))
+  const consent = page.getByTestId('plugin-install')
+  await expect(page.getByRole('dialog')).toContainText('Install official-probe?')
+  // Who vouches for it: the release key of the image, labelled Official — not the operator's keys, not an approval.
+  await expect(consent.getByTestId('plugin-install-signature')).toContainText("Official: signed by SHADE's release key (main)")
+  await expect(consent).toContainText('This module will be trusted')
+  await page.getByTestId('plugin-install-name').fill('official-probe')
+  await page.getByTestId('plugin-install-confirm').click()
+
+  // Installed as trusted, waiting for a restart, and the packages list shows the signer it was installed under.
+  await expect(panel.getByTestId('plugin-package-official-probe')).toContainText('0.0.1')
+  await expect(panel.getByTestId('plugin-package-official-probe')).toContainText('After a restart')
+  await expect(panel.getByTestId('plugin-package-official-probe').getByTestId('plugin-package-signer')).toHaveText("Official: signed by SHADE's release key (main)")
+
+  // Removed again, so no restart is left pending for the other specs on this server.
+  await panel.getByRole('button', { name: 'Remove official-probe' }).click()
+  await expect(panel.getByTestId('plugin-package-official-probe')).toHaveCount(0)
+  await expect(panel.getByTestId('module-packages-restart')).toHaveCount(0)
+})
+
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {
   // Loaded at start from the production build, switched on: its public route answers.
   const hello = await page.request.get('/api/v1/account/dev-probe/hello')

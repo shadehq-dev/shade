@@ -15,6 +15,7 @@ import type { ShadeModule } from '../../../kernel/modules/define.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { requiredModules, requirementCycles, requiresRangeProblem } from '../../../kernel/modules/requires.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type ModuleTrust, type TrustApproval } from '../../../kernel/modules/trust.ts'
+import type { ReleaseKey } from '../../../kernel/modules/release-keys.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { contractProblems } from '../../../kernel/upgrades/data-migrations.ts'
 import { moduleHasMigrated } from '../../../kernel/upgrades/migrations.ts'
@@ -74,8 +75,8 @@ export function importedModules(code: string): string[] {
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted module of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[]): { pkg: ModulePackageFile, signedBy: string, staged: boolean } {
-  const checked = checkedPackage(file, trusted, undefined, null, { later: true })
+function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[]): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
+  const checked = checkedPackage(file, trusted, undefined, null, { later: true, releaseKeys })
   if ('error' in checked) {
     // The way left for a package nobody signed (decision 0011 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
@@ -83,8 +84,8 @@ function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[]): { pk
     }
     throw checked.error
   }
-  if (checked.trust.by !== 'signature') throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
-  return { pkg: checked.pkg, signedBy: checked.trust.key, staged: checked.later === true }
+  if (checked.trust.by !== 'signature' && checked.trust.by !== 'official') throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
+  return { pkg: checked.pkg, signedBy: checked.trust.key, official: checked.trust.by === 'official', staged: checked.later === true }
 }
 
 /**
@@ -112,14 +113,15 @@ export interface ApprovalsForTrust {
 
 /**
  * checkPackage's checks, saying which one failed: the reason a package is left out at start. Its trust first
- * (`trustOf`: signed by a trusted key, or approved for exactly this hash while approvals are on); a package installed by
- * an approval (`approvalId`) that no longer holds is left out for its approval (`approval`), saying what lapsed.
+ * (`trustOf`: official — signed by a release key of the image, decision 0019 point 6.1 — or signed by a trusted
+ * key, or approved for exactly this hash while approvals are on); a package installed by an approval (`approvalId`)
+ * that no longer holds is left out for its approval (`approval`), saying what lapsed.
  */
-export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
+export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, releaseKeys?: readonly ReleaseKey[] } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
   const parsed = ModulePackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const whole = file as Record<string, unknown>
-  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
+  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
   const problems = packageProblems(file, options)
   // A package claiming trust is refused for that first, whoever signed or approved it.
   if ('error' in problems && problems.reason === 'invalid') return problems
@@ -199,10 +201,12 @@ export interface InstallAlongside {
 
 /**
  * What installing `pkg` would do, for the consent screen: install and approval alike (`signedBy` null for a package an
- * admin approves). VALIDATION when an untrusted module of its name is installed or what it builds on doesn't hold, or
- * when a package staged for a later SHADE updates no installed module (it is installed once SHADE runs a version it fits).
+ * admin approves). `official` says the signer is a release key of the image (decision 0019 point 6.1), whose label
+ * the screens show as "Official". VALIDATION when an untrusted module of its name is installed or what it builds on
+ * doesn't hold, or when a package staged for a later SHADE updates no installed module (it is installed once SHADE
+ * runs a version it fits).
  */
-export async function summaryOf(db: DbOrTx, pkg: ModulePackageFile, signedBy: string | null, options: InstallAlongside = {}): Promise<ModulePackageSummary> {
+export async function summaryOf(db: DbOrTx, pkg: ModulePackageFile, signedBy: string | null, options: InstallAlongside = {}, official = false): Promise<ModulePackageSummary> {
   await assertNoUntrustedNamed(db, pkg.name)
   const [installed] = await db.select({ version: modulePackages.version, package: modulePackages.package }).from(modulePackages).where(eq(modulePackages.name, pkg.name))
   if (options.staged && !installed) {
@@ -224,6 +228,7 @@ export async function summaryOf(db: DbOrTx, pkg: ModulePackageFile, signedBy: st
     shade: pkg.shade,
     staged: options.staged === true,
     signedBy,
+    official,
     replaces: installed ? 'installed' : inDevelopment ? 'development' : null,
     previousVersion: installed?.version ?? null,
     capabilities,
@@ -383,13 +388,13 @@ export async function inspectModulePackages(ctx: ServiceContext, files: readonly
   assertCan(ctx.actor, 'packages.manage')
   const checked = checkedUpload(ctx, files)
   const summaries: ModulePackageSummary[] = []
-  for (const { pkg, signedBy, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }))
+  for (const { pkg, signedBy, official, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }, official))
   return summaries
 }
 
 /** Each file of one upload checked (`checkPackage`), refusing two of one module. */
-function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: ModulePackageFile, signedBy: string, staged: boolean }[] {
-  const checked = files.map(file => checkPackage(file, ctx.trustedModuleKeys ?? []))
+function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[] {
+  const checked = files.map(file => checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? []))
   const twice = checked.map(({ pkg }) => pkg.name).filter((name, at, names) => names.indexOf(name) !== at)
   if (twice.length) throw validation({ key: 'packages.errors.packageTwice', params: { plugin: twice[0]! } }, `Two packages of ${twice[0]} in one upload: choose one`)
   return checked
@@ -432,9 +437,9 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
     // One install at a time, so the version consented against is the one replaced.
     await advisoryLock(tx, 'module-packages')
     const summaries: ModulePackageSummary[] = []
-    for (const [at, { pkg, signedBy, staged }] of checked.entries()) {
-      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
-      const words = `${pkg.version} (trusted, signed by ${signedBy})`
+    for (const [at, { pkg, signedBy, official, staged }] of checked.entries()) {
+      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, official, approvalId: null, accepted: accepted[at]!, alongside, staged })
+      const words = official ? `${pkg.version} (trusted, official)` : `${pkg.version} (trusted, signed by ${signedBy})`
       await recordAudit(withDb(ctx, tx), ctx, {
         action: staged ? 'packages.stage' : 'packages.install',
         targetType: 'package',
@@ -447,6 +452,7 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
         meta: {
           version: pkg.version,
           signedBy,
+          ...(official ? { signer: 'official' } : {}),
           replaces: summary.replaces,
           ...(staged ? { shade: pkg.shade } : {}),
           ...(checked.length > 1 ? { with: checked.filter(other => other.pkg.name !== pkg.name).map(other => other.pkg.name) } : {}),
@@ -469,9 +475,9 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
  * uses agreed to, what it builds on holding. Reads only: the approval runs it before taking the sign-in-again ticket,
  * and `storePackage` again under the lock. VALIDATION otherwise.
  */
-export async function checkConsent(db: DbOrTx, pkg: ModulePackageFile, signedBy: string | null, accepted: z.output<typeof PackageConsentInput>, options: InstallAlongside = {}): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
+export async function checkConsent(db: DbOrTx, pkg: ModulePackageFile, signedBy: string | null, accepted: z.output<typeof PackageConsentInput>, options: InstallAlongside = {}, official = false): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
   await assertContractMet(db, pkg)
-  const summary = await summaryOf(db, pkg, signedBy, options)
+  const summary = await summaryOf(db, pkg, signedBy, options, official)
   const on = agreedOptional(summary.consent, accepted.capabilities)
   const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
   if (unaccepted.length) {
@@ -499,9 +505,13 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
  * goes, since it was consented to against the version replaced. A package made for a later SHADE (`staged`) is stored
  * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
-export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, signedBy: string | null, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
-  const { pkg, file, signedBy, approvalId, accepted, alongside, staged } = input
-  const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged })
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
+  const { pkg, file, signedBy, official = false, approvalId, accepted, alongside, staged } = input
+  const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged }, official)
+  // The signer the package was installed under (decision 0019 point 6.1; question 2 of the RS6 split): the release key
+  // makes it "official", an approval "approved", else the operator key's name — so the label stays true after a key is
+  // added or removed.
+  const signer = approvalId ? 'approved' : official ? 'official' : signedBy
   if (staged) {
     if (!signedBy) throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
     const values = { version: pkg.version, package: file, signedBy, accepted: accepted as Record<string, unknown>, stagedBy: teamMemberIdOf(ctx), createdAt: new Date() }
@@ -511,7 +521,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   }
   await keepReplaced(tx, pkg.name, pkg.version)
   await tx.delete(moduleStagedPackages).where(eq(moduleStagedPackages.name, pkg.name))
-  const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: teamMemberIdOf(ctx) }
+  const values = { version: pkg.version, package: file, signedBy, signer, approvalId, installedBy: teamMemberIdOf(ctx) }
   await tx.insert(modulePackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: modulePackages.name, set: { ...values, updatedAt: new Date() } })
   await recordCapabilityStates(tx, teamMemberIdOf(ctx), pkg.name, summary.consent, summary.capabilities, on)
@@ -607,6 +617,8 @@ export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonl
       version: row.version,
       description: typeof row.package.description === 'string' ? row.package.description : '',
       signedBy: row.signedBy,
+      /** The signer it was installed under: "official", the operator key's name, or "approved" (decision 0019 point 6.1). */
+      signer: row.signer ?? (row.signedBy ? row.signedBy : 'approved'),
       approval: approval ? { approvedBy: approval.approvedBy, approvedAt: approval.approvedAt.toISOString(), revoked: approval.revokedAt !== null } : null,
       installedAt: row.updatedAt.toISOString(),
       installedBy: row.installedBy,
@@ -654,14 +666,14 @@ export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
  * the API can say why, in its log and on the Modules screen (listModulePackages). An approved package whose approval no
  * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
  */
-export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean } = {}): Promise<{ packages: ModulePackageFile[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
+export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[] } = {}): Promise<{ packages: ModulePackageFile[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
   const rows = await db(ctx).select().from(modulePackages).orderBy(modulePackages.name)
   const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db(ctx)), approvalsOn: options.approvalsOn ?? false }
   const packages: ModulePackageFile[] = []
   const skipped: ({ name: string } & ModulePackageLeftOut)[] = []
   const trust: Record<string, ModuleTrust> = {}
   for (const row of rows) {
-    const checked = checkedPackage(row.package, trusted, approved, row.approvalId)
+    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { releaseKeys: options.releaseKeys ?? [] })
     if ('error' in checked) {
       skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
     } else {

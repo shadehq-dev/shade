@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import type { LimitName } from '@shadestack/core/schema'
 import { fileURLToPath } from 'node:url'
-import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedModuleKey } from '@shadestack/core/services'
+import { loadReleaseKeys, parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type ReleaseKey, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedModuleKey } from '@shadestack/core/services'
 import { devModuleFolders, devModulesRefusal } from '@shadestack/core/installed'
 import * as z from 'zod'
 import { withoutBackupSettings } from './backup-target.ts'
@@ -428,6 +428,8 @@ export interface Config extends Env {
   adminUrl: string
   /** `SHADE_TRUSTED_MODULE_KEYS`, parsed (decision 0011). */
   trustedModuleKeys: TrustedModuleKey[]
+  /** The release keys of the image (`release-keys.json`, read at start, never from the environment; decision 0019 point 6.1). */
+  releaseKeys: readonly ReleaseKey[]
   /** `SHADE_PROVIDER_URLS`, parsed: a module's provider at another address, by `<module>.<provider>`. */
   providerUrls: Record<string, string>
   /** `SHADE_DEV_MODULES`, as absolute folders; empty in production (refused there). */
@@ -810,6 +812,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     apiUrl,
     adminUrl,
     trustedModuleKeys: parseTrustedKeys(value.SHADE_TRUSTED_MODULE_KEYS),
+    // Not from the environment: the image's `release-keys.json` (kernel/modules/release-keys.ts), read once at start.
+    releaseKeys: loadReleaseKeys(),
     providerUrls: providerUrls(value.SHADE_PROVIDER_URLS) ?? {},
     devModules,
     restartOnRequest: env.NODE_ENV === 'production',

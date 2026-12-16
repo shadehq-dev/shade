@@ -41,7 +41,9 @@ export interface TrustInfo {
 
 /** One module's trust badge (`ModuleTrustBadge`), from what SHADE worked out (`trustOf`); never a folder's path. */
 export type ModuleTrustView
-  = | { level: 'trusted', by: 'signature', signedBy: string }
+  /** A release key of the image signed it (decision 0019 point 6.1): `key` is the release key's id. */
+  = | { level: 'trusted', by: 'official', key: string }
+    | { level: 'trusted', by: 'signature', signedBy: string }
     /** `approvedBy`: the approver's name, or null when their account was deleted since. */
     | { level: 'trusted', by: 'approval', approvedBy: string | null, approvedAt: string, hash: string }
     | { level: 'trusted', by: 'development' }

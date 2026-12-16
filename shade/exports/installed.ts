@@ -14,6 +14,7 @@ export { coreSecretColumns } from './installed-all.ts'
 export { ACCOUNT_ROUTE_IP_LIMIT, type AnyModule, DEFAULT_USER_RATE_LIMIT, type ModuleAccount, type ModuleRequest, type ModuleRoute, type ModuleRouteAuthKind, type ModuleRouteCache, REALTIME_TOPIC, routeAccountAbility, routeAuthKind, type ShadeModule } from '../kernel/modules/define.ts'
 export { abilityRef } from '../kernel/modules/account-roles.ts'
 export { type ModuleTrust, trustOf } from '../kernel/modules/trust.ts'
+export { loadReleaseKeys, type ReleaseKey } from '../kernel/modules/release-keys.ts'
 export { requiredModules, withRequirementsMet } from '../kernel/modules/requires.ts'
 export { isInstalledModuleOn } from '../kernel/modules/switch.ts'
 // The loader and dev modules.

@@ -301,11 +301,12 @@ export async function getUntrustedModuleSettings(ctx: ServiceContext): Promise<U
 /**
  * The file's signature, checked over the file exactly as it was uploaded (parsing fills in defaults, which would
  * change the signed bytes); then whether it may be installed: untrusted modules are allowed, or it is signed with a
- * trusted key.
+ * trusted key — or with a release key of the image (decision 0019 point 6.1), which a sandbox package signed by the
+ * project installs under even while untrusted modules are not allowed, as one signed by an operator key does.
  */
 async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<ModuleSignatureStatus> {
   const signature = file && typeof file === 'object' && !Array.isArray(file)
-    ? signatureOf(file as Record<string, unknown>, ctx.trustedModuleKeys ?? [])
+    ? signatureOf(file as Record<string, unknown>, [...ctx.trustedModuleKeys ?? [], ...(ctx.releaseKeys ?? []).map(key => ({ name: key.id, publicKey: key.publicKey }))])
     : { status: 'unsigned' as const, key: null }
   if (signature.status !== 'trusted' && !await untrustedAllowed(moduleDb(ctx))) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
   return signature

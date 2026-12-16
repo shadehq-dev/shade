@@ -92,6 +92,8 @@ describe('trust on the Modules page (decision 0011)', () => {
     })
     // A development folder's badge doesn't show its path.
     expect((await byName({ shop: { level: 'trusted', by: 'development', folder: '/work/shade-plugin-shop' } })).shop).toEqual({ level: 'trusted', by: 'development' })
+    // A release key of the image (decision 0019 point 6.1): the badge says official, with the release key's id.
+    expect(moduleTrustView(shop, { shop: { level: 'trusted', by: 'official', key: 'main' } })).toEqual({ level: 'trusted', by: 'official', key: 'main' })
     // A sandbox package is untrusted whatever else is said about it; a module SHADE worked out nothing for has no badge.
     expect(await byName({ weather: { level: 'trusted', by: 'signature', key: 'rg-digital' } })).toEqual({
       shop: null,

@@ -47,6 +47,16 @@ describe('SHADE’s architecture', () => {
     expect(found, `Imports across the kernel's boundaries (scripts/architecture/map.ts):\n${list(found)}`).toEqual([])
   })
 
+  // Decision 0019 point 6.1 (batch RS6a): the release keys' test-only setter is exported from `@shadestack/core/testing`
+  // alone, so a production container has no way to add a key: no production source references it.
+  it('keeps the release keys’ test setter out of the production sources', () => {
+    const reader = fileReader(SHADE_ROOT)
+    const offenders = graph.files.filter(file =>
+      !file.startsWith('test/') && file !== 'exports/testing.ts' && file !== 'kernel/modules/release-keys.ts'
+      && reader(file).includes('setReleaseKeysForTesting'))
+    expect(offenders, `Only exports/testing.ts re-exports the test-only setter:\n${list(offenders)}`).toEqual([])
+  })
+
   // Decision 0019 points 2 and 3: every part in one module; an always-on module needs a switched one only where listed.
   it('puts every part in one module, and lets an always-on module need a switched one only where the map lists the pair', () => {
     const found = moduleFindings(graph, fileReader(SHADE_ROOT))

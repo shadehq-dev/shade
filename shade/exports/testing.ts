@@ -60,3 +60,7 @@ export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../features/packages/
 
 // The record entity of core's tests (RS5b): `test-entities.widgets`, for the browser tests' server to register too.
 export { CREATE_WIDGETS_TABLE, widgetsEntity, widgetsTable } from '../test/testing/fixtures/entities.ts'
+
+// The release keys (decision 0019 point 6.1, batch RS6a): tests put a test list in through the setter, so a production
+// container has no way to add one. Never imported by a production entry point (the architecture test holds it).
+export { parseReleaseKeysFile, setReleaseKeysForTesting, type ReleaseKey } from '../kernel/modules/release-keys.ts'

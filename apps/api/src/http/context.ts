@@ -63,6 +63,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     internalSmtp: runtime.config.SHADE_SMTP_ALLOW_INTERNAL,
     teamOidcRequired: runtime.config.oidc?.required ?? false,
     trustedModuleKeys: runtime.config.trustedModuleKeys,
+    releaseKeys: runtime.config.releaseKeys,
     previews: runtime.previews,
     errorReporter: runtime.errorReporter,
     ...(runtime.threadTasks ? { threadTasks: runtime.threadTasks } : {}),

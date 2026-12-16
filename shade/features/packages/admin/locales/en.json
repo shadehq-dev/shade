@@ -110,6 +110,7 @@
       "removeFailed": "Could not remove the package",
       "remove": "Remove {name}",
       "signedBy": "Signed by {key}",
+      "official": "Official: signed by SHADE's release key ({key})",
       "active": "Running",
       "waiting": "After a restart",
       "leftOut": "Not running",
@@ -197,11 +198,13 @@
         "trusted": "Trusted",
         "untrusted": "Untrusted",
         "meaning": {
+          "official": "This module runs with full access to this setup, signed by SHADE's release key.",
           "signature": "This module runs with full access to this setup.",
           "approval": "This module runs with full access to this setup, because an admin approved it.",
           "development": "This module runs with full access to this setup, loaded from a folder on a developer’s computer.",
           "untrusted": "This module runs in a sandbox and can only do what you agreed to when installing it."
         },
+        "official": "Official: release key {key}.",
         "signedBy": "Signed by {name}.",
         "approvedBy": "Approved by {name} on {date}.",
         "approvedByUnknown": "Approved on {date} by an account that was deleted since."
@@ -526,6 +529,7 @@
       "author": "By {author}",
       "noAuthor": "No author given",
       "signer": {
+        "official": "Official: signed by SHADE's release key ({key}). That says who made it, not what it may do: check what it asks for below.",
         "trusted": "Signed by {key}, a key this setup trusts. That says who made it, not what it may do: check what it asks for below.",
         "approval": "Approved by you on this screen, for exactly this file: you vouch for it. That says who checked it, not what it may do: check what it asks for below.",
         "unknown": "Signed with a key this setup does not trust ({key}), so it counts as unsigned. Nobody has checked this module's code. Install it only if you trust where it comes from.",
