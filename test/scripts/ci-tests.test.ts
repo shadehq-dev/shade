@@ -54,13 +54,13 @@ describe('what CI tests when', () => {
     expect(job('full', 'e2e')).toMatch(/needs: e2e-build/)
     const shards = new Map<string, string[]>()
     for (const [, area, shard] of job('full', 'e2e').matchAll(/- \{ area: ([a-z]+), shard: (\d+\/\d+) \}/g)) shards.set(area!, [...shards.get(area!) ?? [], shard!])
-    expect([...shards.keys()].sort()).toEqual(['admin', 'plugins'])
+    expect([...shards.keys()].sort()).toEqual(['admin', 'modules'])
     // Shards 1/n to n/n, each once.
     for (const [area, list] of shards) {
       const count = Number(list[0]!.split('/')[1])
       expect(list, area).toEqual(Array.from({ length: count }, (_, index) => `${index + 1}/${count}`))
     }
-    for (const area of ['plugins']) expect(playwright).toMatch(new RegExp(`^  ${area}: /`, 'm'))
+    for (const area of ['modules']) expect(playwright).toMatch(new RegExp(`^  ${area}: /`, 'm'))
     expect(stepRunning('full', 'e2e', 'pnpm test:e2e')).toMatch(/E2E_AREA: \$\{\{ matrix\.area \}\}/)
     expect(stepRunning('full', 'e2e', 'pnpm test:e2e')).toMatch(/E2E_SHARD: \$\{\{ matrix\.shard \}\}/)
   })

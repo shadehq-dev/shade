@@ -19,12 +19,16 @@ describe('notify-probe: a reminder a plugin plans', () => {
   })
 
   it('sends the reminder once it is due, at the moved appointment\'s time', async () => {
-    const at = new Date('2026-12-10T10:00:00Z')
+    // The appointment is days out, so its reminder (the day before) is still to come and is planned, not sent at once.
+    const day = 24 * 60 * 60_000
+    const at = new Date(Date.now() + 2 * day)
     await appointmentBooked(instance.ctx(), { id: 'a1', email: 'ann@example.org', at })
     // Moved an hour later: one reminder, at the new time.
-    await appointmentBooked(instance.ctx(), { id: 'a1', email: 'ann@example.org', at: new Date('2026-12-10T11:00:00Z') })
-    expect(await sendDueNotifications(instance.ctx(), new Date('2026-12-09T10:30:00Z'))).toMatchObject({ sent: 0 })
-    expect(await sendDueNotifications(instance.ctx(), new Date('2026-12-09T11:00:00Z'))).toMatchObject({ sent: 1 })
-    expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak morgen', text: 'Tot morgen om 11:00.' }])
+    const moved = new Date(at.getTime() + 60 * 60_000)
+    await appointmentBooked(instance.ctx(), { id: 'a1', email: 'ann@example.org', at: moved })
+    const due = new Date(moved.getTime() - day)
+    expect(await sendDueNotifications(instance.ctx(), new Date(due.getTime() - 30 * 60_000))).toMatchObject({ sent: 0 })
+    expect(await sendDueNotifications(instance.ctx(), due)).toMatchObject({ sent: 1 })
+    expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak morgen', text: `Tot morgen om ${moved.toISOString().slice(11, 16)}.` }])
   })
 })
