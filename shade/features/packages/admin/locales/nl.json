@@ -579,33 +579,6 @@
         "title": "Wacht op SHADE {range}",
         "help": "Dit pakket is gemaakt voor een latere SHADE. {version} blijft werken tot SHADE start op een versie waar dit pakket mee werkt; dan wisselt het vanzelf."
       }
-    },
-    "setup": {
-      "title": "Je site instellen",
-      "intro": "Waar is deze site voor? Je keuze selecteert alvast modules. Je kunt de selectie aanpassen, de modules een voor een installeren, of dit overslaan en later modules toevoegen op de pagina Modules.",
-      "purposes": "Waar de site voor is",
-      "plugins": "Te installeren modules",
-      "modulesHelp": "Elke module laat zien wat hij kan voordat hij wordt geïnstalleerd, net als een upload op de pagina Modules. Sluit dat scherm om een module over te slaan.",
-      "arrives": {
-        "trusted": "Ondertekend met een sleutel die deze omgeving vertrouwt.",
-        "notTrusted": "Geen sleutel die deze omgeving vertrouwt heeft hem ondertekend, dus hij kan pas worden geïnstalleerd als de beheerder van de server zijn sleutel vertrouwt.",
-        "approval": "Geen sleutel die deze omgeving vertrouwt heeft hem ondertekend: hij wacht op goedkeuring van een admin op de pagina Modules.",
-        "sandbox": "Draait als niet-vertrouwde module, in de sandbox."
-      },
-      "skip": "Overslaan",
-      "install": "Gekozen modules installeren ({count})",
-      "results": "Wat er gebeurde",
-      "outcome": {
-        "installed": "Geïnstalleerd",
-        "approval": "Wacht op goedkeuring",
-        "left": "Overgeslagen",
-        "failed": "Niet geïnstalleerd"
-      },
-      "done": "De instelling is klaar",
-      "doneHelp": "Geïnstalleerde modules starten na een herstart, die je op de pagina Modules kunt aanvragen. Modules staan uit tot je ze aanzet.",
-      "toModules": "Naar Modules",
-      "finishFailed": "De instelling kon niet worden afgerond",
-      "catalogueFailed": "De modulecatalogus kon niet worden gelezen"
     }
   }
 }

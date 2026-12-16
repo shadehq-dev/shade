@@ -13,6 +13,7 @@ import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
 import * as moduleCatalog from '../http/controllers/module-catalog.ts'
 import * as moduleSetup from '../http/controllers/module-setup.ts'
+import * as moduleFlavours from '../http/controllers/module-flavours.ts'
 import { moduleBodyLimit, moduleDispatcher } from '../http/controllers/modules.ts'
 import { entityRoutes } from '@shadestack/core/services'
 import { rawBody } from '../http/input.ts'
@@ -316,12 +317,18 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/kept', modulePackages.switchKept)
     .get('/:name/:version/*', modulePackages.file))
 
-  // The first-run module step from the operator's catalogue (decision 0011 point 10): its purposes and packages, a
-  // package's file for the usual install routes, and ending the step.
+  // The first-run step's API from the catalogue's signed index (decision 0011 point 10, amended by RS6c: the reader
+  // moved from `purposes.json` to the signed `index.json`; the dashboard step that read it is gone, RS6d builds the
+  // first run on the owner link): the flavours and packages, a package's file for the usual install routes, ending the step.
   personal.group({ prefix: '/packages/setup' }, group => group
     .get('', moduleSetup.show)
     .get('/packages/:name', moduleSetup.file)
     .post('/finish', moduleSetup.finish))
+
+  // The flavour install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c): install one flavour from the
+  // catalogue — its packages through the upload's path, its modules switched on, then a restart.
+  personal.group({ prefix: '/packages/flavours' }, group => group
+    .post('/install', moduleFlavours.install))
 
   // Each module's capabilities (decision 0011): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/packages/capabilities' }, group => group

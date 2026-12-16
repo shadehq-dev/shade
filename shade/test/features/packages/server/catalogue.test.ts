@@ -1,5 +1,4 @@
-import '../../../../exports/manifest-parts.ts'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -11,114 +10,137 @@ import { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModu
 import { moduleSetup } from '../../../../features/packages/server/catalogue.sql.ts'
 import { modulePackages } from '../../../../features/packages/server/packages.sql.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../features/packages/server/signatures.ts'
+import { packageHash } from '../../../../kernel/modules/signing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The module catalogue and the first-run step (decision 0011 point 10): the operator's folder of packages and
- * purposes, read as data; each package listed with the path a manual upload of it takes.
+ * The module catalogue's reader (decision 0011 point 10, amended by batch RS6c): `SHADE_MODULE_CATALOGUE` names an
+ * address or a mirror folder; core reads its signed `index.json` through the catalogue's fetch and lists the flavours
+ * and packages it holds, each checked against the image's release keys (RS6b). `purposes.json` is gone with the
+ * first-run step it fed.
  */
 
-const purposes = {
-  purposes: [
-    { id: 'content', title: { en: 'Content', nl: 'Inhoud' }, plugins: ['pages', 'letters'], preselected: true },
-    { id: 'shop', title: { en: 'A shop' }, plugins: ['till'] }
-  ],
-  offered: ['loader']
+const main = generateModuleKeys()
+const stranger = generateModuleKeys()
+const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as const }]
+
+const serverPackage = (name: string, version = '1.0.0') => ({ format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`, capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } })
+const signedPages = signModuleFile(serverPackage('pages'), main.privateKeyPem, 'main')
+const signedPages2 = signModuleFile(serverPackage('pages', '1.1.0'), main.privateKeyPem, 'main')
+
+const websiteManifest = {
+  id: 'website',
+  title: { en: 'A website' },
+  language: 'en',
+  starter: 'owner',
+  sampleContent: false,
+  modules: ['search'],
+  packages: [{ name: 'pages', range: '^1.0.0' }]
 }
 
-const serverPackage = (name: string, requires?: Record<string, string>) => ({ format: 2, name, version: '1.0.0', description: `The ${name} plugin.`, ...(requires ? { requires } : {}), code: '' })
-const sandboxPackage = { format: 1, formatVersion: 2, name: 'loader', version: '0.2.0', description: 'Loads things.', capabilities: {}, routes: [], code: 'export default {}' }
+const indexFile = () => signModuleFile({
+  kind: 'index',
+  sequence: 2,
+  date: '2026-12-16',
+  packages: [
+    { name: 'pages', version: '1.0.0', sha256: packageHash(signedPages), shade: '*', signer: 'main' },
+    { name: 'pages', version: '1.1.0', sha256: packageHash(signedPages2), shade: '*', signer: 'main' }
+  ],
+  flavours: [websiteManifest]
+}, main.privateKeyPem, 'main')
 
-describe('the plugin catalogue (decision 0011 point 10)', () => {
+/** A mirror folder holding the signed index and the packages at the fixed paths. */
+async function mirror(index: unknown = indexFile()): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'shade-catalogue-'))
+  await mkdir(join(dir, 'packages'))
+  await writeFile(join(dir, 'index.json'), JSON.stringify(index))
+  await writeFile(join(dir, 'packages', 'pages-1.0.0.json'), JSON.stringify(signedPages))
+  await writeFile(join(dir, 'packages', 'pages-1.1.0.json'), JSON.stringify(signedPages2))
+  return dir
+}
+
+describe('the module catalogue (decision 0011 point 10, amended by RS6c)', () => {
   let test: TestDatabase
-  let dir: string
-  const keys = generateModuleKeys()
-  const trustedModuleKeys = [{ name: 'official', publicKey: keys.publicKey }]
-  const config = () => ({ catalogue: dir, approvalsOn: false })
-
   const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
     actor: testActor(role),
-    trustedModuleKeys
+    releaseKeys
   })
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    dir = await mkdtemp(join(tmpdir(), 'shade-catalogue-'))
-    await writeFile(join(dir, 'purposes.json'), JSON.stringify(purposes))
-    await writeFile(join(dir, 'pages.json'), JSON.stringify(signModuleFile(serverPackage('pages'), keys.privateKeyPem, 'official')))
-    await writeFile(join(dir, 'letters.json'), JSON.stringify(serverPackage('letters', { pages: '^1.0.0' })))
-    await writeFile(join(dir, 'till.json'), JSON.stringify(signModuleFile(serverPackage('till'), generateModuleKeys().privateKeyPem, 'someone')))
-    await writeFile(join(dir, 'loader.json'), JSON.stringify(sandboxPackage))
   })
   afterAll(async () => {
-    await rm(dir, { recursive: true, force: true })
     await test.drop()
   })
 
-  it('lists each package with the path a manual upload of it takes', async () => {
-    const catalogue = await readModuleCatalogue({ trustedModuleKeys }, config())
-    expect(catalogue?.purposes.map(purpose => [purpose.id, purpose.preselected])).toEqual([['content', true], ['shop', false]])
-    expect(catalogue?.offered).toEqual(['loader'])
-    expect(catalogue?.packages).toEqual([
-      { name: 'letters', version: '1.0.0', description: 'The letters plugin.', requires: ['pages'], signer: 'unsigned', path: 'package' },
-      { name: 'loader', version: '0.2.0', description: 'Loads things.', requires: [], signer: 'unsigned', path: 'sandbox' },
-      { name: 'pages', version: '1.0.0', description: 'The pages plugin.', requires: [], signer: 'trusted', path: 'package' },
-      { name: 'till', version: '1.0.0', description: 'The till plugin.', requires: [], signer: 'unknown', path: 'package' }
-    ])
-    // With approvals on, a server package no trusted key signed goes to approval, as its upload would.
-    const approving = await readModuleCatalogue({ trustedModuleKeys }, { catalogue: dir, approvalsOn: true })
-    expect(approving?.packages.filter(item => item.path === 'approval').map(item => item.name)).toEqual(['letters', 'till'])
+  it('lists the flavours and packages of the signed index, each a release-signed package on the package path', async () => {
+    const dir = await mirror()
+    try {
+      const catalogue = await readModuleCatalogue({ releaseKeys }, { catalogue: dir })
+      expect(catalogue?.flavours).toEqual([websiteManifest])
+      expect(catalogue?.packages).toEqual([
+        { name: 'pages', version: '1.0.0', signer: 'official', path: 'package' },
+        { name: 'pages', version: '1.1.0', signer: 'official', path: 'package' }
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
-  it('shows nothing without a folder, or with one that holds no package', async () => {
-    expect(await readModuleCatalogue({}, { catalogue: null, approvalsOn: false })).toBeNull()
-    expect(await readModuleCatalogue({}, { catalogue: join(dir, 'missing'), approvalsOn: false })).toBeNull()
+  it('shows nothing without a source, or with a folder that holds no index', async () => {
+    expect(await readModuleCatalogue({ releaseKeys }, { catalogue: null })).toBeNull()
     const empty = await mkdtemp(join(tmpdir(), 'shade-catalogue-empty-'))
     try {
-      await writeFile(join(empty, 'purposes.json'), JSON.stringify(purposes))
-      expect(await readModuleCatalogue({}, { catalogue: empty, approvalsOn: false })).toBeNull()
+      expect(await readModuleCatalogue({ releaseKeys }, { catalogue: empty })).toBeNull()
+      expect(await readModuleCatalogue({ releaseKeys }, { catalogue: join(empty, 'missing') })).toBeNull()
     } finally {
       await rm(empty, { recursive: true, force: true })
     }
   })
 
-  it('fails naming the file when the operator built the catalogue wrong', async () => {
-    const broken = await mkdtemp(join(tmpdir(), 'shade-catalogue-broken-'))
+  it('refuses a forged index: one signed by another key, or altered after signing', async () => {
+    const forged = await mirror(signModuleFile({ kind: 'index', sequence: 2, date: '2026-12-16', packages: [], flavours: [] }, stranger.privateKeyPem, 'main'))
+    const altered = await mirror({ ...indexFile(), sequence: 99 })
     try {
-      await writeFile(join(broken, 'purposes.json'), JSON.stringify({ purposes: [] }))
-      await writeFile(join(broken, 'pages.json'), JSON.stringify(serverPackage('pages')))
-      await expect(readModuleCatalogue({}, { catalogue: broken, approvalsOn: false })).rejects.toThrow(/purposes\.json is not valid/)
-      await writeFile(join(broken, 'purposes.json'), JSON.stringify(purposes))
-      await writeFile(join(broken, 'other.json'), JSON.stringify(serverPackage('pages')))
-      await expect(readModuleCatalogue({}, { catalogue: broken, approvalsOn: false })).rejects.toThrow(/is not a package named other/)
+      await expect(readModuleCatalogue({ releaseKeys }, { catalogue: forged })).rejects.toThrow(/not signed by a release key/)
+      await expect(readModuleCatalogue({ releaseKeys }, { catalogue: altered })).rejects.toThrow(/not signed by a release key/)
     } finally {
-      await rm(broken, { recursive: true, force: true })
+      await rm(forged, { recursive: true, force: true })
+      await rm(altered, { recursive: true, force: true })
     }
   })
 
-  it('gives a package’s file exactly as it is, and only one the folder lists', async () => {
-    expect(await cataloguePackageFile(as(), config(), 'letters')).toEqual(serverPackage('letters', { pages: '^1.0.0' }))
-    await expect(cataloguePackageFile(as(), config(), 'purposes')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await expect(cataloguePackageFile(as(), config(), '../catalogue')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await expect(cataloguePackageFile(as(), { catalogue: null, approvalsOn: false }, 'letters')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await expect(cataloguePackageFile(as('editor'), config(), 'letters')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  it('gives a package’s file exactly as the catalogue holds it — the index’s newest version of the name', async () => {
+    const dir = await mirror()
+    try {
+      expect(await cataloguePackageFile(as(), { catalogue: dir, approvalsOn: false }, 'pages')).toEqual(signedPages2)
+      await expect(cataloguePackageFile(as(), { catalogue: dir, approvalsOn: false }, 'absent')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(cataloguePackageFile(as(), { catalogue: null, approvalsOn: false }, 'pages')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(cataloguePackageFile(as('editor'), { catalogue: dir, approvalsOn: false }, 'pages')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
-  it('asks only while no plugin is installed and nobody went through it, and once skipped never again', async () => {
-    await expect(moduleSetupCatalogue(as('editor'), config())).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect((await moduleSetupCatalogue(as(), config()))?.packages).toHaveLength(4)
-    // A module installed by hand: the instance is set up, nothing to ask.
-    await test.owner.insert(modulePackages).values({ name: 'pages', version: '1.0.0', package: {}, signedBy: 'official' })
-    expect(await moduleSetupCatalogue(as(), config())).toBeNull()
-    await test.owner.delete(modulePackages).where(eq(modulePackages.name, 'pages'))
+  it('asks only while no module is installed and nobody went through it, and once skipped never again', async () => {
+    const dir = await mirror()
+    try {
+      await expect(moduleSetupCatalogue(as('editor'), { catalogue: dir, approvalsOn: false })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect((await moduleSetupCatalogue(as(), { catalogue: dir, approvalsOn: false }))?.packages).toHaveLength(2)
+      // A module installed by hand: the instance is set up, nothing to ask.
+      await test.owner.insert(modulePackages).values({ name: 'pages', version: '1.0.0', package: {}, signedBy: 'main', signer: 'official' })
+      expect(await moduleSetupCatalogue(as(), { catalogue: dir, approvalsOn: false })).toBeNull()
+      await test.owner.delete(modulePackages).where(eq(modulePackages.name, 'pages'))
 
-    await finishModuleSetup(as(), { skipped: true })
-    await finishModuleSetup(as(), { skipped: false })
-    expect(await moduleSetupCatalogue(as(), config())).toBeNull()
-    expect(await test.owner.select().from(moduleSetup)).toHaveLength(1)
-    // Recorded once, as it ended.
-    const entries = await test.owner.select().from(auditLog).where(eq(auditLog.action, 'packages.setup')).orderBy(desc(auditLog.createdAt))
-    expect(entries.map(entry => entry.summary)).toEqual(['Skipped the first-run plugin step'])
-    await expect(finishModuleSetup(as('editor'), { skipped: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await finishModuleSetup(as(), { skipped: true })
+      await finishModuleSetup(as(), { skipped: false })
+      expect(await moduleSetupCatalogue(as(), { catalogue: dir, approvalsOn: false })).toBeNull()
+      expect(await test.owner.select().from(moduleSetup)).toHaveLength(1)
+      // Recorded once, as it ended.
+      const entries = await test.owner.select().from(auditLog).where(eq(auditLog.action, 'packages.setup')).orderBy(desc(auditLog.createdAt))
+      expect(entries).toHaveLength(1)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

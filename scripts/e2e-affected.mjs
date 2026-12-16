@@ -106,6 +106,8 @@ export const CONTROLLER_FEATURES = {
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
   'module-health': ['modules', 'health'], 'organisations': ['organisations'], 'outbound-calls': ['installed-modules'], 'outside-services': ['outside-services'], 'module-approvals': ['modules-approvals'],
   'module-capabilities': ['installed-modules'], 'module-catalog': ['installed-modules'], 'installed-module-health': ['installed-modules'], 'module-oauth': ['installed-modules'], 'module-packages': ['modules-packages'], 'module-setup': ['module-setup'],
+  // The flavour install pipeline (batch RS6c): no screen of its own yet (the first run on the owner link is RS6d); the packages spec covers the route's area.
+  'module-flavours': ['modules-packages'],
   'module-processes': ['modules-processes'], 'module-trust': ['modules-approvals'], 'modules': ['installed-modules', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'retention': ['retention'], 'roles': ['roles', 'module-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],
   'programs': ['programs'], 'settings': ['settings'], 'status': ['status'], 'tax': ['vat-rates'], 'trash': ['trash'], 'untrusted-modules': ['modules-untrusted'], 'upgrades': ['upgrades'], 'webhooks': ['webhooks'], 'channels': ['channels']

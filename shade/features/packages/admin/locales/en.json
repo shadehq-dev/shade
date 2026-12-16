@@ -579,33 +579,6 @@
         "title": "Waits for SHADE {range}",
         "help": "This package is made for a later SHADE. {version} keeps running until SHADE starts on a version this package works with; then it switches in on its own."
       }
-    },
-    "setup": {
-      "title": "Set up your site",
-      "intro": "What is this site for? Your choice preselects modules. You can change the selection, install the modules one by one, or skip this and add modules later on the Modules page.",
-      "purposes": "What the site is for",
-      "plugins": "Modules to install",
-      "modulesHelp": "Each module shows what it can do before it is installed, as an upload on the Modules page does. Close that screen to leave a module out.",
-      "arrives": {
-        "trusted": "Signed with a key this setup trusts.",
-        "notTrusted": "No key this setup trusts signed it, so it can't be installed until the operator trusts its key.",
-        "approval": "No key this setup trusts signed it: it waits for an admin's approval on the Modules page.",
-        "sandbox": "Runs as an untrusted module, in the sandbox."
-      },
-      "skip": "Skip",
-      "install": "Install chosen modules ({count})",
-      "results": "What happened",
-      "outcome": {
-        "installed": "Installed",
-        "approval": "Waiting for approval",
-        "left": "Left out",
-        "failed": "Not installed"
-      },
-      "done": "Setup is finished",
-      "doneHelp": "Installed modules start after a restart, which you can ask for on the Modules page. Modules start switched off until you switch them on.",
-      "toModules": "Go to Modules",
-      "finishFailed": "Couldn't finish the setup",
-      "catalogueFailed": "Couldn't read the module catalogue"
     }
   }
 }

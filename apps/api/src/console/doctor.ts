@@ -1,7 +1,7 @@
 /**
  * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, which of its
  * secrets were generated and which set (decision 0004 point 17), the passwords in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, the backup key,
- * where the backup target and its keys come from (the backup secrets folder or the environment), core's migrations the database lacks and the last upgrade it recorded. It reads only: nothing is written, sealed
+ * where the backup target and its keys come from (the backup secrets folder or the environment), core's migrations the database lacks and the last upgrade it recorded, and — when `SHADE_MODULE_CATALOGUE` names one — the module catalogue's signed index (batch RS6c). It reads only: nothing is written, sealed
  * again, migrated or stored.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/doctor.mjs`), with the API's
@@ -19,7 +19,7 @@
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, runningRoleProblems, type Database } from '@shadestack/core/db'
-import { createVault, narrowViewProblems, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues } from '@shadestack/core/services'
+import { catalogueSourceOf, createVault, fetchCatalogueIndex, loadReleaseKeys, narrowViewProblems, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues, verifyCatalogueIndex, type CatalogueSource } from '@shadestack/core/services'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -66,6 +66,8 @@ export interface DoctorDeps {
   backupTargetProblem?: string | null
   /** A browser's preflight (OPTIONS) at `url`: the status and whether `access-control-allow-methods` came back; throws with why when nothing answers. */
   askOutside?: (url: string) => Promise<{ status: number, allowsMethods: boolean }>
+  /** The catalogue's signed index, read from `source` (the catalogue check, batch RS6c); the real fetch when not given. */
+  fetchCatalogueIndex?: (source: CatalogueSource) => Promise<unknown>
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
@@ -278,6 +280,26 @@ export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable
 }
 
 /**
+ * The module catalogue (batch RS6c, audit E3): when `SHADE_MODULE_CATALOGUE` names an address or a mirror folder, its
+ * signed `index.json` is reachable and verifies against the image's release keys. Not set: no first-run step, and a
+ * flavour install uses the default address (RS6d gates this check on `SHADE_FLAVOUR` too). Unreachable is a warning;
+ * an index that fails its signature is a failure.
+ */
+export async function catalogueCheck(env: NodeJS.ProcessEnv, fetchIndex: (source: CatalogueSource) => Promise<unknown>): Promise<DoctorCheck> {
+  const name = 'catalogue'
+  const source = catalogueSourceOf(env.SHADE_MODULE_CATALOGUE)
+  if (!source) return check(name, 'ok', 'SHADE_MODULE_CATALOGUE is not set: no first-run step; a flavour install uses the project\'s default catalogue address.')
+  try {
+    const index = verifyCatalogueIndex(await fetchIndex(source), loadReleaseKeys())
+    return check(name, 'ok', `The catalogue at ${source.kind === 'address' ? source.url.origin : source.dir} answers: index sequence ${index.sequence} of ${index.date}, signed by "${index.signedBy}".`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (/not signed by a release key|not valid|refused/.test(message)) return check(name, 'failed', `The catalogue's index is refused: ${message}`)
+    return check(name, 'warning', `Could not read the catalogue's index at ${source.kind === 'address' ? source.url.origin : source.dir}: ${message}`)
+  }
+}
+
+/**
  * DATABASE_URL's role (decision 0007 point 9): no superuser, no BYPASSRLS, no table, schema or database of its own,
  * and no member of a role that is or has one, or row-level security would not hold for it. The API refuses to start
  * otherwise (`runningRoleProblems`).
@@ -346,6 +368,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     backupTargetCheck(env, deps.backupTargetSources, deps.backupTargetProblem ?? null),
     ...await databaseChecks(databaseUrl ? () => deps.databaseState(databaseUrl) : null),
     await outsideRouteCheck(env, deps.askOutside ?? askOutside),
+    await catalogueCheck(env, deps.fetchCatalogueIndex ?? fetchCatalogueIndex),
     ...hostClock ? [clockCheck(hostClock)] : [],
     ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
   ]

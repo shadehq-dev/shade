@@ -472,7 +472,11 @@ export {
   saveUntrustedModulePage
 } from '../features/packages/server/module-pages.ts'
 export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/server/admin-parts.ts'
-export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue } from '../features/packages/server/catalogue.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../features/packages/server/catalogue.ts'
+// The flavours, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
+export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../features/packages/server/flavour.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../features/packages/server/catalogue-fetch.ts'
+export { checkFlavourList, verifyFlavourList, type FlavourList, type FlavourListModule, type FlavourManifestLike, type FlavourPlan } from '../kernel/modules/flavour-list.ts'
 export { instanceTrust } from '../features/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export {
