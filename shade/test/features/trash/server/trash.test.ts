@@ -132,9 +132,10 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
     await deleteMedia(admin(), image.id)
     const now = Date.now()
 
-    // The changes' events (decision 0014) are kept 7 days, and longer while their deliveries wait (none ran here): only
-    // the upload's, which nothing here hears, goes. The trash is kept 30 days.
-    expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({ events: 1 })
+    // The changes' events (decision 0014) are kept 7 days, and longer while their deliveries wait (none ran here): the
+    // entries' changes keep theirs (search index, path moves, rebuild), the media's do not — the upload's and the
+    // trashing's are heard only by the cache, immediately, so both go. The trash is kept 30 days.
+    expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({ events: 2 })
     // Both pages go in one run: the one that links first, then the one it linked to.
     expect(await purgeExpired(admin(), new Date(now + 31 * DAY_MS))).toEqual({ trash: 3 })
     expect(await test.owner.select().from(tables.entryTrash)).toEqual([])
