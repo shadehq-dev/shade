@@ -20,9 +20,9 @@ export {
 
 // Permissions: the tests set the roles and the other actions by hand.
 export { assertCan, customRoleOf, resetPermissions } from '../kernel/permissions.ts'
-export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+export { registerCollectionActions } from '../modules/content/entries/shared/permissions.ts'
 export { roleGrants, setCustomRoles } from '../modules/team/team/shared/roles.ts'
-export { registerCollections } from '../features/entries/shared/registry.ts'
+export { registerCollections } from '../modules/content/entries/shared/registry.ts'
 
 // Modules, features and maintenance: switched on and off without the admin.
 export { defineModule } from '../kernel/modules/define.ts'
@@ -33,7 +33,7 @@ export { setMaintenance } from '../kernel/maintenance.ts'
 export { writeTar } from '../kernel/tar.ts'
 export { stubModuleNetwork } from '../features/packages/server/network.ts'
 export { installedModuleHealth } from '../features/packages/server/health.ts'
-export { followPublicPaths } from '../features/paths/server/moves.ts'
+export { followPublicPaths } from '../modules/content/paths/server/moves.ts'
 
 // Time, coordination, connections and tracing.
 export { manualClock, memoryCoordination, type ManualClock, type MemoryCoordination } from '../kernel/coordination/memory.ts'

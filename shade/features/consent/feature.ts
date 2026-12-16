@@ -1,6 +1,6 @@
 import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
-  needs: ['privacy', 'retention'],
+  needs: ['entries', 'privacy', 'retention'],
   tables: ['consentConfigurations', 'consentReceipts']
 })

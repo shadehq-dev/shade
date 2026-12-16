@@ -16,7 +16,7 @@ import { gatheredList } from './shade-modules/gathered.ts'
  * - `nav.ts`       its sidebar entries (`AdminNavEntry`), gathered in `#build/shade-feature-nav.mjs` for the layout,
  * - `inbox.ts`     its sources of the Inbox (`AdminInboxSource`), gathered in `#build/shade-feature-inbox.mjs`,
  * - `entry-editor.ts` its parts of the entry editor (`EntryEditorPart`), gathered in `#build/shade-entry-editor.mjs`.
- * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
+ * Field types' editor components (`shade/modules/content/fields/<kind>/admin/`, RS9d) are auto-imported the same way.
  * Modules' admin parts are mounted by modules/shade-installed-modules.ts.
  */
 export default defineNuxtModule({
@@ -34,7 +34,7 @@ export default defineNuxtModule({
       })
     ).filter(dir => existsSync(dir))
     // Field types keep their editor component in fields/<kind>/admin (decision 0003).
-    const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/fields')
+    const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/modules/content/fields')
     const fieldAdminDirs = readdirSync(fieldsDir)
       .map(name => join(fieldsDir, name, 'admin'))
       .filter(dir => existsSync(dir))

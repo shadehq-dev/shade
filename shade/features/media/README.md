@@ -78,11 +78,11 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     (`object-contain` on the tile's background), never a crop; the focal point is shown where crops are: the detail
     panel's previews and the image field.
   - The responsive image is shade-frontend's `packages/astro/src/site/Image.astro` in `@shadestack/astro` (`@shadestack/astro/site`).
-- **Usage lookup**: `findMediaUsers` from the references registry (`shade/features/references`, decision 0003),
-  answered by entries for every collection (`shade/features/entries/server/refs.ts`) (also `altTextIssues`, in `alt-text.ts`, and
+- **Usage lookup**: `findMediaUsers` from the references registry (`shade/modules/content/references`, decision 0003),
+  answered by entries for every collection (`shade/modules/content/entries/server/refs.ts`) (also `altTextIssues`, in `alt-text.ts`, and
   `missingReferenceIssues` for publishing); trees are scanned by `findMediaReferences`
-  (`shade/fields/references.ts`).
-- **Fields**: `shade/fields/image` and `shade/fields/file` store `{ mediaId }` in a `<name>_id` column referencing
+  (`shade/modules/content/fields/references.ts`).
+- **Fields**: `shade/modules/content/fields/image` and `shade/modules/content/fields/file` store `{ mediaId }` in a `<name>_id` column referencing
   `media`; a tree's images hold `{ mediaId }` in their `src`.
 - **API** (`apps/api/src/http/controllers/media.ts`, mounted at `/api/media`):
   - `GET /api/media` (`page`, `perPage`, `search`, `mime` exact or `image/*`, `missingAlt`: in any site language)

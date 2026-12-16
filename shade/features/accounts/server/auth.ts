@@ -13,7 +13,7 @@ import { hashPassword, verifyPassword } from '../../../kernel/passwords.ts'
 import { accountCredentials, accountLogins, accounts, accountSessions, accountVerifications } from './accounts.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
-import { accountSignedIn } from './sign-in.ts'
+import { linkSignedInAccount } from '../../../modules/contacts/contacts/server/index.ts'
 import { ConfirmAccountAddressInput, type AccountNewPasswordInput, type AccountPasswordInput, type AccountPasswordResetInput, type AccountSignInInput, type AccountSignUpInput } from '../shared/accounts.ts'
 import { hasRoom } from '../../limits/server/index.ts'
 import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
@@ -178,11 +178,12 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       },
       session: {
         create: {
-          // Signing in proves the address (decision 0002 point 24.3): contacts confirms its contact and links it to the
-          // account (`onAccountSignIn`). Accounts sign in only with a confirmed address; the check stays, should that change.
+          // Signing in proves the address (decision 0002 point 24.3): the link on sign-in is this accounts-side call into
+          // contacts (`linkSignedInAccount`, RS9c), which confirms the contact of the address and links it to the account.
+          // Accounts sign in only with a confirmed address; the check stays, should that change.
           after: async (session) => {
             const [user] = await db(options).select({ id: accountLogins.id, email: accountLogins.email, emailVerified: accountLogins.emailVerified }).from(accountLogins).where(eq(accountLogins.id, session.userId))
-            if (user?.emailVerified) await accountSignedIn(db(options), { id: user.id, email: user.email })
+            if (user?.emailVerified) await linkSignedInAccount({ db: db(options) }, { id: user.id, email: user.email })
           }
         }
       },

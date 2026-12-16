@@ -10,11 +10,11 @@ import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts
 import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'
 import { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, setLimits, takeUsageSnapshot } from '../../../../features/limits/server/limits.ts'
 import { createTeamMember, updateTeamMember } from '../../../../modules/team/team/server/team.ts'
-import { createEntry } from '../../../../features/entries/server/collections.ts'
+import { createEntry } from '../../../../modules/content/entries/server/collections.ts'
 import { PAGES, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 import '../../../../features/email/server/limit-counts.ts'
-import '../../../../features/entries/server/limit-counts.ts'
+import '../../../../modules/content/entries/server/limit-counts.ts'
 
 describe('limit maxima', () => {
   afterEach(() => setLimits())

@@ -15,7 +15,7 @@ export const ConsentMessageKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._
 
 /**
  * An outside host a category loads from: `https://` and a host name, as the module's site `allowedSources` name it
- * (`ContentSource`, `kernel/content-sources.ts`); each must be one of them.
+ * (`ContentSource`, `modules/content/entries/shared/content-sources.ts`); each must be one of them.
  */
 export const ConsentHost = z.string().max(200).regex(/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/)
 

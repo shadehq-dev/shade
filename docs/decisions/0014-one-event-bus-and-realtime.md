@@ -1,6 +1,6 @@
 # 0014 — One event bus, and realtime
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/kernel/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/features/presence/README.md`, `shade/features/content-delivery/README.md`, `shade/features/packages/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 4, 5 and 7; the body changes with the batch that builds each. Changes: [history](history/0014.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/kernel/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/modules/content/presence/README.md`, `shade/features/content-delivery/README.md`, `shade/features/packages/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 4, 5 and 7; the body changes with the batch that builds each. Changes: [history](history/0014.md).
 
 ## Context
 On 15 November 2026 "something happened" travelled on nine separate fan-outs (core's entry events, plugin hooks, hooks
@@ -133,7 +133,7 @@ webhooks at all.
       and read, and on the stream with the session on every message and every 10 seconds. Heartbeats are rate limited
       per account; it follows this feature's switch. Locking an entry is not part of it: a save over a change made
       meanwhile is refused as before. It is a feature of its own above entries
-      (`shade/features/presence/README.md`).
+      (`shade/modules/content/presence/README.md`).
     - Two-way connections with visitors (WebSockets, for trusted plugins) are point 15, under the same capability.
 12. **Events between plugins** (built 4 November 2026, trusted plugins first). A plugin hears another plugin's changes
     without either knowing the other's code: the shop's order events reach a loyalty or bookkeeping plugin. A listener

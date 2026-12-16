@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { id } from '../../../kernel/db/columns.ts'
-import { contacts } from '../../../features/contacts/server/index.ts'
+import { contacts } from '../../../modules/contacts/contacts/server/index.ts'
 
 /*
  * Terms acceptances (decision 0002 point 21.11): the proof that a person accepted a text a module offered (a shop's

@@ -16,6 +16,8 @@ registerCoreTables(Object.values(tables).filter(table => is(table, PgTable)).map
 export const coreSecretColumns = (): SecretColumn[] => secretColumnsIn(Object.values(tables))
 
 export * from '../kernel/modules/index.ts'
+// The data sources' registry lives in the content module since RS9d.
+export { moduleContentSources } from '../modules/content/entries/server/index.ts'
 // Which core features are on (decision 0003 point 20.5): the API's route guards and followers read it.
 export * from '../kernel/module-switch.ts'
 export * from '../kernel/maintenance.ts'

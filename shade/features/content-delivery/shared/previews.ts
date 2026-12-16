@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { PublishedEntry } from '../../entries/shared/index.ts'
+import type { PublishedEntry } from '../../../modules/content/entries/shared/index.ts'
 
 /*
  * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; sets E4): a signed link to a

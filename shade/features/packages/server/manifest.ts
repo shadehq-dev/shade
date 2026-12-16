@@ -5,7 +5,7 @@ import { declaredActionsOf, type ShadeModule } from '../../../kernel/modules/def
 import { isCoreAction } from '../../../kernel/permissions.ts'
 import { repeatProblems } from '../../../kernel/modules/names.ts'
 import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
-import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared/index.ts'
+import { builtinCollections, holdsJson, type FieldDescriptor } from '../../../modules/content/entries/shared/index.ts'
 import { adminPathProblem, ModuleAdminPart, sidebarEntriesOf, type ModuleAdmin } from '../shared/admin-parts.ts'
 // The capabilities without a provider of their own, and those carried from the core parts (decision 0011).
 import { adminPlaceLines } from './capability-definitions.ts'

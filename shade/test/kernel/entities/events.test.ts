@@ -9,7 +9,7 @@ import { registerActions, resetPermissions } from '../../../kernel/permissions.t
 import { AUDIT_RECORD, eventCatalog, eventDeclaration, eventInView, subscribersOf, type ShadeEvent } from '../../../kernel/events/index.ts'
 // The audit module: its in-transaction subscriber writes the event's audit line to `audit_log`.
 import { subscribeAudit } from '../../../modules/audit/audit/server/audit.ts'
-import { entityServiceOf, recordService, registerEntityService, unregisterEntityServices } from '../../../features/entries/server/entities.ts'
+import { entityServiceOf, recordService, registerEntityService, unregisterEntityServices } from '../../../modules/content/entries/server/entities.ts'
 import { testActor, testContext } from '../../testing/context.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { CREATE_GADGETS_TABLE, CREATE_WIDGETS_TABLE, gadgetsEntity, gadgetsTable, widgetsEntity, widgetsTable } from '../../testing/fixtures/entities.ts'

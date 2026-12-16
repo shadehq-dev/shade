@@ -1,4 +1,4 @@
-import type { FieldDescriptor, JsonField, SearchWeight } from '../../../fields/index.ts'
+import type { FieldDescriptor, JsonField, SearchWeight } from '../../../modules/content/fields/index.ts'
 import type { SearchPart } from './search.sql.ts'
 
 /*

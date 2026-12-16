@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { listActions } from '../../../../../kernel/permissions.ts'
-import type { EntryLimits, FieldRules } from '../../../../../features/entries/shared/index.ts'
+import type { EntryLimits, FieldRules } from '../../../../content/entries/shared/index.ts'
 import type { Paginated } from '../../../../../kernel/common.ts'
 import type { TeamMember } from '../../shared/auth.ts'
 import { roleGrants, roleView, type BuiltInRole, type CustomRole, type WhyAnswer } from '../../shared/roles.ts'

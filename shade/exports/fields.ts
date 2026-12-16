@@ -3,4 +3,4 @@
  * inventory refactor, batch C6): the admin's field renderer and field values. Browser-safe. A new import from outside
  * core adds its line here.
  */
-export { emptyItem, FIELD_TYPES, holdsTranslatable } from '../fields/shared.ts'
+export { emptyItem, FIELD_TYPES, holdsTranslatable } from '../modules/content/fields/shared.ts'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldDescriptor } from '../../../../../entries/shared'
+import type { FieldDescriptor } from '../../../../../../modules/content/entries/shared'
 import type { ValidationIssue } from '../../../../../../kernel/common'
 import type { UntrustedModulePage } from '../../../../shared/untrusted'
 

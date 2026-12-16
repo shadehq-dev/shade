@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { contentEntity } from '../../features/entries/shared/define.ts'
-import { collectionPlanOf, planEntity } from '../../features/entries/shared/plan.ts'
-import { renderDrizzleSchema } from '../../features/entries/server/generate/render.ts'
-import { validateCollections } from '../../features/entries/shared/registry.ts'
+import { contentEntity } from '../../modules/content/entries/shared/define.ts'
+import { collectionPlanOf, planEntity } from '../../modules/content/entries/shared/plan.ts'
+import { renderDrizzleSchema } from '../../modules/content/entries/server/generate/render.ts'
+import { validateCollections } from '../../modules/content/entries/shared/registry.ts'
 import type { ShadeModule } from '../../kernel/modules/define.ts'
 
 /*

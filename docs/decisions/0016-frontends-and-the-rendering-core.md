@@ -1,6 +1,6 @@
 # 0016 — Frontends: any framework, one rendering core, their caches and the kit
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except, in point 11, Caddy's `CDN-Cache-Control`. How it is built: `shade/features/content-delivery/README.md`, `shade/modules/settings/settings/README.md` (the Site URL), `shade/modules/team/team/README.md` (data tokens) and `shade/features/paths/README.md`; the frontend kit's packages in `shade-frontend` and the site in `shade-site`. Changes: [history](history/0016.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except, in point 11, Caddy's `CDN-Cache-Control`. How it is built: `shade/features/content-delivery/README.md`, `shade/modules/settings/settings/README.md` (the Site URL), `shade/modules/team/team/README.md` (data tokens) and `shade/modules/content/paths/README.md`; the frontend kit's packages in `shade-frontend` and the site in `shade-site`. Changes: [history](history/0016.md).
 
 ## Context
 A frontend is a client's website, app or other system that reads from SHADE and writes to it over HTTP. SHADE began

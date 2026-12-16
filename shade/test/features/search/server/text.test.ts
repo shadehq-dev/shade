@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FieldDescriptor } from '../../../../fields/index.ts'
+import type { FieldDescriptor } from '../../../../modules/content/fields/index.ts'
 import { configName } from '../../../../features/search/server/language.ts'
 import { highlightOf, rangesOf, splitLastWord } from '../../../../features/search/server/query.ts'
 import { collectParts, MAX_PART_CHARS, plain, richTextToPlain, weightOf } from '../../../../features/search/server/text.ts'

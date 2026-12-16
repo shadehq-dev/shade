@@ -1,4 +1,4 @@
-import { type FieldDescriptor, buildEntrySchema } from '../../entries/shared/index.ts'
+import { type FieldDescriptor, buildEntrySchema } from '../../../modules/content/entries/shared/index.ts'
 
 /**
  * The check for values of fields a module declares: its settings, and a dashboard card's settings (decision 0012 point 22).

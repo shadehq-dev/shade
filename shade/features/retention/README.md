@@ -36,7 +36,7 @@ What [Data retention](https://docs.shadehq.dev/guide/people-and-security/retenti
   minimum, unknown and fixed kinds; old rows deleted and new ones kept for every core kind, with audit entries;
   a changed period applies; a failing kind doesn't stop the others; uninstall backups, paid and
   unpaid payments and request protection, counted first by the preview without deleting anything.
-- `shade/test/features/trash/server/trash.test.ts`: the `trash` kind after its period, an admin's period, and what
+- `shade/test/modules/content/trash/server/trash.test.ts`: the `trash` kind after its period, an admin's period, and what
   something in the trash still uses kept.
 - The appointments and commerce service tests each check their kind (appointments a year after they ended, never
   upcoming ones; orders after seven years with their lines; orders

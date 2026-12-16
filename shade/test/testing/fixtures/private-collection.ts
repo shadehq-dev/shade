@@ -1,4 +1,4 @@
-import { defineCollection } from '../../../features/entries/shared/define.ts'
+import { defineCollection } from '../../../modules/content/entries/shared/define.ts'
 
 /**
  * A collection whose entries hold personal data no module or program may reach (decision 0010 point 4): its actions

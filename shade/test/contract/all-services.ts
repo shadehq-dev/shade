@@ -38,7 +38,7 @@ export * from '../../features/media/server/images.ts'
 export * from '../../kernel/permissions.ts'
 export * from '../../kernel/protection/protection.ts'
 export * from '../../kernel/protection/webhooks.ts'
-export * from '../../features/preview/server/index.ts'
+export * from '../../modules/content/preview/server/index.ts'
 // Trusted modules' thread tasks (decision 0013 point 21): run through the context's port, made by the API.
 export { runThreadTask, THREAD_TASK_MAX_MEMORY_MB, THREAD_TASK_MAX_TIMEOUT_MS, THREAD_TASK_MEMORY_MB, THREAD_TASK_MIN_MEMORY_MB } from '../../kernel/modules/thread-tasks.ts'
 export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTaskRun, ThreadTasks } from '../../kernel/ports.ts'
@@ -119,8 +119,8 @@ export { runMcpTool } from '../../features/ai/server/mcp/server.ts'
 export { recordAudit, recordAuditAlone } from '../../kernel/events/audit.ts'
 export * from '../../modules/audit/audit/server/audit.ts'
 export * from '../../modules/audit/audit/server/refusals.ts'
-export { contentModel, registerContentModel } from '../../features/entries/server/content-model.ts'
-export { publicCollectionSchemas } from '../../features/entries/server/published.ts'
+export { contentModel, registerContentModel } from '../../modules/content/entries/server/content-model.ts'
+export { publicCollectionSchemas } from '../../modules/content/entries/server/published.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
   createEntry,
@@ -139,14 +139,14 @@ export {
   unpublishEntry,
   type EntryListOptions,
   type PublishedEntryListOptions
-} from '../../features/entries/server/collections.ts'
+} from '../../modules/content/entries/server/collections.ts'
 // Who else has an entry open (decision 0014 point 11): the admin's editors, on team members' screens.
-export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../../features/presence/server/presence.ts'
+export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../../modules/content/presence/server/presence.ts'
 // The trash (decision 0008 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
-export { purgeEntry, restoreEntry } from '../../features/entries/server/trash.ts'
-export { emptyTrash, listTrash } from '../../features/trash/server/trash.ts'
+export { purgeEntry, restoreEntry } from '../../modules/content/entries/server/trash.ts'
+export { emptyTrash, listTrash } from '../../modules/content/trash/server/trash.ts'
 // Entry groups (decision 0010 point 19): admins change an entry's groups in the entry editor.
-export { getEntryGroups, setEntryGroups } from '../../features/entries/server/entry-groups.ts'
+export { getEntryGroups, setEntryGroups } from '../../modules/content/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0008 point 15).
 export * from '../../features/content-delivery/server/frontends.ts'
 export * from '../../features/content-delivery/server/previews.ts'
@@ -154,11 +154,11 @@ export * from '../../features/content-delivery/server/purge-targets.ts'
 export * from '../../features/media/server/media.ts'
 export { deleteMedia, purgeMedia, restoreMedia } from '../../features/media/server/trash.ts'
 // The media references in a tree (a json field's scanner), for the apps.
-export { findMediaReferences } from '../../fields/references.ts'
+export { findMediaReferences } from '../../modules/content/fields/references.ts'
 export * from '../../features/content-delivery/server/public.ts'
 export * from '../../features/content-delivery/server/read-api.ts'
 export * from '../../features/content-delivery/server/rebuild.ts'
-export * from '../../features/paths/server/index.ts'
+export * from '../../modules/content/paths/server/index.ts'
 export * from '../../modules/settings/settings/server/settings.ts'
 export { listModules, listOffModules, resumeModule, setModule } from '../../modules/settings/settings/server/module-switches.ts'
 export { refreshModuleSwitch } from '../../kernel/modules/module-switches.ts'
@@ -222,7 +222,7 @@ export * from '../../features/accounts/server/accounts.ts'
 export * from '../../features/accounts/server/auth-loader.ts'
 export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../../features/accounts/server/organisations.ts'
 export { assignAccountRoleAs, changeOrganisationRole, organisationRoles, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../../features/accounts/server/roles.ts'
-export { confirmContact, findOrAddContact } from '../../features/contacts/server/contacts.ts'
+export { confirmContact, findOrAddContact } from '../../modules/contacts/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../../business/locations/server/locations.ts'

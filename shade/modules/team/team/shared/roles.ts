@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, Id } from '../../../../kernel/common.ts'
 import { mayHold, setCustomRoles as keepCustomRoles, TEAM_ROLES_GIVE, type Grant } from '../../../../kernel/permissions.ts'
-import { collectionActionOf, LIMITED_VERBS, type EntryLimits, type FieldRules } from '../../../../features/entries/shared/index.ts'
+import { collectionActionOf, LIMITED_VERBS, type EntryLimits, type FieldRules } from '../../../content/entries/shared/index.ts'
 import { RoleKey } from './auth.ts'
 
 /* Roles (decision 0010, decision 0010 point 3): named sets of grants; built-in, an admin's own, or a module's. */

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { moduleActor, moduleReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
 import { classesOf, decide, listActions, listSteps, registerActions, resetPermissions, setModuleGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
-import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
+import { registerCollectionActions } from '../../modules/content/entries/shared/permissions.ts'
 import { defineEntity, entityActionsOf } from '../../kernel/entities/index.ts'
 import { setCustomRoles } from '../../modules/team/team/shared/roles.ts'
 import { setInstalledModuleSwitch } from '../../kernel/modules/switch.ts'

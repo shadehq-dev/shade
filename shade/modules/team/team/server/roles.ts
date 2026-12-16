@@ -9,7 +9,7 @@ import { assertCan, builtInGrantsOf, decide, listActions, setCustomRoles, type G
 import { declaredActionsOf, type ShadeModule } from '../../../../kernel/modules/define.ts'
 import { installedModules } from '../../../../kernel/modules/loader.ts'
 import { declaredTeamRoles, teamRoleKey } from '../../../../kernel/modules/team-roles.ts'
-import { entryLimitProblem, fieldRuleProblem, type EntryLimits, type FieldRules } from '../../../../features/entries/shared/index.ts'
+import { entryLimitProblem, fieldRuleProblem, type EntryLimits, type FieldRules } from '../../../content/entries/shared/index.ts'
 import { CreateCustomRoleInput, isAssignable, roleGrants, roleView, UpdateCustomRoleInput, WhyQuery, type BuiltInRole, type CustomRole, type WhyAnswer } from '../shared/roles.ts'
 import { teamRoles, teamMembers } from './identity.sql.ts'
 import { endTeamSessions } from './auth-store.ts'

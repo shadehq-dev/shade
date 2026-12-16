@@ -33,7 +33,7 @@ code it describes.
   was stored unless it replaces it (`toStore`), so no default is ever saved that an admin has not seen.
 - **Languages** (decision 0008): `Languages` in `shared/settings.ts` (a default and up to 20 others, each once, hidden
   until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
-  NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/references`). Admin:
+  NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `modules/content/references`). Admin:
   `admin/composables/useLanguages.ts`.
 - **The Site URL** (decision 0016 point 5): team members with Settings access change it (`settings.update`), everything
   else reads it. The API reads its origin once (`Runtime.siteOrigin()`) and keeps it until a change is announced on the
@@ -46,7 +46,7 @@ code it describes.
   frontend's own variables keep their names: its `SHADE_API_URL` is the API as that frontend reaches it (for a site's
   build often `http://shade-api:4000`), `SHADE_USER_URL` where visitors' browsers reach the user API, `USER_API_URL`
   where the site's Caddy forwards them; `.env.example` and the deployment guide say which is which.
-- The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/references`).
+- The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `modules/content/references`).
 - **Admin**: the Settings screen is the admin app's (`apps/admin/app/pages/settings.vue`): it puts together the cards of
   several parts above settings, so it lives in the app, which assembles them; settings keeps its own cards
   (`admin/components/`), the About page (`admin/pages/about.vue`) and the texts (`settings.*`).

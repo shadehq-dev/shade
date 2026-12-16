@@ -11,7 +11,7 @@ import { auditPermissions } from '../modules/audit/audit/shared/permissions.ts'
 import { backupsPermissions } from '../features/backups/shared/permissions.ts'
 import { deliveryPermissions } from '../features/content-delivery/shared/permissions.ts'
 import { emailPermissions } from '../features/email/shared/permissions.ts'
-import { contentPermissions } from '../features/entries/shared/permissions.ts'
+import { contentPermissions } from '../modules/content/entries/shared/permissions.ts'
 import { errorsPermissions } from '../modules/errors/errors/shared/permissions.ts'
 import { exportPermissions } from '../features/instance-export/shared/permissions.ts'
 import { mediaPermissions } from '../features/media/shared/permissions.ts'
@@ -53,7 +53,7 @@ export type CoreAction = ActionsOf<Declared>
 export type CoreStep = StepsOf<Declared>
 
 /** Registers collections' actions as content declares them, beside the modules' (the admin, `module-permissions.ts`). */
-export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+export { registerCollectionActions } from '../modules/content/entries/shared/permissions.ts'
 
 declare module '../kernel/actions.ts' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type

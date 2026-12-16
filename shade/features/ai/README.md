@@ -46,7 +46,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   forbidden, a `<plugin>_` name prefix, a `.read` action when read-only and none when writing; `activeMcpTools` drops tools of modules
   that are off. See [Modules](https://docs.shadehq.dev/guide/modules/managing) and [Writing a module](https://docs.shadehq.dev/developers/modules).
 - No tables of its own: AI changes are versions of a collection marked in entries' `entry_ai_versions` when an `ai`
-  user saved them (`writeEntry` in `shade/features/entries/server/collections.ts`).
+  user saved them (`writeEntry` in `shade/modules/content/entries/server/collections.ts`).
 
 ## Tests
 

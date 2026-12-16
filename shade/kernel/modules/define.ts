@@ -2,7 +2,6 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Action, ActionClass, ModuleActionName } from '../actions.ts'
 import type { GrantableRole } from '../actor.ts'
-import type { ContentSources } from '../content-sources.ts'
 import type { ServiceContext } from '../context.ts'
 import type { ModuleProcess } from '../processes/supervisor.ts'
 import type { WebhookScheme } from '../protection/webhooks.ts'
@@ -385,14 +384,6 @@ export interface ShadeModule<N extends string = string> {
   schedules?: ModuleSchedule[]
 
   /**
-   * Outside hosts the module's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
-   * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
-   * while the module is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains, but
-   * never for `script`, where a wildcard could span a shared host).
-   */
-  allowedSources?: { site?: ContentSources, admin?: ContentSources }
-
-  /**
    * What the module may do (decision 0011 point 11): each capability required (the default) or optional, with its
    * parameters, such as `{ http: {}, email: {}, network: { hosts: ['api.example.com'] } }`. Strict: a capability or
    * parameter SHADE doesn't know is refused. Each capability is allowed for trusted modules, untrusted ones or both;
@@ -508,7 +499,7 @@ export function routeRealtimeProblems(route: { method: string, auth?: unknown, a
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'provides', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
-  'db', 'server', 'permissions', 'uses', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
+  'db', 'server', 'permissions', 'uses', 'sandbox', 'schedules', 'processes', 'threadTasks', 'health'
 ]
 
 /** One finding of a module's `guards`. `message` is shown to the admin as is (a translation key also works). */

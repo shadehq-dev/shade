@@ -5,9 +5,9 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { listCollections } from '../../entries/shared/index.ts'
-import { getEntry, restoreEntryVersion } from '../../entries/server/index.ts'
-import { aiVersionsIn, aiVersionWithPrevious, resolveModel, type Model } from '../../entries/server/index.ts'
+import { listCollections } from '../../../modules/content/entries/shared/index.ts'
+import { getEntry, restoreEntryVersion } from '../../../modules/content/entries/server/index.ts'
+import { aiVersionsIn, aiVersionWithPrevious, resolveModel, type Model } from '../../../modules/content/entries/server/index.ts'
 import { teamMemberNames } from '../../../modules/team/team/server/index.ts'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */

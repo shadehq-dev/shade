@@ -154,8 +154,6 @@ describe('SHADE’s architecture', () => {
     const pairs = Object.entries(ALWAYS_NEEDS_SWITCHED).flatMap(([from, targets]) => Object.keys(targets).map(to => `${from} -> ${to}`)).sort()
     expect(pairs).toEqual([
       'backups -> files',
-      'contacts -> accounts',
-      'content -> business',
       'delivery -> business',
       'delivery -> consent',
       'delivery -> webhooks',
@@ -439,17 +437,17 @@ ${list(found)}`).toEqual([])
     it('lets a handle through to installedModuleDb only when that is kernel/context.ts\'s', () => {
       const withContext = new Set([...files, 'kernel/context.ts'])
       const scoped = (file: string, text: string) => moduleDataUses(file, text, withContext, 'a').handles
-      const imported = 'import { installedModuleDb } from \'../../../kernel/context.ts\'\nawait check(installedModuleDb(ctx.db, plugin))'
-      expect(scoped('features/entries/server/save-checks.ts', imported)).toEqual([])
-      expect(scoped('features/entries/server/save-checks.ts', 'import { installedModuleDb as scope } from \'../../../kernel/context.ts\'\nawait scope(ctx.db, plugin)')).toEqual([])
-      expect(scoped('features/entries/server/save-checks.ts', 'import * as context from \'../../../kernel/context.ts\'\nawait context.installedModuleDb(ctx.db, plugin)')).toEqual([])
+      const imported = 'import { installedModuleDb } from \'../../../../kernel/context.ts\'\nawait check(installedModuleDb(ctx.db, plugin))'
+      expect(scoped('modules/content/entries/server/save-checks.ts', imported)).toEqual([])
+      expect(scoped('modules/content/entries/server/save-checks.ts', 'import { installedModuleDb as scope } from \'../../../../kernel/context.ts\'\nawait scope(ctx.db, plugin)')).toEqual([])
+      expect(scoped('modules/content/entries/server/save-checks.ts', 'import * as context from \'../../../../kernel/context.ts\'\nawait context.installedModuleDb(ctx.db, plugin)')).toEqual([])
       // A lookalike of the file's own reads the handle as it is.
       const lookalike = 'const installedModuleDb = (db: DbOrTx, plugin: string) => db\nawait check(installedModuleDb(ctx.db, plugin))'
       expect(scoped('features/a/server/x.ts', lookalike)).toEqual(['features/a/server/x.ts:2'])
       expect(scoped('features/a/server/x.ts', `import { installedModuleDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
       // A file that may scope to a module gets no exemption for a lookalike of its own either.
-      expect(scoped('features/entries/server/save-checks.ts', lookalike)).toEqual(['features/entries/server/save-checks.ts:2'])
-      expect(scoped('features/entries/server/save-checks.ts', 'function installedModuleDb(db: DbOrTx) { return db }\nawait check(installedModuleDb(ctx.db))')).toEqual(['features/entries/server/save-checks.ts:2'])
+      expect(scoped('modules/content/entries/server/save-checks.ts', lookalike)).toEqual(['modules/content/entries/server/save-checks.ts:2'])
+      expect(scoped('modules/content/entries/server/save-checks.ts', 'function installedModuleDb(db: DbOrTx) { return db }\nawait check(installedModuleDb(ctx.db))')).toEqual(['modules/content/entries/server/save-checks.ts:2'])
     })
 
     it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
@@ -512,7 +510,7 @@ ${list(found)}`).toEqual([])
     it('lets only the files that take a callback of a plugin scope a handle to the plugin', () => {
       const scoping = (file: string) => moduleDataUses(file, 'import { installedModuleDb } from \'../../../kernel/context.ts\'', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
       expect(scoping('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
-      expect(scoping('features/entries/server/save-checks.ts')).toEqual([])
+      expect(scoping('modules/content/entries/server/save-checks.ts')).toEqual([])
     })
 
     it('finds a literal dynamic import of the scoping and the accessor maker', () => {
@@ -524,7 +522,7 @@ ${list(found)}`).toEqual([])
     it('finds a literal dynamic import of kernel/context.ts outside the files that may scope to a plugin', () => {
       const dynamic = (file: string) => moduleDataUses(file, 'const { installedModuleDb } = await import(\'../../../kernel/context.ts\')', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
       expect(dynamic('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
-      expect(dynamic('features/entries/server/save-checks.ts')).toEqual([])
+      expect(dynamic('modules/content/entries/server/save-checks.ts')).toEqual([])
     })
 
     it('finds a function that takes a handle first imported from inside a module, but not through its door or as a type', () => {

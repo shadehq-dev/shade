@@ -1,6 +1,6 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/modules/names.ts'
 import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
-import { holdsJson } from '../../entries/shared/index.ts'
+import { holdsJson } from '../../../modules/content/entries/shared/index.ts'
 import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources.ts'
 
 declare module '../../../kernel/modules/define' {

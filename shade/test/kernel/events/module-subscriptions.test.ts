@@ -8,7 +8,7 @@ import { setCapabilityCheck } from '../../../kernel/modules/capabilities/index.t
 import { defineModule, type ShadeModule } from '../../../kernel/modules/define.ts'
 import { setUntrustedModules, validateModule } from '../../../kernel/modules/loader.ts'
 import { setInstalledModuleSwitch } from '../../../kernel/modules/switch.ts'
-import { createEntry, deleteEntry, publishEntry } from '../../../features/entries/server/collections.ts'
+import { createEntry, deleteEntry, publishEntry } from '../../../modules/content/entries/server/collections.ts'
 import { emit, PLUGIN_SUBSCRIPTION_MAX, subscribersOf } from '../../../kernel/events/index.ts'
 import { activeCapabilityParams } from '../../../features/packages/server/capabilities.ts'
 import { runQueuedJobs } from '../../../kernel/queue/queue.ts'

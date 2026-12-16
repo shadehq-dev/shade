@@ -19,7 +19,8 @@ export { requiredModules, withRequirementsMet } from '../kernel/modules/requires
 export { isInstalledModuleOn } from '../kernel/modules/switch.ts'
 // The loader and dev modules.
 export { applyModuleRowSecurity } from '../kernel/modules/row-tables.ts'
-export { type BackgroundSchedule, folderProblems, installedModules, type LoadedModules, loadModules, matchModuleRoute, moduleContentSources, moduleMigrationSources, moduleProblems, reservedNames, setUntrustedModules, threadTaskOf, untrustedSchedules } from '../kernel/modules/loader.ts'
+export { type BackgroundSchedule, folderProblems, installedModules, type LoadedModules, loadModules, matchModuleRoute, moduleMigrationSources, moduleProblems, reservedNames, setUntrustedModules, threadTaskOf, untrustedSchedules } from '../kernel/modules/loader.ts'
+export { moduleContentSources } from '../modules/content/entries/server/index.ts'
 export { type DevModule, devModuleFolders, devModulesRefusal, loadDevModules, withDevModules } from '../kernel/modules/dev.ts'
 // Which core features are on (decision 0003 point 20.5): the API's route guards and followers read it.
 export { assertModuleOn, moduleState, isModuleOn, moduleOfPart, knownModules, knownParts } from '../kernel/module-switch.ts'

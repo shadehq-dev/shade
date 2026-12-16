@@ -13,7 +13,9 @@ import '../features/consent/server/manifest.ts'
 import '../features/data/server/manifest.ts'
 // The email capability (decision 0011): email registers the capability it gives.
 import '../features/email/server/manifest.ts'
-import '../features/entries/server/manifest.ts'
+import '../modules/content/entries/server/manifest.ts'
+// The data sources' registry (RS9d): the manifest part `allowedSources` and `moduleContentSources`.
+import '../modules/content/entries/server/content-sources.ts'
 // The events modules publish (decision 0014): the manifest part `emits`.
 import '../kernel/events/manifest.ts'
 // Forwarding errors (decision 0018 point 11.5): errors registers the part a trusted module forwards them with.
@@ -29,7 +31,7 @@ import '../features/media/server/manifest.ts'
 import '../features/notify/server/manifest.ts'
 // The text of json fields in search (decision 0008 point 12).
 import '../features/search/server/manifest.ts'
-import '../features/paths/server/manifest.ts'
+import '../modules/content/paths/server/manifest.ts'
 import '../features/packages/server/manifest.ts'
 import '../features/content-delivery/server/manifest.ts'
 // The purge targets as a record entity, with their generated form to edit one (RS5i, gap G10).
@@ -47,9 +49,9 @@ import '../features/accounts/server/account-table.ts'
 // The accounts' own entities, registered for the instance's export from their declarations (RS5d): the export never imports this module.
 import '../features/accounts/server/entity-exports.ts'
 // The contacts a module's contact columns refer to, which the personal data feature part checks too (decision 0012).
-import '../features/contacts/server/kept-data.ts'
+import '../modules/contacts/contacts/server/kept-data.ts'
 // The contacts as a record entity, with their generated service on the People screen's path (RS5i).
-import '../features/contacts/server/entity.ts'
+import '../modules/contacts/contacts/server/entity.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0002 point 21.8).
 import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'

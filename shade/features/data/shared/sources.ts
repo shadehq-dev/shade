@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Id } from '../../../kernel/common.ts'
-import type { FieldDescriptor } from '../../entries/shared/index.ts'
+import type { FieldDescriptor } from '../../../modules/content/entries/shared/index.ts'
 import { PublishedMedia } from '../../media/shared/index.ts'
 
 /*

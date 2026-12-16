@@ -1,4 +1,4 @@
-import type { ImageValue } from '../../../fields/index.ts'
+import type { ImageValue } from '../../../modules/content/fields/index.ts'
 import type { PublishedMedia } from '../../media/shared/index.ts'
 
 /*

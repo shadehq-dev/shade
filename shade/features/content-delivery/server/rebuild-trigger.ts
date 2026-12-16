@@ -9,7 +9,7 @@ import { recordError } from '../../../modules/errors/errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
 import { keepRebuildLease, type RebuildLeaseOptions } from '../../../kernel/rebuild-lease.ts'
 import { deliveriesUnfinished } from '../../../kernel/events/index.ts'
-import { followPublicPaths } from '../../paths/server/index.ts'
+import { followPublicPaths } from '../../../modules/content/paths/server/index.ts'
 // What asks for a rebuild on the worker: the entries' events (decision 0014).
 import './rebuild-events.ts'
 import { log } from '../../../kernel/log.ts'

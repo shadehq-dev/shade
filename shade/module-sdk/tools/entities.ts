@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { validateEntities, type EntityDeclaration } from '../../kernel/entities/index.ts'
-import { planEntity } from '../../features/entries/shared/plan.ts'
-import { renderEntityTables } from '../../features/entries/server/generate/render-entities.ts'
+import { planEntity } from '../../modules/content/entries/shared/plan.ts'
+import { renderEntityTables } from '../../modules/content/entries/server/generate/render-entities.ts'
 import type { ShadeModule } from '../../kernel/modules/define.ts'
 
 /*

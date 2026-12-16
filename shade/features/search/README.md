@@ -44,7 +44,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   (`apps/api/src/http/controllers/search.ts`, while the feature is on); the card `admin/components/SearchIndexCard.vue`
   on the Settings screen, which polls every 2 seconds while a build runs; texts in `admin/locales`.
 - Searching: `server/query.ts`: `searchPublished` (the content API's route) and the searcher the entries' lists use
-  (`registerEntrySearch` in `features/entries/server/search-registry.ts`; a list uses its own text filter while the
+  (`registerEntrySearch` in `modules/content/entries/server/search-registry.ts`; a list uses its own text filter while the
   feature is off), both ordered by `matches`: one word being typed newest first, anything else ranked among the newest
   `RANKED_MATCHES` (2,000). Schemas in `shared/search.ts`.
 - The admin's search palette: `searchEntries` (`GET /api/search/entries?q=`, behind `moduleOn('search')`,
@@ -52,7 +52,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   team member may read (`content.read`, then each `collections.<slug>.read`), best first, at most five, each
   `{ id, title, detail, to }` opening the entry in its editor with its collection's name beside it; nothing while the
   feature is off. The admin asks it beside contacts and the modules' search sources (decision 0012 point 12).
-- The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `features/entries/server/searching.ts`).
+- The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `modules/content/entries/server/searching.ts`).
 - Route: `GET /api/v1/content/search?q=&lang=&collections=&limit=&cursor=` (`apps/api/src/routes/content.ts`, in the
   OpenAPI document), behind `moduleOn('search')`, rate limit `content.search` (120 a minute per token), which a
   collection list with `search` counts against too. `SearchQuery`: `q` 1 to 200 characters, `lang` a visible language,

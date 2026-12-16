@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
-import { createEntry, deleteEntry, publishEntry, unpublishEntry } from '../../../features/entries/server/collections.ts'
+import { createEntry, deleteEntry, publishEntry, unpublishEntry } from '../../../modules/content/entries/server/collections.ts'
 import { moduleKv } from '../../../features/kv/server/index.ts'
 import { runQueuedJobs } from '../../../kernel/queue/queue.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../testing/fixtures/modules/entry-probe/testing.ts'

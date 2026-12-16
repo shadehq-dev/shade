@@ -60,7 +60,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `SET TRANSACTION READ ONLY`, before the read model's first statement, so that one can't turn writes back on. Its own
     answer is sent with its status only for a 2xx or 4xx of an allowed type, with its own headers. An untrusted module
     reads one by its path (`shade.content.read('/website/pages')`).
-  - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
+  - The preview part (`shade/modules/content/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
     protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
     `PREVIEW_TOKEN_TTL_SECONDS`, `createPreviewToken`, `readPreviewToken`, behind `server/index.ts`); the read API asks it
     for `PUBLISHED_ONLY`.
@@ -251,12 +251,12 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   reported, never followed; a 301, 302 or 307 fails with the scheme and host only, never the path or query, a relative
   `Location` resolved against the hook, none or an unreadable one says "a redirect"; internal addresses never reached, written as IP or resolved, whatever the path, the site
   runner's `/rebuild` included; plain http, other schemes and user names in the address refused.
-- `shade/test/features/preview/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
+- `shade/test/modules/content/preview/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
   malformed tokens are refused; short secrets throw.
 - The website module's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
   a Preview address; its `test/server/items.test.ts`: an item template previews with the newest item.
 - The editorial module's tests (`shade-plugin-editorial`: `test/server/schedules.test.ts`, `reviews.test.ts`, `releases.test.ts`) hold what
-  scheduled publish, review requests and releases are tested for; core's side is `shade/test/features/entries/server/publish-many.test.ts`
+  scheduled publish, review requests and releases are tested for; core's side is `shade/test/modules/content/entries/server/publish-many.test.ts`
   and `waiting.test.ts`.
 - `shade/test/features/content-delivery/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins
   only), webhooks called with a rebuild and their outcome kept. `apps/api/test/routes/user.test.ts`: CORS for the
@@ -314,7 +314,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 - **Content API**: `apps/api/src/http/controllers/content.ts`, mounted at `/api/v1/content` behind
   `withToken('content')`; services in `shade/features/content-delivery/server/public.ts` (`getPublicSite`, `readModuleModel`)
   and the entries' published reads (`listPublicEntries`, `getPublicEntry`).
-- **Public addresses**: `shade/features/paths/server/addresses.ts` is the one place that says where entries
+- **Public addresses**: `shade/modules/content/paths/server/addresses.ts` is the one place that says where entries
   live (cleanup step 4). Address sources register there in order: pages by their slug, then items through their
   collection's template; an earlier source wins an address two of them claim (a page wins over an item).
   `publicAddresses` gathers them for the website module's page list (the site's paths and the sitemap), the moved-address check

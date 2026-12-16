@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../content-delivery/shared'
-import type { FieldChange } from '../../../entries/shared'
+import type { FieldChange } from '../../../../modules/content/entries/shared'
 import { aiChangeTitle } from '../utils/ai-change-title.ts'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

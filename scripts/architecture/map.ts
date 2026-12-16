@@ -56,7 +56,7 @@ export const PARTS: Record<string, Part> = {
   'retention': feature('the registry of what is deleted after a period'),
   // Who uses what, answered by the parts that know (decision 0003): the registry and the references index are the kernel's
   // since RS5f (kernel/references); this part names the place in the map and owns nothing.
-  'references': feature('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
+  'references': modulePart('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
   // Usage limits per instance (decision 0004 point 15): the counters it checks are the kernel's since RS5h
   // (kernel/counters); this part keeps the operator's limits, the snapshot counts and the check before a write, and its screens.
   'limits': feature('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
@@ -85,7 +85,7 @@ export const PARTS: Record<string, Part> = {
   // The modules' cache in Redis (decision 0007 point 3): cleared by the content events of entries, media and settings.
   'cache': feature('the cache of plugins, in Redis, cleared when content changes (cache)'),
   'accounts': feature('accounts: accounts on the frontends and their user roles'),
-  'contacts': feature('contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)'),
+  'contacts': modulePart('contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)'),
 
   // The business parts (decision 0002): facts several product modules must agree on, in `business/<name>/`.
   'codes': business('codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0002 point 21.8)'),
@@ -108,18 +108,18 @@ export const PARTS: Record<string, Part> = {
   // Locations (0002 point 21.3): the business's places and their addresses, countries, postcode checks and address formats.
   'locations': business('locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats'),
 
-  'fields': root('field types'),
+  'fields': modulePart('field types'),
   // Entries store json values and run the checks modules give for them (fieldChecks; the content model).
-  'entries': feature('the collections engine'),
+  'entries': modulePart('the collections engine'),
   // Full-text search (decision 0008 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
   'search': feature('full-text search: the index of entries, its upkeep and the content API search'),
   'data': feature('data sources'),
-  'preview': feature('preview links and signing and reading preview tokens'),
-  'paths': feature('where entries live on the site: the address sources and item paths plugins give, where they were (moves)'),
+  'preview': modulePart('preview links and signing and reading preview tokens'),
+  'paths': modulePart('where entries live on the site: the address sources and item paths plugins give, where they were (moves)'),
   // Who else has an entry open (decision 0014 point 11): it asks the entries whether the reader may have it open.
-  'presence': feature('who else has an entry open: heartbeats in the cache, and saves told to the editors that have it open'),
+  'presence': modulePart('who else has an entry open: heartbeats in the cache, and saves told to the editors that have it open'),
   // The trash (decision 0008 point 14): entries and media each keep their own mark, restore and delete forever.
-  'trash': feature('the Trash screen of entries and media, emptying it, and the trash period under Retention'),
+  'trash': modulePart('the Trash screen of entries and media, emptying it, and the trash period under Retention'),
 
   'content-delivery': feature('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
 
@@ -158,6 +158,7 @@ export const RUNTIME_LIBRARY: readonly string[] = [
   'kernel/log-context.ts',
   'kernel/log.ts',
   'kernel/metrics.ts',
+  'kernel/money.ts',
   'kernel/scrub.ts',
   'kernel/spam.ts',
   'kernel/tar.ts',
@@ -225,12 +226,6 @@ export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
 export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   backups: {
     files: 'backups check the plugins\' private files against their hashes before and after a restore (sampleFileHashes, readFileHashes)'
-  },
-  contacts: {
-    accounts: 'a contact holds a foreign key to its account and is linked when the account signs in (onAccountSignIn)'
-  },
-  content: {
-    business: 'the money field kind uses the money type and its formatting (fields/money)'
   },
   delivery: {
     business: 'frontends register the page a signed link opens (registerLinkLanding, codes)',
@@ -387,12 +382,12 @@ export const DEEP_HANDLE_IMPORTS: readonly string[] = []
  */
 export const PLUGIN_SCOPERS: readonly string[] = [
   'business/lifecycle/server/lifecycle.ts',
-  'features/entries/server/field-checks.ts',
-  'features/entries/server/publish-many.ts',
-  'features/entries/server/publish-checks.ts',
-  'features/entries/server/save-checks.ts',
-  'features/entries/server/waiting.ts',
+  'modules/content/entries/server/field-checks.ts',
+  'modules/content/entries/server/publish-many.ts',
+  'modules/content/entries/server/publish-checks.ts',
+  'modules/content/entries/server/save-checks.ts',
+  'modules/content/entries/server/waiting.ts',
   'features/media/server/manifest.ts',
-  'features/paths/server/addresses.ts',
+  'modules/content/paths/server/addresses.ts',
   'features/retention/server/manifest.ts'
 ]
