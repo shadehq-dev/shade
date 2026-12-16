@@ -120,6 +120,10 @@ production, so no migration is needed. It changes the shape only: the stack, the
    2. A program runs in a plain container with its limits and confinement; gVisor goes, since a program may be in
       any language and the admin who approves it knows what is added. No program is called trusted, and the host's
       records change with it, as does the programs row of [0004](0004-an-instance.md)'s threat model.
+   - *As built (16 December 2026):* the `trusted` flag and `isolation` are gone from SHADE's `programHost` registrations
+     (`kernel/ports.ts`, `features/programs/server/host.ts` and `memory-host.ts`, the API's adapter and the tests); a
+     registration is `{ declaration }` only, and shade-programs runs every program in a plain container as a non-root
+     user (shade-programs#34, plus the non-root run flag).*
 8. **Security at the data boundary.**
    1. No module gets the raw database client; the architecture test makes the import impossible. Every request and
       job gets a scoped data handle carrying the actor, their capabilities and a tenant (point 12).

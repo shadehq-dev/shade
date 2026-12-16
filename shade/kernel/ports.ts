@@ -497,8 +497,6 @@ export interface HostedProgram {
   status: HostedProgramStatus
   /** Whether it should run: the host starts it again after a restart of its own. */
   desired: 'running' | 'stopped'
-  /** `gvisor` for an untrusted program under gVisor, `container` otherwise. */
-  isolation: 'gvisor' | 'container'
   restarts: number
   /** Why it failed or was refused, in a sentence (English, from the host). */
   error?: string
@@ -562,7 +560,7 @@ export class ProgramHostError extends Error {
 export interface ProgramHost {
   list(): Promise<HostedProgram[]>
   /** Registers an approved declaration; a stopped or failed program takes it, a running one is a CONFLICT. */
-  register(declaration: unknown, trusted: boolean): Promise<HostedProgram>
+  register(declaration: unknown): Promise<HostedProgram>
   /**
    * Starts it with its token on SHADE's API (step H6: a new one at every start), which the host keeps and gives the
    * container as `SHADE_TOKEN`, beside `SHADE_API_URL`. The answer comes at once; the pull, scan and run go on (follow

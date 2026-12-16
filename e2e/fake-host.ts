@@ -12,7 +12,7 @@ import { createServer, type Server } from 'node:http'
 const STOP_WAIT_MS = 1500
 
 export function startFakeHost(token: string, apiUrl: string): Promise<{ server: Server, url: string }> {
-  const programs = new Map<string, { name: string, status: string, desired: string, isolation: string, restarts: number }>()
+  const programs = new Map<string, { name: string, status: string, desired: string, restarts: number }>()
   /** Each started program's token on SHADE's API, by name: kept here, never in an answer. */
   const tokens = new Map<string, string>()
   const server = createServer(async (request, response) => {
@@ -29,7 +29,7 @@ export function startFakeHost(token: string, apiUrl: string): Promise<{ server: 
     if (path === '/v1/programs' && request.method === 'POST') {
       const name = (body.declaration as { name: string }).name
       if (programs.get(name)?.status === 'running') return json(409, { error: { code: 'CONFLICT', message: `${name} is running: stop it before registering it again` } })
-      const program = { name, status: 'stopped', desired: 'stopped', isolation: body.trusted ? 'container' : 'gvisor', restarts: 0 }
+      const program = { name, status: 'stopped', desired: 'stopped', restarts: 0 }
       programs.set(name, program)
       return json(201, { program })
     }

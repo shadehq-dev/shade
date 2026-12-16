@@ -253,7 +253,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
     expect(await resolveApiToken(system(), again.token, 'content')).toEqual(programActor('model', ['content.read']))
   })
 
-  it('hands an approved declaration to the host, as trusted; a host that is down does not undo the approval (step H5)', async () => {
+  it('hands an approved declaration to the host; a host that is down does not undo the approval (step H5)', async () => {
     const memory = memoryProgramHost()
     const withHost = () => ({ ...as(ann), programHost: memory.programHost })
     await registerProgram(as(ann), { declaration: declaration() })
@@ -261,7 +261,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
     expect(hostError).toBeUndefined()
     // No token to copy: every start gives the program a new one through the host (step H6).
     expect(token).toBeUndefined()
-    expect(memory.programs.get('model')).toMatchObject({ status: 'stopped', trusted: true, declaration: { name: 'model', image: `ghcr.io/acme/model@sha256:${DIGEST}` } })
+    expect(memory.programs.get('model')).toMatchObject({ status: 'stopped', declaration: { name: 'model', image: `ghcr.io/acme/model@sha256:${DIGEST}` } })
     // Revoked: taken off the host.
     await revokeProgram(withHost(), 'model')
     expect(memory.programs.has('model')).toBe(false)
