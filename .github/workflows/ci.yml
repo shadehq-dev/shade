@@ -12,7 +12,7 @@ on:
       - 'LICENSE'
       - 'NOTICE'
   pull_request:
-    branches: [main]
+    branches: [main, restructure]
     paths-ignore:
       - '.github/ISSUE_TEMPLATE/**'
       - 'LICENSE'
