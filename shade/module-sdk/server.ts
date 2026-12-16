@@ -7,7 +7,7 @@ import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { accountsForModules, entryTrashForModules, organisationMembersForModules } from '../kernel/upgrades/narrow-views.ts'
-import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../features/media/server/index.ts'
+import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../modules/media/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } from '../exports/tables-all.ts'
 import { asModule, moduleOfContext, principalActorOf, requireModuleOfContext, type ServiceContext } from '../kernel/context.ts'
@@ -22,7 +22,7 @@ import type { McpToolSpec } from '../features/ai/server/mcp/spec.ts'
 import type { ModuleMcpTool } from '../features/ai/server/mcp/manifest.ts'
 
 import { recordError } from '../modules/errors/errors/server/index.ts'
-import type { PublishedMedia } from '../features/media/shared/media.ts'
+import type { PublishedMedia } from '../modules/media/media/shared/media.ts'
 import type { ModuleAccount, ModuleAccountRole } from '../kernel/modules/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
 import { messagesFrom, moduleCatalogue, textsIn as catalogueTextsIn, type Messages } from '../kernel/messages.ts'
@@ -36,7 +36,7 @@ import { readSiteSettings as siteSettings } from '../modules/settings/settings/s
 import { recordAudit as auditEntry } from '../kernel/events/index.ts'
 import { versionsAwaitingPublish as awaitingPublish } from '../modules/content/entries/server/waiting.ts'
 import { lockLatestVersion as latestVersionLocked } from '../modules/content/entries/server/collections.ts'
-import { languageGroups as emailLanguageGroups } from '../features/email/server/email.ts'
+import { languageGroups as emailLanguageGroups } from '../modules/email/email/server/email.ts'
 import { handleFirst } from './handle-first.ts'
 
 export * from './shared.ts'
@@ -433,13 +433,13 @@ export const mediaIdsByFilename = handleFirst(mediaIdsByName)
 export { actAsTeamMember, endMemberRun, startMemberRun } from '../modules/team/team/server/member-runs.ts'
 // The names of team members by id, for a screen that says who started something (the import's result). Experimental.
 export const teamMemberNames = handleFirst(memberNames)
-export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'
+export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../modules/media/media/server/index.ts'
 // An SVG the module drew, checked as an upload is and drawn as a PNG of a given size (decision 0012 point 19; the
 // website's generated social image). Experimental until a second module uses it.
-export { svgToPng } from '../features/media/server/index.ts'
+export { svgToPng } from '../modules/media/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).
 export const findMediaTypes = handleFirst(mediaTypes)
-export type { Media } from '../features/media/shared/media.ts'
+export type { Media } from '../modules/media/media/shared/media.ts'
 export type { PublishCheck, PublishPrecheck } from '../modules/content/entries/server/publish-checks.ts'
 export type { DataSource } from '../features/data/server/sources.ts'
 export const itemPathsOf = handleFirst(itemPaths)
@@ -544,7 +544,7 @@ export type { SaveCheck } from '../modules/content/entries/server/save-checks.ts
 // A json field's check (decision 0008): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../modules/content/entries/server/field-checks.ts'
 // The text of a json field in search (decision 0008 point 12): the manifest's `searchText`.
-export type { SearchText } from '../features/search/server/search-text.ts'
+export type { SearchText } from '../modules/search/search/server/search-text.ts'
 export type { ChangeText, ValueChange, ValueChanges } from '../modules/content/entries/shared/diff.ts'
 // Versions and the public reads of entries (decision 0012): a module's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../modules/content/entries/server/collections.ts'
@@ -563,24 +563,24 @@ export type { EntryVersion, PublishedEntry, PublishedSummary, PublishedSummaryPa
  * What a module needs to keep a website (decision 0012; the website module is the first): its part of the read API, the
  * paths registry, preview tokens, rebuilds, and its own uses of media.
  */
-export type { ModuleRead, ModuleReadRequest, ModuleReadRoute } from '../features/content-delivery/server/read-api.ts'
-export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/content-delivery/server/rebuild.ts'
+export type { ModuleRead, ModuleReadRequest, ModuleReadRoute } from '../modules/delivery/content-delivery/server/read-api.ts'
+export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../modules/delivery/content-delivery/server/rebuild.ts'
 // After the site's builder reports a build `succeeded`: the caches in front of the site are purged (decision 0016 point 11.2).
-export { purgeSiteCaches } from '../features/content-delivery/server/purge-targets.ts'
+export { purgeSiteCaches } from '../modules/delivery/content-delivery/server/purge-targets.ts'
 // The one build-hook path (decision 0016): a module that keeps a site calls its build hook, lists the calls and takes
 // its builder's report through core's delivery log of every build hook.
 export { callBuildHook } from '../features/packages/server/build-hooks.ts'
-export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/content-delivery/server/build-hooks.ts'
+export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../modules/delivery/content-delivery/server/build-hooks.ts'
 export { createPreviewToken, readPreviewToken } from '../modules/content/preview/server/index.ts'
 // Version-set previews (E4 point 4; experimental): the manifest's `previewSets`, a link of one of the module's sets,
 // its share links, and revoking one (its maker, or the module in its own context after its own manage check).
-export { createSetPreview, listSetPreviewShares, revokePreviewShare } from '../features/content-delivery/server/previews.ts'
-export type { PreviewSet, PreviewSetItem, PreviewSets } from '../features/content-delivery/server/preview-sets.ts'
+export { createSetPreview, listSetPreviewShares, revokePreviewShare } from '../modules/delivery/content-delivery/server/previews.ts'
+export type { PreviewSet, PreviewSetItem, PreviewSets } from '../modules/delivery/content-delivery/server/preview-sets.ts'
 // A module's preview link at a frontend's preview route (C14), experimental until a second module uses it.
-export { previewLinkFor } from '../features/content-delivery/server/previews.ts'
+export { previewLinkFor } from '../modules/delivery/content-delivery/server/previews.ts'
 export type { PreviewTokenClaims } from '../kernel/ports.ts'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../modules/content/paths/server/index.ts'
-export type { ModuleMediaUse, ModuleMediaUsers } from '../features/media/server/manifest.ts'
+export type { ModuleMediaUse, ModuleMediaUsers } from '../modules/media/media/server/manifest.ts'
 /**
  * A build hook an admin entered: as the admin shows it (masked), the mask sent back recognised, and what a failed build
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
@@ -610,17 +610,17 @@ export { findEntryLinks, findMediaReferences } from '../modules/content/fields/r
 export { isAvailable } from '../kernel/modules/switch.ts'
 
 // Capabilities with a provider in core's modules (decision 0013).
-export { sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
+export { sendEmail, sendEmailInLanguages } from '../modules/email/email/server/email.ts'
 export const languageGroups = handleFirst(emailLanguageGroups)
-export type { SendEmailResult } from '../features/email/shared/email.ts'
+export type { SendEmailResult } from '../modules/email/email/shared/email.ts'
 // A module's emails an admin may edit (decision 0013 point 25, batch C8): declared in the manifest's `emailTemplates`, written with `composeModuleEmail`. Experimental.
-export { composeModuleEmail } from '../features/email/server/templates.ts'
-export type { ModuleEmailTemplate } from '../features/email/server/manifest.ts'
+export { composeModuleEmail } from '../modules/email/email/server/templates.ts'
+export type { ModuleEmailTemplate } from '../modules/email/email/server/manifest.ts'
 // Bulk mail rules (decision 0013 point 24, batch C4): lists with double opt-in, one-click unsubscribe, suppression per list. Experimental.
 export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../business/mailing-lists/server/subscriptions.ts'
 export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
-export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
+export { attachmentContent, type EmailAttachment } from '../modules/email/email/shared/email.ts'
 // Time rules (decision 0002 point 21.4), experimental until a second, different module uses them: the module's named
 // rules for when something is open, in the site's time zone.
 export { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules, SaveTimeRulesInput, type TimeRulesRecord } from '../business/time-rules/server/index.ts'

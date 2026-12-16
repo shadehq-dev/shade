@@ -2,6 +2,7 @@ import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { log } from '../../../kernel/log.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { messagesFrom, moduleCatalogue } from '../../../kernel/messages.ts'
+import { registerSiteData } from '../../../modules/delivery/content-delivery/server/index.ts'
 import type { PublishedConsentCategory } from '../shared/consent.ts'
 import { consentCategoryVersion, moduleConsentCategories, resolveConsentTexts, type RegisteredConsentCategory, type ResolvedConsentCategory } from './manifest.ts'
 import { recordConsentConfiguration } from './proof.ts'
@@ -72,3 +73,12 @@ export async function siteConsent(ctx: ServiceContext, locale: string, siteDefau
   const configuration = await recordConsentConfiguration(db(ctx), categories.map(category => ({ ...resolvedOf(category), version: versionOf(category) })))
   return { categories: publicConsentCategories(categories, locale, siteDefault), configuration }
 }
+
+// Consent registers its site data with delivery (RS9e): the public site data carries the consent categories and the
+// banner configuration, and the always-on delivery module imports no switched module.
+registerSiteData('consent', {
+  siteData: async (ctx, code, siteDefault) => {
+    const consent = await siteConsent(ctx, code, siteDefault)
+    return { consent: consent.categories, consentConfiguration: consent.configuration }
+  }
+})

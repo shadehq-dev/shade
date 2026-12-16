@@ -3,7 +3,7 @@ import { SVG_ELEMENTS, SVG_LINK_ATTRIBUTES, svgAnimatableAttribute, svgAttribute
 
 /*
  * The allow-list itself; what an upload passes as a whole (the XML reader on top of it) is tested in
- * shade/test/features/media/server/svg.test.ts.
+ * shade/test/modules/media/media/server/svg.test.ts.
  */
 describe('the SVG allow-list', () => {
   it('has no element that loads or runs anything', () => {

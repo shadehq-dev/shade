@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, Id, ListQuery, Timestamp } from '../../../../kernel/common.ts'
-import { PublishedMedia } from '../../../../features/media/shared/index.ts'
+import { PublishedMedia } from '../../../../modules/media/media/shared/index.ts'
 
 /*
  * API shapes of collection entries. An entry's own fields live in `data` (typed per collection with

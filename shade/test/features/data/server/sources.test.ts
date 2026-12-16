@@ -6,7 +6,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../modules/content/entries/server/collections.ts'
-import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../modules/media/media/server/files/index.ts'
 import type { FieldDescriptor } from '../../../../modules/content/fields/index.ts'
 import { clearDataSources, dataSourceParameterIssues, dataSourceShape, filterWhere, findDataSource, listDataSources, registerDataSource, resolveDataSource, type Filter } from '../../../../features/data/server/sources.ts'
 import { log } from '../../../../kernel/log.ts'

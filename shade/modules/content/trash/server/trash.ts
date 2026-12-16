@@ -5,7 +5,7 @@ import { assertSignedIn, can } from '../../../../kernel/permissions.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import { getCollection, listCollections } from '../../entries/shared/index.ts'
 import { limitedTrashedEntries, purgeEntry, purgeExpiredEntries, trashedEntries } from '../../entries/server/index.ts'
-import { purgeExpiredMedia, purgeMedia, trashedMedia } from '../../../../features/media/server/index.ts'
+import { purgeExpiredMedia, purgeMedia, trashedMedia } from '../../../../modules/media/media/server/index.ts'
 import { registerRetention, retentionDays } from '../../../../features/retention/server/index.ts'
 import { teamMemberNames } from '../../../team/team/server/index.ts'
 import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/trash.ts'
@@ -14,7 +14,7 @@ import { own } from './data.ts'
 /*
  * The trash (decision 0008 point 14): the one Trash screen for entries and media, "Empty trash", and retention's `trash`
  * kind. Each owner keeps its own mark and its own restore and delete forever: entries in `entry_trash`
- * (`features/entries/server/trash.ts`), media on its row (`features/media/server/trash.ts`). This part only lists them
+ * (`features/entries/server/trash.ts`), media on its row (`modules/media/media/server/trash.ts`). This part only lists them
  * together and empties them, each item through its owner's service.
  */
 

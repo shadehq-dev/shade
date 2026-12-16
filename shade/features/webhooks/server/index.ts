@@ -3,6 +3,7 @@
  * admin sets up, the events modules send there, and the delivery log.
  */
 export * from './webhooks.ts'
-export { generateWebhookSecret, webhookHeaders } from './signing.ts'
+// The signing helpers are the kernel's (kernel/post-webhook.ts, RS9e), re-exported here for the door's readers.
+export { generateWebhookSecret, webhookHeaders } from '../../../kernel/post-webhook.ts'
 // Rotating APP_SECRET (decision 0007 point 12): the signing secrets counted and sealed again.
 export { countOldWebhookSecrets, resealWebhookSecrets, sampleWebhookSecrets } from './secrets-rotation.ts'

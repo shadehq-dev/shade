@@ -10,10 +10,10 @@ import { contactEmail, contactIdOf } from '../../../../modules/contacts/contacts
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
 import { BULK_PER_DAY, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
 import { listBulkLists, listBulkSubscribers } from '../../../../business/mailing-lists/server/lists.ts'
-import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
+import { recordSuppression } from '../../../../modules/email/email/server/suppressions.ts'
 import { erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { testContext } from '../../../testing/context.ts'
 

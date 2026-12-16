@@ -29,7 +29,7 @@ import { handleFirst } from './handle-first.ts'
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
 import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
-import { rebuildPage } from '../features/search/server/index.ts'
+import { rebuildPage } from '../modules/search/search/server/index.ts'
 import { loadCustomRoles, syncModuleRoles } from '../modules/team/team/server/roles.ts'
 
 export { createTestDatabase, type TestDatabase } from '../kernel/db/testing.ts'
@@ -91,7 +91,7 @@ export { loadModulesForTests as loadModules }
 export { folderProblems } from '../exports/installed-all.ts'
 // A module's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkModuleTexts } from './tools/texts.ts'
-export type { EmailDriver } from '../features/email/server/drivers/types.ts'
+export type { EmailDriver } from '../modules/email/email/server/drivers/types.ts'
 // Rereads which modules are on after a test switched one in the database: handle first, as modules' tests call it.
 export const refreshInstalledModuleSwitch = handleFirst(refreshSwitch)
 

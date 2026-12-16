@@ -26,7 +26,7 @@ export {
   type PasswordHashLine,
   type PasswordHashOptions
 } from '../../kernel/passwords.ts'
-export * from '../../features/content-delivery/server/rebuild-trigger.ts'
+export * from '../../modules/delivery/content-delivery/server/rebuild-trigger.ts'
 export * from '../../kernel/errors.ts'
 export * from '../../kernel/read-capped.ts'
 // One way out for modules (decision 0011 point 13): `moduleFetch`'s rules, which the sandbox's `/egress` uses too.
@@ -34,7 +34,7 @@ export { isOwnNetwork } from '../../kernel/internal-networks.ts'
 export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundPolicy, type OutboundSeams, type OutboundVerdict } from '../../kernel/outbound.ts'
 export { networkRefusal, type NetworkRefusalReason } from '../../kernel/modules/capabilities/index.ts'
 export { isDeclaredHost, moduleFetch, type ModuleFetchInit } from '../../features/packages/server/network.ts'
-export * from '../../features/media/server/images.ts'
+export * from '../../modules/media/media/server/images.ts'
 export * from '../../kernel/permissions.ts'
 export * from '../../kernel/protection/protection.ts'
 export * from '../../kernel/protection/webhooks.ts'
@@ -148,16 +148,16 @@ export { emptyTrash, listTrash } from '../../modules/content/trash/server/trash.
 // Entry groups (decision 0010 point 19): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../../modules/content/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0008 point 15).
-export * from '../../features/content-delivery/server/frontends.ts'
-export * from '../../features/content-delivery/server/previews.ts'
-export * from '../../features/content-delivery/server/purge-targets.ts'
-export * from '../../features/media/server/media.ts'
-export { deleteMedia, purgeMedia, restoreMedia } from '../../features/media/server/trash.ts'
+export * from '../../modules/delivery/content-delivery/server/frontends.ts'
+export * from '../../modules/delivery/content-delivery/server/previews.ts'
+export * from '../../modules/delivery/content-delivery/server/purge-targets.ts'
+export * from '../../modules/media/media/server/media.ts'
+export { deleteMedia, purgeMedia, restoreMedia } from '../../modules/media/media/server/trash.ts'
 // The media references in a tree (a json field's scanner), for the apps.
 export { findMediaReferences } from '../../modules/content/fields/references.ts'
-export * from '../../features/content-delivery/server/public.ts'
-export * from '../../features/content-delivery/server/read-api.ts'
-export * from '../../features/content-delivery/server/rebuild.ts'
+export * from '../../modules/delivery/content-delivery/server/public.ts'
+export * from '../../modules/delivery/content-delivery/server/read-api.ts'
+export * from '../../modules/delivery/content-delivery/server/rebuild.ts'
 export * from '../../modules/content/paths/server/index.ts'
 export * from '../../modules/settings/settings/server/settings.ts'
 export { listModules, listOffModules, resumeModule, setModule } from '../../modules/settings/settings/server/module-switches.ts'
@@ -173,7 +173,7 @@ export * from '../../modules/team/team/server/password-links.ts'
 // The one way a copy of the instance's data leaves it (decision 0007 point 10), and its producers (`backupDataProducer`).
 export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, takeDataResult, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../../modules/team/team/server/take-data.ts'
 export { auditDataProducer, AUDIT_EXPORTS_PER_DAY } from '../../modules/team/team/server/audit-export.ts'
-export * from '../../features/media/server/files/index.ts'
+export * from '../../modules/media/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../features/packages/server/outbound-limits.ts'
 export * from '../../features/packages/server/modules.ts'
 export * from '../../kernel/vault.ts'
@@ -212,10 +212,10 @@ export { moduleFiles } from '../../features/files/server/index.ts'
 // Notifications (decision 0013 point 20): at once or at a set time; the worker sends what is due.
 export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '../../features/notify/server/index.ts'
 export * from '../../features/data/server/sources.ts'
-export * from '../../features/email/server/email.ts'
-export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../../features/email/server/events.ts'
-export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../../features/email/server/templates.ts'
-export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../../features/email/server/suppressions.ts'
+export * from '../../modules/email/email/server/email.ts'
+export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../../modules/email/email/server/events.ts'
+export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../../modules/email/email/server/templates.ts'
+export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../../modules/email/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../../business/mailing-lists/server/lists.ts'
 export * from '../../business/time-rules/server/time-rules.ts'
 export * from '../../features/accounts/server/accounts.ts'
@@ -231,7 +231,7 @@ export { listVatRates, setVatRate, vatRatesAt } from '../../business/tax/server/
 export { checkVatNumber, setTaxSeams, setVatNumberCheck } from '../../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../../business/tax/server/oss.ts'
 // The search index and the content API's search (decision 0008 point 12).
-export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../../features/search/server/index.ts'
+export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../../modules/search/search/server/index.ts'
 
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.

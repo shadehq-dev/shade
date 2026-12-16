@@ -6,7 +6,7 @@ import { conflict, forbidden, parseInput, refusedAction, ShadeError, validation 
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability, requireModuleCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
-import { EmailMessage, EmailSubject } from '../../email/server/index.ts'
+import { EmailMessage, EmailSubject } from '../../../modules/email/email/server/index.ts'
 import { accountIdsOf } from '../../privacy/server/index.ts'
 import { cancelJob, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { isMethodReady, notificationMethod, type MethodDelivery, type MethodOutcome, type NotificationMethod, type NotifyPerson } from './methods.ts'

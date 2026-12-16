@@ -14,7 +14,7 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/serv
 import { runBackup } from '../../../../features/backups/server/backup.ts'
 import { backupDataProducer, listDownloadableBackups } from '../../../../features/backups/server/download.ts'
 import { confirmTakeData, startTakeData, takeDataFactors } from '../../../../modules/team/team/server/take-data.ts'
-import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../modules/media/media/server/files/index.ts'
 import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import type { TeamMember } from '../../../../modules/team/team/shared/auth.ts'
 import { isAssignable } from '../../../../modules/team/team/shared/roles.ts'

@@ -17,15 +17,15 @@ const CONTROLLERS = readdirSync(fileURLToPath(new URL('../../apps/api/src/http/c
 
 describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs none for docs, unit tests and scripts the harness does not use', () => {
-    expect(e2eScope(['docs/decisions/0004-an-instance.md', 'shade/features/media/README.md',
-      'shade/test/features/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs', '.pnpmfile.cjs',
+    expect(e2eScope(['docs/decisions/0004-an-instance.md', 'shade/modules/media/media/README.md',
+      'shade/test/modules/media/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs', '.pnpmfile.cjs',
       'flake.nix', 'flake.lock', 'nix/module.nix', 'scripts/release-gates.mjs'], SPECS))
       .toEqual({ full: false, reasons: [], specs: [], site: false, smoke: [] })
   })
 
   it('runs a feature\'s specs, a changed spec itself, and a controller\'s specs', () => {
-    expect(e2eScope(['shade/features/content-delivery/server/frontends.ts', 'e2e/tests/media.spec.ts',
-      'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS).specs)
+    expect(e2eScope(['shade/modules/delivery/content-delivery/server/frontends.ts', 'e2e/tests/media.spec.ts',
+      'apps/api/src/http/controllers/webhooks.ts', 'shade/modules/search/search/server/query.ts'], SPECS).specs)
       .toEqual(['frontends', 'history', 'media', 'previews', 'purge-targets', 'search', 'webhooks'])
     expect(e2eScope(['shade/modules/content/fields/money/shared.ts'], SPECS).specs).toEqual(['entries', 'lists'])
     expect(e2eScope(['packages/svg/src/index.ts'], SPECS)).toMatchObject({ full: false, site: false, specs: ['media'] })
@@ -36,7 +36,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     for (const file of ['shade/kernel/permissions.ts', 'shade/kernel/db/migrations/0050_x.sql', 'shade/modules/team/team/server/auth.ts',
       'shade/features/accounts/server/accounts.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/admin/app/layouts/default.vue',
       'e2e/servers.ts', 'scripts/test-database.mjs', 'scripts/locked.mjs', 'pnpm-lock.yaml', 'apps/api/package.json', 'deploy/compose.yml',
-      'docker-compose.yml', 'apps/api/Dockerfile', '.env.example', 'shade/module-sdk/contract.json', 'shade/features/media/feature.ts']) {
+      'docker-compose.yml', 'apps/api/Dockerfile', '.env.example', 'shade/module-sdk/contract.json', 'shade/modules/media/media/feature.ts']) {
       const scope = e2eScope([file], SPECS)
       expect(scope.full, file).toBe(true)
       expect(scope.reasons[0], file).toContain(file)
@@ -47,25 +47,25 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     expect(e2eScope(['shade/features/brand-new/server/x.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('has no specs listed')] })
     expect(e2eScope(['apps/api/src/http/controllers/brand-new.ts'], SPECS)).toMatchObject({ full: true })
     expect(e2eScope(['somewhere/else.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('no rule places it')] })
-    expect(e2eScope(['shade/features/media/server/x.ts'], ['dashboard'])).toMatchObject({ full: true, reasons: [expect.stringContaining('media.spec.ts'), expect.stringContaining('trash.spec.ts')] })
+    expect(e2eScope(['shade/modules/media/media/server/x.ts'], ['dashboard'])).toMatchObject({ full: true, reasons: [expect.stringContaining('media.spec.ts'), expect.stringContaining('trash.spec.ts')] })
   })
 
   it('targeted (a batch of a series): the smoke set and the touched specs instead of the full suite, never for what it cannot place', () => {
     // A structural batch: the kernel, a feature's declaration, the API's routes, the team's controller.
-    const scope = e2eScope(['shade/kernel/permissions.ts', 'shade/features/media/feature.ts', 'apps/api/src/routes/api.ts',
-      'apps/api/src/http/controllers/team.ts', 'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS, { targeted: true })
+    const scope = e2eScope(['shade/kernel/permissions.ts', 'shade/modules/media/media/feature.ts', 'apps/api/src/routes/api.ts',
+      'apps/api/src/http/controllers/team.ts', 'apps/api/src/http/controllers/webhooks.ts', 'shade/modules/search/search/server/query.ts'], SPECS, { targeted: true })
     expect(scope).toMatchObject({ full: false, reasons: [] })
     expect(scope.specs).toEqual([...new Set([...SMOKE_SPECS, ...FEATURE_SPECS.media!, ...FEATURE_SPECS.team!, 'webhooks', 'search'])].sort())
     expect(scope.smoke).toEqual([
       'apps/api/src/http/controllers/team.ts: a controller every spec stands on',
       'apps/api/src/routes/api.ts: the API\'s routes, middleware, start-up or runtime',
-      'shade/features/media/feature.ts: a feature\'s declaration',
-      'shade/kernel/permissions.ts: the kernel (permissions, context, database, migrations)'
+      'shade/kernel/permissions.ts: the kernel (permissions, context, database, migrations)',
+      'shade/modules/media/media/feature.ts: a feature\'s declaration'
     ])
     // Without it: the full suite, as before.
     expect(e2eScope(['shade/kernel/permissions.ts'], SPECS)).toMatchObject({ full: true, smoke: [] })
     // Nothing structural: no smoke set added.
-    expect(e2eScope(['shade/features/search/server/query.ts'], SPECS, { targeted: true })).toMatchObject({ specs: ['search'], smoke: [] })
+    expect(e2eScope(['shade/modules/search/search/server/query.ts'], SPECS, { targeted: true })).toMatchObject({ specs: ['search'], smoke: [] })
     // What it cannot place still runs the full suite.
     expect(e2eScope(['shade/kernel/permissions.ts', 'somewhere/else.ts'], SPECS, { targeted: true })).toMatchObject({ full: true, reasons: [expect.stringContaining('no rule places it')] })
     expect(e2eScope(['shade/features/brand-new/server/x.ts'], SPECS, { targeted: true })).toMatchObject({ full: true })
@@ -101,7 +101,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('says when the site\'s browser tests must run too', () => {
     expect(e2eScope(['shade/features/entries/server/published.ts'], SPECS).site).toBe(true)
     expect(e2eScope(['apps/api/src/routes/content.ts'], SPECS)).toMatchObject({ full: true, site: true })
-    expect(e2eScope(['shade/features/media/server/media.ts'], SPECS).site).toBe(false)
+    expect(e2eScope(['shade/modules/media/media/server/media.ts'], SPECS).site).toBe(false)
   })
 
   it('lists only specs that exist, and every feature has specs or is part of the full suite', () => {

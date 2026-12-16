@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { verifyByFetchingBack, verifyWebhook, WEBHOOK_TOLERANCE_MS, type WebhookRequest } from '../../../kernel/protection/webhooks.ts'
-import { webhookHeaders } from '../../../features/webhooks/server/signing.ts'
+import { webhookHeaders } from '../../../kernel/post-webhook.ts'
 
 /*
  * Incoming webhook verification (decision 0002 point 9.9, batch C1): plain HMAC, Stripe's `t=,v1=` and Standard

@@ -1,11 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
+import type { EmailDriver } from '../../../../modules/email/email/server/drivers/types.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
 import { teamBetterAuth } from '../../../../modules/team/team/server/auth.ts'
 // kv's privacy entry: what modules keep for an account goes with their account (decision 0017).
 import '../../../../features/kv/server/manifest.ts'

@@ -12,7 +12,7 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/s
 import { backupDataProducer } from '../../../../../features/backups/server/download.ts'
 import { instanceDataProducer } from '../../../../../features/instance-export/server/export.ts'
 import { auditDataProducer } from '../../../../../modules/team/team/server/audit-export.ts'
-import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 import { providerSettings } from '../../../../../kernel/providers/providers.sql.ts'
 import { writeProviderSettings } from '../../../../../kernel/providers/settings.ts'
 import type { TeamMember } from '../../../../../modules/team/team/shared/auth.ts'

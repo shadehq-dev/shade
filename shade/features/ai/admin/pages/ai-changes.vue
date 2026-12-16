@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { AiChange } from '../../../content-delivery/shared'
+import type { AiChange } from '../../../../modules/delivery/content-delivery/shared'
 import type { FieldChange } from '../../../../modules/content/entries/shared'
 import { aiChangeTitle } from '../utils/ai-change-title.ts'
 

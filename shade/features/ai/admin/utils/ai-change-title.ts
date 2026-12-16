@@ -1,4 +1,4 @@
-import type { AiChange } from '../../../content-delivery/shared/index.ts'
+import type { AiChange } from '../../../../modules/delivery/content-delivery/shared/index.ts'
 
 /**
  * What to call a change in the admin. A singleton has no title of its own, so the server marks the change

@@ -15,9 +15,9 @@ import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit
 import { createEntry, deleteEntry, getEntry } from '../../../../../modules/content/entries/server/collections.ts'
 import { purgeEntry, restoreEntry } from '../../../../../modules/content/entries/server/trash.ts'
 import { emptyTrash, listTrash } from '../../../../../modules/content/trash/server/trash.ts'
-import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
-import { getMediaUsage, listMedia, uploadMedia } from '../../../../../features/media/server/media.ts'
-import { deleteMedia, purgeExpiredMedia, purgeMedia, restoreMedia } from '../../../../../features/media/server/trash.ts'
+import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
+import { getMediaUsage, listMedia, uploadMedia } from '../../../../../modules/media/media/server/media.ts'
+import { deleteMedia, purgeExpiredMedia, purgeMedia, restoreMedia } from '../../../../../modules/media/media/server/trash.ts'
 import { purgeExpired, updateRetention } from '../../../../../features/retention/server/retention.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 

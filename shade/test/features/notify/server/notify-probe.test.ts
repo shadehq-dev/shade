@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { OutgoingEmail } from '../../../../kernel/ports.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
 import { sendDueNotifications, testInstance, type TestInstance } from '../../../../module-sdk/testing.ts'
 import probe, { appointmentBooked } from '../../../testing/fixtures/modules/notify-probe/module.ts'
 

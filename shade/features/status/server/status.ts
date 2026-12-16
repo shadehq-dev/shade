@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { readBackupStatus, readKeptSecretsCopy, savedBackupStaleAfterMs } from '../../backups/server/index.ts'
-import { emailsToday } from '../../email/server/index.ts'
+import { emailsToday } from '../../../modules/email/email/server/index.ts'
 import { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from '../../../modules/errors/errors/server/index.ts'
 import { usageForMetrics } from '../../limits/server/index.ts'
 import { failedJobsByQueue, queueBacklog, queueNames } from '../../../kernel/queue/queue.ts'

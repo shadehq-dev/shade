@@ -46,6 +46,6 @@ addresses and erased people's objections; the lists plug into it through email's
 
 - `shade/test/business/mailing-lists/server/subscriptions.test.ts` (the rules; a sign-up's contact, confirmed by the
   link), `lists.test.ts` (the screen's reads), `newsletter-probe.test.ts` (the fixture's whole flow).
-- `shade/test/features/email/server/objections.test.ts` (erasure removes the subscriptions and then the contact, import,
+- `shade/test/modules/email/email/server/objections.test.ts` (erasure removes the subscriptions and then the contact, import,
   rotation).
 - The e2e spec `e2e/tests/email-lists.spec.ts`.

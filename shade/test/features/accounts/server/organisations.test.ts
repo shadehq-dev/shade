@@ -7,8 +7,8 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { toAccountId, type AccountId } from '../../../../kernel/identity/ids.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
-import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import type { EmailDriver } from '../../../../modules/email/email/server/drivers/types.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
 import { deleteAccount, updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import {
   changeMembership,

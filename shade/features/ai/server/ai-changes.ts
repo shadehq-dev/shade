@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../content-delivery/shared/index.ts'
+import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../../modules/delivery/content-delivery/shared/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'

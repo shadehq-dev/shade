@@ -86,7 +86,7 @@ it from `team.ts` closed an import cycle through the front door.
   counters registry is the kernel's too since RS5h (`kernel/counters`): the `counters` table and the kinds' recounts,
   reconciled daily; the limits' screens stay in `operations` (`features/limits`). A module
   that keeps media ids outside its collections' fields answers through its manifest's `mediaUsers` part
-  (`shade/features/media/server/manifest.ts`). The paths registry, save and publish checks, the provider registry
+  (`shade/modules/media/media/server/manifest.ts`). The paths registry, save and publish checks, the provider registry
   and the manifest's feature parts follow the same pattern.
 - **Ports** on the service context, each implemented by a driver: `rebuild` (was `deploy`), `files` (was `storage`),
   `mail` and `threadTasks`.
@@ -308,7 +308,7 @@ notification methods, no alias. The file `server/channels.ts` → `methods.ts` a
 `notify_channel_choices` → `notification_method_choices` (column `channel` → `method`) and `notifications.sent_via` →
 `methods` (migration 0027).
 On 24 November 2026 (the name decided on 19 November) `publishing` (feature and layer) became
-`content-delivery`, no alias: the folder `features/publishing/` → `features/content-delivery/` (its tests too), the layer
+`content-delivery`, no alias: the folder `features/publishing/` → `modules/delivery/content-delivery/` (its tests too), the layer
 in the map, the event `publishing.build.succeeded` → `content-delivery.build.succeeded`, the queue and subscriber
 `publishing.purge` → `content-delivery.purge`, `publishing.rebuild` → `content-delivery.rebuild`, the schedule and
 system action `publishing.build-hooks.sweep` → `content-delivery.build-hooks.sweep`, the breaker owner `publishing`

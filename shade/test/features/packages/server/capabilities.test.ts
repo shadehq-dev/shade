@@ -10,7 +10,7 @@ import { requireCapability } from '../../../../kernel/modules/capabilities/index
 import { defineModule, loadModules, setUntrustedModules } from '../../../../kernel/modules/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { capabilityActive, capabilityStates, hasCapability, setOptionalCapability } from '../../../../features/packages/server/capabilities.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
 import { updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { refreshInstalledModuleSwitch } from '../../../../features/packages/server/modules.ts'
 import { setModuleEnabled } from '../../../../features/packages/server/turn-off.ts'

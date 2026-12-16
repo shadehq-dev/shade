@@ -12,7 +12,7 @@ import '../features/cache/server/manifest.ts'
 import '../features/consent/server/manifest.ts'
 import '../features/data/server/manifest.ts'
 // The email capability (decision 0011): email registers the capability it gives.
-import '../features/email/server/manifest.ts'
+import '../modules/email/email/server/manifest.ts'
 import '../modules/content/entries/server/manifest.ts'
 // The data sources' registry (RS9d): the manifest part `allowedSources` and `moduleContentSources`.
 import '../modules/content/entries/server/content-sources.ts'
@@ -27,15 +27,15 @@ import '../features/instance-export/server/manifest.ts'
 // The kv capability and its privacy entry (decisions 0013, 0017): kv registers the capability it gives.
 import '../features/kv/server/manifest.ts'
 import '../features/realtime/server/manifest.ts'
-import '../features/media/server/manifest.ts'
+import '../modules/media/media/server/manifest.ts'
 import '../features/notify/server/manifest.ts'
 // The text of json fields in search (decision 0008 point 12).
-import '../features/search/server/manifest.ts'
+import '../modules/search/search/server/manifest.ts'
 import '../modules/content/paths/server/manifest.ts'
 import '../features/packages/server/manifest.ts'
-import '../features/content-delivery/server/manifest.ts'
+import '../modules/delivery/content-delivery/server/manifest.ts'
 // The purge targets as a record entity, with their generated form to edit one (RS5i, gap G10).
-import '../features/content-delivery/server/entity.ts'
+import '../modules/delivery/content-delivery/server/entity.ts'
 // Modules' jobs and the queue capability (decision 0007 point 8).
 import '../features/queue/server/manifest.ts'
 // Modules' background data migrations (decision 0004 point 6.1).

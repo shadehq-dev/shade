@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FieldOf } from '../../descriptor'
 import type { ImageValue } from '../../values'
-import type { Media } from '../../../../../features/media/shared'
+import type { Media } from '../../../../../modules/media/media/shared'
 
 /**
  * Image field: thumbnail of the chosen media item, "Choose" opens MediaPicker, clear sets null.

@@ -35,13 +35,13 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
   - `getUsage(ctx)` (`settings.read`) for the Usage card, `usageForMetrics` for the gauges, `limitsToAlert` for the
     `limits` alert rule (`modules/errors/errors/server/alerts.ts`): each level once a day, and 80% not after 100% that day;
   - `assertTeamRoom` takes the team's roles from `TeamRole` (`kernel/actor.ts`).
-- Where it is asked: `features/media/server/media.ts` (uploads, replacements and crops: storage and
+- Where it is asked: `modules/media/media/server/media.ts` (uploads, replacements and crops: storage and
   `assertTeamRoom`), `features/files/server/files.ts` (`put`: storage), `modules/content/entries/server/collections.ts`
   (`create`: entries and `assertTeamRoom`), `modules/team/team/server/team.ts` (created or made active again: team members
   and `assertTeamRoom`), `features/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
   `LIMIT_USERS`; its transaction ends before the insert, so `account.create.before` counts again with the new user in
   it, under the lock, and deletes and refuses a sign-up past the limit before its email goes),
-  `features/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT`, core's own sources `alerts`,
+  `modules/email/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT`, core's own sources `alerts`,
   `test`, `invitation`, `password-reset`, `email-change`, `accounts`, `backups` and `plugins` (the approval mail, never
   a module's own), and mail with a link always go; a planned `notify` ends `skipped` with `limited`), `kernel/queue/module-jobs.ts` (a module's `enqueueJob`, through the room check port `RoomCheck` this part sets with `setRoomCheck`).
 - `apps/api`: `config.ts` (`SHADE_LIMIT_STORAGE_MB`, `SHADE_LIMIT_DATABASE_MB`, `SHADE_LIMIT_ENTRIES`,
@@ -60,8 +60,8 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
   older than two rounds, and emails counted live after midnight in the site's time zone; the database limit for the
   team only; the snapshot with requests per hour counted once and old hours pruned, at the 62-day edge; the Usage
   card's levels and its permission; alerts once a day per level, also when the use moves between 80% and 100%.
-- `shade/test/features/media/server/media.test.ts`: an upload past the storage limit refused, deleting makes room.
-- `shade/test/features/email/server/email.test.ts`: mail over the day's limit logged `limited`, SHADE's own sent.
+- `shade/test/modules/media/media/server/media.test.ts`: an upload past the storage limit refused, deleting makes room.
+- `shade/test/modules/email/email/server/email.test.ts`: mail over the day's limit logged `limited`, SHADE's own sent.
 - `shade/test/features/accounts/server/accounts.test.ts`: a sign-up past the accounts limit gets 409 with the key; of two
   sign-ups at once for the last room, one stays and only it gets an email.
 - `apps/api/test/config.test.ts`: the variables, and a limit that is not a whole number from 1 refused at start.

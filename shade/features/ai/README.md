@@ -24,7 +24,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   change itself; only an AI-written version that is still the latest, CONFLICT otherwise; never by the AI, the step
   `ai.changes.revert` (class `never-ai`) beside the entry's update; the collection is
   required). The
-  shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/features/content-delivery/shared/ai-changes.ts`,
+  shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/modules/delivery/content-delivery/shared/ai-changes.ts`,
   shared with the admin's screen.
 - Admin: `shade/features/ai/admin/pages/ai-changes.vue`, locales in `shade/features/ai/admin/locales`; its entry is in
   `shade/features/ai/admin/nav.ts` (in Content), and the changes awaiting review are a source of the Inbox

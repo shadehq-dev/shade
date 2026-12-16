@@ -9,7 +9,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { setCapabilityCheck } from '../../../../kernel/modules/capabilities/index.ts'
 import { ProgramHostError } from '../../../../kernel/ports.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
-import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../modules/media/media/server/files/index.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { queueOutbox } from '../../../../kernel/queue/queue.sql.ts'
 import type { TeamMember } from '../../../../modules/team/team/shared/auth.ts'

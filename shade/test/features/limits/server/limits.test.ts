@@ -13,7 +13,7 @@ import { createTeamMember, updateTeamMember } from '../../../../modules/team/tea
 import { createEntry } from '../../../../modules/content/entries/server/collections.ts'
 import { PAGES, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
-import '../../../../features/email/server/limit-counts.ts'
+import '../../../../modules/email/email/server/limit-counts.ts'
 import '../../../../modules/content/entries/server/limit-counts.ts'
 
 describe('limit maxima', () => {

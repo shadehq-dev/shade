@@ -7,7 +7,7 @@ What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made o
 feature of its own since 15 November 2026 (it was in entries; decision 0002, batch S1), in the `content` module, using
 entries and media. It has no tables and no mark of its own: each owner keeps its mark and its own trashing, restoring
 and deleting forever (entries: `entry_trash`, `modules/content/entries/server/trash.ts`; media: its row,
-`features/media/server/trash.ts`). This part lists both on one screen and empties them, each item through its owner's
+`modules/media/media/server/trash.ts`). This part lists both on one screen and empties them, each item through its owner's
 service.
 
 ## Code

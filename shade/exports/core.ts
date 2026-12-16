@@ -59,7 +59,7 @@ export {
   type TeamOidcProviderId
 } from '../modules/team/team/server/auth-loader.ts'
 export { limitPasswordHashing } from '../kernel/passwords.ts'
-export { createRebuildTrigger, type RebuildTrigger } from '../features/content-delivery/server/rebuild-trigger.ts'
+export { createRebuildTrigger, type RebuildTrigger } from '../modules/delivery/content-delivery/server/rebuild-trigger.ts'
 export { followEveryAddress } from '../modules/content/paths/server/index.ts'
 export { releaseRebuildLease } from '../kernel/rebuild-lease.ts'
 export {
@@ -244,21 +244,21 @@ export {
   listFrontends,
   reportFrontendBuild,
   updateFrontend
-} from '../features/content-delivery/server/frontends.ts'
+} from '../modules/delivery/content-delivery/server/frontends.ts'
 export {
   createEntryPreview,
   listPreviewShares,
   previewFrontends,
   readContentPreview,
   revokePreviewShare
-} from '../features/content-delivery/server/previews.ts'
+} from '../modules/delivery/content-delivery/server/previews.ts'
 export {
   clearCachesNow,
   createPurgeTarget,
   deletePurgeTarget,
   listPurgeTargets,
   testPurgeTarget
-} from '../features/content-delivery/server/purge-targets.ts'
+} from '../modules/delivery/content-delivery/server/purge-targets.ts'
 export {
   cropMedia,
   getMedia,
@@ -268,15 +268,15 @@ export {
   replaceMedia,
   updateMedia,
   uploadMedia
-} from '../features/media/server/media.ts'
-export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
-export { getPublicMedia, getPublicSite, readModuleModel } from '../features/content-delivery/server/public.ts'
+} from '../modules/media/media/server/media.ts'
+export { deleteMedia, purgeMedia, restoreMedia } from '../modules/media/media/server/trash.ts'
+export { getPublicMedia, getPublicSite, readModuleModel } from '../modules/delivery/content-delivery/server/public.ts'
 export {
   matchModuleRead,
   moduleReadPath,
   moduleReadRoutes,
   READ_CONTENT_TYPES
-} from '../features/content-delivery/server/read-api.ts'
+} from '../modules/delivery/content-delivery/server/read-api.ts'
 
 export {
   getAppearance,
@@ -363,7 +363,7 @@ export {
   type DataProducer
 } from '../modules/team/team/server/take-data.ts'
 export { auditDataProducer } from '../modules/team/team/server/audit-export.ts'
-export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../features/media/server/files/index.ts'
+export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../modules/media/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/packages/server/outbound-limits.ts'
 export {
   getSwitches,
@@ -559,15 +559,15 @@ export {
   renewEmailWebhook,
   sendTestEmail,
   updateEmailSettings
-} from '../features/email/server/email.ts'
-export { handleEmailWebhook } from '../features/email/server/events.ts'
+} from '../modules/email/email/server/email.ts'
+export { handleEmailWebhook } from '../modules/email/email/server/events.ts'
 export {
   listEmailTemplates,
   resetEmailTemplate,
   sendEmailTemplateTest,
   updateEmailTemplate
-} from '../features/email/server/templates.ts'
-export { blockEmailAddress, listEmailSuppressions, unblockEmailAddress } from '../features/email/server/suppressions.ts'
+} from '../modules/email/email/server/templates.ts'
+export { blockEmailAddress, listEmailSuppressions, unblockEmailAddress } from '../modules/email/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
 
 export {
@@ -614,7 +614,7 @@ export { listVatRates, setVatRate } from '../business/tax/server/rates.ts'
 export { setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
 // The search index and the content API's search (decision 0008 point 12).
-export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
+export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus } from '../modules/search/search/server/index.ts'
 
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.

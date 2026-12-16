@@ -1,8 +1,8 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { isShadeError } from '../../../kernel/errors.ts'
 import { OutboundFailure } from '../../../kernel/outbound.ts'
-import { deliverBuildHook, moduleOwner, type BuildHookBurst, type BuildHookResult } from '../../content-delivery/server/index.ts'
-import { buildHookRedirectMessage } from '../../content-delivery/shared/index.ts'
+import { deliverBuildHook, moduleOwner, type BuildHookBurst, type BuildHookResult } from '../../../modules/delivery/content-delivery/server/index.ts'
+import { buildHookRedirectMessage } from '../../../modules/delivery/content-delivery/shared/index.ts'
 import { moduleFetch } from './network.ts'
 
 /*

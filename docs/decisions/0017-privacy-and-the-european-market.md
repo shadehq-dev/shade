@@ -4,7 +4,7 @@
 retention defaults per country (point 4) and the check that no personal data source points at Redis (threat model).
 How it is built: `shade/features/privacy/README.md`, `shade/features/retention/README.md`,
 `shade/features/consent/README.md`, `shade/features/accounts/README.md`, `shade/features/programs/README.md`,
-`shade/modules/settings/settings/README.md`, `shade/features/email/README.md` and `shade/kernel/README.md`.
+`shade/modules/settings/settings/README.md`, `shade/modules/email/email/README.md` and `shade/kernel/README.md`.
 Changes: [history](history/0017.md).
 
 ## Context

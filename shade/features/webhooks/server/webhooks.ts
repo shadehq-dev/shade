@@ -17,7 +17,7 @@ import { recordError } from '../../../modules/errors/errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { eventCatalog, eventDeclaration, subscribeAll, type EventDeclaration, recordAudit } from '../../../kernel/events/index.ts'
 import { UpdateWebhookEndpointInput, WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
-import { generateWebhookSecret, webhookHeaders } from './signing.ts'
+import { generateWebhookSecret, webhookHeaders } from '../../../kernel/post-webhook.ts'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
 // What the delivery log keeps about people, and for how long (privacy and retention, decision 0017).
 import './kept-data.ts'

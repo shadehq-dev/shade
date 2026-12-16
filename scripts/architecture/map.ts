@@ -50,8 +50,8 @@ export const PARTS: Record<string, Part> = {
   'audit': modulePart('the audit log'),
   'settings': modulePart('site settings and languages'),
   'team': modulePart('the team: team members, roles, tokens, sign-in'),
-  'email': feature('sending email and its log'),
-  'media': feature('the media library'),
+  'email': modulePart('sending email and its log'),
+  'media': modulePart('the media library'),
   'privacy': feature('the registry of personal data'),
   'retention': feature('the registry of what is deleted after a period'),
   // Who uses what, answered by the parts that know (decision 0003): the registry and the references index are the kernel's
@@ -112,7 +112,7 @@ export const PARTS: Record<string, Part> = {
   // Entries store json values and run the checks modules give for them (fieldChecks; the content model).
   'entries': modulePart('the collections engine'),
   // Full-text search (decision 0008 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
-  'search': feature('full-text search: the index of entries, its upkeep and the content API search'),
+  'search': modulePart('full-text search: the index of entries, its upkeep and the content API search'),
   'data': feature('data sources'),
   'preview': modulePart('preview links and signing and reading preview tokens'),
   'paths': modulePart('where entries live on the site: the address sources and item paths plugins give, where they were (moves)'),
@@ -121,7 +121,7 @@ export const PARTS: Record<string, Part> = {
   // The trash (decision 0008 point 14): entries and media each keep their own mark, restore and delete forever.
   'trash': modulePart('the Trash screen of entries and media, emptying it, and the trash period under Retention'),
 
-  'content-delivery': feature('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
+  'content-delivery': modulePart('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
 
   'ai': feature('MCP tools and AI changes'),
   'packages': feature('installing and switching plugins'),
@@ -226,11 +226,6 @@ export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
 export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   backups: {
     files: 'backups check the plugins\' private files against their hashes before and after a restore (sampleFileHashes, readFileHashes)'
-  },
-  delivery: {
-    business: 'frontends register the page a signed link opens (registerLinkLanding, codes)',
-    consent: 'the public site data carries the consent categories (siteConsent)',
-    webhooks: 'purge targets sign their requests as webhooks do (generateWebhookSecret, webhookHeaders)'
   },
   packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
@@ -387,7 +382,7 @@ export const PLUGIN_SCOPERS: readonly string[] = [
   'modules/content/entries/server/publish-checks.ts',
   'modules/content/entries/server/save-checks.ts',
   'modules/content/entries/server/waiting.ts',
-  'features/media/server/manifest.ts',
+  'modules/media/media/server/manifest.ts',
   'modules/content/paths/server/addresses.ts',
   'features/retention/server/manifest.ts'
 ]

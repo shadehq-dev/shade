@@ -26,14 +26,14 @@ const SOURCES = {
   'apps/admin/app/app.vue': '<template />',
   'apps/admin/LICENSE': 'MIT',
   'apps/api/src/server.ts': 'export {}',
-  'shade/features/media/server/media.ts': 'export {}',
+  'shade/modules/media/media/server/media.ts': 'export {}',
   'packages/svg/src/index.ts': 'export {}',
   // What no build reads.
   'docs/decisions/0001.md': '# 1',
   'e2e/tests/media.spec.ts': 'test()',
-  'shade/test/features/media/media.test.ts': 'test()',
+  'shade/test/modules/media/media/media.test.ts': 'test()',
   'apps/api/test/x.test.ts': 'test()',
-  'shade/features/media/README.md': '# Media',
+  'shade/modules/media/media/README.md': '# Media',
   'scripts/e2e-affected.mjs': '',
   '.github/workflows/ci.yml': '',
   'deploy/compose.yml': ''
@@ -45,8 +45,8 @@ const built = (root: string, name: 'admin' | 'api', content = 'built') =>
 describe('building the admin and the API only when what they are built from changed (scripts/e2e-build.mjs)', () => {
   it('reads the sources, committed or not, and leaves out what no build reads, ignored files and the other app', () => {
     const root = checkout(SOURCES)
-    write(root, { 'shade/features/media/server/new.ts': 'export {}', 'apps/admin/node_modules/x/index.js': '' })
-    const common = ['.gitignore', 'package.json', 'packages/svg/src/index.ts', 'pnpm-lock.yaml', 'shade/features/media/server/media.ts', 'shade/features/media/server/new.ts']
+    write(root, { 'shade/modules/media/media/server/new.ts': 'export {}', 'apps/admin/node_modules/x/index.js': '' })
+    const common = ['.gitignore', 'package.json', 'packages/svg/src/index.ts', 'pnpm-lock.yaml', 'shade/modules/media/media/server/media.ts', 'shade/modules/media/media/server/new.ts']
     expect(buildInputs(root, 'admin')).toEqual(['apps/admin/LICENSE', 'apps/admin/app/app.vue', ...common].sort())
     expect(buildInputs(root, 'api')).toEqual(['apps/admin/LICENSE', 'apps/admin/app/app.vue', 'apps/api/src/server.ts', ...common].sort())
   })
@@ -54,11 +54,11 @@ describe('building the admin and the API only when what they are built from chan
   it('hashes what the files hold: a change to a source changes it, one to a spec, test or doc does not', () => {
     const root = checkout(SOURCES)
     const before = inputHash(root, 'admin')
-    write(root, { 'e2e/tests/media.spec.ts': 'test(2)', 'docs/decisions/0001.md': '# 2', 'shade/test/features/media/media.test.ts': 'test(2)' })
+    write(root, { 'e2e/tests/media.spec.ts': 'test(2)', 'docs/decisions/0001.md': '# 2', 'shade/test/modules/media/media/media.test.ts': 'test(2)' })
     expect(inputHash(root, 'admin')).toBe(before)
     write(root, { 'apps/api/src/server.ts': 'export const x = 1' })
     expect(inputHash(root, 'admin')).toBe(before)
-    write(root, { 'shade/features/media/server/media.ts': 'export const x = 1' })
+    write(root, { 'shade/modules/media/media/server/media.ts': 'export const x = 1' })
     expect(inputHash(root, 'admin')).not.toBe(before)
     // A deleted source counts too.
     const changed = inputHash(root, 'admin')

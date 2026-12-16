@@ -1,5 +1,4 @@
 // What the delivery log keeps about people is registered with the services (as in the API).
-import { postWebhook } from '../../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../../kernel/webhook-addresses.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
 import '../../../../modules/team/team/server/kept-data.ts'
@@ -23,7 +22,7 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { emit } from '../../../../kernel/events/index.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
-import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
+import { postWebhook, signWebhook } from '../../../../kernel/post-webhook.ts'
 import {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
