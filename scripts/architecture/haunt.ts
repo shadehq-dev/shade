@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { boundaryFindings, check, type Baseline } from './check.ts'
-import { manifestNeeds, MODULE_LIST, parseModules } from './features.ts'
+import { manifestNeeds, MODULE_LIST, moduleOfParts, parseModules } from './features.ts'
 import { fileReader, partOf as corePartOf, readGraph } from './graph.ts'
 import { ENTRY_POINTS, KERNEL, PARTS } from './map.ts'
 
@@ -31,7 +31,14 @@ export default function architecture({ root }: { root: string, files: string[] }
   for (const line of boundaryFindings(graph)) add(line.slice(0, line.indexOf(': ')), 'boundary')
   for (const key of findings.door) add(key, 'door')
   const bandOf = (part: string) => part === KERNEL ? KERNEL : ENTRY_POINTS.includes(part) ? 'entry' : modules.find(module => module.parts.includes(part))?.name ?? 'entry'
-  const folderOf = (part: string) => PARTS[part]!.folder === 'root' ? `shade/${part}` : `shade/${PARTS[part]!.folder}/${part}`
+  // A ported part's folder is `shade/modules/<module>/<part>/` (RS9a): the module comes from the folder map.
+  const moduleMap = moduleOfParts(graph, read)
+  const folderOf = (part: string) => {
+    const folder = PARTS[part]!.folder
+    if (folder === 'root') return `shade/${part}`
+    if (folder === 'modules') return `shade/modules/${moduleMap.get(part) ?? part}/${part}`
+    return `shade/${folder}/${part}`
+  }
 
   return {
     // Top to bottom, as Haunt draws them: the entry points, the modules as modules.ts lists them, the kernel.

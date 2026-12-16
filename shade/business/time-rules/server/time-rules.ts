@@ -7,7 +7,7 @@ import { assertUnchangedSince, changedMeanwhile, parseInput } from '../../../ker
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { localParts } from '../../../kernel/time.ts'
-import { readSiteSettings } from '../../../features/settings/server/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { closedRules, TimeRules, withoutPast } from '../shared/time-rules.ts'
 import { timeRules } from './time-rules.sql.ts'
 import { db, own } from './data.ts'

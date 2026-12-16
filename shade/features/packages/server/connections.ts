@@ -6,7 +6,7 @@ import { OutboundRefusal, hostOf, type OutboundVerdict } from '../../../kernel/o
 import type { Connection, ConnectionOptions, ConnectionStatus, Connections } from '../../../kernel/ports.ts'
 import { connectionRefusal } from '../../../kernel/modules/capabilities/index.ts'
 import { span } from '../../../kernel/trace.ts'
-import { recordPermissionRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../../modules/errors/errors/server/index.ts'
 import { activeCapabilityParams } from './capabilities.ts'
 import { isDeclaredHost, networkSeams } from './network.ts'
 import { outboundLimitOf } from './outbound-limits.ts'

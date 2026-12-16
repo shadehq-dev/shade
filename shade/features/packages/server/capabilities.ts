@@ -27,7 +27,7 @@ import {
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import type { ShadeModule } from '../../../kernel/modules/define.ts'
 import type { ModuleTrustLevel } from '../../../kernel/modules/trust.ts'
-import { recordPermissionRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../../modules/errors/errors/server/index.ts'
 import { providerStatus } from '../../../kernel/providers/index.ts'
 import {
   CapabilityNameSchema,

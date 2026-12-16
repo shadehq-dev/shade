@@ -3,13 +3,17 @@
  * it is always on. Every part of core is in exactly one module, or is the kernel or an entry point. Pure data: the
  * architecture test reads this file statically (`scripts/architecture/features.ts`) and holds the code to it; a new
  * part joins a module here.
+ *
+ * A ported module has a folder of its own, `shade/modules/<module>/`, holding its parts as subfolders (RS9a): the
+ * part-to-module map is read from that folder, and the `parts` lists here keep naming them for the test. A module's
+ * console commands register here too (`commands`), one `apps/api/src/console/<command>.ts` each.
  */
 import { defineModule, type ModuleManifest } from '../kernel/module.ts'
 
 export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'team', parts: ['team'], always: true }),
   defineModule({ name: 'accounts', parts: ['accounts'], always: false }),
-  defineModule({ name: 'settings', parts: ['settings'], always: true }),
+  defineModule({ name: 'settings', parts: ['settings'], always: true, commands: ['settings'] }),
   defineModule({ name: 'audit', parts: ['audit'], always: true }),
   defineModule({ name: 'privacy', parts: ['privacy', 'retention'], always: true }),
   defineModule({ name: 'consent', parts: ['consent'], always: false }),

@@ -19,8 +19,8 @@ import {
   type ModuleSubscription
 } from '../../../kernel/events/index.ts'
 // The audit module: its in-transaction subscriber writes the audit record to `audit_log`.
-import { subscribeAudit } from '../../../features/audit/server/audit.ts'
-import { db as auditDb } from '../../../features/audit/server/data.ts'
+import { subscribeAudit } from '../../../modules/audit/audit/server/audit.ts'
+import { db as auditDb } from '../../../modules/audit/audit/server/data.ts'
 import { testActor, testContext } from '../../testing/context.ts'
 
 /*

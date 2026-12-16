@@ -1,5 +1,5 @@
 import { acceptInvite, inviteForLink, rankWord, useInviteLinks } from '../../../features/accounts/server/index.ts'
-import { readSiteSettings } from '../../../features/settings/server/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import type { LinkView } from '../shared/codes.ts'

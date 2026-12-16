@@ -2,7 +2,7 @@
 import { postWebhook } from '../../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../../kernel/webhook-addresses.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
-import '../../../../features/team/server/kept-data.ts'
+import '../../../../modules/team/team/server/kept-data.ts'
 // The capability check the API runs (a module without `webhooks` is refused), as the module manager registers it; put
 // back after a test swaps it.
 import { activeCapabilityParams } from '../../../../features/packages/server/capabilities.ts'

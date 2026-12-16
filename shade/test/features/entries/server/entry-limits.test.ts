@@ -6,8 +6,8 @@ import { moduleActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { forgetModuleGrants, setModuleGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
 import { dataTokenActions } from '../../../../features/entries/shared/permissions.ts'
-import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { setCustomRoles } from '../../../../modules/team/team/shared/roles.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import {
   createEntry,
   deleteEntry,
@@ -22,7 +22,7 @@ import {
 import { getEntryGroups, setEntryGroups } from '../../../../features/entries/server/entry-groups.ts'
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.ts'
-import { createTeamGroup, deleteTeamGroup } from '../../../../features/team/server/groups.ts'
+import { createTeamGroup, deleteTeamGroup } from '../../../../modules/team/team/server/groups.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'

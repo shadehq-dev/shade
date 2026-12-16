@@ -21,7 +21,7 @@ export { PublishedMedia, PublishedPageSummary, PublishedSiteData } from '../feat
 // A build hook's calls, from core's one delivery log of build hooks (decision 0016; experimental).
 export { BuildHookDelivery, BuildHookStatus, BuildReportStatus, ReportBuildHookInput } from '../features/content-delivery/shared/index.ts'
 export { PreviewLink, PreviewTokenPayload } from '../features/preview/shared/index.ts'
-export { settingsIn, type SiteSettings } from '../features/settings/shared/settings.ts'
+export { settingsIn, type SiteSettings } from '../modules/settings/settings/shared/settings.ts'
 export type { DataSourceInfo } from '../features/data/shared/sources.ts'
 export { RedirectPath, RedirectTarget } from '../features/paths/shared/index.ts'
 export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../features/entries/shared/index.ts'

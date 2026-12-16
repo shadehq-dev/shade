@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import { requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { localParts } from '../../../kernel/time.ts'
-import { readSiteSettings } from '../../../features/settings/server/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { numberSeries } from './numbering.sql.ts'
 import { db } from './data.ts'
 

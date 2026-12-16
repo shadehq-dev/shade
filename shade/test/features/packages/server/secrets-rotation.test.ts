@@ -4,7 +4,7 @@ import { moduleOfContext, type ServiceContext } from '../../../../kernel/context
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { defineModule, type AnyModule } from '../../../../kernel/modules/define.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { rotateSecrets, secretsRotationStatus } from '../../../../features/packages/server/secrets-rotation.ts'
 import { modules as modulesTable } from '../../../../features/packages/server/modules.sql.ts'
 import { providerSettings } from '../../../../kernel/providers/providers.sql.ts'

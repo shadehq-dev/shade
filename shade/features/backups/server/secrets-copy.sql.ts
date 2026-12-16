@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /**
  * The owner's word that a copy of APP_SECRET and the backup key is kept apart from the server (decision 0004 point 17):

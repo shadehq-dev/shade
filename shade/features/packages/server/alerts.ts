@@ -1,4 +1,4 @@
-import { audited, line, moduleRefusalSurges, registerAlertRule } from '../../errors/server/index.ts'
+import { audited, line, moduleRefusalSurges, registerAlertRule } from '../../../modules/errors/errors/server/index.ts'
 import { own } from './data.ts'
 
 // The alert rules about modules (decision 0018; review foundation 9): read from the module manager's audit entries.

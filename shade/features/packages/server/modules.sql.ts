@@ -1,6 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, markSecret, updatedAt } from '../../../kernel/db/columns.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /**
  * State and settings of each module of the catalog (decision 0011). No row: the module is off, with no settings.

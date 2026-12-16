@@ -10,7 +10,7 @@ import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testin
 import { currentRequestId, runWithRequestId } from '../../../kernel/log-context.ts'
 import { span as traceSpan } from '../../../kernel/trace.ts'
 import { recordSpans } from '../../testing/trace.ts'
-import { recordError } from '../../../features/errors/server/errors.ts'
+import { recordError } from '../../../modules/errors/errors/server/errors.ts'
 import { QueueConsumer } from '../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../features/retention/server/retention.ts'
 import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfParts, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'

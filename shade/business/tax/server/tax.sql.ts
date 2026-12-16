@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, numeric, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /*
  * Tax (decision 0002 point 21.6): the business's own VAT rates over the dated defaults, and whether VAT numbers are

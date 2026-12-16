@@ -143,7 +143,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 Facts the guide used to give, kept here for developers.
 
 - Email sources (`source`, shown in the log's From column): `test` (Email screen, `sendTestEmail`), `password-reset`
-  and `invitation` (`shade/features/team/server/password-links.ts`), `accounts` (`sendAccountMail` in
+  and `invitation` (`shade/modules/team/team/server/password-links.ts`), `accounts` (`sendAccountMail` in
   features/accounts), `appointments` (appointments module), `commerce` (commerce module). The
   source is only a label: no source changes how an email is sent.
 - Language per recipient, a tag: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's
@@ -229,7 +229,7 @@ Facts the guide used to give, kept here for developers.
   statuses in `admin/pages/email.vue`.
 - Tests: `shade/test/features/email/server/suppressions.test.ts`, `events.test.ts`, `shade/test/features/email/server/drivers/smtp.test.ts`;
   `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
-  `shade/test/features/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.
+  `shade/test/modules/errors/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.
 
 ## Bulk mail (decision 0013 point 24; experimental)
 
@@ -261,5 +261,5 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
 - `server/manifest.ts`: the manifest part `emailTemplates` (`ModuleEmailTemplate`: `{ placeholders: [{ name, required? }] }`, `moduleEmailTemplates()`): checked at load (key, placeholders, nothing else, the `email` capability, no clash with core's ids). Its texts are in the module's `locales/<language>.json` (batch ES2): `emails.<key>.title`, `.description`, `.subject`, `.body` and `.samples.<name>`; `validateFolder` (`folderProblems`, so `shade-module build` and `loadModules`) asks for each in `en.json`, and refuses a file whose subject or body does not fit the placeholders.
 - `server/templates.ts`: an email is resolved by id, core's (`EMAIL_TEMPLATES`) or a module's (`<plugin>.<key>`, only while the module is on); listing, editing, resetting and testing work for both; `composeModuleEmail(ctx, key, language, values)` is the module's door (its own declaration only, every placeholder needs a value).
 - The Messages screen has a group `modules`; a module's email is named by the module (`EmailTemplateView.plugin`, by the languages of its files; the admin shows its own language, else English).
-- Address watchers are the event `team.member.email-changed` (`features/team/server/events.ts`, emitted in `updateTeamMember` and `confirmEmailChange`).
-- Tests: `shade/test/features/email/server/module-templates.test.ts`, `shade/test/features/team/server/password-links.test.ts`; the modules' own tests for commerce's and appointments' confirmations.
+- Address watchers are the event `team.member.email-changed` (`modules/team/team/server/events.ts`, emitted in `updateTeamMember` and `confirmEmailChange`).
+- Tests: `shade/test/features/email/server/module-templates.test.ts`, `shade/test/modules/team/team/server/password-links.test.ts`; the modules' own tests for commerce's and appointments' confirmations.

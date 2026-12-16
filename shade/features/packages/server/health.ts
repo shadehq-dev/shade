@@ -9,7 +9,7 @@ import { installedModules, type BackgroundSchedule } from '../../../kernel/modul
 import { moduleKey } from '../../../kernel/modules/names.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import type { Cache } from '../../../kernel/ports.ts'
-import { moduleErrorCount, raiseAlert, scrub } from '../../errors/server/index.ts'
+import { moduleErrorCount, raiseAlert, scrub } from '../../../modules/errors/errors/server/index.ts'
 // The module-health rule it raises, registered wherever it can be raised.
 import './alerts.ts'
 import { failedJobsOf } from '../../../kernel/queue/module-jobs.ts'

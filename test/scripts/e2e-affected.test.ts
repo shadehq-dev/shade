@@ -5,8 +5,13 @@ import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FIXTU
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
-// Core's parts: the features and the business layer's parts (decision 0002), as `<folder>/<name>`.
-const FEATURES = ['features', 'business'].flatMap(folder => readdirSync(fileURLToPath(new URL(`../../shade/${folder}`, import.meta.url))).map(name => `${folder}/${name}`))
+// Core's parts: the features and the business layer's parts (decision 0002), as `<folder>/<name>`, plus each module's
+// parts (RS9a), as `modules/<module>/<part>` — so `shade/${part}/server/x.ts` is each part's server folder.
+const FEATURES = [
+  ...['features', 'business'].flatMap(folder => readdirSync(fileURLToPath(new URL(`../../shade/${folder}`, import.meta.url))).map(name => `${folder}/${name}`)),
+  ...readdirSync(fileURLToPath(new URL('../../shade/modules', import.meta.url)))
+    .flatMap(module => readdirSync(fileURLToPath(new URL(`../../shade/modules/${module}`, import.meta.url))).map(part => `modules/${module}/${part}`))
+]
 const CONTROLLERS = readdirSync(fileURLToPath(new URL('../../apps/api/src/http/controllers', import.meta.url)))
   .filter(name => name.endsWith('.ts')).map(name => name.slice(0, -'.ts'.length))
 
@@ -28,7 +33,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   })
 
   it('runs the full suite for what every spec stands on, and says why', () => {
-    for (const file of ['shade/kernel/permissions.ts', 'shade/kernel/db/migrations/0050_x.sql', 'shade/features/team/server/auth.ts',
+    for (const file of ['shade/kernel/permissions.ts', 'shade/kernel/db/migrations/0050_x.sql', 'shade/modules/team/team/server/auth.ts',
       'shade/features/accounts/server/accounts.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/admin/app/layouts/default.vue',
       'e2e/servers.ts', 'scripts/test-database.mjs', 'scripts/locked.mjs', 'pnpm-lock.yaml', 'apps/api/package.json', 'deploy/compose.yml',
       'docker-compose.yml', 'apps/api/Dockerfile', '.env.example', 'shade/module-sdk/contract.json', 'shade/features/media/feature.ts']) {
@@ -74,7 +79,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   })
 
   it('runs the token specs for a change in the team\'s token code, targeted', () => {
-    for (const file of ['shade/features/team/server/team.ts', 'shade/features/team/server/program-tokens.ts', 'apps/api/src/http/controllers/team.ts']) {
+    for (const file of ['shade/modules/team/team/server/team.ts', 'shade/modules/team/team/server/program-tokens.ts', 'apps/api/src/http/controllers/team.ts']) {
       expect(e2eScope([file], SPECS, { targeted: true }).specs, file).toEqual(expect.arrayContaining(['tokens', 'token-calls', 'programs']))
       expect(e2eScope([file], SPECS), file).toMatchObject({ full: true })
     }

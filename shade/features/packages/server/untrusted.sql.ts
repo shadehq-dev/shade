@@ -1,6 +1,6 @@
 import { boolean, jsonb, pgTable, smallint, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, updatedAt } from '../../../kernel/db/columns.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 import type { SandboxPackageFile } from '../shared/untrusted.ts'
 
 /**

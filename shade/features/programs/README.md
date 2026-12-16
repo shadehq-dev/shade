@@ -104,7 +104,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   image_digest, status `program_status`, approved_by → team member set null, approved_at, token_id → `api_tokens` set
   null, created_at, updated_at)), with the token kind `program` and
   `api_tokens.actions`.
-- The token, in `features/team`: `ApiTokenKind` gains `program` (never accepted by `CreateApiTokenInput`);
+- The token, in `modules/team/team`: `ApiTokenKind` gains `program` (never accepted by `CreateApiTokenInput`);
   `issueProgramToken` and `deleteProgramToken` (`team/server/index.ts`). `resolveApiToken` accepts a program token
   on the `content` and `data` surfaces (its preset), never `mcp`, and returns `programActor(name, actions)`, while its owner
   (the approving admin) is active. `revokeApiToken` refuses one (FORBIDDEN): it goes with its program.
@@ -157,7 +157,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
 - `apps/api/test/config.test.ts`: `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN`, both or neither.
 - `apps/api/test/sweep/access-table.ts`: the eleven routes, admins only.
 - `shade/test/contract/service-access.ts`: each program checks its permission first.
-- `shade/test/features/errors/server/alerts.test.ts`: the `programs` rule, throttled like the others.
+- `shade/test/modules/errors/errors/server/alerts.test.ts`: the `programs` rule, throttled like the others.
 - `shade/test/kernel/modules/loader.test.ts`: `programs.*` is never a module's.
 - `e2e/tests/programs.spec.ts`: a declaration that is not JSON and one with a forbidden use refused with the reason;
   a pasted declaration waiting; the dialog asking for a passkey first; approved with the password, a passkey and the

@@ -10,15 +10,15 @@ import { resetPermissions } from '../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../kernel/ports.ts'
 import { trace } from '../../../kernel/trace.ts'
 import * as tables from '../../../exports/tables-all.ts'
-import { SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit.ts'
-import { listAlerts } from '../../../features/errors/server/alerts.ts'
-import { recordError } from '../../../features/errors/server/errors.ts'
+import { SYSTEM_ACTOR_ID } from '../../../modules/audit/audit/server/audit.ts'
+import { listAlerts } from '../../../modules/errors/errors/server/alerts.ts'
+import { recordError } from '../../../modules/errors/errors/server/errors.ts'
 // The errors part: the error counts and the alert, through the ports it sets when it loads.
-import { setModuleFaults } from '../../../features/errors/server/module-health.ts'
+import { setModuleFaults } from '../../../modules/errors/errors/server/module-health.ts'
 import '../../../features/webhooks/server/webhooks.ts'
 import { measureModules, moduleHealthSchedule, runModuleHealth, setModuleFaultPorts, type ModuleHealthHost } from '../../../kernel/modules/fault-boundary.ts'
 import { PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../../kernel/modules/measures.ts'
-import { resumeModule, setModule } from '../../../features/settings/server/module-switches.ts'
+import { resumeModule, setModule } from '../../../modules/settings/settings/server/module-switches.ts'
 
 /*
  * The kernel's fault boundary (decision 0003, point 20.6): a module's parts' schedules, queued jobs and errors are counted

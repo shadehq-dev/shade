@@ -5,7 +5,7 @@ import { notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { tarSize, writeTar, type TarEntry } from '../../../kernel/tar.ts'
 import { composeEmail } from '../../email/server/index.ts'
-import type { DataProducer } from '../../team/server/index.ts'
+import type { DataProducer } from '../../../modules/team/team/server/index.ts'
 import type { BackupManifest, DownloadableBackup } from '../shared/backups.ts'
 import { listBackups, readManifest, type RestoreSource } from './restore.ts'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 
-vi.mock('../../../../features/settings/server/index.ts', () => ({
+vi.mock('../../../../modules/settings/settings/server/index.ts', () => ({
   readSiteSettings: async () => ({ siteUrl: 'https://shop.example.org/', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] } })
 }))
 

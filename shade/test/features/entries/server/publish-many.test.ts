@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { roleGrants } from '../../../../features/team/shared/roles.ts'
+import { roleGrants } from '../../../../modules/team/team/shared/roles.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
-import { createCustomRole } from '../../../../features/team/server/roles.ts'
-import { createTeamMember } from '../../../../features/team/server/team.ts'
+import { createCustomRole } from '../../../../modules/team/team/server/roles.ts'
+import { createTeamMember } from '../../../../modules/team/team/server/team.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /** Publishing several entries at once (E4 point 1): all or nothing, the failures named by their keys. */

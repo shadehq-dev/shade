@@ -1,5 +1,5 @@
 import { setEntryLinks } from '../../entries/server/index.ts'
-import { readSiteSettings } from '../../settings/server/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { entryPaths, hasAddresses, languagesOf } from './addresses.ts'
 
 // Entries link to what has an address, and their public reads resolve those links to paths here (decision 0003:

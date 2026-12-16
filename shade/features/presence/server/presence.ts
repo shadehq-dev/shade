@@ -5,7 +5,7 @@ import { subscribe } from '../../../kernel/events/index.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import type { Cache, ShadeChannel } from '../../../kernel/ports.ts'
 import { entryLastSave } from '../../entries/server/index.ts'
-import { teamMemberNames } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../../modules/team/team/server/index.ts'
 import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../shared/presence.ts'
 
 /*

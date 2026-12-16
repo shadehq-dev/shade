@@ -21,13 +21,14 @@
  * - Runtime imports between files never form a cycle, apart from the ones in INTENDED_CYCLES. Modules may need each
  *   other both ways: they start in one order the kernel sets, never in the order of their needs.
  *
- * Parts are named as their folders are today; a module may span several of them until modules get folders of their
- * own. Change the map in a pull request like any other rule.
+ * Parts are named as their folders are today. A ported module has a folder of its own, `shade/modules/<module>/`,
+ * holding its parts as subfolders (RS9a); the part-to-module map is read from that folder, and `shade/exports/modules.ts`
+ * keeps naming the parts for the test. Change the map in a pull request like any other rule.
  */
 
 export interface Part {
-  /** Where its folder is: `shade/features/<name>/`, `shade/business/<name>/`, or `shade/<name>/`. */
-  folder: 'features' | 'business' | 'root'
+  /** Where its folder is: `shade/features/<name>/`, `shade/business/<name>/`, `shade/modules/<module>/<name>/` (a ported module's part, RS9a), or `shade/<name>/`. */
+  folder: 'features' | 'business' | 'modules' | 'root'
   /** What it is for; shown where the map is drawn (haunt.ts). */
   role: string
 }
@@ -35,6 +36,7 @@ export interface Part {
 const feature = (role: string): Part => ({ folder: 'features', role })
 const business = (role: string): Part => ({ folder: 'business', role })
 const root = (role: string): Part => ({ folder: 'root', role })
+const modulePart = (role: string): Part => ({ folder: 'modules', role })
 
 /** The kernel's part name: `shade/kernel/`. */
 export const KERNEL = 'kernel'
@@ -45,9 +47,9 @@ export const ENTRY_POINTS: readonly string[] = ['exports', 'module-sdk', 'sdk']
 export const PARTS: Record<string, Part> = {
   'kernel': root('the kernel: database, context, errors, permissions, jobs, the event bus, the module switch and fault boundary, provider readiness, vault, registries, identity'),
 
-  'audit': feature('the audit log'),
-  'settings': feature('site settings and languages'),
-  'team': feature('the team: team members, roles, tokens, sign-in'),
+  'audit': modulePart('the audit log'),
+  'settings': modulePart('site settings and languages'),
+  'team': modulePart('the team: team members, roles, tokens, sign-in'),
   'email': feature('sending email and its log'),
   'media': feature('the media library'),
   'privacy': feature('the registry of personal data'),
@@ -61,7 +63,7 @@ export const PARTS: Record<string, Part> = {
   // Modules ask consent with their texts, and the public site data carries the categories.
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, modules and sites report to it; alerts email admins.
-  'errors': feature('the error log and security alerts'),
+  'errors': modulePart('the error log and security alerts'),
   // Core's queues (decision 0013 point 15) are the kernel's (`kernel/queue/`); this part reports on them for an admin.
   'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
   // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
@@ -124,7 +126,7 @@ export const PARTS: Record<string, Part> = {
   'ai': feature('MCP tools and AI changes'),
   'packages': feature('installing and switching plugins'),
   // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks module widgets' settings.
-  'dashboard': feature('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),
+  'dashboard': modulePart('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),
   // The client's programs (decision 0006 point 2): their declarations, an admin's approval and a token each.
   'programs': feature('the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data'),
 
@@ -269,12 +271,30 @@ export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts', 'exports
 export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redirects', 'deploys']
 
 /**
- * Tables whose owner is not the part that declares them (decision 0003, point 20.2), by table name. The kernel declares
- * the team's two tables in `kernel/identity/identity.sql.ts` so that every part may hold a foreign key to a team member
- * without needing the team, but they are the team feature's: only its services read, write or join them, and every
- * other part asks the team (`teamMemberNames`, `teamMembersOf`, `activeAdmins`, …).
+ * Tables whose owner is not the part that declares them (decision 0003, point 20.2), by table name. Empty since RS9b:
+ * the team's two tables moved from `kernel/identity/identity.sql.ts` to the team's own `*.sql.ts` in
+ * `shade/modules/team/team/server/`, so the part that declares a table owns it, and the kernel that needs a foreign key
+ * to a team member imports it through the team's front door (KERNEL_TEAM_DOOR_USES names where).
  */
-export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'team', teamRoles: 'team' }
+export const TABLE_OWNERS: Readonly<Record<string, string>> = {}
+
+/**
+ * Where the kernel imports the team's front door (`modules/team/team/server/index.ts`) although the kernel imports no
+ * module (decision 0019 point 1.3), by kernel file, with the reason. Since RS9b the team's two tables live in the team,
+ * so the kernel's own `*.sql.ts` files hold their foreign keys to a team member through that door; the list only
+ * shrinks, and a new file is a change in review.
+ */
+export const KERNEL_TEAM_DOOR_USES: Readonly<Record<string, string>> = {
+  'kernel/modules/module-switches.sql.ts': 'the switch row names the team member who changed it (a foreign key in a *.sql.ts is fine)',
+  'kernel/providers/providers.sql.ts': 'a provider setting names the team member who changed it (a foreign key in a *.sql.ts is fine)'
+}
+
+/**
+ * The team's files the kernel may import where `KERNEL_TEAM_DOOR_USES` lists the importing file: its front door, and
+ * the `*.sql.ts` that declares its two tables. A foreign key needs the table itself, not the door — importing the door
+ * from the kernel's `*.sql.ts` would run a cycle through the team's server code back into the kernel.
+ */
+export const KERNEL_TEAM_FILES: readonly string[] = ['modules/team/team/server/index.ts', 'modules/team/team/server/identity.sql.ts']
 
 /**
  * The two sides of the wall (decision 0003 point 18): the team's part and the accounts' part never import each other,
@@ -286,12 +306,12 @@ export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 
 
 /**
  * Part files no file outside their part may import, by file relative to `shade/`, with the reason (decision 0019
- * point 9, RS4c). Never accepted, never in the baseline, like SEPARATE_PARTS: `features/audit/server/audit.ts` is
+ * point 9, RS4c). Never accepted, never in the baseline, like SEPARATE_PARTS: `modules/audit/audit/server/audit.ts` is
  * the audit module's internals — other parts enter the module through its door (`server/index.ts`), and
  * `recordAudit`/`recordAuditAlone` are the kernel's (`kernel/events/audit.ts`).
  */
 export const CLOSED_PART_FILES: Readonly<Record<string, string>> = {
-  'features/audit/server/audit.ts': 'the audit log is written only through the bus since RS4c: the audit module owns this file, its door is server/index.ts, and recordAudit is the kernel\'s (kernel/events/audit.ts)'
+  'modules/audit/audit/server/audit.ts': 'the audit log is written only through the bus since RS4c: the audit module owns this file, its door is server/index.ts, and recordAudit is the kernel\'s (kernel/events/audit.ts)'
 }
 
 /**

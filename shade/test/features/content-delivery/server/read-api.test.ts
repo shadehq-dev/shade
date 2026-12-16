@@ -8,7 +8,7 @@ import { derivedCapabilities } from '../../../../kernel/modules/capabilities/ind
 import { validateModule } from '../../../../kernel/modules/loader.ts'
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { createEntry, listEntries, listPublicEntries, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { getPublicSite, readModuleModel } from '../../../../features/content-delivery/server/public.ts'
 import { testContext } from '../../../testing/context.ts'

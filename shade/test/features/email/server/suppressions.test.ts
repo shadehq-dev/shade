@@ -1,5 +1,5 @@
-import '../../../../features/team/server/kept-data.ts'
-import '../../../../features/team/server/alerts.ts'
+import '../../../../modules/team/team/server/kept-data.ts'
+import '../../../../modules/team/team/server/alerts.ts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'

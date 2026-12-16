@@ -11,8 +11,8 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/servi
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup, withProviderLock } from '../../../kernel/providers/index.ts'
-import { readSiteSettings } from '../../settings/server/index.ts'
-import { settingsIn } from '../../settings/shared/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
+import { settingsIn } from '../../../modules/settings/settings/shared/index.ts'
 import { UpdateAccountInput, AccountSettings, AccountListQuery, type Account, type AccountSettingsInput, type AccountSettingsView } from '../shared/accounts.ts'
 import type { AccountMail } from './auth-loader.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).

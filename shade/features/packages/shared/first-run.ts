@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 import { FLAVOUR_IDS, type FlavourInstallReport, type FlavourManifest } from './flavour.ts'
-import { LanguageCode } from '../../settings/shared/index.ts'
+import { LanguageCode } from '../../../modules/settings/settings/shared/index.ts'
 
 /*
  * The first run on the owner link (decision 0019 point 5.5, batch RS6d): after the owner is made, the admin's first

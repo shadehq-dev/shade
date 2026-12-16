@@ -5,7 +5,7 @@ import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ProcessStatusChange } from '../../../../kernel/processes/supervisor.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { listProcessStatus, processHealthOf, processRestartRequests, purgeProcessStatus, recordProcessStatus, requestProcessRestart, touchProcessStatus } from '../../../../features/packages/server/process-status.ts'
 import { testContext } from '../../../testing/context.ts'
 

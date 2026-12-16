@@ -10,7 +10,7 @@ import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, serviceUnavai
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { packageHash } from '../../../kernel/modules/signing.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
-import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMemberNames, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../team/server/index.ts'
+import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMemberNames, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../../modules/team/team/server/index.ts'
 import type { ModulePackageFile } from '../shared/packages.ts'
 import { ApproveModuleInput, ReauthenticateForApprovalInput, type AdvisoryList, type ApprovalChecks, type PendingApproval, type SecondFactors } from '../shared/trust.ts'
 import { SHIPPED_ADVISORIES } from './advisories.ts'
@@ -34,7 +34,7 @@ import { db } from './data.ts'
  * module's own actor nor a bridge call reaches them), takes a lock, writes in one transaction and is audited:
  * `packages.approval-requested`, `packages.approve-reauthenticated`, `packages.approve-failed`, `packages.approve`,
  * `packages.approval-discarded` and `packages.revoke`. `packages.approve` and `packages.revoke` raise the `plugins` security
- * alert to every admin (decision 0018, `features/errors`).
+ * alert to every admin (decision 0018, `modules/errors/errors`).
  *
  * Sandbox packages (format 1) are never approved: they stay untrusted (decision 0011 point 7).
  */

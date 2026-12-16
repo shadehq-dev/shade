@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { ListQuery } from '../../../kernel/common.ts'
 import { EmailSubject } from '../../../features/email/shared/index.ts'
-import { LanguageCode } from '../../../features/settings/shared/index.ts'
+import { LanguageCode } from '../../../modules/settings/settings/shared/index.ts'
 
 /*
  * The mailing lists (decision 0013 point 24, batch C4 of 0002; a business part since decision 0002 point 21.12, keyed to

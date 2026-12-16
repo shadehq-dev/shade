@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { setMaintenance } from '../../../../kernel/maintenance.ts'
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
@@ -10,7 +10,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { createEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths } from '../../../../features/paths/server/moves.ts'
 import { languagesOf, publicAddresses } from '../../../../features/paths/server/addresses.ts'
-import { readSiteSettings } from '../../../../features/settings/server/index.ts'
+import { readSiteSettings } from '../../../../modules/settings/settings/server/index.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /* Rebuilds are held in maintenance mode and asked for once when it ends (decision 0004 point 14.2). */

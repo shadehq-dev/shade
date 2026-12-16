@@ -10,10 +10,10 @@ import type { ErrorCode } from '../../../../kernel/common.ts'
 import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { subscribe, unsubscribe } from '../../../../kernel/events/index.ts'
 import { log } from '../../../../kernel/log.ts'
-import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
+import { setCustomRoles } from '../../../../modules/team/team/shared/roles.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { moduleOwnedData } from '../../../../kernel/modules/owned-data.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import {
   createEntry,
   deleteEntry,

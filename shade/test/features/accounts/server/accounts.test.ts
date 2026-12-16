@@ -6,7 +6,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
-import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
+import { teamBetterAuth } from '../../../../modules/team/team/server/auth.ts'
 // kv's privacy entry: what modules keep for an account goes with their account (decision 0017).
 import '../../../../features/kv/server/manifest.ts'
 // Contacts listen for sign-ins (decision 0002 point 24.3), as the API loads them.

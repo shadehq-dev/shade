@@ -19,9 +19,9 @@ import {
   type RefusalContext, type RefusalRecord
 } from '../../../kernel/events/index.ts'
 // The audit module: its in-transaction subscriber writes the audit record, its immediate one the refusal's entry.
-import '../../../features/audit/server/audit.ts'
+import '../../../modules/audit/audit/server/audit.ts'
 // The errors module: its immediate subscriber keeps the refusal's surge counts per hour.
-import { recordPermissionRefusal } from '../../../features/errors/server/errors.ts'
+import { recordPermissionRefusal } from '../../../modules/errors/errors/server/errors.ts'
 
 /*
  * Refusals on the bus (decision 0018 point 6, RS4d): `kernel.refusal.recorded` is an immediate-only event outside any

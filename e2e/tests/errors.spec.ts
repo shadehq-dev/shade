@@ -66,7 +66,7 @@ test('editors never see the error log, and a failed sign-in is audited', async (
   await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(ed).not.toHaveURL(/\/login/)
   // No link; the API refuses them the log, the alerts and their rules, and resolving (the route sweep,
-  // apps/api/test/sweep/access-table.ts; errors.test.ts and alerts.test.ts in shade/test/features/errors/server).
+  // apps/api/test/sweep/access-table.ts; errors.test.ts and alerts.test.ts in shade/test/modules/errors/errors/server).
   await expect(ed.getByRole('link', { name: 'Errors', exact: true })).toHaveCount(0)
   await context.close()
 

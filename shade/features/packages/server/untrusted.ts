@@ -22,7 +22,7 @@ import { openSealed } from '../../../kernel/vault.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { sendRealtimeUpdate } from '../../realtime/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'
-import { recordPermissionRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../../modules/errors/errors/server/index.ts'
 import { kvRowsOf, moduleKv, type KvValue } from '../../kv/server/index.ts'
 import { moduleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/index.ts'
@@ -47,7 +47,7 @@ import {
   type SandboxSchedule,
   type UntrustedModuleSettingsInfo
 } from '../shared/untrusted.ts'
-import { activeAdmins } from '../../team/server/index.ts'
+import { activeAdmins } from '../../../modules/team/team/server/index.ts'
 import { modules as modulesTable } from './modules.sql.ts'
 import { untrustedModuleSettings, untrustedModules } from './untrusted.sql.ts'
 import { modulePackages } from './packages.sql.ts'

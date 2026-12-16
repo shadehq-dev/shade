@@ -16,7 +16,7 @@ This part owns no tables and no code of its own: it names the place in the map.
   - **Media users**: `registerMediaUsers` and `findMediaUsers` (every answer, in registration order; `MediaUser`: an entry
     in its working copy, its published version or both, marked `trashed` when it is in the trash, or the site's settings).
     Answered by the entries (`features/entries/server/refs.ts`, every collection, modules' own included — from the
-    references index) and the site settings' default social image (`features/settings/server/settings.ts`); asked by the
+    references index) and the site settings' default social image (`modules/settings/settings/server/settings.ts`); asked by the
     media library before it shows, trashes or deletes an item (`features/media/server/rows.ts`). Modules register nothing
     for their collections; one that keeps media ids elsewhere (the website module's web fonts) answers through the
     `mediaUsers` manifest part (`features/media/server/manifest.ts`).
@@ -35,4 +35,4 @@ This part owns no tables and no code of its own: it names the place in the map.
 - `shade/test/features/references/server/references-index.test.ts`: the index matches a full scan after every kind of write
   (save, publish, unpublish, trash, restore, purge, a plugin's json field), and the index answers "who uses this".
 - Through their accounts: `shade/test/features/media/server/media.test.ts` and
-  `shade/test/features/settings/server/settings.languages.test.ts`.
+  `shade/test/modules/settings/settings/server/settings.languages.test.ts`.

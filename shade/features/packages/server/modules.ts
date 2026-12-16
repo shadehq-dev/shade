@@ -27,11 +27,11 @@ import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { readModulesOnWith, readyProviders, withProviderLock } from '../../../kernel/providers/index.ts'
-import { listOffModules } from '../../settings/server/index.ts'
+import { listOffModules } from '../../../modules/settings/settings/server/index.ts'
 import { modules as modulesTable } from './modules.sql.ts'
 import { moduleApprovals } from './approvals.sql.ts'
 import { modulePackages } from './packages.sql.ts'
-import { teamMemberNames } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../../modules/team/team/server/index.ts'
 import { moduleTrustView } from './trust-info.ts'
 import { log } from '../../../kernel/log.ts'
 

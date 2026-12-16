@@ -1,6 +1,6 @@
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../features/email/server/kept-data.ts'
-import '../../../../features/team/server/kept-data.ts'
+import '../../../../modules/team/team/server/kept-data.ts'
 import '../../../../features/accounts/server/kept-data.ts'
 import '../../../../features/packages/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
@@ -11,7 +11,7 @@ import { accountsForModules } from '../../../../kernel/upgrades/narrow-views.ts'
 import { applyRowSecurity, registeredCoreTables } from '../../../../kernel/upgrades/row-security.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { listAudit } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../modules/audit/audit/server/audit.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

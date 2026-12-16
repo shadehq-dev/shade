@@ -14,7 +14,7 @@ import { createEntry, getEntryReferrers, publishEntry, saveEntry, unpublishEntry
 import { deleteEntry, purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { findReferrers, scanMediaUsers, scanReferrers } from '../../../../features/entries/server/refs.ts'
 import { db as contentDb } from '../../../../features/entries/server/data.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { CARDS, loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 import type { MediaUser } from '../../../../kernel/references/index.ts'

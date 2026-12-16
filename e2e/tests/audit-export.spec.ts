@@ -8,7 +8,7 @@ import { expect, test } from '../test.ts'
  * again and the file are given in the browser: the dialog takes the screen's filters, warns that the file holds
  * personal data, checks the file's SHA-256 against the server's and shows it. What the server itself refuses is
  * checked against the instance at the end; the file and its audit entry are tested in
- * `apps/api/test/http/controllers/team.audit-export.test.ts` and `shade/test/features/team/server/audit-export.test.ts`.
+ * `apps/api/test/http/controllers/team.audit-export.test.ts` and `shade/test/modules/team/team/server/audit-export.test.ts`.
  */
 
 const FILE = Buffer.from('\uFEFFid,createdAt,actorId,actorName,actorModule,via,action,targetType,targetId,summary,meta\r\n')

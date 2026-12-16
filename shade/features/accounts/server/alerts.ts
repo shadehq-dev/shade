@@ -1,4 +1,4 @@
-import { audited, registerAlertRule } from '../../errors/server/index.ts'
+import { audited, registerAlertRule } from '../../../modules/errors/errors/server/index.ts'
 
 // The alert rule about account roles (decision 0018; review foundation 9): read from the accounts' audit entries.
 

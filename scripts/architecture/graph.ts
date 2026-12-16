@@ -96,10 +96,10 @@ export function resolveIn(files: Set<string>, from: string, specifier: string): 
  * a part's `admin/composables/` and `admin/utils/` (a default export by its file name, camelCased), the components in
  * its `admin/components/` and in field types' `fields/<kind>/admin/` by file name (PascalCase, no folder prefix).
  */
-const AUTO_SCRIPT = /^(?:features|business)\/[^/]+\/admin\/(?:composables|utils)\/[^/]+\.ts$/
-const AUTO_COMPONENT = /^(?:(?:features|business)\/[^/]+\/admin\/components|fields\/[^/]+\/admin)\/(?:.+\/)?([^/]+)\.vue$/
-/** The files that can use the auto-imports: the admin parts of features, business parts and field types. */
-const ADMIN_FILE = /^(?:features|business|fields)\/[^/]+\/admin\//
+const AUTO_SCRIPT = /^(?:(?:features|business)\/[^/]+|modules\/[^/]+\/[^/]+)\/admin\/(?:composables|utils)\/[^/]+\.ts$/
+const AUTO_COMPONENT = /^(?:(?:(?:features|business)\/[^/]+|modules\/[^/]+\/[^/]+)\/admin\/components|fields\/[^/]+\/admin)\/(?:.+\/)?([^/]+)\.vue$/
+/** The files that can use the auto-imports: the admin parts of features, business parts, module parts and field types. */
+const ADMIN_FILE = /^(?:(?:features|business|fields)\/[^/]+|modules\/[^/]+\/[^/]+)\/admin\//
 
 export interface AutoImport {
   file: string
@@ -248,18 +248,32 @@ export function readGraph(root: string): Graph {
   return { files, imports }
 }
 
-/** The folders that hold one part per subfolder: `features/<name>/` and the business layer's `business/<name>/` (decision 0002). */
-export const PART_FOLDERS: readonly string[] = ['features', 'business']
+/**
+ * The folders that hold one part per subfolder: `features/<name>/`, the business layer's `business/<name>/`
+ * (decision 0002) and, since RS9a, a ported module's `modules/<module>/<name>/` (decision 0019 point 2: the
+ * module's folder holds its parts as subfolders).
+ */
+export const PART_FOLDERS: readonly string[] = ['features', 'business', 'modules']
 
-/** The part a file belongs to: `features/<name>/…` or `business/<name>/…` → name, otherwise its top folder (`kernel`, `blocks`, …). */
+/** Whether the file is in a module's folder: `modules/<module>/<part>/…` (RS9a). */
+export const inModuleFolder = (file: string): boolean => file.startsWith('modules/')
+
+/** The module a file in `modules/` belongs to: `modules/operations/queue/server/x.ts` → `operations`. */
+export function moduleOfFile(file: string): string {
+  return file.split('/')[1]!
+}
+
+/** The part a file belongs to: `modules/<module>/<name>/…` → name, `features/<name>/…` or `business/<name>/…` → name, otherwise its top folder (`kernel`, `blocks`, …). */
 export function partOf(file: string): string {
   const segments = file.split('/')
+  if (inModuleFolder(file)) return segments[2]!
   return PART_FOLDERS.includes(segments[0]!) ? segments[1]! : segments[0]!
 }
 
-/** The file's path inside its part: `features/entries/server/model.ts` → `server/model.ts`. */
+/** The file's path inside its part: `features/entries/server/model.ts` → `server/model.ts`; `modules/operations/queue/server/x.ts` → `server/x.ts`. */
 export function pathInPart(file: string): string {
   const segments = file.split('/')
+  if (inModuleFolder(file)) return segments.slice(3).join('/')
   return segments.slice(PART_FOLDERS.includes(segments[0]!) ? 2 : 1).join('/')
 }
 

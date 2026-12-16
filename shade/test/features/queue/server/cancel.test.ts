@@ -4,7 +4,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { cancelQueuedJob } from '../../../../features/queue/server/cancel.ts'
 
 /* The console's `queue --cancel`: an operator takes back a job not finished, kept as `cancelled` without its data. */

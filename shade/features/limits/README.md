@@ -33,11 +33,11 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
     today (`sent`, `retrying`, `bounced` or `complained`), queued jobs (`queue_outbox` on its partial index) and the
     last two hours' requests; run by the core schedule `limits.snapshot` (`server/schedule.ts`, every 5 minutes);
   - `getUsage(ctx)` (`settings.read`) for the Usage card, `usageForMetrics` for the gauges, `limitsToAlert` for the
-    `limits` alert rule (`features/errors/server/alerts.ts`): each level once a day, and 80% not after 100% that day;
+    `limits` alert rule (`modules/errors/errors/server/alerts.ts`): each level once a day, and 80% not after 100% that day;
   - `assertTeamRoom` takes the team's roles from `TeamRole` (`kernel/actor.ts`).
 - Where it is asked: `features/media/server/media.ts` (uploads, replacements and crops: storage and
   `assertTeamRoom`), `features/files/server/files.ts` (`put`: storage), `features/entries/server/collections.ts`
-  (`create`: entries and `assertTeamRoom`), `features/team/server/team.ts` (created or made active again: team members
+  (`create`: entries and `assertTeamRoom`), `modules/team/team/server/team.ts` (created or made active again: team members
   and `assertTeamRoom`), `features/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
   `LIMIT_USERS`; its transaction ends before the insert, so `account.create.before` counts again with the new user in
   it, under the lock, and deletes and refuses a sign-up past the limit before its email goes),

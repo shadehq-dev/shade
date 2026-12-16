@@ -7,7 +7,7 @@ import { forModule, asModule, type ServiceContext } from '../../../../kernel/con
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { defineModule, loadModules, setUntrustedModules } from '../../../../kernel/modules/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import { listAudit } from '../../../../features/audit/server/audit.ts'
+import { listAudit } from '../../../../modules/audit/audit/server/audit.ts'
 import { setOptionalCapability } from '../../../../features/packages/server/capabilities.ts'
 import { installSandboxPackage, listUntrustedModuleRows, removeUntrustedModule, sandboxCall, untrustedModuleOf, updateUntrustedModuleSettings } from '../../../../features/packages/server/untrusted.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'

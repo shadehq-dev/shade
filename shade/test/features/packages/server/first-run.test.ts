@@ -14,7 +14,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../features/packages/server/signatures.ts'
 import { refreshInstalledModuleSwitch } from '../../../../features/packages/server/modules.ts'
 import { applyConfiguredFlavour, chooseFirstRun, firstRunOverview } from '../../../../features/packages/server/first-run.ts'
-import { readSiteSettings } from '../../../../features/settings/server/index.ts'
+import { readSiteSettings } from '../../../../modules/settings/settings/server/index.ts'
 import { flavourPath, packagePath } from '../../../../features/packages/shared/flavour.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

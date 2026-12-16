@@ -1,7 +1,7 @@
 import { installedModules, isUntrustedModule } from '../../../kernel/modules/loader.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { forModule, type ServiceContext } from '../../../kernel/context.ts'
-import type { AdminPartKind } from '../../errors/shared/index.ts'
+import type { AdminPartKind } from '../../../modules/errors/errors/shared/index.ts'
 
 /*
  * The admin's parts of the modules this process loaded (decision 0012), for what the server checks of them. The

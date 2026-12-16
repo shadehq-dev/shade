@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { findAuditEntries } from '../../audit/server/index.ts'
+import { findAuditEntries } from '../../../modules/audit/audit/server/index.ts'
 import { readFileHashes } from '../../files/server/index.ts'
 import { mediaStorageKeys } from '../../media/server/index.ts'
 import { BACKUP_ID, BackupManifest } from '../shared/backups.ts'

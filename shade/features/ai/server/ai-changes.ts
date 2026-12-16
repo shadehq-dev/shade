@@ -8,7 +8,7 @@ import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts
 import { listCollections } from '../../entries/shared/index.ts'
 import { getEntry, restoreEntryVersion } from '../../entries/server/index.ts'
 import { aiVersionsIn, aiVersionWithPrevious, resolveModel, type Model } from '../../entries/server/index.ts'
-import { teamMemberNames } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../../modules/team/team/server/index.ts'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
