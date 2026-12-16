@@ -32,7 +32,7 @@ import { organisationsOfMember } from '../features/accounts/server/organisation-
 import { trashedEntryIds as entriesInTrash } from '../features/entries/server/index.ts'
 import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../features/paths/server/index.ts'
 import { readSiteSettings as siteSettings } from '../features/settings/server/settings.ts'
-import { recordAudit as auditEntry } from '../features/audit/server/audit.ts'
+import { recordAudit as auditEntry } from '../kernel/events/index.ts'
 import { versionsAwaitingPublish as awaitingPublish } from '../features/entries/server/waiting.ts'
 import { lockLatestVersion as latestVersionLocked } from '../features/entries/server/collections.ts'
 import { languageGroups as emailLanguageGroups } from '../features/email/server/email.ts'
@@ -167,7 +167,7 @@ export { SHADE_VERSION } from '../kernel/version.ts'
 export { assertCan, can } from '../kernel/permissions.ts'
 // Each helper also takes a message by key first (decision 0003 point 19): `{ key, params }`, the key under `<module>.errors.`.
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
-export { SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 export const recordAudit = handleFirst(auditEntry)
 // A refusal recorded once per window, and the alert rule over it (plan F2; experimental): the manifest part `alerts`.
 export { recordModuleRefusal, type ModuleRefusal } from '../features/audit/server/refusals.ts'

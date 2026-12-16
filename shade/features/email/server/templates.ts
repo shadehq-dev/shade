@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type * as z from 'zod'
 import { moduleOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -10,7 +11,6 @@ import { log } from '../../../kernel/log.ts'
 import { fittingLanguage } from '../../../kernel/languages.ts'
 import { coreCatalogue, messagesFrom, moduleCatalogue, textsIn, type MessageCatalogue } from '../../../kernel/messages.ts'
 import { readLanguages } from '../../settings/server/index.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import {
   EMAIL_TEMPLATES,
   emailTextIssues,

@@ -1,11 +1,11 @@
 import type { Paginated } from '../../../kernel/common.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { readEventSummaries } from '../../../kernel/events/deliveries.ts'
 import { announceJobs, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import type { FailedEventDelivery } from '../../../kernel/events/shared/events.ts'
 import { db } from './data.ts'
 

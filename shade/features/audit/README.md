@@ -12,11 +12,11 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
 - **Code:** `shade/features/audit/`
   - `server/audit.sql.ts` — table `audit_log`; `via` uses the `via` enum from `kernel/identity/identity.sql.ts`, and `actor_id` refers to its `team_members` table: audit uses no team code.
   - `server/audit.ts` — the audit module's in-transaction subscriber of the bus's audit record (RS4b, decision 0019
-    point 9): it writes `audit_log` in the transaction of the change the kernel's `recordAudit` records, and
-    re-exports the kernel's `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `AuditInput` and
-    `SYSTEM_ACTOR_ID` for one batch (removed in RS4c, when the call sites import the kernel's); `listAudit(ctx, query)`,
-    `listAuditActions(ctx)`; `screenFilter` (the screen's filters as a condition, which the export shares) and
-    `toAuditEntry`.
+    point 9): it writes `audit_log` in the transaction of the change the kernel's `recordAudit` records.
+    `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)` and `AuditInput` are the kernel's since RS4b and
+    are imported from `kernel/events/index.ts` since RS4c — this file is closed to other parts (the architecture
+    test refuses an import of it outside the audit module); `listAudit(ctx, query)`, `listAuditActions(ctx)`;
+    `screenFilter` (the screen's filters as a condition, which the export shares) and `toAuditEntry`.
   - `server/refusals.ts` — `recordRefusal(on, refusal)` (plan F2a, decision 0018 point 6): a refusal as an audit entry,
     one for the first refusal of a subject (`kind`, `subject`) in its window (`windowMs`, a fixed window marked on the
     counters port, `refusal:<kind>:<subject>:<window>`; null records every one), with `reason` in `meta`. It never
@@ -50,8 +50,10 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
   routes; admin role). Exporting: `/api/instance/data/audit/factors`, `…/options` (a passkey challenge), `…/confirm`,
   `POST /api/instance/data/audit` (the file, with `content-length`, `x-shade-sha256` and `x-shade-entries`) and
   `…/result`, session only (`apps/api/src/http/controllers/take-data.ts`).
-- **Writing an entry:** call `recordAudit(tx, ctx, { action, targetType, targetId?, summary, meta? })` inside the
-  service's transaction, after the write. Use an action name from `shade/kernel/actions.ts` where one fits, and a
+- **Writing an entry:** call the kernel's `recordAudit(tx, ctx, { action, targetType, targetId?, summary, meta? })`
+  (`kernel/events/index.ts`) inside the service's transaction, after the write — or declare the event's audit line
+  (`audit: { action, summary(data) }` on its `defineEvent`, RS4c), and the bus records the entry when the event is
+  emitted. Use an action name from `shade/kernel/actions.ts` where one fits, and a
 distinct `<area>.<verb>` for an event that is not a permission (`collections.<slug>.unpublish`, `payments.refund`);
 put
   ids and before/after values in `meta`, never secrets. The rule "every service records an audit entry" is in
@@ -116,7 +118,7 @@ Facts the guide used to give, kept here for developers.
   jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
   `shade/features/audit/admin/pages/audit.vue`.
-- `recordAudit(tx, ctx, entry)` (the kernel's since RS4b, re-exported here for one batch) emits an audit record on
+- `recordAudit(tx, ctx, entry)` (the kernel's since RS4b, `kernel/events/audit.ts`) emits an audit record on
   the bus, and this module's in-transaction subscriber writes the row inside the service's transaction, so an entry
   exists only if the change committed and a failing audit insert rolls the change back. It refuses a handle that is
   not a transaction, as `emitEvent` does: a service records the entry in the `inTransaction` of its change. Without

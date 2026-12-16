@@ -3,8 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { recordAudit } from '../../audit/server/index.ts'
-import { emitEvent } from '../../../kernel/events/index.ts'
+import { emitEvent, recordAudit } from '../../../kernel/events/index.ts'
 import type { Media } from '../shared/media.ts'
 import { getMedia } from './media.ts'
 import { deleteOrRemember, findRow, usageOf } from './rows.ts'
@@ -41,13 +40,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     const usage = await usageOf(tx, current.id)
     if (usage.length) throw stillUsed(current.filename, usage)
     await tx.update(mediaTable).set({ deletedAt: new Date(), deletedBy: teamMemberIdOf(ctx) }).where(eq(mediaTable.id, current.id))
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'media.trash',
-      targetType: 'media',
-      targetId: current.id,
-      summary: `Moved "${current.filename}" to the trash`,
-      meta: { filename: current.filename }
-    })
+    // Audited by the `media.file.changed` event's audit line: `media.trash`.
     await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: current.id }, { filename: current.filename, change: 'trashed' })
   })
 }
@@ -59,13 +52,7 @@ export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Med
     const tx = db(inTx)
     const current = await findRow(tx, id, true, 'trash')
     await tx.update(mediaTable).set({ deletedAt: null, deletedBy: null }).where(eq(mediaTable.id, current.id))
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'media.untrash',
-      targetType: 'media',
-      targetId: current.id,
-      summary: `Restored "${current.filename}" from the trash`,
-      meta: { filename: current.filename }
-    })
+    // Audited by the `media.file.changed` event's audit line: `media.untrash`.
     await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: current.id }, { filename: current.filename, change: 'restored' })
   })
   return getMedia(ctx, id)

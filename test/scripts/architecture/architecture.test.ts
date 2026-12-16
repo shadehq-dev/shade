@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
+import { boundaryFindings, check, closedFileImports, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { featureFindings, hasManifest, manifestNeeds, manifestPath, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
@@ -9,7 +9,7 @@ import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { accessorShadowFindings, accessorShadows, moduleDataFindings, moduleDataUses, NO_ACCESSOR_SHADOWS, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, CLOSED_PART_FILES, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -181,6 +181,13 @@ describe('SHADE’s architecture', () => {
   it('has no import between the team part and the accounts part', () => {
     const found = crossedSides(graph, SEPARATE_PARTS, manifestNeeds(graph, fileReader(SHADE_ROOT)))
     expect(found, `The team and the accounts never import each other nor need each other (map.ts, SEPARATE_PARTS):
+${list(found)}`).toEqual([])
+  })
+
+  // RS4c (decision 0019 point 9): a part's closed file is imported by no file outside its part, never in the baseline.
+  it('refuses an import of a closed part file outside its part', () => {
+    const found = closedFileImports(graph, CLOSED_PART_FILES)
+    expect(found, `No file outside a part may import its closed files (map.ts, CLOSED_PART_FILES):
 ${list(found)}`).toEqual([])
   })
 

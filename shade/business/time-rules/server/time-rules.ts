@@ -1,4 +1,5 @@
 import { and, eq, getTableName } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { inTransaction, requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
@@ -6,7 +7,6 @@ import { assertUnchangedSince, changedMeanwhile, parseInput } from '../../../ker
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { localParts } from '../../../kernel/time.ts'
-import { recordAudit } from '../../../features/audit/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { closedRules, TimeRules, withoutPast } from '../shared/time-rules.ts'
 import { timeRules } from './time-rules.sql.ts'

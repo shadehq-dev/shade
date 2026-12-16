@@ -18,5 +18,11 @@ defineEvent({
   name: 'team.member.email-changed',
   source: 'team',
   description: 'A team member\'s email address changed',
-  data: z.strictObject({ from: z.string(), to: z.string() })
+  data: z.strictObject({ from: z.string(), to: z.string() }),
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): the member's own change, confirmed with the link,
+  // is this event's audit entry; an admin's edit of the address audits `team.manage` beside it.
+  audit: {
+    action: 'team.update',
+    summary: data => `Changed their email from ${(data as { from: string }).from} to ${(data as { to: string }).to}`
+  }
 })

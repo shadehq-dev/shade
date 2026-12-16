@@ -8,7 +8,6 @@ import { stableJson } from '../../../kernel/canonical-json.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid, pageOf } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping.ts'
 import { hasTranslatable } from '../../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
@@ -23,7 +22,6 @@ import { searchCondition } from './search-registry.ts'
 import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
 import { collectReferences, missingReferenceIssues } from './refs.ts'
-import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
@@ -386,7 +384,6 @@ export async function checkEntryWrite(ctx: ServiceContext, slug: string, id: str
 }
 
 async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>): Promise<Entry> {
-  const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   const guard = fieldGuardOf(ctx, model)
   const data = await createdData(ctx, model, guard, raw)
@@ -400,16 +397,10 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     await assertTeamRoom(withDb(ctx, tx), ctx.actor)
     await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
-    const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
+    const { key } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
     // It belongs to its creator's groups, as they are now (decision 0010 point 19).
     await copyCreatorGroups(tx, ctx, model, key)
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.create`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Created ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
-      meta: { versionId }
-    })
+    // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.create`.
     const created = (await readEntry(tx, model, key))!
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId, 'create')
     return created
@@ -484,14 +475,8 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation
       try {
-        const { versionId } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
-        await recordAudit(withDb(ctx, tx), ctx, {
-          action: `collections.${model.slug}.update`,
-          targetType: model.slug,
-          targetId: String(key),
-          summary: `Saved the ${locale} text of ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data!)}"`,
-          meta: { versionId, locale }
-        })
+        await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
+        // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.update`.
       } catch (error) {
         uniqueConflict(model, error)
         throw error
@@ -539,14 +524,8 @@ async function saveData(
     }
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
-    const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${model.slug}.${verb}`,
-      targetType: model.slug,
-      targetId: String(key),
-      summary: `${verb === 'restore' ? 'Restored an earlier version of' : 'Saved'} ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
-      meta: { versionId, ...auditMeta }
-    })
+    await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
+    // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.<change>`.
     const saved = (await readEntry(tx, model, key))!
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, saved, saved.meta.latestVersionId, verb)
     return saved
@@ -632,7 +611,6 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   if (!model.versions) throw validation({ key: 'entries.errors.liveWhenSaved', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} are live as soon as they are saved`)
   const prechecked = given !== undefined ? given : await precheck(ctx, model, id, input)
 
-  let title = ''
   const entry = await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const { versionId, data } = await versionToPublish(ctx, tx, model, key, requested, true)
@@ -662,16 +640,9 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     await tx.update(model.main.table)
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)
       .where(eq(idColumn(model), key))
-    title = titleOf(model, data)
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.publish`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"${note ? `: ${note}` : ''}`,
-      meta: { versionId, ...(note ? { note } : {}) }
-    })
+    // Audited by the `entries.entry.published` event's audit line (events.ts): `collections.<slug>.publish`.
     const published = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId)
+    await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId, undefined, note)
     return published
   })
   return shown(fieldGuardOf(ctx, model), entry)
@@ -685,7 +656,6 @@ export async function unpublishEntry(ctx: ServiceContext, slug: string, id: stri
 }
 
 async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise<Entry> {
-  const slug = model.slug
   const key = keyOf(model, id)
   if (!model.versions) throw validation({ key: 'entries.errors.cannotUnpublish', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} cannot be unpublished`)
 
@@ -704,12 +674,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
     }
     const current = (await readEntry(tx, model, key))!
     if (changed) {
-      await recordAudit(withDb(ctx, tx), ctx, {
-        action: `collections.${slug}.unpublish`,
-        targetType: slug,
-        targetId: String(key),
-        summary: `Unpublished ${model.config.labels.singular.toLowerCase()} "${titleOf(model, current.data)}"`
-      })
+      // Audited by the `entries.entry.unpublished` event's audit line (events.ts): `collections.<slug>.unpublish`.
       await emitEntryEvent(withDb(ctx, tx), 'unpublished', model, current, wasLive)
     }
     return current

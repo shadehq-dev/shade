@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
@@ -8,7 +9,6 @@ import { effectiveOutboundLimit, listOutboundUse } from '../../../kernel/outboun
 import { OUTBOUND_LIMIT_DEFAULT } from '../../../kernel/outbound-errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { SetOutboundLimitInput, type OutboundCalls, type OutboundLimit } from '../shared/outbound.ts'
 import { declaredCallsPerMinute, forgetCapabilityStates, outboundCallsOf } from './capabilities.ts'
 import { moduleOutboundLimits } from './outbound-limits.sql.ts'

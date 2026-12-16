@@ -1,7 +1,7 @@
 /*
  * The event bus's front door (decision 0014): the catalog of events, and emitting one in the transaction of its change.
  */
-export { defineEvent, eventCatalog, extendExternalView, eventDeclaration, eventInView, moduleHears, type EventDataSchema, type EventDeclaration, type EventViewBuilder } from './catalog.ts'
+export { defineEvent, eventCatalog, extendExternalView, eventDeclaration, eventInView, moduleHears, type EventAuditLine, type EventDataSchema, type EventDeclaration, type EventViewBuilder } from './catalog.ts'
 export { AUDIT_RECORD, AuditAction, recordAudit, recordAuditAlone, type AuditInput, type AuditRecord } from './audit.ts'
 export { EVENT_CHAIN_MAX, outsideEvents, runInEvent } from './chain.ts'
 export { EVENT_DATA_MAX_BYTES, emit, emitEvent, emitEvents, principalOf, type EventToEmit } from './emit.ts'

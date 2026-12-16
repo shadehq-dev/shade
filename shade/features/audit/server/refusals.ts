@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { log } from '../../../kernel/log.ts'
 import type { Counters } from '../../../kernel/ports.ts'
-import { recordAuditAlone, type AuditInput } from './audit.ts'
+import { recordAuditAlone, type AuditInput } from '../../../kernel/events/index.ts'
 import { db } from './data.ts'
 
 /*
