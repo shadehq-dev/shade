@@ -30,17 +30,27 @@ export function entityRoutes(): EntityRoute[] {
     const base = entityPathOf(entity)
     const module = entity.module
     const name = entity.name
-    return [
-      { method: 'GET', path: `/${base}`, run: (ctx, request) => listEntityRecords(ctx, module, name, request.query) },
-      // RS5e: the descriptor the generated admin views build themselves from, before `/:id` takes the path.
-      { method: 'GET', path: `/${base}/descriptor`, run: ctx => descriptorEntityRecord(ctx, module, name) },
-      { method: 'POST', path: `/${base}`, run: (ctx, request) => createEntityRecord(ctx, module, name, request.body) },
-      { method: 'GET', path: `/${base}/:id`, run: (ctx, request) => getEntityRecord(ctx, module, name, request.params.id ?? '') },
-      { method: 'PATCH', path: `/${base}/:id`, run: (ctx, request) => patchEntityRecord(ctx, module, name, request.params.id ?? '', request.body) },
-      { method: 'DELETE', path: `/${base}/:id`, run: async (ctx, request) => {
-        await deleteEntityRecord(ctx, module, name, request.params.id ?? '')
-        return null
-      } }
-    ]
+    // RS5i: `routes.verbs` names the routes to serve; the default is all of them.
+    const verbs = new Set(entity.routes?.verbs ?? ['read', 'create', 'update', 'delete'])
+    const routes: EntityRoute[] = []
+    if (verbs.has('read')) {
+      routes.push(
+        { method: 'GET', path: `/${base}`, run: (ctx, request) => listEntityRecords(ctx, module, name, request.query) },
+        // RS5e: the descriptor the generated admin views build themselves from, before `/:id` takes the path.
+        { method: 'GET', path: `/${base}/descriptor`, run: ctx => descriptorEntityRecord(ctx, module, name) },
+        { method: 'GET', path: `/${base}/:id`, run: (ctx, request) => getEntityRecord(ctx, module, name, request.params.id ?? '') }
+      )
+    }
+    if (verbs.has('create')) routes.push({ method: 'POST', path: `/${base}`, run: (ctx, request) => createEntityRecord(ctx, module, name, request.body) })
+    if (verbs.has('update')) routes.push({ method: 'PATCH', path: `/${base}/:id`, run: (ctx, request) => patchEntityRecord(ctx, module, name, request.params.id ?? '', request.body) })
+    if (verbs.has('delete')) {
+      routes.push({
+        method: 'DELETE', path: `/${base}/:id`, run: async (ctx, request) => {
+          await deleteEntityRecord(ctx, module, name, request.params.id ?? '')
+          return null
+        } }
+      )
+    }
+    return routes
   })
 }

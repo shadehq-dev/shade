@@ -16,6 +16,7 @@ import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
 import { memberGroupsOf, teamMemberNames as memberNames } from '../features/team/server/index.ts'
 import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
+import type { Paginated } from '../kernel/common.ts'
 import type * as z from 'zod'
 import type { McpToolSpec } from '../features/ai/server/mcp/spec.ts'
 import type { ModuleMcpTool } from '../features/ai/server/mcp/manifest.ts'
@@ -319,12 +320,13 @@ export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: 
  * The accounts that hold one of the module's own roles (decision 0014), in one scope when `scope` is given (an
  * organisation, a location), with a confirmed address: whom a module tells (an organisation's approvers that an order
  * waits). Only the module's own roles, with the context SHADE gave its code. For a role per organisation, only its
- * members. Experimental.
+ * members. Paged (RS5i): `query` takes `page`/`perPage`, the first 100 by default, and the answer says `total`.
+ * Experimental.
  */
-export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null): Promise<{ id: string, email: string, name: string }[]> {
+export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null, query?: { page?: number, perPage?: number }): Promise<Paginated<{ id: string, email: string, name: string }>> {
   const plugin = moduleOfContext(ctx)
   if (!plugin) throw forbidden({ key: 'common.errors.forbidden' }, 'accountsWithRole needs the context SHADE gave the plugin\u2019s code')
-  return accountsHoldingRole(ctx, plugin, role, scope ?? null)
+  return accountsHoldingRole(ctx, plugin, role, scope ?? null, query)
 }
 
 /**
@@ -555,7 +557,7 @@ export { publishMany, type PublishManyItem, type PublishManyOptions } from '../f
 export const lockLatestVersion = handleFirst(latestVersionLocked)
 // A team member's entry limit (decision 0010 point 19) for one entry a module acts on for them (E4: scheduling, reviews).
 export { assertMayChangeEntry } from '../features/entries/server/index.ts'
-export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
+export type { EntryVersion, PublishedEntry, PublishedSummary, PublishedSummaryPage } from '../features/entries/shared/entries.ts'
 
 /*
  * What a module needs to keep a website (decision 0012; the website module is the first): its part of the read API, the

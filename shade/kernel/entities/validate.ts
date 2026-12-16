@@ -13,9 +13,10 @@ const CAMEL = /^[a-z][a-zA-Z0-9]*$/
 
 /**
  * Tables the kernel and core's always-on parts own, which an entity of any module may refer to. A module's own
- * entities cover the rest: a declaration never names another module's table.
+ * entities cover the rest: a declaration never names another module's table. `contacts` is core's (decision 0002
+ * point 24): modules' tables refer to it (`contactReference`), so an entity may too.
  */
-const KERNEL_AND_CORE_TABLES = new Set(['team_members', 'accounts'])
+const KERNEL_AND_CORE_TABLES = new Set(['team_members', 'accounts', 'contacts'])
 
 /** Every field of `fields`, and of their groups and repeaters (whose nested fields sit under `fields`). */
 function* allFields(fields: readonly EntityField[]): Generator<EntityField> {

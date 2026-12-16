@@ -1,5 +1,6 @@
 import type { TeamMemberId } from '../../../kernel/identity/ids.ts'
 import * as z from 'zod'
+import { ListQuery } from '../../../kernel/common.ts'
 
 /*
  * Account roles as the admin sees them (decision 0009): the roles modules declare, and an account's memberships. Modules
@@ -50,3 +51,7 @@ export const GiveAccountRoleInput = z.strictObject({
   scope: z.string().trim().min(1).max(200).nullable().optional()
 })
 export type GiveAccountRoleInput = z.infer<typeof GiveAccountRoleInput>
+
+/** The page of `accountsHoldingRole` (RS5i): `page`/`perPage`, the first 100 holders by default. */
+export const AccountRoleHoldersQuery = ListQuery.pick({ page: true, perPage: true }).extend({ perPage: ListQuery.shape.perPage.default(100) })
+export type AccountRoleHoldersQuery = z.infer<typeof AccountRoleHoldersQuery>

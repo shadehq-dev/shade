@@ -1,10 +1,10 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 /*
  * Contacts (decision 0002 point 24): a person known by an email address, with or without an account. Core keeps the
  * address, whether it is confirmed, the language last used and the account; each module keeps its own data about
- * the person and shows it on the People screen in a panel of its own.
+ * the person and shows it on the People screen in a panel of its own. The list and the one contact are the generated
+ * record entity's (RS5i, server/entity.ts): rows come as the generated service answers them.
  */
 
 /** An address as contacts keep it: trimmed, in small letters, at most 254 characters. */
@@ -19,18 +19,3 @@ export const FindOrAddContactInput = z.object({
   language: ContactLanguage.nullish()
 })
 export type FindOrAddContactInput = z.infer<typeof FindOrAddContactInput>
-
-export const Contact = z.object({
-  id: Id,
-  email: z.string(),
-  /** When the person proved the address; null until then. */
-  confirmedAt: Timestamp.nullable(),
-  language: z.string().nullable(),
-  /** The user account it belongs to (only through a confirmed address). */
-  accountId: Id.nullable(),
-  createdAt: Timestamp
-})
-export type Contact = z.infer<typeof Contact>
-
-export const ContactListQuery = ListQuery.pick({ page: true, perPage: true, search: true })
-export type ContactListQuery = z.infer<typeof ContactListQuery>

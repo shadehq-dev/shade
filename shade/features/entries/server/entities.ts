@@ -180,20 +180,28 @@ function* allFields(fields: readonly { name: string, fields?: unknown }[]): Gene
 interface RecordColumns {
   id: PgColumn
   createdAt: PgColumn
-  updatedAt: PgColumn
-  createdBy: PgColumn
-  updatedBy: PgColumn
+  /** Null when the table has none (RS5i: the first hand-written entities' tables carry no update time or maker). */
+  updatedAt: PgColumn | null
+  createdBy: PgColumn | null
+  updatedBy: PgColumn | null
   deletedAt: PgColumn | null
 }
 
 function recordColumns(table: PgTable, trash: boolean): RecordColumns {
   const columns = getTableColumns(table) as Record<string, PgColumn>
-  const required = { id: columns.id, createdAt: columns.createdAt, updatedAt: columns.updatedAt, createdBy: columns.createdBy, updatedBy: columns.updatedBy }
+  const required: Record<string, PgColumn | undefined> = { id: columns.id, createdAt: columns.createdAt }
   for (const [name, column] of Object.entries(required)) {
-    if (!column) throw new Error(`Table "${getTableName(table)}" has no "${name}" column: a record entity's main table carries id, created/updated times and who made it`)
+    if (!column) throw new Error(`Table "${getTableName(table)}" has no "${name}" column: a record entity's main table carries an id and its creation time`)
   }
   if (trash && !columns.deletedAt) throw new Error(`Table "${getTableName(table)}" has no "deletedAt" column: an entity with \`trash\` keeps its trashed rows`)
-  return { ...required, deletedAt: trash ? columns.deletedAt ?? null : null } as RecordColumns
+  return {
+    id: required.id!,
+    createdAt: required.createdAt!,
+    updatedAt: columns.updatedAt ?? null,
+    createdBy: columns.createdBy ?? null,
+    updatedBy: columns.updatedBy ?? null,
+    deletedAt: trash ? columns.deletedAt ?? null : null
+  }
 }
 
 /** The row conditions the generated service knows, by the name a declaration lists (`conditions`). */
@@ -211,7 +219,7 @@ function rowConditionSql(entity: EntityDeclaration, columns: RecordColumns, tabl
   if (grant?.entries !== 'own' || !actor?.id) return undefined
   const accountField = [...allFields(entity.fields)].find(field => (field as { refersTo?: string }).refersTo === 'accounts')
   const column = accountField ? columnOf(table, entity, accountField.name, 'id') : columns.createdBy
-  return eq(column, actor.id)
+  return column ? eq(column, actor.id) : undefined
 }
 
 /** The Drizzle column of a field (`suffix` appended to its column name). */
@@ -371,11 +379,13 @@ function orderSql(entity: EntityDeclaration, columns: RecordColumns, table: PgTa
   const parsed = sort ?? '-createdAt'
   const descending = parsed.startsWith('-')
   const path = descending ? parsed.slice(1) : parsed
-  const target = path === 'createdAt' || path === 'updatedAt'
-    ? { column: path === 'createdAt' ? columns.createdAt : columns.updatedAt }
-    : path === 'id'
-      ? { column: columns.id }
-      : filterTarget(entity, table, path)
+  const target = path === 'createdAt'
+    ? { column: columns.createdAt }
+    : path === 'updatedAt'
+      ? columns.updatedAt ? { column: columns.updatedAt } : null
+      : path === 'id'
+        ? { column: columns.id }
+        : filterTarget(entity, table, path)
   if (!target) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'sort', message: `"${path}" is not a sortable field of ${entity.module}.${entity.name}` }])
   const direction = descending ? desc : asc
   return { order: [direction(target.column), asc(columns.id)], column: target.column, descending }
@@ -479,7 +489,7 @@ function recordRow(entity: EntityDeclaration, columns: RecordColumns, row: Row, 
     data,
     meta: {
       createdAt: new Date(row.createdAt as Date),
-      updatedAt: new Date(row.updatedAt as Date),
+      updatedAt: row.updatedAt ? new Date(row.updatedAt as Date) : null,
       createdBy: (row.createdBy as string | null) ?? null,
       updatedBy: (row.updatedBy as string | null) ?? null,
       deletedAt: columns.deletedAt ? ((row.deletedAt as Date | null) ?? null) : null
@@ -588,7 +598,10 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
       return inTransaction(ctx, async (inTx) => {
         const tx = handle.db(inTx)
         const actorId = ctx.actor?.id ?? null
-        const [saved] = await tx.insert(table).values({ ...toRecordColumns(entity, data), createdBy: actorId, updatedBy: actorId } as never).returning() as Row[]
+        const values: Row = { ...toRecordColumns(entity, data) }
+        if (columns.createdBy) values.createdBy = actorId
+        if (columns.updatedBy) values.updatedBy = actorId
+        const [saved] = await tx.insert(table).values(values as never).returning() as Row[]
         for (const saveCheck of entity.checks ?? []) await saveCheck(ctx, tx, entity.name, null, data)
         // RS5c: the entity's event, in the write's transaction, with its audit line recorded by the bus.
         await emitEvents(inTx, [{ name: entityEventName(entity, 'created'), subject: entityEventSubject(entity, String(saved!.id)), data }])
@@ -613,7 +626,9 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         refuseLockedFields(rules, raw, current)
         // Patch: only the fields sent change; the merged data must satisfy the fields' schemas.
         const data = parseData('publish', mergePatch(current, raw))
-        await tx.update(table).set({ ...toRecordColumns(entity, data), updatedBy: ctx.actor?.id ?? null } as never).where(eq(columns.id, key))
+        const changes: Row = { ...toRecordColumns(entity, data) }
+        if (columns.updatedBy) changes.updatedBy = ctx.actor?.id ?? null
+        await tx.update(table).set(changes as never).where(eq(columns.id, key))
         for (const saveCheck of entity.checks ?? []) await saveCheck(ctx, tx, entity.name, key, data)
         // The personal-data index (RS5g): the row's personal values, in this transaction.
         await writePersonalData(tx, ctx.vault, { entity: entityKey, id: String(key) }, 'latest', personalRowsOf(data))

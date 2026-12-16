@@ -2,7 +2,7 @@ import { and, asc, count, eq, getTableColumns, inArray, sql, type SQL } from 'dr
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import { columnName, listCollections, propertyName, publishedDataSchema } from '../shared/index.ts'
-import { EntryFilter, PublishedEntryListQuery, PublishedSummaryQuery, publishedEntrySchema, type PublishedEntry, type PublishedSummary } from '../shared/entries.ts'
+import { EntryFilter, PublishedEntryListQuery, PublishedSummaryQuery, publishedEntrySchema, type PublishedEntry, type PublishedSummary, type PublishedSummaryPage } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -291,7 +291,7 @@ function plainField(model: Model, path: string): { field: FieldDescriptor, colum
  * no populate, media or links. Same rules as `listPublicEntries`: NOT_FOUND without `publicApi`, the read action, only
  * `publicApi.fields` (a hidden or unknown field is VALIDATION, never left out). Experimental in the module SDK.
  */
-export async function listPublishedSummaries(ctx: ServiceContext, slug: string, query: z.input<typeof PublishedSummaryQuery>): Promise<PublishedSummary[]> {
+export async function listPublishedSummaries(ctx: ServiceContext, slug: string, query: z.input<typeof PublishedSummaryQuery>): Promise<PublishedSummaryPage> {
   const model = publicModel(ctx, slug)
   const parsed = parseInput(PublishedSummaryQuery, query)
   const visible = publicView(model)
@@ -301,7 +301,7 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
     return { path, ...found }
   })
   const ids = parsed.ids?.map(normalizeUuid).filter((id): id is string => !!id)
-  if (ids && !ids.length) return []
+  if (ids && !ids.length) return { items: [] }
   const locale = await publicLanguage(ctx, parsed.locale)
 
   const side = model.versions ?? model.main
@@ -329,15 +329,17 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
   let rows = db(ctx).select(select).from(table).$dynamic()
   if (model.versions) rows = rows.innerJoin(model.main.table, eq(column(model.main.table, 'published_version_id'), column(table, 'id')))
   if (locales && locale) rows = rows.leftJoin(locales, and(eq(column(locales, 'parent_id'), column(table, 'id')), eq(column(locales, 'locale'), locale)))
+  // RS5i: paged — one page of summaries, and `next` when more follow (the old call returned the first page).
   const found = await rows
     .where(and(ids ? inArray(idColumn(model), ids) : undefined, model.versions ? undefined : notTrashed(model)))
-    .orderBy(...orderSql(visible, table, model.main.table, publicDefaultSort(model), idColumn(model))) as Record<string, unknown>[]
+    .orderBy(...orderSql(visible, table, model.main.table, publicDefaultSort(model), idColumn(model)))
+    .limit(parsed.perPage + 1).offset((parsed.page - 1) * parsed.perPage) as Record<string, unknown>[]
 
   const valueOf = (row: Record<string, unknown>, key: string) => {
     const translated = row[`translated:${key}`]
     return translated === null || translated === undefined || translated === '' ? row[key] ?? null : translated
   }
-  return found.map(row => ({
+  const items: PublishedSummary[] = found.slice(0, parsed.perPage).map(row => ({
     id: String(row.id),
     slug: slugField ? (valueOf(row, 'slug') as string | null) : null,
     title: visible.titleField ? (valueOf(row, 'title') as string | null) : null,
@@ -345,6 +347,7 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
     updatedAt: row.updatedAt as string,
     fields: Object.fromEntries(asked.map(field => [field.path, valueOf(row, `field:${field.path}`)]))
   }))
+  return { items, ...(found.length > parsed.perPage ? { next: parsed.page + 1 } : {}) }
 }
 
 /**

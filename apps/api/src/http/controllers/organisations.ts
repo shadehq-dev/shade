@@ -22,7 +22,7 @@ import {
   type OrganisationActor,
   type ServiceContext
 } from '@shadestack/core/services'
-import { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, OrganisationListQuery, RenameOrganisationInput, TeamCreateOrganisationInput, toAccountId } from '@shadestack/core/schema'
+import { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, OrganisationListQuery, OrganisationViewQuery, RenameOrganisationInput, TeamCreateOrganisationInput, toAccountId } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { baseContext } from '../context.ts'
 import { body, param, query } from '../input.ts'
@@ -36,7 +36,7 @@ import { body, param, query } from '../input.ts'
 const TEAM: OrganisationActor = { team: true }
 
 export const index = async (c: Ctx) => c.json(await listOrganisations(c.var.ctx, query(c, OrganisationListQuery)))
-export const show = async (c: Ctx) => c.json(await getOrganisation(c.var.ctx, param(c, 'id')))
+export const show = async (c: Ctx) => c.json(await getOrganisation(c.var.ctx, param(c, 'id'), query(c, OrganisationViewQuery)))
 export const ofAccount = async (c: Ctx) => c.json(await organisationsOfAccount(c.var.ctx, param(c, 'id')))
 export const create = async (c: Ctx) => c.json(await createOrganisation(c.var.ctx, await body(c, TeamCreateOrganisationInput)), 201)
 export const kept = async (c: Ctx) => c.json(await organisationKept(c.var.ctx, TEAM, param(c, 'id')))

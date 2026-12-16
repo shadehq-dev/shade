@@ -19,7 +19,6 @@ import { rawBody } from '../http/input.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
-import * as contacts from '../http/controllers/contacts.ts'
 import * as locations from '../http/controllers/locations.ts'
 import * as tax from '../http/controllers/tax.ts'
 import * as modulePackages from '../http/controllers/module-packages.ts'
@@ -445,11 +444,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id/invites/:invite', organisations.withdraw)
     .patch('/:id/members/:account', organisations.changeMember)
     .delete('/:id/members/:account', organisations.removeMemberOf))
-
-  // Contacts, the People screen (decision 0002 point 24): session only, as the accounts are.
-  personal.group({ prefix: '/contacts' }, group => group
-    .get('', contacts.index)
-    .get('/:id', contacts.show))
 
   // Outgoing webhooks (decision 0013 point 16): the addresses events go to, and each one's delivery log.
   api.group({ prefix: '/webhooks', middleware: [moduleOn('webhooks')] }, group => group

@@ -32,6 +32,8 @@ import '../features/search/server/manifest.ts'
 import '../features/paths/server/manifest.ts'
 import '../features/packages/server/manifest.ts'
 import '../features/content-delivery/server/manifest.ts'
+// The purge targets as a record entity, with their generated form to edit one (RS5i, gap G10).
+import '../features/content-delivery/server/entity.ts'
 // Modules' jobs and the queue capability (decision 0007 point 8).
 import '../features/queue/server/manifest.ts'
 // Modules' background data migrations (decision 0004 point 6.1).
@@ -46,6 +48,8 @@ import '../features/accounts/server/account-table.ts'
 import '../features/accounts/server/entity-exports.ts'
 // The contacts a module's contact columns refer to, which the personal data feature part checks too (decision 0012).
 import '../features/contacts/server/kept-data.ts'
+// The contacts as a record entity, with their generated service on the People screen's path (RS5i).
+import '../features/contacts/server/entity.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0002 point 21.8).
 import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'
@@ -67,5 +71,7 @@ import '../features/channels/server/manifest.ts'
 import '../business/tax/server/manifest.ts'
 // Fiscal records' privacy and retention (decision 0002 point 21.9).
 import '../business/fiscal-records/server/fiscal-records.ts'
+// The fiscal records as a record entity, with their generated read-only list (RS5i, gap G3).
+import '../business/fiscal-records/server/entity.ts'
 // Terms acceptances' privacy and retention (decision 0002 point 21.11).
 import '../business/terms/server/terms.ts'

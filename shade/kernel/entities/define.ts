@@ -76,8 +76,12 @@ export interface EntityDeclaration<F extends readonly EntityField[] = readonly E
   checks?: readonly EntityCheck[]
   /** RS5b: delete to the trash (sets `deleted_at`) instead of removing the row; the list leaves trashed rows out. */
   trash?: boolean
-  /** RS5b: the routes the entity is served on; default `/api/<module>/<entity>`. A module names another path so an existing entity keeps its own. */
-  routes?: { path?: string }
+  /**
+   * RS5b: the routes the entity is served on; default `/api/<module>/<entity>`. A module names another path so an
+   * existing entity keeps its own. `verbs` names the routes to serve (default all four): a read-only entity (a fiscal
+   * record, written once by its module) serves `read` only, so no write route exists for it.
+   */
+  routes?: { path?: string, verbs?: readonly EntityVerb[] }
   /**
    * RS5c: the entity's events — `<module>.<entity>.created`, `.updated`, `.deleted`, declared from the declaration
    * when the entity's service registers and emitted by the generated service in the write's transaction. Each

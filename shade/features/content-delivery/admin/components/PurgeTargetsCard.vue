@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import type { EntityDescriptor } from '../../../entries/shared/records.ts'
 import type { Frontend } from '../../shared/frontends'
 import { isCdnDriver, PURGE_DRIVERS, type PurgeDriverName, type PurgeFront, type PurgeTarget, type PurgeTargetCreated, type PurgeTargetList } from '../../shared/purge-targets'
 
 /**
  * The caches in front of what SHADE serves (decision 0016 point 11): admins add a purge target (Cloudflare, Fastly,
- * Netlify or a signed purge webhook), send a test purge, see how the last purge went and remove it. A CDN's token is
- * never shown again; a purge webhook's signing secret is shown once. Clear cache now purges every target at once.
+ * Netlify or a signed purge webhook), edit one (RS5i: the generated form), send a test purge, see how the last purge
+ * went and remove it. A CDN's token is never shown again; a purge webhook's signing secret is shown once.
+ * Clear cache now purges every target at once.
  */
 const { t } = useI18n()
 const toast = useToast()
@@ -14,6 +16,14 @@ const can = useCan()
 
 const { data, refresh } = await useFetch<PurgeTargetList>('/api/purge-targets', { default: () => ({ targets: [], cdnLikely: false }) })
 const { data: frontends } = await useFetch<Frontend[]>('/api/frontends', { default: () => [] })
+// The purge target being edited in the generated form (RS5i), with the entity's descriptor the form builds from.
+const { data: purgeDescriptor } = await useFetch<EntityDescriptor>('/api/purge-targets/descriptor')
+const editing = ref<string | null>(null)
+const editingName = computed(() => data.value.targets.find(target => target.id === editing.value)?.name ?? '')
+async function edited() {
+  editing.value = null
+  await refresh()
+}
 
 const adding = ref(false)
 const form = reactive({ name: '', fronts: 'site' as PurgeFront, frontendId: '', driver: 'cloudflare' as PurgeDriverName, cdnId: '', token: '', url: '' })
@@ -140,6 +150,16 @@ function whenPurged(target: PurgeTarget): string {
         <span v-else class="text-xs text-dimmed">{{ t('contentDelivery.purge.never') }}</span>
         <span v-if="target.waiting" class="text-xs text-dimmed">{{ t('contentDelivery.purge.waiting') }}</span>
         <div class="ms-auto flex gap-1">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-pencil"
+            :aria-label="t('contentDelivery.purge.edit', { name: target.name })"
+            :title="t('contentDelivery.purge.edit', { name: target.name })"
+            data-testid="purge-edit"
+            @click="editing = target.id"
+          />
           <UButton
             color="neutral"
             variant="outline"
@@ -290,4 +310,21 @@ function whenPurged(target: PurgeTarget): string {
       />
     </div>
   </UPageCard>
+
+  <UModal
+    :open="editing !== null"
+    :title="t('contentDelivery.purge.editTitle', { name: editingName })"
+    @update:open="value => { if (!value) editing = null }"
+  >
+    <template #body>
+      <EntityForm
+        v-if="purgeDescriptor && editing"
+        :id="editing"
+        :descriptor="purgeDescriptor"
+        data-testid="purge-edit-form"
+        @saved="edited"
+        @deleted="edited"
+      />
+    </template>
+  </UModal>
 </template>

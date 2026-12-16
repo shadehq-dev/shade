@@ -19,6 +19,8 @@ import {
   testPurgeTarget
 } from '../../../../features/content-delivery/server/purge-targets.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
+import '../../../../features/content-delivery/server/entity.ts'
+import { descriptorEntityRecord, entityServiceOf, patchEntityRecord } from '../../../../features/entries/server/entities.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
@@ -315,5 +317,27 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     await runQueuedJobs(system())
     expect(bodies()).toEqual([{ hosts: ['localhost:4321'] }])
     expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger').map(entry => entry.summary)).toContain('Cleared the caches now (1 target)')
+  })
+
+  it('edits a target on the generated form (RS5i, gap G10): the editable fields change, the sealed token and the purge state stay', async () => {
+    const created = await cloudflareTarget('site', 'Cloudflare')
+    const target = created.target
+    // The descriptor the generated form builds from: the editable fields only, never the sealed token.
+    const descriptor = await descriptorEntityRecord(admin(), 'delivery', 'purge-targets')
+    expect(descriptor.fields.map(field => field.name).sort()).toEqual(['cdnId', 'driver', 'fronts', 'name', 'url'])
+    expect(descriptor.permissions.update).toBe('settings.update')
+    // A patch changes what was sent and leaves the rest — the token stays sealed, the purge state stays.
+    const patched = await patchEntityRecord(admin(), 'delivery', 'purge-targets', target.id, { data: { name: 'Renamed', driver: 'fastly' } })
+    expect(patched.data).toMatchObject({ name: 'Renamed', driver: 'fastly', fronts: 'site', cdnId: ZONE.toLowerCase() })
+    expect(patched.data.tokenSealed).toBeUndefined()
+    const stored = await row(target.id)
+    expect(stored.name).toBe('Renamed')
+    expect(stored.driver).toBe('fastly')
+    expect(stored.tokenSealed).not.toBeNull()
+    expect(stored.pendingSeq).toBe(0)
+    // The list serves the row too, without the token; an editor may not patch.
+    const service = entityServiceOf('delivery', 'purge-targets')
+    expect((await service!.list(admin(), {})).items[0]).toMatchObject({ data: { name: 'Renamed' } })
+    await expect(patchEntityRecord(editor(), 'delivery', 'purge-targets', target.id, { data: { name: 'No' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })
