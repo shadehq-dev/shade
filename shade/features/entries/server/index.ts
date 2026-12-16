@@ -19,6 +19,9 @@ export { entryIdsPage, readSearchSource, type SearchVersion } from './searching.
 export { registerEntrySearch, type EntrySearchRequest } from './search-registry.ts'
 // What an instance's export reads of each collection (decision 0007 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
+// What an instance's export writes of each registered entity, from its declaration (RS5d): the row's fields in
+// declaration order, a reference by id (`entityDataOf`), and back to columns on the import (`entityColumnsOf`).
+export { entityColumnsOf, entityDataOf } from './entities.ts'
 // The versions something waits to publish (E4 point 2): core's parts register theirs, modules through `keptVersions`.
 export { versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
 // Publishing several entries at once, all or nothing (E4 point 1), and what a caller's own transaction needs for it.

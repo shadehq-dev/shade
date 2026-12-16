@@ -38,4 +38,16 @@ describe('a plugin\'s tables in an export', () => {
     // The policy holds: the same read as another module sees nothing.
     expect(await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute(sql`select text from export_probe_notes`)).toEqual([])
   })
+
+  it('reads a table of any size a page at a time by keyset, every row exactly once (RS5d)', async () => {
+    // 1,237 rows: three pages of 500, so the cursor has to advance — and `ORDER BY ctid::tid`, not plain `ctid`,
+    // which sorts as text and would read rows twice and skip some.
+    await test.owner.execute(sql`insert into export_probe_notes select 'row-' || g from generate_series(1, 1237) g`)
+    const [table] = moduleTables(plugin)
+    const exporting = scopedDb(test.db, { owner: 'instance-export', tenant: MAIN_TENANT })
+    const rows = await read(table!.rows(exporting)) as { text: string }[]
+    expect(rows).toHaveLength(1239)
+    expect(new Set(rows.map(row => row.text)).size).toBe(1239)
+    expect(rows.filter(row => row.text === 'row-1237')).toHaveLength(1)
+  })
 })

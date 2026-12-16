@@ -1,12 +1,14 @@
 import * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { openSnapshot, type Snapshot } from '../../../kernel/db/snapshot.ts'
+import { entityExports } from '../../../kernel/entities/index.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { composeEmail } from '../../email/server/index.ts'
 import { exportedModules, type ExportedModule } from '../../packages/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import type { DataProducer } from '../../team/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT, type InstanceExportFile, type InstanceExportManifest, type InstanceExportScope } from '../shared/instance-export.ts'
+import { personalFilesOf } from './entities.ts'
 import { jsonText, writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
 import { db } from './data.ts'
@@ -36,7 +38,9 @@ export interface InstanceExportParts {
   media: number
   missingMedia: number
   teamMembers: number
+  /** RS5d: the accounts and organisations come from their declarations, among the entity files. */
   accounts: number
+  organisations: number
   plugins: string[]
 }
 
@@ -96,6 +100,8 @@ export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExp
   const createdAt = new Date().toISOString()
   const site = await readSiteSettings(inSnapshot)
   const address = inSnapshot.adminUrl ?? inSnapshot.apiUrl ?? null
+  // RS5d: the manifest marks each entity file's personal fields, from the declarations (a content export holds none).
+  const personal = scope === 'instance' ? personalFilesOf(entityExports()) : []
   const manifestOf = (files: InstanceExportFile[]): Uint8Array => new TextEncoder().encode(`${jsonText({
     format: INSTANCE_EXPORT_FORMAT,
     scope,
@@ -106,6 +112,7 @@ export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExp
     createdAt,
     plugins: plugins.map(({ plugin, untrusted, enabled }) => ({ name: plugin.name, version: plugin.version, trusted: !untrusted, enabled })),
     missingMedia: [...plan.missing].map(path => path.split('/')[2]!),
+    personal,
     files
   } satisfies InstanceExportManifest, 2)}\n`)
   const manifestBytes = manifestOf(plan.files.map(file => ({ path: file.path, bytes: file.bytes, rows: file.rows, sha256: '0'.repeat(64) }))).length
@@ -121,7 +128,7 @@ export function hostOf(address: string | null): string {
   }
 }
 
-/** The counts of what the export holds, from the first pass. */
+/** The counts of what the export holds, from the first pass. RS5d: accounts and organisations are entity files. */
 function partsOf(plan: ExportPlan, plugins: readonly ExportedModule[]): InstanceExportParts {
   const rowsIn = (match: (path: string) => boolean) => plan.files.filter(file => match(file.path)).reduce((total, file) => total + (file.rows ?? 0), 0)
   return {
@@ -131,7 +138,8 @@ function partsOf(plan: ExportPlan, plugins: readonly ExportedModule[]): Instance
     media: rowsIn(path => path === 'media/media.ndjson'),
     missingMedia: plan.missing.size,
     teamMembers: rowsIn(path => path === 'team.ndjson'),
-    accounts: rowsIn(path => path === 'accounts.ndjson'),
+    accounts: rowsIn(path => path === 'entities/accounts/accounts.ndjson'),
+    organisations: rowsIn(path => path === 'entities/accounts/organisations.ndjson'),
     plugins: plugins.map(({ plugin }) => plugin.name)
   }
 }
@@ -157,7 +165,10 @@ instance comes back from its encrypted backup, not from this file.
   and media are ids. Only the current versions, not their history.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
-- \`team.ndjson\` and \`accounts.ndjson\`: name, email address, roles, created and last seen.
+- \`team.ndjson\`: name, email address, role, created and last seen.
+- \`entities/<module>/<entity>.ndjson\`: one file per declared entity (RS5d): one row a line, its id, its fields
+  in declaration order with a reference by id, and its times. The accounts, their roles, the organisations and
+  their members are here; the manifest's \`personal\` marks each file's personal fields.
 - \`settings.json\`: the site's settings and those of email and accounts, and the wording admins gave
   SHADE's emails (\`emailTemplates\`).
 - \`modules/<plugin>/\`: each plugin's data, in its own shape or as its settings and its tables.

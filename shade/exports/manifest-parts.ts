@@ -42,6 +42,8 @@ import '../features/retention/server/manifest.ts'
 import '../features/programs/server/manifest.ts'
 // The accounts a module's user columns refer to, which the personal data feature part checks (decision 0009).
 import '../features/accounts/server/account-table.ts'
+// The accounts' own entities, registered for the instance's export from their declarations (RS5d): the export never imports this module.
+import '../features/accounts/server/entity-exports.ts'
 // The contacts a module's contact columns refer to, which the personal data feature part checks too (decision 0012).
 import '../features/contacts/server/kept-data.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0002 point 21.8).

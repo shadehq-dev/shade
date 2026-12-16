@@ -1,6 +1,6 @@
-import { eq, getTableName, sql } from 'drizzle-orm'
+import { eq, getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { tableRowsByKeyset, type DbOrTx } from '../../../kernel/db/index.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { moduleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import type { ShadeModule } from '../../../kernel/modules/define.ts'
@@ -15,9 +15,6 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  * permission check and no audit entry: the export checked `instance.export`, reads in its snapshot and is audited as a
  * whole.
  */
-
-/** How many rows of a module's table are read at a time. */
-const PAGE = 500
 
 export interface ExportedModule {
   plugin: ShadeModule
@@ -42,23 +39,9 @@ export async function moduleSettingsWithoutSecrets(ctx: DataContext, plugin: Sha
   return Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([key]) => !secrets.has(key)))
 }
 
-/** A module's own tables, each with its rows a page at a time (in the order Postgres keeps them, stable in a snapshot). */
+/** A module's own tables, each with its rows a page at a time by keyset (RS5d: never the whole table into memory). */
 export function moduleTables(plugin: ShadeModule): { name: string, rows: (db: DbOrTx) => AsyncGenerator<Record<string, unknown>> }[] {
-  return Object.values(plugin.db?.tables ?? {}).map((table: PgTable) => ({ name: getTableName(table), rows: own(db => tableRows(db, table)) }))
-}
-
-async function* tableRows(db: DbOrTx, table: PgTable): AsyncGenerator<Record<string, unknown>> {
-  let after = '(0,0)'
-  for (;;) {
-    const page = await db.select({ at: sql<string>`ctid::text`, row: table })
-      .from(table)
-      .where(sql`ctid > ${after}::tid`)
-      .orderBy(sql`ctid`)
-      .limit(PAGE) as { at: string, row: Record<string, unknown> }[]
-    for (const { row } of page) yield row
-    if (page.length < PAGE) return
-    after = page.at(-1)!.at
-  }
+  return Object.values(plugin.db?.tables ?? {}).map((table: PgTable) => ({ name: getTableName(table), rows: own(db => tableRowsByKeyset(db, table)) }))
 }
 
 /** What core keeps for the module in its own tables (`registerModuleOwnedData`), by table name; empty ones left out. */

@@ -35,6 +35,12 @@ import { measure, streamExport } from '../../../../features/instance-export/serv
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
+// RS5d: the accounts' entities register themselves; the test entity registers for the export too.
+import '../../../../features/accounts/server/entity-exports.ts'
+import { registerEntityExport } from '../../../../kernel/entities/index.ts'
+import { widgetsEntity, widgetsTable, widgetsExportAccess, CREATE_WIDGETS_TABLE } from '../../../testing/fixtures/entities.ts'
+
+registerEntityExport(widgetsEntity, widgetsTable, widgetsExportAccess)
 
 const COLLECTION_FILES = [...probeCollections].sort((a, b) => a.slug.localeCompare(b.slug)).flatMap(collection => [`collections/${collection.slug}.schema.json`, `collections/${collection.slug}.ndjson`])
 
@@ -101,6 +107,8 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     test = await createTestDatabase()
     // The entry-probe fixture's collections hold the content: no other module is installed.
     await loadEntryProbe(test)
+    // RS5d: the test entity's table exists here, so its file has a row.
+    await test.owner.execute(CREATE_WIDGETS_TABLE)
     root = await mkdtemp(path.join(tmpdir(), 'shade-export-'))
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
@@ -153,7 +161,11 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     await saveEntry(as(ann), 'entry-probe-posts', post.id, { data: { title: 'Contact us', slug: 'contact', date: '2026-11-01' }, baseVersionId: published.meta.latestVersionId })
     const picture = new Uint8Array(await sharp({ create: { width: 30, height: 20, channels: 3, background: '#3a7' } }).png().toBuffer())
     const media = await uploadMedia(as(ann), { filename: 'team photo.png', data: picture })
-    await insertAccounts(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
+    const [visitor] = await insertAccounts(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
+    // RS5d: an organisation (the audit's gap: it was missing from the export), and a row of the test entity.
+    const [organisation] = await test.owner.insert(tables.organisations).values({ name: 'Voorbeeld BV' }).returning()
+    await test.owner.insert(tables.organisationMembers).values({ organisationId: organisation!.id, accountId: visitor!.id, rank: 'owner' })
+    await test.owner.insert(widgetsTable).values({ title: 'First widget', amount: 10, published: true, kind: 'a', ownerId: visitor!.id, seoHeading: 'SEO' })
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     const [account] = await test.owner.select().from(tables.teamCredentials)
     const [twoFactor] = await test.owner.select().from(tables.teamTwoFactors)
@@ -174,7 +186,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     expect(tar.length).toBe(started.bytes)
     const files = untar(tar)
     const manifest = JSON.parse(files.get('manifest.json')!.toString('utf8')) as InstanceExportManifest
-    expect(manifest).toMatchObject({ format: 'shade-export/1', address: 'https://admin.example.com', languages: { default: 'nl', others: [] }, missingMedia: [] })
+    expect(manifest).toMatchObject({ format: 'shade-export/2', address: 'https://admin.example.com', languages: { default: 'nl', others: [] }, missingMedia: [] })
     expect([...files.keys()]).toEqual(['README.md', ...manifest.files.map(file => file.path), 'manifest.json'])
     for (const file of manifest.files) {
       expect(files.get(file.path)!.length).toBe(file.bytes)
@@ -185,9 +197,17 @@ describe('exporting an instance (decision 0007 point 11)', () => {
       'media/media.ndjson',
       `media/files/${media.id}/team photo.png`,
       'team.ndjson',
-      'accounts.ndjson',
+      'entities/accounts/account-roles.ndjson',
+      'entities/accounts/accounts.ndjson',
+      'entities/accounts/organisation-members.ndjson',
+      'entities/accounts/organisations.ndjson',
+      'entities/test-entities/widgets.ndjson',
       'settings.json',
       'modules/entry-probe/settings.json'
+    ])
+    // RS5d: the personal fields are marked in the manifest.
+    expect(manifest.personal).toEqual([
+      { path: 'entities/accounts/accounts.ndjson', fields: [{ name: 'email', kind: 'address' }, { name: 'name', kind: 'name' }] }
     ])
 
     // The entry: what is published, with the draft beside it.
@@ -200,7 +220,21 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     expect(sha256(files.get(`media/files/${media.id}/team photo.png`)!)).toBe(sha256(stored))
     expect(lines(files.get('media/media.ndjson'))).toEqual([expect.objectContaining({ id: media.id, filename: 'team photo.png', type: 'image/png', size: stored.length, alt: { nl: '' } })])
     expect(lines(files.get('team.ndjson'))).toEqual([expect.objectContaining({ id: ann.id, name: 'Ann', email: 'ann@example.com', role: 'admin' })])
-    expect(lines(files.get('accounts.ndjson'))).toEqual([expect.objectContaining({ email: 'visitor@example.org', roles: [], lastSeenAt: null })])
+    // RS5d: the accounts, the organisations and the test entity come from their declarations: fields in declaration order,
+    // references by id.
+    expect(lines(files.get('entities/accounts/accounts.ndjson'))).toEqual([
+      expect.objectContaining({ id: visitor!.id, data: { email: 'visitor@example.org', name: 'Visitor' } })
+    ])
+    expect(lines(files.get('entities/accounts/organisations.ndjson'))).toEqual([
+      expect.objectContaining({ id: organisation!.id, data: { name: 'Voorbeeld BV' } })
+    ])
+    expect(lines(files.get('entities/accounts/organisation-members.ndjson'))).toEqual([
+      expect.objectContaining({ data: { organisation: organisation!.id, account: visitor!.id, rank: 'owner' } })
+    ])
+    const [widget] = lines(files.get('entities/test-entities/widgets.ndjson'))
+    expect(widget).toMatchObject({ data: { title: 'First widget', amount: 10, published: true, kind: 'a', owner: visitor!.id, seo: { heading: 'SEO' } } })
+    // The declaration order is the file's: title, amount, published, kind, owner, seo.
+    expect(Object.keys(widget!.data as Record<string, unknown>)).toEqual(['title', 'amount', 'published', 'kind', 'owner', 'seo'])
     expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({
       site: { siteName: expect.any(String) },
       providers: { email: { smtp: { host: 'smtp.example.org' } } },

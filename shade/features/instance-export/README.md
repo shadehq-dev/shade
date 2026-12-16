@@ -40,7 +40,7 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
   - `server/manifest.ts` — the manifest part `export(ctx, write)` (trusted modules only), `ModuleExportWrite` and
     `ModuleExportBody` (in the module SDK).
   - `shared/instance-export.ts` — `InstanceExportScope`,
-    `InstanceExportManifest`, `InstanceExportFile` and `INSTANCE_EXPORT_FORMAT` (`shade-export/1`).
+    `InstanceExportManifest`, `InstanceExportFile` and `INSTANCE_EXPORT_FORMAT` (`shade-export/2`).
   - What each kind holds is an allow-list kept by its owner, behind its front door: `exportEntriesPage` and
     `collectionSchemaOf` (`entries/server/export-rows.ts`), `exportedMedia` (`media/server/export.ts`),
     `exportedTeamMembers` (`team/server/export.ts`), `exportedAccounts` (`accounts/server/export.ts`), and `exportedModules`,
@@ -93,14 +93,18 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
   `createdBy` and `updatedBy` left out. `media/media.ndjson` (id, filename, type, size, `alt` by language code) and
   `media/files/<id>/<filename>`, the originals only, the name made safe and cut to 100 bytes with its extension kept.
   `team.ndjson` (`id`, `name`, `email`, `role`, `customRole`, `active`, `createdAt`, `lastSeenAt`) and
-  `accounts.ndjson` (`id`, `name`, `email`, `emailVerified`, `roles` with their scope, `createdAt`, `lastSeenAt` from a
-  session still kept, so it can be null). `settings.json`: the site's settings and each registered provider's without
+  `entities/<module>/<entity>.ndjson` (RS5d): every registered entity written from its declaration — one row a line
+  with `id`, `data` (the fields in declaration order, a reference by the id it points at) and its times; the accounts,
+  their roles, the organisations and their members register themselves from the accounts module, so the export never
+  imports it. A content export holds only the entities that hold no personal data. The manifest's `personal` marks each
+  entity file's personal fields. `settings.json`: the site's settings and each registered provider's without
   secrets; core's own rows (alerts, retention, backups) left out. No `forms/` section: a form's submissions are the forms
   module's own table and travel as a module's data does (its inbox has its own CSV export). `modules/<name>/` for every
-  installed module, on or off. `manifest.json`, last: format `shade-export/1`, its `scope`, SHADE's version, the admin's
+  installed module, on or off. `manifest.json`, last: format `shade-export/2`, its `scope`, SHADE's version, the admin's
   address (or the API's) with the site's `siteUrl`, the language codes and the default, when it was made, each module
   with its version, whether it is trusted and whether it is on, every file with its rows (null for non-NDJSON) and
-  SHA-256 in tar order, and `missingMedia`. The file is named `<host>-export-<day>.tar`.
+  SHA-256 in tar order, `missingMedia`, and the personal fields of each entity file (`personal`, empty for a content
+  export). The file is named `<host>-export-<day>.tar`.
 - **A module's folder** (point 11.4). Without the manifest part `export`: `settings.json` (without its secret
   settings), `tables/<table>.ndjson` for its own tables (read in pages by `ctid`) and `core/<table>.ndjson` for what core
   keeps for it (kv, private files, roles and the rest, as uninstall's backup reads them); its collections are already
@@ -109,7 +113,7 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
   string, bytes or an iterable of either. An untrusted module with the part is refused at load.
 - **Who** (point 11.5). Never with a token (`assertInPerson`); the routes take a session only. The audit entry
   `data.taken` (kind `instance`, target type `instance`) carries `bytes`, `parts` (counts of files, collections, entries,
-  media, missing media, team members and accounts, and the modules' names) and `ipHash`; the email carries the size and
+  media, missing media, team members, accounts and organisations, and the modules' names) and `ipHash`; the email carries the size and
   the counts.
 - **Size.** The API carries the export's bytes: a few gigabytes take as long as the connection needs, and the limits are
   per instance and per day, not per size. A large export holds one read-only transaction open while it streams. The

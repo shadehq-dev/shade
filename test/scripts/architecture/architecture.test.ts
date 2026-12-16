@@ -123,7 +123,6 @@ describe('SHADE’s architecture', () => {
       'delivery -> business',
       'delivery -> consent',
       'delivery -> webhooks',
-      'export -> accounts',
       'packages -> channels',
       'packages -> files',
       'packages -> kv',

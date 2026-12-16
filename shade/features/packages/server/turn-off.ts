@@ -1,4 +1,4 @@
-import { advisoryLock } from '../../../kernel/db/index.ts'
+import { advisoryLock, tableRowsByKeyset } from '../../../kernel/db/index.ts'
 import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
@@ -172,10 +172,15 @@ export async function exportModuleData(ctx: ServiceContext, name: string): Promi
 async function collectModuleData(ctx: ServiceContext, plugin: ShadeModule): Promise<{ data: Record<string, unknown>, rows: number }> {
   const tablesData: Record<string, unknown[]> = {}
   let rows = 0
+  // RS5d: each table is read a page at a time by keyset, never whole into memory (an uninstall backup of a module with
+  // 100,000 rows holds one page at a time while it is read).
   for (const table of Object.values(plugin.db?.tables ?? {})) {
-    const all = await db(ctx).select().from(table)
+    const all: unknown[] = []
+    for await (const row of tableRowsByKeyset(db(ctx), table)) {
+      all.push(row)
+      rows++
+    }
     tablesData[getTableName(table)] = all
-    rows += all.length
   }
   const collections: Record<string, unknown[]> = {}
   for (const collection of plugin.collections ?? []) {

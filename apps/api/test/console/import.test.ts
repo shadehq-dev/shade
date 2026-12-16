@@ -5,7 +5,7 @@ import { runImport, type ImportDeps } from '../../src/console/import.ts'
 
 /* `node console/import.mjs --content <file>` (decision 0007 point 11.12): a content export into an empty instance. */
 describe('the import command', () => {
-  const loaded: ContentImportResult = { collections: 3, entries: 12, media: 2, settingsLeft: ['accounts: Set up email first'], modulesOn: ['website'] }
+  const loaded: ContentImportResult = { collections: 3, entries: 12, media: 2, entities: 1, entityRows: 7, settingsLeft: ['accounts: Set up email first'], modulesOn: ['website'] }
 
   function deps(options: { leftOut?: string[], error?: Error, redisAnswers?: boolean } = {}) {
     const out: string[] = []
@@ -32,7 +32,7 @@ describe('the import command', () => {
     expect(await runImport(['--content', 'content.tar'], run.real)).toBe(0)
     expect(run.files).toEqual(['content.tar'])
     expect(run.out).toEqual([
-      'Loaded 12 entries in 3 collections and 2 media items, with the settings.',
+      'Loaded 12 entries in 3 collections, 2 media items and 7 entity rows in 1 entity file, with the settings.',
       CACHES_CLEARED,
       'Left as it was: accounts: Set up email first',
       'On in the export, off here until you switch them on: website.',

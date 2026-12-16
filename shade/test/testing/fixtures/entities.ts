@@ -1,5 +1,6 @@
 import { boolean, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineEntity, type EntityField } from '../../../kernel/entities/index.ts'
+import { defineEntity, entityTableAccess, type EntityExportAccess, type EntityField } from '../../../kernel/entities/index.ts'
+import { moduleData } from '../../../kernel/data/module-data.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
 
 /*
@@ -94,3 +95,12 @@ export const gadgetsEntity = defineEntity({
     { kind: 'text', name: 'note', label: 'Note', personal: 'free text' }
   ] as unknown as EntityField[]
 })
+
+/**
+ * RS5d: the test entity's access for the instance's export, run as the test module through its own `own(...)`.
+ */
+export const widgetsExportAccess: EntityExportAccess = (() => {
+  const access = entityTableAccess(widgetsTable)
+  const own = moduleData('test-entities').own
+  return { rows: own(access.rows), insert: own(access.insert) }
+})()

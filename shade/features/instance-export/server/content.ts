@@ -14,7 +14,7 @@ import { db } from './data.ts'
 
 /*
  * A content export (decision 0007 point 11.12): an instance's content and settings without any person, for a developer's
- * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/1`, its
+ * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/2`, its
  * manifest's `scope` is `content`), from the same allow-lists, in one snapshot, measured then streamed. It holds no team
  * members or accounts, no secret, and of each module only its settings without secrets. The console only
  * (`export --content`): an operator with the server's environment, so no signing in again and no email; audited.
