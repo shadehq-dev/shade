@@ -5,14 +5,14 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, closedFileImports, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
-import { featureFindings, hasManifest, manifestNeeds, manifestPath, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { featureFindings, hasManifest, manifestNeeds, manifestPath, MODULE_LIST, moduleFindings, moduleOfParts, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
 import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { accessorShadowFindings, accessorShadows, moduleDataFindings, moduleDataUses, NO_ACCESSOR_SHADOWS, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, CLOSED_PART_FILES, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, CLOSED_PART_FILES, KERNEL_NAMES_MODULE_ACTION, KERNEL_TEAM_DOOR_USES, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, TABLE_OWNERS, UNGUARDED_TABLES, type Part } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -23,6 +23,10 @@ import { ALWAYS_NEEDS_SWITCHED, CLOSED_PART_FILES, KERNEL_NAMES_MODULE_ACTION, M
 
 const baseline = JSON.parse(readFileSync(new URL('../../../scripts/architecture/baseline.json', import.meta.url), 'utf8')) as Baseline
 const graph = readGraph(SHADE_ROOT)
+/** The part-to-module map of the real code, read from the module folders (RS9a). */
+const coreModuleOf = moduleOfParts(graph, fileReader(SHADE_ROOT))
+/** A part as a synthetic world's `features/` folder holds it (the real map may put it in a module's folder, RS9a). */
+const featurePart = (part: Part) => ({ ...part, folder: 'features' as const })
 const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
@@ -62,6 +66,27 @@ describe('SHADE’s architecture', () => {
   it('puts every part in one module, and lets an always-on module need a switched one only where the map lists the pair', () => {
     const found = moduleFindings(graph, fileReader(SHADE_ROOT))
     expect(found, `Fix shade/${MODULE_LIST}, the part's feature.ts or ALWAYS_NEEDS_SWITCHED in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
+  })
+
+  // RS9a: a module's console commands register through the manifest's `commands`: one `apps/api/src/console/<command>.ts` each.
+  it('registers every console command a module manifest names, one module per command', () => {
+    const modules = parseModules(readFileSync(new URL(`../../../shade/${MODULE_LIST}`, import.meta.url), 'utf8'))
+    if (typeof modules === 'string') throw new Error(modules)
+    const consoleDir = new URL('../../../apps/api/src/console/', import.meta.url)
+    const onDisk = new Set(readdirSync(consoleDir, { encoding: 'utf8' }).filter(file => file.endsWith('.ts')).map(file => file.replace(/\.ts$/, '')))
+    const byCommand = new Map<string, string[]>()
+    const wrong: string[] = []
+    let named = 0
+    for (const module of modules) {
+      for (const command of module.commands ?? []) {
+        named++
+        if (!onDisk.has(command)) wrong.push(`${MODULE_LIST}: the module "${module.name}" names the command "${command}", which has no apps/api/src/console/${command}.ts`)
+        ;(byCommand.get(command) ?? byCommand.set(command, []).get(command)!).push(module.name)
+      }
+    }
+    for (const [command, owners] of byCommand) if (owners.length > 1) wrong.push(`${MODULE_LIST}: the command "${command}" is named by two modules: ${owners.join(', ')}`)
+    expect(named, 'the manifest names no command: it has drifted from the code').toBeGreaterThan(0)
+    expect(wrong, 'A module\'s `commands` names its console commands, one file each in apps/api/src/console/').toEqual([])
   })
 
   // Decision 0019 point 1.1: the module switch, the fault boundary and provider readiness are the kernel's.
@@ -192,7 +217,7 @@ describe('SHADE’s architecture', () => {
 
   // AC1b: the team and the accounts stand on two sides of a wall.
   it('has no import between the team part and the accounts part', () => {
-    const found = crossedSides(graph, SEPARATE_PARTS, manifestNeeds(graph, fileReader(SHADE_ROOT)))
+    const found = crossedSides(graph, SEPARATE_PARTS, manifestNeeds(graph, fileReader(SHADE_ROOT)), fileReader(SHADE_ROOT))
     expect(found, `The team and the accounts never import each other nor need each other (map.ts, SEPARATE_PARTS):
 ${list(found)}`).toEqual([])
   })
@@ -579,7 +604,7 @@ describe('the architecture checks', () => {
       { name: 'Other', typeOnly: true }
     ])
     expect(exportedNames('format-money.ts', 'export default (value: number) => String(value)')).toEqual([{ name: 'formatMoney', typeOnly: false }])
-    const files = ['features/team/admin/composables/useSession.ts', 'features/media/admin/components/MediaPicker.vue', 'fields/text/admin/FieldText.vue', 'features/team/server/useNot.ts']
+    const files = ['modules/team/team/admin/composables/useSession.ts', 'features/media/admin/components/MediaPicker.vue', 'fields/text/admin/FieldText.vue', 'modules/team/team/server/useNot.ts']
     const auto = autoImportsOf(files, file => file.endsWith('useSession.ts') ? 'export function useSession() {}' : 'export function useNot() {}')
     expect([...auto.names.keys()]).toEqual(['useSession'])
     expect([...auto.components.keys()]).toEqual(['MediaPicker', 'FieldText'])
@@ -587,7 +612,7 @@ describe('the architecture checks', () => {
 
   it('finds the auto-imports an admin file uses in its script and template, and not the names it binds itself', () => {
     const auto = autoImportsOf(
-      ['features/team/admin/composables/useSession.ts', 'features/settings/admin/composables/useLanguages.ts', 'features/media/admin/utils/sizes.ts', 'features/media/admin/components/MediaPicker.vue', 'features/presence/admin/components/EntryPresence.vue'],
+      ['modules/team/team/admin/composables/useSession.ts', 'modules/settings/settings/admin/composables/useLanguages.ts', 'features/media/admin/utils/sizes.ts', 'features/media/admin/components/MediaPicker.vue', 'features/presence/admin/components/EntryPresence.vue'],
       file => file.endsWith('useSession.ts') ? 'export function useSession() {}' : file.endsWith('useLanguages.ts') ? 'export function useLanguages() {}' : 'export function sizeLabel() {}'
     )
     const used = (text: string) => autoImportsUsed('features/entries/admin/pages/x.vue', text, auto).map(found => found.file).sort()
@@ -605,25 +630,25 @@ describe('the architecture checks', () => {
       'features/media/admin/components/MediaPicker.vue',
       'features/media/admin/utils/sizes.ts',
       'features/presence/admin/components/EntryPresence.vue',
-      'features/team/admin/composables/useSession.ts'
+      'modules/team/team/admin/composables/useSession.ts'
     ])
     expect(used('<script setup lang="ts">\nimport { useSession } from \'./mine\'\nuseSession()\n</script>')).toEqual([])
   })
 
   it('holds the admin\'s auto-imports to the needs, not to the front doors', () => {
-    const files = ['features/settings/admin/components/A.vue', 'features/packages/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
+    const files = ['modules/settings/settings/admin/components/A.vue', 'features/packages/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
     const imports = [
-      { from: 'features/settings/admin/components/A.vue', to: 'features/packages/admin/composables/useB.ts', typeOnly: false, auto: true as const },
+      { from: 'modules/settings/settings/admin/components/A.vue', to: 'features/packages/admin/composables/useB.ts', typeOnly: false, auto: true as const },
       { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true as const }
     ]
     expect(check({ files, imports }).door).toEqual([])
     const sources: Record<string, string> = {
-      'features/settings/feature.ts': 'export default defineFeature({ needs: [], tables: [] })',
+      'modules/settings/settings/feature.ts': 'export default defineFeature({ needs: [], tables: [] })',
       'features/presence/feature.ts': 'export default defineFeature({ needs: [\'entries\'], tables: [] })'
     }
     const parts = { settings: PARTS.settings!, packages: PARTS['packages']!, presence: PARTS.presence!, entries: PARTS.entries! }
     expect(featureFindings({ files: [...files, ...Object.keys(sources)], imports }, file => sources[file] ?? '', parts)).toContain(
-      'features/settings/admin/components/A.vue -> features/packages/admin/composables/useB.ts: features/settings/feature.ts does not list "packages" in needs'
+      'modules/settings/settings/admin/components/A.vue -> features/packages/admin/composables/useB.ts: modules/settings/settings/feature.ts does not list "packages" in needs'
     )
   })
 
@@ -680,14 +705,34 @@ describe('the architecture checks', () => {
   // The fault boundary and the switch ask errors, audit and settings through ports; the kernel never imports them, nor the team.
   it('finds the kernel importing errors, settings or the team, even for a type', () => {
     expect(boundaryFindings(graph([
-      ['kernel/modules/fault-boundary.ts', 'features/errors/server/index.ts'],
-      ['kernel/modules/module-switches.ts', 'features/settings/shared/index.ts', true],
-      ['kernel/providers/providers.sql.ts', 'features/team/server/index.ts'],
+      ['kernel/modules/fault-boundary.ts', 'modules/errors/errors/server/index.ts'],
+      ['kernel/modules/module-switches.ts', 'modules/settings/settings/shared/index.ts', true],
+      ['kernel/hooks.ts', 'modules/team/team/server/index.ts'],
       ['kernel/providers/providers.sql.ts', 'kernel/identity/identity.sql.ts']
     ]), PARTS, [])).toEqual([
-      'kernel/modules/fault-boundary.ts -> features/errors/server/index.ts: the kernel imports no module (nor an entry point)',
-      'kernel/modules/module-switches.ts -> features/settings/shared/index.ts: the kernel imports no module (nor an entry point)',
-      'kernel/providers/providers.sql.ts -> features/team/server/index.ts: the kernel imports no module (nor an entry point)'
+      'kernel/hooks.ts -> modules/team/team/server/index.ts: the kernel imports no module (nor an entry point)',
+      'kernel/modules/fault-boundary.ts -> modules/errors/errors/server/index.ts: the kernel imports no module (nor an entry point)',
+      'kernel/modules/module-switches.ts -> modules/settings/settings/shared/index.ts: the kernel imports no module (nor an entry point)'
+    ])
+  })
+
+  // RS9b: the kernel imports the team's front door only where KERNEL_TEAM_DOOR_USES lists the file (its *.sql.ts
+  // holds a foreign key to a team member there); anywhere else it is a finding, and the list only shrinks.
+  it('lets the kernel import the team’s front door only where KERNEL_TEAM_DOOR_USES lists it', () => {
+    expect(boundaryFindings(graph([
+      ['kernel/modules/module-switches.sql.ts', 'modules/team/team/server/index.ts'],
+      ['kernel/providers/providers.sql.ts', 'modules/team/team/server/index.ts'],
+      ['kernel/providers/providers.sql.ts', 'modules/team/team/server/identity.sql.ts'],
+      ['kernel/anywhere-else.ts', 'modules/team/team/server/index.ts'],
+      ['kernel/anywhere-else.ts', 'modules/team/team/server/team.sql.ts']
+    ]), PARTS, [])).toEqual([
+      'kernel/anywhere-else.ts -> modules/team/team/server/index.ts: the kernel imports no module (nor an entry point)',
+      'kernel/anywhere-else.ts -> modules/team/team/server/team.sql.ts: the kernel imports no module (nor an entry point)'
+    ])
+    const listed = Object.keys(KERNEL_TEAM_DOOR_USES)
+    expect(listed.sort(), 'KERNEL_TEAM_DOOR_USES only shrinks: take a file out when it no longer needs the door').toEqual([
+      'kernel/modules/module-switches.sql.ts',
+      'kernel/providers/providers.sql.ts'
     ])
   })
 
@@ -696,6 +741,9 @@ describe('the architecture checks', () => {
     expect(parseModules(list('defineModule({ name: \'content\', parts: [\'entries\', \'fields\'], always: true }), defineModule({ name: \'search\', parts: [\'search\'], always: false, switch: true })'))).toEqual([
       { name: 'content', parts: ['entries', 'fields'], always: true, switch: false },
       { name: 'search', parts: ['search'], always: false, switch: true }
+    ])
+    expect(parseModules(list('defineModule({ name: \'settings\', parts: [\'settings\'], always: true, commands: [\'settings\'] })'))).toEqual([
+      { name: 'settings', parts: ['settings'], always: true, switch: false, commands: ['settings'] }
     ])
     expect(parseModules(list('defineModule({ name: \'a\', parts: [] })'))).toMatch(/required/)
     expect(parseModules(`const parts = []\n${list('defineModule({ name: \'a\', parts, always: true })')}`)).toMatch(/plain properties/)
@@ -714,11 +762,11 @@ describe('the architecture checks', () => {
 
   // Decision 0019 points 2 and 3: canaries for the module list and the always-on modules' needs.
   describe('the module list', () => {
-    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media!, cache: PARTS.cache!, search: PARTS.search!, money: PARTS.money! }
+    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: featurePart(PARTS.audit!), team: featurePart(PARTS.team!), media: PARTS.media!, cache: PARTS.cache!, search: PARTS.search!, money: PARTS.money! }
     const feature = (needs: string[]) => `export default defineFeature({ needs: [${needs.map(need => `'${need}'`).join(', ')}], tables: [] })`
     const world = (modules: string, needs: Record<string, string[]> = {}) => {
       const sources: Record<string, string> = { [MODULE_LIST]: `export const MODULES: readonly ModuleManifest[] = [${modules}]` }
-      for (const [part, list] of Object.entries(needs)) sources[part === 'money' ? `business/${part}/feature.ts` : `features/${part}/feature.ts`] = feature(list)
+      for (const [part, list] of Object.entries(needs)) sources[manifestPath(part, parts)] = feature(list)
       const world: [Graph, (file: string) => string] = [{ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '']
       return world
     }
@@ -771,12 +819,12 @@ describe('the architecture checks', () => {
     it('finds a need between modules that the part does not declare', () => {
       const sources: Record<string, string> = {
         'features/media/feature.ts': feature([]),
-        'features/team/feature.ts': feature([]),
+        'modules/team/team/feature.ts': feature([]),
         'features/media/server/media.ts': '',
-        'features/team/server/index.ts': ''
+        'modules/team/team/server/index.ts': ''
       }
-      expect(featureFindings({ files: Object.keys(sources).sort(), imports: [{ from: 'features/media/server/media.ts', to: 'features/team/server/index.ts', typeOnly: false }] }, file => sources[file] ?? '', { kernel: PARTS.kernel!, media: PARTS.media!, team: PARTS.team! })).toEqual([
-        'features/media/server/media.ts -> features/team/server/index.ts: features/media/feature.ts does not list "team" in needs'
+      expect(featureFindings({ files: Object.keys(sources).sort(), imports: [{ from: 'features/media/server/media.ts', to: 'modules/team/team/server/index.ts', typeOnly: false }] }, file => sources[file] ?? '', { kernel: PARTS.kernel!, media: PARTS.media!, team: PARTS.team! })).toEqual([
+        'features/media/server/media.ts -> modules/team/team/server/index.ts: features/media/feature.ts does not list "team" in needs'
       ])
     })
   })
@@ -791,7 +839,7 @@ describe('the architecture checks', () => {
     }
     const good = {
       'features/media/shared/permissions.ts': declare('media', ['media'], ['media.read'], ['media.edit']),
-      'features/team/shared/permissions.ts': declare('team', ['team', 'tokens'], ['team.read', 'tokens.read']),
+      'modules/team/team/shared/permissions.ts': declare('team', ['team', 'tokens'], ['team.read', 'tokens.read']),
       'kernel/permissions.ts': 'const read = (action: string) => action.endsWith(\'.read\')'
     }
 
@@ -802,14 +850,14 @@ describe('the architecture checks', () => {
     it('finds an action outside the module\'s namespaces, a namespace with two declarers, and a declaration in another module\'s part', () => {
       expect(permissionFindings(...world({
         ...good,
-        'features/team/shared/permissions.ts': declare('team', ['team', 'media'], ['team.read', 'media.crop', 'rebuild.read']),
+        'modules/team/team/shared/permissions.ts': declare('team', ['team', 'media'], ['team.read', 'media.crop', 'rebuild.read']),
         'features/content-delivery/shared/permissions.ts': declare('media', ['modules', 'build'], ['build.report'])
       }), {}, {})).toEqual([
         'features/content-delivery/shared/permissions.ts: declares the permissions of "media", but the part "content-delivery" is in the module "delivery"',
         'features/content-delivery/shared/permissions.ts: the namespace "modules" is declared by the kernel too (no namespace has two declarers)',
         'features/media/shared/permissions.ts: the module "media" declares its permissions in features/content-delivery/shared/permissions.ts too',
-        'features/team/shared/permissions.ts: "rebuild.read" starts with none of the module\'s namespaces (team, media)',
-        'features/team/shared/permissions.ts: the namespace "media" is declared by the module "media" too (no namespace has two declarers)'
+        'modules/team/team/shared/permissions.ts: "rebuild.read" starts with none of the module\'s namespaces (team, media)',
+        'modules/team/team/shared/permissions.ts: the namespace "media" is declared by the module "media" too (no namespace has two declarers)'
       ])
     })
 
@@ -862,12 +910,12 @@ describe('the architecture checks', () => {
 
   it('finds an import across the wall, and a feature manifest that needs the other side', () => {
     expect(crossedSides(graph([
-      ['features/accounts/server/auth.ts', 'features/team/server/index.ts'],
-      ['features/team/server/team.ts', 'features/accounts/server/index.ts'],
-      ['features/team/server/team.ts', 'features/audit/server/index.ts']
+      ['features/accounts/server/auth.ts', 'modules/team/team/server/index.ts'],
+      ['modules/team/team/server/team.ts', 'features/accounts/server/index.ts'],
+      ['modules/team/team/server/team.ts', 'modules/audit/audit/server/index.ts']
     ]))).toEqual([
-      'features/accounts/server/auth.ts -> features/team/server/index.ts',
-      'features/team/server/team.ts -> features/accounts/server/index.ts'
+      'features/accounts/server/auth.ts -> modules/team/team/server/index.ts',
+      'modules/team/team/server/team.ts -> features/accounts/server/index.ts'
     ])
     expect(crossedSides(graph([]), [['team', 'accounts']], part => part === 'team' ? ['audit', 'accounts'] : [])).toEqual(['feature.ts: team needs accounts'])
   })
@@ -981,16 +1029,16 @@ describe('the architecture checks', () => {
   // Decision 0003 point 20.2: a table belongs to the part whose *.sql.ts declares it; its name is followed through re-exports.
   it('finds an import of another part’s table through front doors and re-exports, and allows the owner, foreign keys and the gatherer', () => {
     const sources: Record<string, string> = {
-      'features/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})',
-      'features/team/server/index.ts': 'export { apiTokens as tokens } from \'./team.sql.ts\'\nexport * from \'./auth.ts\'',
-      'features/team/server/auth.ts': 'import { apiTokens } from \'./team.sql.ts\'',
-      'features/audit/server/audit.sql.ts': 'export const auditLog = pgTable(\'audit_log\', {})',
-      'features/audit/server/index.ts': 'import { auditLog } from \'./audit.sql.ts\'\nexport { auditLog }',
-      'features/audit/server/audit.ts': 'import { auditLog } from \'./audit.sql.ts\'',
-      'features/media/server/media.sql.ts': 'import { auditLog } from \'../../audit/server/index.ts\'\nexport const media = pgTable(\'media\', {})',
-      'features/media/server/media.ts': 'import { tokens } from \'../../team/server/index.ts\'\nimport { auditLog } from \'../../audit/server/index.ts\'\nimport type { Row } from \'../../audit/server/index.ts\'',
+      'modules/team/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})',
+      'modules/team/team/server/index.ts': 'export { apiTokens as tokens } from \'./team.sql.ts\'\nexport * from \'./auth.ts\'',
+      'modules/team/team/server/auth.ts': 'import { apiTokens } from \'./team.sql.ts\'',
+      'modules/audit/audit/server/audit.sql.ts': 'export const auditLog = pgTable(\'audit_log\', {})',
+      'modules/audit/audit/server/index.ts': 'import { auditLog } from \'./audit.sql.ts\'\nexport { auditLog }',
+      'modules/audit/audit/server/audit.ts': 'import { auditLog } from \'./audit.sql.ts\'',
+      'features/media/server/media.sql.ts': 'import { auditLog } from \'../../../modules/audit/audit/server/index.ts\'\nimport { apiTokens } from \'../../../modules/team/team/server/index.ts\'\nexport const media = pgTable(\'media\', { a: uuid().references(() => auditLog.id), b: uuid().references(() => apiTokens.id) })',
+      'features/media/server/media.ts': 'import { tokens } from \'../../../modules/team/team/server/index.ts\'\nimport { auditLog } from \'../../../modules/audit/audit/server/index.ts\'\nimport type { Row } from \'../../../modules/audit/audit/server/index.ts\'',
       'features/search/server/search.ts': 'import { media } from \'../../../exports/tables.ts\'',
-      'kernel/hooks.ts': 'import { auditLog } from \'../features/audit/server/index.ts\'',
+      'kernel/hooks.ts': 'import { auditLog } from \'../modules/audit/audit/server/index.ts\'',
       'exports/tables.ts': 'export * from \'../features/media/server/media.sql.ts\''
     }
     const files = Object.keys(sources).sort()
@@ -1001,18 +1049,23 @@ describe('the architecture checks', () => {
     ])
   })
 
-  // The kernel declares the team's two tables (every part may hold a foreign key to a team member): TABLE_OWNERS gives them to the team.
-  it('counts the team’s tables, declared in the kernel, as the team’s', () => {
+  // RS9b: the team's two tables are declared in the team's own *.sql.ts (TABLE_OWNERS is empty), so the declaring
+  // part owns them; a foreign key in a *.sql.ts is fine, and another file importing the table outside one is not.
+  it('counts the team’s tables, declared in the team’s own *.sql.ts, as the team’s', () => {
     const sources: Record<string, string> = {
-      'kernel/identity/identity.sql.ts': 'export const teamMembers = pgTable(\'team_members\', {})\nexport const idempotencyKeys = pgTable(\'idempotency_keys\', {})',
-      'features/team/server/team.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
-      'features/content-delivery/server/previews.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
+      'modules/team/team/server/identity.sql.ts': 'export const teamMembers = pgTable(\'team_members\', {})\nexport const teamRoles = pgTable(\'team_roles\', {})',
+      'modules/team/team/server/index.ts': 'export { teamMembers } from \'./identity.sql.ts\'',
+      'kernel/modules/module-switches.sql.ts': 'import { teamMembers } from \'../../modules/team/team/server/index.ts\'',
+      'features/content-delivery/server/previews.sql.ts': 'import { teamMembers } from \'../../../modules/team/team/server/index.ts\'',
+      'features/content-delivery/server/previews.ts': 'import { teamMembers } from \'../../../modules/team/team/server/index.ts\'',
+      'kernel/identity/identity.sql.ts': 'export const idempotencyKeys = pgTable(\'idempotency_keys\', {})',
       'features/retention/server/retention.ts': 'import { idempotencyKeys } from \'../../../kernel/identity/identity.sql.ts\''
     }
     expect(tableImports({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', PARTS, () => true)).toEqual([
       'features/content-delivery/server/previews.ts -> teamMembers (team)',
       'features/retention/server/retention.ts -> idempotencyKeys (kernel)'
     ])
+    expect(Object.keys(TABLE_OWNERS)).toEqual([])
   })
 
   it('reads a feature manifest from its literals and refuses anything else', () => {
@@ -1030,47 +1083,48 @@ describe('the architecture checks', () => {
     const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
     const feature = (body: string) => `export default defineFeature({ ${body} })`
     const sources: Record<string, string> = {
-      'features/audit/feature.ts': feature('needs: [], tables: [\'auditLog\']'),
-      'features/audit/server/audit.sql.ts': 'export const auditLog = pgTable(\'audit_log\', {})',
-      'features/audit/server/index.ts': 'export { auditLog } from \'./audit.sql.ts\'',
-      'features/team/feature.ts': feature('needs: [\'media\'], tables: [\'apiTokens\', \'ghost\'], referenceable: [\'apiTokens\']'),
-      'features/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})\nexport const sessions = pgTable(\'sessions\', {})',
-      'features/team/server/index.ts': 'export { apiTokens } from \'./team.sql.ts\'',
-      'features/team/server/team.ts': 'import { audit } from \'../../audit/server/index.ts\'',
+      'modules/audit/audit/feature.ts': feature('needs: [], tables: [\'auditLog\']'),
+      'modules/audit/audit/server/audit.sql.ts': 'export const auditLog = pgTable(\'audit_log\', {})',
+      'modules/audit/audit/server/index.ts': 'export { auditLog } from \'./audit.sql.ts\'',
+      'modules/team/team/feature.ts': feature('needs: [\'media\'], tables: [\'apiTokens\', \'ghost\'], referenceable: [\'apiTokens\']'),
+      'modules/team/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})\nexport const sessions = pgTable(\'sessions\', {})',
+      'modules/team/team/server/index.ts': 'export { apiTokens } from \'./team.sql.ts\'',
+      'modules/team/team/server/team.ts': 'import { audit } from \'../../../modules/audit/audit/server/index.ts\'',
       'features/media/feature.ts': feature('needs: [\'team\'], tables: [\'media\']'),
-      'features/media/server/media.sql.ts': 'import { auditLog } from \'../../audit/server/index.ts\'\nimport { apiTokens } from \'../../team/server/index.ts\'\nexport const media = pgTable(\'media\', { a: uuid().references(() => auditLog.id), b: uuid().references(() => apiTokens.id) })',
+      'features/media/server/media.sql.ts': 'import { auditLog } from \'../../../modules/audit/audit/server/index.ts\'\nimport { apiTokens } from \'../../../modules/team/team/server/index.ts\'\nexport const media = pgTable(\'media\', { a: uuid().references(() => auditLog.id), b: uuid().references(() => apiTokens.id) })',
       'features/media/server/index.ts': 'export * from \'./media.sql.ts\''
     }
     const files = Object.keys(sources).sort()
     const imports = [
-      { from: 'features/team/server/team.ts', to: 'features/audit/server/index.ts', typeOnly: false },
-      { from: 'features/media/server/media.sql.ts', to: 'features/audit/server/index.ts', typeOnly: false }
+      { from: 'modules/team/team/server/team.ts', to: 'modules/audit/audit/server/index.ts', typeOnly: false },
+      { from: 'features/media/server/media.sql.ts', to: 'modules/audit/audit/server/index.ts', typeOnly: false }
     ]
+    // The media.sql.ts foreign key through the audit door is no need of audit (RS9b: a foreign key in a *.sql.ts
+    // is allowed and does not make the part need the owner), so that "does not list in needs" line is gone.
     expect(featureFindings({ files, imports }, file => sources[file] ?? '', parts)).toEqual([
-      'features/audit/server/index.ts: exports the table "auditLog", which features/audit/feature.ts does not list in referenceable (only referenceable tables leave a part)',
       'features/media/feature.ts: lists "team" in needs but imports none of its front doors',
       'features/media/server/index.ts: exports the table "media", which features/media/feature.ts does not list in referenceable (only referenceable tables leave a part)',
-      'features/media/server/media.sql.ts -> features/audit/server/index.ts: features/media/feature.ts does not list "audit" in needs',
-      'features/media/server/media.sql.ts: foreign key to "auditLog" of audit, which features/audit/feature.ts does not list in referenceable',
-      'features/team/feature.ts: lists "media" in needs but imports none of its front doors',
-      'features/team/feature.ts: lists the table "ghost" in tables but does not declare it',
-      'features/team/feature.ts: owns the table "sessions" but does not list it in tables',
-      'features/team/server/team.ts -> features/audit/server/index.ts: features/team/feature.ts does not list "audit" in needs'
+      'features/media/server/media.sql.ts: foreign key to "auditLog" of audit, which modules/audit/audit/feature.ts does not list in referenceable',
+      'modules/audit/audit/server/index.ts: exports the table "auditLog", which modules/audit/audit/feature.ts does not list in referenceable (only referenceable tables leave a part)',
+      'modules/team/team/feature.ts: lists "media" in needs but imports none of its front doors',
+      'modules/team/team/feature.ts: lists the table "ghost" in tables but does not declare it',
+      'modules/team/team/feature.ts: owns the table "sessions" but does not list it in tables',
+      'modules/team/team/server/team.ts -> modules/audit/audit/server/index.ts: modules/team/team/feature.ts does not list "audit" in needs'
     ])
   })
 
   it('finds a missing or unreadable manifest, and needs or referenceable tables that point nowhere', () => {
     const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
     const sources: Record<string, string> = {
-      'features/team/feature.ts': 'export default {}',
+      'modules/team/team/feature.ts': 'export default {}',
       'features/media/feature.ts': 'export default defineFeature({ needs: [\'kernel\', \'media\'], tables: [], referenceable: [\'ghost\'] })'
     }
     expect(featureFindings({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', parts)).toEqual([
-      'audit: no features/audit/feature.ts (a feature declares itself with defineFeature, kernel/feature.ts)',
+      'audit: no modules/audit/audit/feature.ts (a feature declares itself with defineFeature, kernel/feature.ts)',
       'features/media/feature.ts: "ghost" is referenceable but not in tables',
       'features/media/feature.ts: needs "kernel", which is no feature (the kernel is every part\'s)',
       'features/media/feature.ts: needs itself',
-      'features/team/feature.ts: it must be `export default defineFeature({ … })`'
+      'modules/team/team/feature.ts: it must be `export default defineFeature({ … })`'
     ])
   })
 
@@ -1079,17 +1133,17 @@ describe('the architecture checks', () => {
     const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
     const policy = (table: string) => `{ table: '${table}', to: 'content', verbs: ['select'], why: 'a reason' }`
     const sources: Record<string, string> = {
-      'features/audit/feature.ts': `export default defineFeature({ needs: [], tables: ['auditLog'], policies: [${policy('auditLog')}] })`,
-      'features/audit/server/audit.sql.ts': `export const auditLog = pgTable('audit_log', {})`,
-      'features/team/feature.ts': `export default defineFeature({ needs: [], tables: ['apiTokens'], policies: [${policy('media')}], unguarded: [{ table: 'apiTokens', why: 'no' }] })`,
-      'features/team/server/team.sql.ts': `export const apiTokens = pgTable('api_tokens', {})`,
+      'modules/audit/audit/feature.ts': `export default defineFeature({ needs: [], tables: ['auditLog'], policies: [${policy('auditLog')}] })`,
+      'modules/audit/audit/server/audit.sql.ts': `export const auditLog = pgTable('audit_log', {})`,
+      'modules/team/team/feature.ts': `export default defineFeature({ needs: [], tables: ['apiTokens'], policies: [${policy('media')}], unguarded: [{ table: 'apiTokens', why: 'no' }] })`,
+      'modules/team/team/server/team.sql.ts': `export const apiTokens = pgTable('api_tokens', {})`,
       'features/media/feature.ts': `export default defineFeature({ needs: [], tables: ['media'], unguarded: [{ table: 'auditLog', why: 'no' }] })`,
       'features/media/server/media.sql.ts': `export const media = pgTable('media', {})`
     }
     expect(featureFindings({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', parts)).toEqual([
       'features/media/feature.ts: leaves "auditLog" unguarded, which is not in tables',
-      'features/team/feature.ts: leaves "apiTokens" unguarded, which UNGUARDED_TABLES (scripts/architecture/map.ts) does not list: every table is guarded by row-level security',
-      'features/team/feature.ts: opens "media" in policies, which is not in tables'
+      'modules/team/team/feature.ts: leaves "apiTokens" unguarded, which UNGUARDED_TABLES (scripts/architecture/map.ts) does not list: every table is guarded by row-level security',
+      'modules/team/team/feature.ts: opens "media" in policies, which is not in tables'
     ])
     expect(parseManifest(`export default defineFeature({ needs: [], tables: [], policies: ['auditLog'] })`)).toMatch(/object literals/)
   })
@@ -1097,7 +1151,7 @@ describe('the architecture checks', () => {
   it('lists only tables a part still leaves unguarded (the list only shrinks)', () => {
     const read = fileReader(SHADE_ROOT)
     const unguarded = Object.keys(PARTS).filter(name => hasManifest(name)).flatMap((name) => {
-      const manifest = parseManifest(read(manifestPath(name)))
+      const manifest = parseManifest(read(manifestPath(name, PARTS, coreModuleOf)))
       return typeof manifest === 'string' ? [] : manifest.unguarded
     })
     expect(Object.keys(UNGUARDED_TABLES).filter(table => !unguarded.includes(table)), 'Take these out of UNGUARDED_TABLES').toEqual([])

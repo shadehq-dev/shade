@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { readSiteSettings } from '../../settings/server/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { languagesOf, pathOf } from './addresses.ts'
 
 /*

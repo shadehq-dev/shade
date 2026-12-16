@@ -128,7 +128,7 @@ range (`^0.1.0-next.2` today) from npm with no `.npmrc`; inside the workspace a 
   `pnpm test:affected` (each package's own `test` script under pnpm's filter `...[origin/main]`, no other tool; a
   change at the root runs everything).
 - `full.yml`, weekly, by hand and before a release: the browser tests by area side by side, the image scan and Better
-  Auth's advisories (`pnpm advisories:better-auth`, see `shade/features/team/README.md`; the release notes record the
+  Auth's advisories (`pnpm advisories:better-auth`, see `shade/modules/team/team/README.md`; the release notes record the
   date, the version and why each advisory does or doesn't touch SHADE).
 - `release.yml`, on a version tag (`v1.4.0`): the full run, then `pnpm release:packages --publish` with npm
   provenance (`id-token: write`, `NPM_CONFIG_PROVENANCE`, the token as the secret `NPM_TOKEN`), then the image to

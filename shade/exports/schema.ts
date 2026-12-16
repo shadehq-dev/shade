@@ -6,15 +6,15 @@
  */
 // `ActionRegistry` stays: modules widen it with `declare module '@shadestack/core/schema'` (see `kernel/actions.ts`).
 export { type Action, type ActionRegistry } from '../kernel/actions.ts'
-export { AuditQuery } from '../features/audit/shared/audit.ts'
+export { AuditQuery } from '../modules/audit/audit/shared/audit.ts'
 // The team: sign-in, members, roles, groups.
-export { ChangePasswordInput, ConfirmEmailChangeInput, CreateApiTokenInput, CreateTeamMemberInput, CurrentTeamMember, ForgotPasswordInput, LoginInput, OwnerSetupInput, Password, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TeamListQuery, TwoFactorCodeInput, UpdateOwnProfileInput, UpdateTeamMemberInput } from '../features/team/shared/auth.ts'
-export { CreateCustomRoleInput, UpdateCustomRoleInput } from '../features/team/shared/roles.ts'
-export { CreateTeamGroupInput, UpdateTeamGroupInput } from '../features/team/shared/groups.ts'
-export { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../features/team/shared/take-data.ts'
+export { ChangePasswordInput, ConfirmEmailChangeInput, CreateApiTokenInput, CreateTeamMemberInput, CurrentTeamMember, ForgotPasswordInput, LoginInput, OwnerSetupInput, Password, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TeamListQuery, TwoFactorCodeInput, UpdateOwnProfileInput, UpdateTeamMemberInput } from '../modules/team/team/shared/auth.ts'
+export { CreateCustomRoleInput, UpdateCustomRoleInput } from '../modules/team/team/shared/roles.ts'
+export { CreateTeamGroupInput, UpdateTeamGroupInput } from '../modules/team/team/shared/groups.ts'
+export { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../modules/team/team/shared/take-data.ts'
 // Shared building blocks: ids, lists, errors, the actor and content sources.
 export { Actor, TeamRole, Via } from '../kernel/actor.ts'
-export { Appearance, DEFAULT_PRESET, PRESETS, PresetId, SetAppearanceInput, Theme, MAX_PINNED_PAGES, PinnedPages, SetPinnedPagesInput, contrastFailures, resolveColours, resolveTheme, themeProperties, type ThemeColours } from '../features/team/shared/index.ts'
+export { Appearance, DEFAULT_PRESET, PRESETS, PresetId, SetAppearanceInput, Theme, MAX_PINNED_PAGES, PinnedPages, SetPinnedPagesInput, contrastFailures, resolveColours, resolveTheme, themeProperties, type ThemeColours } from '../modules/team/team/shared/index.ts'
 export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slugify, ValidationIssue } from '../kernel/common.ts'
 export { ContentSource, ContentSources, withContentSources } from '../kernel/content-sources.ts'
 // Entries, trash, media and the content the site reads.
@@ -29,10 +29,10 @@ export { FrontendInput, UpdateFrontendInput } from '../features/content-delivery
 export { type ContentPreview, ContentPreviewQuery, CreateEntryPreviewInput } from '../features/content-delivery/shared/previews.ts'
 export { PurgeTargetInput, type PurgeTargetList, ReportFrontendBuildInput, ROUTES_CACHE_TAG } from '../features/content-delivery/shared/purge-targets.ts'
 // Settings, features and maintenance.
-export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettingsInput } from '../features/settings/shared/settings.ts'
-export { SetModuleInput } from '../features/settings/shared/module-switches.ts'
-export { type MaintenanceInfo, SetMaintenanceInput } from '../features/settings/shared/maintenance.ts'
-export { type ThirdPartyLicence } from '../features/settings/shared/about.ts'
+export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettingsInput } from '../modules/settings/settings/shared/settings.ts'
+export { SetModuleInput } from '../modules/settings/settings/shared/module-switches.ts'
+export { type MaintenanceInfo, SetMaintenanceInput } from '../modules/settings/settings/shared/maintenance.ts'
+export { type ThirdPartyLicence } from '../modules/settings/settings/shared/about.ts'
 // Modules: packages, the admin host and the trust approval.
 export {
   ADMIN_HOST_GLOBAL,
@@ -105,11 +105,11 @@ export { ChannelInput, UpdateChannelInput } from '../features/channels/shared/ch
 export { EventDeliveriesQuery } from '../kernel/events/shared/events.ts'
 export { ApproveProgramInput, RegisterProgramInput } from '../features/programs/shared/programs.ts'
 export { UpdateRetentionInput } from '../features/retention/shared/retention.ts'
-export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../features/dashboard/shared/dashboard.ts'
+export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../modules/admin-shell/dashboard/shared/dashboard.ts'
 export { ConsentReceiptInput, ConsentReceiptLookup, PublishedConsentCategory } from '../features/consent/shared/consent.ts'
 export { PersonQuery } from '../features/privacy/shared/privacy.ts'
 // Errors, backups, limits, tax and ids.
-export { type AdminPartKind, type BackgroundWorkStatus, ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../features/errors/shared/errors.ts'
+export { type AdminPartKind, type BackgroundWorkStatus, ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../modules/errors/errors/shared/errors.ts'
 export { BackupManifest, UpdateBackupSettingsInput } from '../features/backups/shared/backups.ts'
 export { type LimitName } from '../features/limits/shared/limits.ts'
 export { VatNumberCheckInput, VatRateChange } from '../business/tax/shared/settings.ts'

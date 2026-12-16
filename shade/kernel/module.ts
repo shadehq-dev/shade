@@ -26,6 +26,12 @@ export interface ModuleManifest {
    * means switchable.
    */
   switch?: true
+  /**
+   * The console commands the module registers, by name (RS9a): each is `apps/api/src/console/<command>.ts`, and the
+   * architecture test holds every named command to that file, one module per command. A module's command runs its
+   * services through the module's front door.
+   */
+  commands?: readonly string[]
 }
 
 export const defineModule = (module: ModuleManifest): ModuleManifest => module

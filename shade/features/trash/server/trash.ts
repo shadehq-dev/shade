@@ -7,7 +7,7 @@ import { getCollection, listCollections } from '../../entries/shared/index.ts'
 import { limitedTrashedEntries, purgeEntry, purgeExpiredEntries, trashedEntries } from '../../entries/server/index.ts'
 import { purgeExpiredMedia, purgeMedia, trashedMedia } from '../../media/server/index.ts'
 import { registerRetention, retentionDays } from '../../retention/server/index.ts'
-import { teamMemberNames } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../../modules/team/team/server/index.ts'
 import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/trash.ts'
 import { own } from './data.ts'
 

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { check, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { updatedAt } from '../../../kernel/db/columns.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /**
  * The periods admins set under Retention (decision 0017), in whole days by kind; a kind without a row uses its default.

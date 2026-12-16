@@ -17,9 +17,11 @@
     ".astro",
     "features/*/admin",
     "business/*/admin",
+    "modules/*/*/admin",
     "fields/*/admin",
     "test/features/*/admin",
     "test/business/*/admin",
+    "test/modules/*/*/admin",
     "test/fields/*/admin",
     "test/testing/fixtures/modules/*/site",
     "module-sdk/site.ts"

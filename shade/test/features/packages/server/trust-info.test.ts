@@ -6,7 +6,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { defineModule, loadModules, setInstalledModuleSwitch, setUntrustedModules } from '../../../../kernel/modules/index.ts'
 import { keyFingerprint } from '../../../../kernel/modules/signing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { listInstalledModules } from '../../../../features/packages/server/modules.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../features/packages/server/signatures.ts'
 import { instanceTrust, moduleTrustView } from '../../../../features/packages/server/trust-info.ts'

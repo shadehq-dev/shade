@@ -1,5 +1,5 @@
 // Accounts tells email which language an editor chose (registered at load, as in the API).
-import '../../../../features/team/server/kept-data.ts'
+import '../../../../modules/team/team/server/kept-data.ts'
 import { and, eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a module without `email` is refused), as the module manager registers it.

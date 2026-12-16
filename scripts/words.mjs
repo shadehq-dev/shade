@@ -14,10 +14,10 @@ import { dirname, join } from 'node:path'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** Where the team's side lives: its part, the kernel's identity, the admin app and every feature's admin screens. */
+/** Where the team's side lives: its part (a module's folder since RS9a), the kernel's identity, the admin app and every part's admin screens. */
 export const TEAM_SIDE = [
-  /^shade\/features\/team\//, /^shade\/kernel\/identity\//, /^apps\/admin\/app\//, /^apps\/admin\/test\//,
-  /^shade\/features\/[a-z-]+\/admin\//, /^shade\/business\/[a-z-]+\/admin\//, /^shade\/test\/features\/team\//,
+  /^shade\/modules\/team\/team\//, /^shade\/kernel\/identity\//, /^apps\/admin\/app\//, /^apps\/admin\/test\//,
+  /^shade\/features\/[a-z-]+\/admin\//, /^shade\/modules\/[a-z-]+\/[a-z-]+\/admin\//, /^shade\/business\/[a-z-]+\/admin\//, /^shade\/test\/modules\/team\/team\//,
   /^apps\/api\/src\/http\/controllers\/(auth|team|tokens)\.ts$/
 ]
 /** Where the accounts' side lives. */
@@ -31,7 +31,7 @@ const USER_OK = [
   /\.users?\b/, /\buser\??:/, /\{ user\b/, /\buser\b\)/, /\.user\./, /\buser: \{/
 ]
 /** Files where Better Auth's `user` model is the topic: only these may use the `USER_OK` shapes above. */
-const BETTER_AUTH_FILES = [/^shade\/features\/team\/server\/auth(-store)?\.ts$/, /^shade\/test\/features\/team\/server\/auth\.test\.ts$/, /^shade\/features\/team\/README\.md$/]
+const BETTER_AUTH_FILES = [/^shade\/modules\/team\/team\/server\/auth(-store)?\.ts$/, /^shade\/test\/modules\/team\/team\/server\/auth\.test\.ts$/, /^shade\/modules\/team\/team\/README\.md$/]
 
 // The places in an organisation (decision 0009) are owner, manager and member: the place's own name ("member": "Member",
 // a "membership" value) and the three named together are no bare "member".

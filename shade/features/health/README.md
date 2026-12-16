@@ -9,7 +9,7 @@ keeps failing is the kernel's fault boundary (`kernel/modules/fault-boundary.ts`
 thresholds it shares with the modules' health (`kernel/modules/measures.ts`); this part lists what it measures and shows
 it. It has no tables. Each module's health stays in the module manager (`features/packages/server/health.ts`,
 decision 0013 point 19). The Settings screen's switch and resume are the settings part's
-(`features/settings/server/module-switches.ts`).
+(`modules/settings/settings/server/module-switches.ts`).
 
 ## Code
 

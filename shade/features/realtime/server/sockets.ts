@@ -7,7 +7,7 @@ import { installedModules, matchPath, rateLimitProblems } from '../../../kernel/
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
 import { abilityRef, isList, isPlainObject, accountRoleAbilities, accountRolesOf } from '../../../kernel/modules/account-roles.ts'
-import { recordError } from '../../errors/server/index.ts'
+import { recordError } from '../../../modules/errors/errors/server/index.ts'
 import { eventTopicsOf, type RealtimeEventTopics } from './event-topics.ts'
 
 /**

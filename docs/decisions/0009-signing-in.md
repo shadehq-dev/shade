@@ -1,6 +1,6 @@
 # 0009 — Signing in: the team, accounts and organisations
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, organisations (points 21 to 31) on 19 November 2026; the check that keeps organisations from drifting into tenants (point 22) is to be built. How it is built: `shade/features/team/README.md`, `shade/features/accounts/README.md` and `shade/kernel/protection/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): point 22; the body changes with the batch that builds each. Changes: [history](history/0009.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, organisations (points 21 to 31) on 19 November 2026; the check that keeps organisations from drifting into tenants (point 22) is to be built. How it is built: `shade/modules/team/team/README.md`, `shade/features/accounts/README.md` and `shade/kernel/protection/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): point 22; the body changes with the batch that builds each. Changes: [history](history/0009.md).
 
 ## Context
 A **visitor** is anyone on a client's frontend. A **account** is a visitor who signed in: a customer who books, the host
@@ -112,7 +112,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    two-factor and passkeys. The team loads `two-factor`, `passkey` (from `@better-auth/passkey`, its
    `authentication.afterVerification` option for signing in again, point 2), `generic-oauth` (for point 10, loaded
    with no provider when none is set) and `shade-sign-in` (SHADE's own, auditing a sign-in once two-factor has
-   decided); accounts load none. `shade/test/features/team/server/auth.test.ts` lists both exactly.
+   decided); accounts load none. `shade/test/modules/team/team/server/auth.test.ts` lists both exactly.
    - `oidc-provider`, `mcp` and `device-authorization` are never loaded nor imported (the same test). Should SHADE be
      an identity provider for a client's own apps, it uses Better Auth's OAuth 2.1 provider plugin, after its own
      decision and review; so does any other plugin (organisations, for one, would need
@@ -129,13 +129,13 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
      off and the reset redirect `GET /reset-password/:token` refused by `hooks.before`.
 5. **Better Auth never decides permissions, and only these files import it**; its admin, organisation, API key and
    access-control plugins are not used for permissions:
-   - `shade/features/team/server/auth.ts`: `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api`,
+   - `shade/modules/team/team/server/auth.ts`: `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api`,
      `better-auth/plugins`, `better-auth/plugins/generic-oauth`, `@better-auth/passkey` and `better-auth/crypto` (to
      seal two-factor secrets again when `APP_SECRET` is rotated, [0007](0007-postgres-and-redis.md) point 12);
    - `shade/features/accounts/server/auth.ts`: `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` and
      `better-auth/crypto` (to read a confirmation link's token);
-   - `shade/features/team/admin/composables/usePasskeys.ts`: `better-auth/client` and `@better-auth/passkey/client`;
-   - `shade/test/features/team/server/secrets-rotation.test.ts`: `better-auth/crypto`, writing values as Better Auth
+   - `shade/modules/team/team/admin/composables/usePasskeys.ts`: `better-auth/client` and `@better-auth/passkey/client`;
+   - `shade/test/modules/team/team/server/secrets-rotation.test.ts`: `better-auth/crypto`, writing values as Better Auth
      did before versioned secrets.
 
    The test holds each import by module and name, fails on any other anywhere in SHADE's code, and checks that this
@@ -401,7 +401,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Someone else reaching a fresh instance first and making themselves its owner | The owner's page needs the one-time code from the admin container's log; open only while no team member exists, on the admin's address (point 2) | `shade/test/features/team/server/owner-setup.test.ts`: "refuses a wrong code and an expired one, each audited as a failed sign-in without the code"; `apps/api/test/http/controllers/auth.owner-setup.test.ts`: "answers 404 at the API's address, on the public container role, and refuses another site's form" |
+| Someone else reaching a fresh instance first and making themselves its owner | The owner's page needs the one-time code from the admin container's log; open only while no team member exists, on the admin's address (point 2) | `shade/test/modules/team/team/server/owner-setup.test.ts`: "refuses a wrong code and an expired one, each audited as a failed sign-in without the code"; `apps/api/test/http/controllers/auth.owner-setup.test.ts`: "answers 404 at the API's address, on the public container role, and refuses another site's form" |
 | The owner's page used again once the instance has a team (point 2) | 404 once any team member exists, before the input is read | `owner-setup.test.ts`: "is refused once a team member exists, with a code that is still good, and prints no code then"; `auth.owner-setup.test.ts`: "is open on the admin's address until the owner is made, who is then signed in; afterwards the route is gone" |
 | Two submits at once making two owners, or `create-admin` making a second first admin meanwhile (point 2) | A lock, then the check that no team member exists, under it, in one transaction; every way of making a team member takes the same lock | `owner-setup.test.ts`: "makes one owner when two submit at once, each with a good code", "makes create-admin wait while the owner is being made, so it never adds a second first admin unseen" |
 | The address check taken for the guard (point 2) | It reads the client's `Host`, so it only keeps the page off other addresses; a spoofed `Host` still needs the code | `auth.owner-setup.test.ts`: "takes a spoofed Host past the address filter, where the code is still the guard" |
@@ -438,7 +438,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
 | A removed member keeping access with an old session | Memberships read on every request | `plugins.account-roles.test.ts`: "refuses a removed member at once, with the session they still have"; e2e `account-roles.spec.ts` |
 | An update quietly adding a powerful role or ability | A line each on the consent; a new line asks again | `packages.test.ts`: "asks again when an update adds an account role, an ability of one, or widens what a role can …"; `manifest.test.ts`: "lists the roles on the consent, …" |
 | A manifest with prototype names, unknown keys or oversized lists | Short names, own entries, unknown keys refused, limits | `manifest.test.ts`: "refuses prototype names, unknown keys, malformed parts and oversized lists", "refuses includes of an unknown role, of itself, and includes in a cycle" |
-| Giving a role that gives roles without the admins knowing | Audited; an alert | `roles.test.ts`: "raises a security alert when a role that can give others is …"; `shade/test/features/errors/server/alerts.test.ts`: "raises the account-roles rule …" |
+| Giving a role that gives roles without the admins knowing | Audited; an alert | `roles.test.ts`: "raises a security alert when a role that can give others is …"; `shade/test/modules/errors/errors/server/alerts.test.ts`: "raises the account-roles rule …" |
 | A team member with the `editor` role, a custom role or a plugin giving roles in the admin | `accounts.roles` is the admin's alone | `roles.test.ts`: "lets admins only give and take roles: a permission no custom role and no plugin can hold" |
 | Squatting an address to inherit a role given to it | Roles go to confirmed accounts | `roles.test.ts`: "gives a scoped role only for a row of its scope table, …, to a confirmed account, once" |
 | An account's roles kept after they asked to be forgotten | Registered personal data | `roles.test.ts`: "is personal data: found, exported to the account, erased, and gone with the account" |

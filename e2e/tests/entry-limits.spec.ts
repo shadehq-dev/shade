@@ -6,7 +6,7 @@ import { createTeamMember, signIn } from '../helpers.ts'
  * custom role limited to "Their group's entries" on the Roles screen, and puts a post in the group from the entry
  * editor. A member of another group can view the post but not change it; a member of the same group can. The posts are
  * the entry-probe fixture's (decision 0012). What the API stores and refuses is proven on Postgres: the role's limits
- * (shade/test/features/team/server/roles.test.ts), an entry's groups and a save refused to another group
+ * (shade/test/modules/team/team/server/roles.test.ts), an entry's groups and a save refused to another group
  * (shade/test/features/entries/server/entry-limits.test.ts).
  */
 test('a custom role limited to the group\'s entries: another group views, the same group edits', async ({ page, browser }) => {

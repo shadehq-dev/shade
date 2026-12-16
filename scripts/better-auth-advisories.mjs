@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-export const CHECKS = 'shade/features/team/README.md'
+export const CHECKS = 'shade/modules/team/team/README.md'
 
 /**
  * The Better Auth packages installed, with their versions, from pnpm's lockfile: the ones SHADE depends on (pinned

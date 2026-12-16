@@ -1,7 +1,7 @@
 import { check, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { updatedAt } from '../../../kernel/db/columns.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /**
  * An admin's tighter limit on a module's calls out (decision 0011 point 13): calls a minute to each host, at most the

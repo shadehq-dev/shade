@@ -1,5 +1,5 @@
 // The team tells email each member's own address and language (registered at load, as in the API).
-import '../../../../features/team/server/kept-data.ts'
+import '../../../../modules/team/team/server/kept-data.ts'
 import { mkdtempSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -8,7 +8,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { createEntry, deleteEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { eventInView, type ShadeEvent } from '../../../../kernel/events/index.ts'

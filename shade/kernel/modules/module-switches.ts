@@ -13,7 +13,7 @@ import { kernelData } from '../data/module-data.ts'
  * The module switch's stored side (decision 0003, points 20.5 and 20.6; decision 0019 point 1.1): the `module_switches`
  * table says which switchable modules are off or paused, and the in-memory switch (`kernel/module-switch.ts`) enforces it
  * in every container. The Settings screen and an admin's switch and resume, with their permission checks and audit
- * entries, are the settings part's (`features/settings/server/module-switches.ts`); they write through the helpers here.
+ * entries, are the settings part's (`modules/settings/settings/server/module-switches.ts`); they write through the helpers here.
  *
  * Who pauses: only the kernel's fault boundary (`fault-boundary.ts`), as the system, on the one worker that holds the
  * schedule's lease. It calls `pauseModule`; an admin resumes. Nothing else pauses, and a paused module stays paused until

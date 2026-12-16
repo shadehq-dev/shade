@@ -3,8 +3,8 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { dataTokenActions, type FieldRules } from '../../../../features/entries/shared/permissions.ts'
-import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { setCustomRoles } from '../../../../modules/team/team/shared/roles.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import {
   compareEntryVersions,
   createEntry,

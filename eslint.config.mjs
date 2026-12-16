@@ -86,7 +86,7 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
  */
 const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
 const UNTYPED_FILES = [
-  'shade/features/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/fields/*/admin/**',
+  'shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/modules/*/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/fields/*/admin/**',
   'shade/test/testing/fixtures/modules/*/site/**', 'shade/module-sdk/site.ts'
 ]
 const typeAware = [{
@@ -144,7 +144,7 @@ export default createConfigForNuxt({
   },
   {
     // Page files are named after their route, as in the app's own pages/ folder.
-    files: ['shade/features/*/admin/pages/**/*.vue', 'shade/business/*/admin/pages/**/*.vue'],
+    files: ['shade/features/*/admin/pages/**/*.vue', 'shade/modules/*/*/admin/pages/**/*.vue', 'shade/business/*/admin/pages/**/*.vue'],
     rules: { 'vue/multi-word-component-names': 'off' }
   },
   {
@@ -152,17 +152,17 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_ENGINE)
   },
   {
-    files: ['shade/features/**', 'shade/business/**', 'shade/fields/**'],
+    files: ['shade/features/**', 'shade/modules/**', 'shade/business/**', 'shade/fields/**'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
   {
-    files: ['shade/features/*/shared/**', 'shade/business/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/module-sdk/shared.ts'],
+    files: ['shade/features/*/shared/**', 'shade/modules/*/*/shared/**', 'shade/business/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/module-sdk/shared.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, SHARED_RULE)
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/module-sdk/site.ts'],
+    files: ['shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/module-sdk/site.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, BROWSER_RULE)
   },
@@ -173,8 +173,8 @@ export default createConfigForNuxt({
   },
   // Tests may load the fixture modules (that is what they are for); everything else about their part still holds.
   { files: TEST_FOLDERS, rules: restrict(INSIDE, NO_ENGINE) },
-  { files: ['shade/test/features/*/shared/**/*.test.ts', 'shade/test/business/*/shared/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, SHARED_RULE) },
-  { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/business/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, BROWSER_RULE) },
+  { files: ['shade/test/features/*/shared/**/*.test.ts', 'shade/test/modules/*/*/shared/**/*.test.ts', 'shade/test/business/*/shared/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, SHARED_RULE) },
+  { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/modules/*/*/admin/**/*.test.ts', 'shade/test/business/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, BROWSER_RULE) },
   // Core's fixture modules are written like any module: only the SDK, and the browser parts' own rules on top.
   { files: ['shade/test/testing/fixtures/modules/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
   { files: ['shade/test/testing/fixtures/modules/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },

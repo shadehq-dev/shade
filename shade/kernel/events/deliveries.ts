@@ -9,7 +9,7 @@ import { events } from './events.sql.ts'
 /*
  * The delivery records of durable subscribers (decision 0014 point 4): each delivery is its job's outbox row, with its
  * outcome, tries and last error. The failed-deliveries screen that reads them is the errors module's
- * (`features/errors/server/deliveries.ts`), through the queue's and this front door.
+ * (`modules/errors/errors/server/deliveries.ts`), through the queue's and this front door.
  */
 
 /** The events by their ids, as the failed-deliveries screen shows them beside their deliveries: null rows are left out. */

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /**
  * Each module's capabilities on this instance (decision 0011): active, or skipped with the reason, and what was agreed

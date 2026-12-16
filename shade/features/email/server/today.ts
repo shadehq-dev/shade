@@ -1,6 +1,6 @@
 import { and, count, gte, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { readSiteSettings } from '../../settings/server/index.ts'
+import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { emailLog } from './email.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'

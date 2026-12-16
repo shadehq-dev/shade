@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import * as tables from '../../../exports/tables-all.ts'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../modules/audit/audit/server/audit.ts'
 import { DATA_MIGRATION_HAND_BACK_MS, DATA_MIGRATION_RETRIES, queueDataMigrations, runDataMigrationBatch } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { dataMigrationIds, registerDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
 import { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../../../features/data-migrations/server/index.ts'

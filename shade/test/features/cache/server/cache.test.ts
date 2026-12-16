@@ -12,7 +12,7 @@ import { configureLog, log } from '../../../../kernel/log.ts'
 import { defineModule } from '../../../../kernel/modules/index.ts'
 import type { Cache } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { clearContentTags, clearEveryModuleCache, moduleCache, settleContentClears } from '../../../../features/cache/server/cache.ts'
 // The cache's subscriptions on the bus, which clear the content tags when content changes (entries, media, settings).
 import '../../../../features/cache/server/events.ts'
@@ -21,7 +21,7 @@ import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
 import { deleteMedia, restoreMedia } from '../../../../features/media/server/trash.ts'
-import { updateSettings } from '../../../../features/settings/server/settings.ts'
+import { updateSettings } from '../../../../modules/settings/settings/server/settings.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 /*

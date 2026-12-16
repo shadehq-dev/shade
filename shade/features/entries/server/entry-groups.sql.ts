@@ -1,5 +1,5 @@
 import { index, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
-import { teamGroups } from '../../team/server/index.ts'
+import { teamGroups } from '../../../modules/team/team/server/index.ts'
 
 /**
  * The team groups each entry belongs to (decision 0010 point 19): its creator's when it was made, changed later by admins

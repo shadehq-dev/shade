@@ -31,7 +31,7 @@ path. The image's tag is pinned: change it on purpose, not by pulling `latest`.
 ## Sign-in under load
 
 Sign-in is rate limited per address (10 per quarter hour) and per account (20), `apps/api/src/http/limits.ts`, and its
-password check is scrypt at full cost, a few a second per container by design (`features/team/server/crypto.ts`).
+password check is scrypt at full cost, a few a second per container by design (`modules/team/team/server/crypto.ts`).
 Without more, a load test measures the 429s. To measure the sign-in itself:
 
 - make `ACCOUNTS` team members with one password on the test instance (`pnpm create-member`, or a seed);

@@ -1,6 +1,6 @@
 import ts from 'typescript'
-import { partOf, pathInPart, type Graph } from './graph.ts'
-import { exportedTables, foreignKeys, tableOwners } from './tables.ts'
+import { inModuleFolder, moduleOfFile, partOf, pathInPart, type Graph } from './graph.ts'
+import { edgeImportsOnlyTables, exportedTables, foreignKeys, tableOwners } from './tables.ts'
 import { ALWAYS_NEEDS_SWITCHED, ENTRY_POINTS, FRONT_DOORS, KERNEL, PARTS, UNGUARDED_TABLES, type Part } from './map.ts'
 
 /*
@@ -30,10 +30,41 @@ export interface FeatureManifest {
 /** Whether the part has a manifest: every part but the kernel and the entry points (which assemble the others). */
 export const hasManifest = (name: string, parts: Record<string, Part> = PARTS) => !!parts[name] && name !== KERNEL && !ENTRY_POINTS.includes(name)
 
-/** Where a part's manifest is: `features/<name>/feature.ts`, `business/<name>/feature.ts` or `<name>/feature.ts` (`fields`), by its folder. */
-export const manifestPath = (name: string, parts: Record<string, Part> = PARTS) => {
+/**
+ * The part-to-module map read from the module folders (RS9a): every file of `modules/<module>/<part>/…` says the
+ * part `<part>` is in the module `<module>`. `shade/exports/modules.ts` keeps naming the parts, and the test holds
+ * the two to each other.
+ */
+export function folderModuleOf(graph: Graph): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const file of graph.files) {
+    if (!inModuleFolder(file)) continue
+    const segments = file.split('/')
+    // A part's files are `modules/<module>/<part>/<inside the part>`: at least one segment inside the part.
+    if (segments.length < 4) continue
+    map.set(segments[2]!, moduleOfFile(file))
+  }
+  return map
+}
+
+/**
+ * Which module each part is in: read from the module folders where a part has one (RS9a), from the manifest's
+ * `parts` lists elsewhere.
+ */
+export function moduleOfParts(graph: Graph, read: (file: string) => string): Map<string, string> {
+  const modules = parseModules(read(MODULE_LIST))
+  const map = new Map<string, string>()
+  if (typeof modules !== 'string') for (const module of modules) for (const part of module.parts) map.set(part, module.name)
+  for (const [part, module] of folderModuleOf(graph)) map.set(part, module)
+  return map
+}
+
+/** Where a part's manifest is: `features/<name>/feature.ts`, `business/<name>/feature.ts`, `modules/<module>/<name>/feature.ts` (RS9a) or `<name>/feature.ts` (`fields`), by its folder. */
+export const manifestPath = (name: string, parts: Record<string, Part> = PARTS, moduleOf?: ReadonlyMap<string, string>) => {
   const folder = parts[name]?.folder ?? 'features'
-  return folder === 'root' ? `${name}/feature.ts` : `${folder}/${name}/feature.ts`
+  if (folder === 'root') return `${name}/feature.ts`
+  if (folder === 'modules') return `modules/${moduleOf?.get(name) ?? name}/${name}/feature.ts`
+  return `${folder}/${name}/feature.ts`
 }
 
 const strings = (node: ts.Expression): string[] | null =>
@@ -86,31 +117,33 @@ export function parseManifest(source: string): FeatureManifest | string {
  */
 export function featureFindings(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS): string[] {
   const found = new Set<string>()
-  const manifests = readManifests(graph, read, parts, found)
-  manifestFindings(manifests, parts, found)
-  needsFindings(graph, manifests, parts, found)
+  const moduleOf = folderModuleOf(graph)
+  const manifests = readManifests(graph, read, parts, moduleOf, found)
+  manifestFindings(manifests, parts, moduleOf, found)
+  needsFindings(graph, read, manifests, parts, moduleOf, found)
   const owners = tableOwners(graph, read)
-  tableFindings(manifests, owners, parts, found)
-  referenceableFindings(graph, read, manifests, owners, parts, found)
+  tableFindings(manifests, owners, parts, moduleOf, found)
+  referenceableFindings(graph, read, manifests, owners, parts, moduleOf, found)
   return [...found].sort()
 }
 
 /** Each part's `needs` as its `feature.ts` lists them (none for a part without a readable one). */
 export function manifestNeeds(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS): (part: string) => readonly string[] {
-  const manifests = readManifests(graph, read, parts, new Set())
+  const manifests = readManifests(graph, read, parts, folderModuleOf(graph), new Set())
   return part => manifests.get(part)?.needs ?? []
 }
 
 type Manifests = Map<string, FeatureManifest>
 type Owners = ReturnType<typeof tableOwners>
+type ModuleOf = ReadonlyMap<string, string>
 
 /** Every part's manifest that can be read; a missing or unreadable one goes into `found`. */
-function readManifests(graph: Graph, read: (file: string) => string, parts: Record<string, Part>, found: Set<string>): Manifests {
+function readManifests(graph: Graph, read: (file: string) => string, parts: Record<string, Part>, moduleOf: ModuleOf, found: Set<string>): Manifests {
   const manifests: Manifests = new Map()
   const files = new Set(graph.files)
   for (const name of Object.keys(parts)) {
     if (!hasManifest(name, parts)) continue
-    const path = manifestPath(name, parts)
+    const path = manifestPath(name, parts, moduleOf)
     if (!files.has(path)) {
       found.add(`${name}: no ${path} (a feature declares itself with defineFeature, kernel/feature.ts)`)
       continue
@@ -123,9 +156,9 @@ function readManifests(graph: Graph, read: (file: string) => string, parts: Reco
 }
 
 /** What a manifest gets wrong on its own: needs that are no feature or itself, referenceable tables it doesn't list. */
-function manifestFindings(manifests: Manifests, parts: Record<string, Part>, found: Set<string>): void {
+function manifestFindings(manifests: Manifests, parts: Record<string, Part>, moduleOf: ModuleOf, found: Set<string>): void {
   for (const [name, manifest] of manifests) {
-    const path = manifestPath(name, parts)
+    const path = manifestPath(name, parts, moduleOf)
     for (const need of manifest.needs) {
       if (!hasManifest(need, parts)) found.add(`${path}: needs "${need}", which is no feature (the kernel is every part's)`)
       else if (need === name) found.add(`${path}: needs itself`)
@@ -140,46 +173,50 @@ function manifestFindings(manifests: Manifests, parts: Record<string, Part>, fou
 }
 
 /** needs: the front doors a feature imports (the door check makes every import of another part one), both ways. */
-function needsFindings(graph: Graph, manifests: Manifests, parts: Record<string, Part>, found: Set<string>): void {
+function needsFindings(graph: Graph, read: (file: string) => string, manifests: Manifests, parts: Record<string, Part>, moduleOf: ModuleOf, found: Set<string>): void {
   const imported = new Map<string, Set<string>>()
   for (const edge of graph.imports) {
     const from = partOf(edge.from), to = partOf(edge.to)
     if (from === to || !manifests.has(from) || !hasManifest(to, parts)) continue
-    if (!manifests.get(from)!.needs.includes(to)) found.add(`${edge.from} -> ${edge.to}: ${manifestPath(from, parts)} does not list "${to}" in needs`)
+    // A foreign key in a *.sql.ts through the owner's door is no need of the part (decision 0003 point 20.2): since
+    // RS9b the team's tables live in the team, and the parts holding a foreign key to a team member don't need it.
+    // The edge still counts as an import for the other direction, so a part that does list the need passes.
+    const foreignKeyOnly = edgeImportsOnlyTables(graph, read, edge.from, edge.to)
+    if (!manifests.get(from)!.needs.includes(to) && !foreignKeyOnly) found.add(`${edge.from} -> ${edge.to}: ${manifestPath(from, parts, moduleOf)} does not list "${to}" in needs`)
     ;(imported.get(from) ?? imported.set(from, new Set()).get(from)!).add(to)
   }
   for (const [name, manifest] of manifests) {
     for (const need of manifest.needs) {
-      if (hasManifest(need, parts) && need !== name && !imported.get(name)?.has(need)) found.add(`${manifestPath(name, parts)}: lists "${need}" in needs but imports none of its front doors`)
+      if (hasManifest(need, parts) && need !== name && !imported.get(name)?.has(need)) found.add(`${manifestPath(name, parts, moduleOf)}: lists "${need}" in needs but imports none of its front doors`)
     }
   }
 }
 
 /** tables: declared in the part's *.sql.ts files, or given to it, both ways. */
-function tableFindings(manifests: Manifests, owners: Owners, parts: Record<string, Part>, found: Set<string>): void {
+function tableFindings(manifests: Manifests, owners: Owners, parts: Record<string, Part>, moduleOf: ModuleOf, found: Set<string>): void {
   const owned = new Map<string, Set<string>>()
   for (const [table, { part }] of owners) (owned.get(part) ?? owned.set(part, new Set()).get(part)!).add(table)
   for (const [name, manifest] of manifests) {
-    const path = manifestPath(name, parts)
+    const path = manifestPath(name, parts, moduleOf)
     for (const table of owned.get(name) ?? []) if (!manifest.tables.includes(table)) found.add(`${path}: owns the table "${table}" but does not list it in tables`)
     for (const table of manifest.tables) if (!owned.get(name)?.has(table)) found.add(`${path}: lists the table "${table}" in tables but does not declare it`)
   }
 }
 
 /** referenceable: a foreign key from another part's *.sql.ts, and what a front door exports. */
-function referenceableFindings(graph: Graph, read: (file: string) => string, manifests: Manifests, owners: Owners, parts: Record<string, Part>, found: Set<string>): void {
+function referenceableFindings(graph: Graph, read: (file: string) => string, manifests: Manifests, owners: Owners, parts: Record<string, Part>, moduleOf: ModuleOf, found: Set<string>): void {
   const referenceable = (table: string) => {
     const owner = owners.get(table)?.part
     return !owner || !manifests.has(owner) || manifests.get(owner)!.referenceable.includes(table)
   }
   for (const { file, table } of foreignKeys(graph, read)) {
     const owner = owners.get(table)?.part
-    if (owner && owner !== partOf(file) && !referenceable(table)) found.add(`${file}: foreign key to "${table}" of ${owner}, which ${manifestPath(owner, parts)} does not list in referenceable`)
+    if (owner && owner !== partOf(file) && !referenceable(table)) found.add(`${file}: foreign key to "${table}" of ${owner}, which ${manifestPath(owner, parts, moduleOf)} does not list in referenceable`)
   }
   for (const door of graph.files) {
     if (!manifests.has(partOf(door)) || !(FRONT_DOORS as readonly string[]).includes(pathInPart(door))) continue
     for (const table of exportedTables(graph, read, door)) {
-      if (!referenceable(table)) found.add(`${door}: exports the table "${table}", which ${manifestPath(owners.get(table)!.part, parts)} does not list in referenceable (only referenceable tables leave a part)`)
+      if (!referenceable(table)) found.add(`${door}: exports the table "${table}", which ${manifestPath(owners.get(table)!.part, parts, moduleOf)} does not list in referenceable (only referenceable tables leave a part)`)
     }
   }
 }
@@ -193,6 +230,8 @@ export interface ModuleManifest {
   always: boolean
   /** Has its switch (`switch: true`); an always-on module never does. */
   switch: boolean
+  /** The console commands the module registers, by name (`apps/api/src/console/<command>.ts`), RS9a. */
+  commands?: string[]
 }
 
 /** Always-on modules that need switched ones: `{ from: { to: reason } }` (map.ts, ALWAYS_NEEDS_SWITCHED). */
@@ -230,7 +269,8 @@ export function parseModules(source: string): ModuleManifest[] | string {
       else if (name === 'parts' && strings(value)) module.parts = strings(value)!
       else if (name === 'always' && (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword)) module.always = value.kind === ts.SyntaxKind.TrueKeyword
       else if (name === 'switch' && value.kind === ts.SyntaxKind.TrueKeyword) module.switch = true
-      else return `\`${name}\` is not a module's \`name\` (a string), \`parts\` (an array of strings), \`always\` (true or false) or \`switch\` (true or left out)`
+      else if (name === 'commands' && strings(value)) module.commands = strings(value)!
+      else return `\`${name}\` is not a module's \`name\` (a string), \`parts\` (an array of strings), \`always\` (true or false), \`switch\` (true or left out) or \`commands\` (an array of strings, left out)`
     }
     if (module.name === undefined || module.parts === undefined || module.always === undefined) return '`name`, `parts` and `always` are required'
     modules.push(module as ModuleManifest)
@@ -241,6 +281,8 @@ export function parseModules(source: string): ModuleManifest[] | string {
 /**
  * Every way the code and the map break the module list, as readable lines, sorted (none is ever accepted):
  * - every part but the kernel and the entry points is in exactly one module, and a module lists only such parts;
+ * - since RS9a the part-to-module map is read from the folder: a part in `modules/<module>/<part>/` is in `<module>`,
+ *   and the manifest's `parts` lists must say the same (the manifest keeps naming them, for this test);
  * - an always-on module has no switch (`switch: true`), so no row in `module_switches` is ever read for it (the kernel's
  *   `isSwitchableModule` refuses it) and no part of it declares `optional` (`parseManifest` refuses that);
  * - an always-on module needs a switched one (a part's `feature.ts` lists a part of it in `needs`) only where
@@ -253,6 +295,7 @@ export function moduleFindings(graph: Graph, read: (file: string) => string, par
   const modules = parseModules(read(MODULE_LIST))
   if (typeof modules === 'string') return [`${MODULE_LIST}: ${modules}`]
   const found = new Set<string>()
+  const folderMap = folderModuleOf(graph)
   const moduleOf = new Map<string, ModuleManifest>()
   const names = new Set<string>()
   for (const module of modules) {
@@ -267,7 +310,22 @@ export function moduleFindings(graph: Graph, read: (file: string) => string, par
     }
   }
   for (const part of Object.keys(parts)) if (hasManifest(part, parts) && !moduleOf.has(part)) found.add(`${MODULE_LIST}: "${part}" is in no module`)
-  const manifests = readManifests(graph, read, parts, new Set())
+  // The folder is the map (RS9a): a part under modules/<module>/<part>/ must be listed in that module, and a part
+  // mapped to modules/ must have its folder there.
+  for (const [part, module] of folderMap) {
+    const listed = moduleOf.get(part)
+    if (!listed) found.add(`${MODULE_LIST}: the part "${part}" lives in modules/${module}/${part}/ but is in no module's parts`)
+    else if (listed.name !== module) found.add(`${MODULE_LIST}: the part "${part}" lives in modules/${module}/${part}/ but the module "${listed.name}" lists it`)
+  }
+  for (const [part, { folder }] of Object.entries(parts)) {
+    if (folder === 'modules' && hasManifest(part, parts) && !folderMap.has(part)) found.add(`map.ts maps "${part}" to modules/, but no modules/<module>/${part}/ folder holds it`)
+  }
+  // The authoritative part-to-module map: the folder where there is one, the manifest elsewhere.
+  for (const [part, module] of folderMap) {
+    const manifest = moduleOf.get(part)
+    if (manifest) moduleOf.set(part, { ...manifest, name: module })
+  }
+  const manifests = readManifests(graph, read, parts, folderMap, new Set())
   // Always-on to switched: the pairs the parts' needs make, with the parts that make them.
   const needed = new Map<string, string[]>()
   for (const [part, manifest] of manifests) {

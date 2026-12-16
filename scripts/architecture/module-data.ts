@@ -1,5 +1,5 @@
 import ts from 'typescript'
-import { parseModules, MODULE_LIST } from './features.ts'
+import { MODULE_LIST, moduleOfParts } from './features.ts'
 import { partOf, pathInPart, resolveIn, type Graph } from './graph.ts'
 import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
 
@@ -209,9 +209,9 @@ function valueNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[]
  * `crossed` the `file:line` of each import of another part's accessor or `moduleData(` call outside the part's own one.
  */
 export function moduleDataFindings(graph: Graph, read: (file: string) => string): { unscoped: string[], crossed: string[] } {
-  const modules = parseModules(read(MODULE_LIST))
-  if (typeof modules === 'string') return { unscoped: [], crossed: [`${MODULE_LIST}: ${modules}`] }
-  const moduleOf = new Map(modules.flatMap(module => module.parts.map(part => [part, module.name] as const)))
+  if (!graph.files.includes(MODULE_LIST)) return { unscoped: [], crossed: [`${MODULE_LIST}: missing (core's modules are listed there with defineModule, kernel/module.ts)`] }
+  // The part-to-module map is read from the module folders where there are any (RS9a), from the manifest elsewhere.
+  const moduleOf = moduleOfParts(graph, read)
   const files = new Set(graph.files)
   const unscoped: string[] = []
   const crossed: string[] = []

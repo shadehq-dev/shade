@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { CARDS, loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 // Links resolve to paths through the address sources (decision 0012), as in the API.
 import '../../../../features/paths/server/index.ts'

@@ -2,9 +2,9 @@
 import './manifest-parts.ts'
 // The alert rules of the team and accounts (review foundation 9): registered with the errors part, from here so their
 // front doors don't import errors (settings leads back to the team).
-import '../features/team/server/alerts.ts'
+import '../modules/team/team/server/alerts.ts'
 // Work a member starts in a trusted module (decision 0010 point 11): its uninstall forgets the module's runs.
-import '../features/team/server/member-runs.ts'
+import '../modules/team/team/server/member-runs.ts'
 import '../features/accounts/server/alerts.ts'
 
 /*
@@ -57,7 +57,7 @@ export {
   type TeamOidcOptions,
   type TeamOidcProvider,
   type TeamOidcProviderId
-} from '../features/team/server/auth-loader.ts'
+} from '../modules/team/team/server/auth-loader.ts'
 export { limitPasswordHashing } from '../kernel/passwords.ts'
 export { createRebuildTrigger, type RebuildTrigger } from '../features/content-delivery/server/rebuild-trigger.ts'
 export { followEveryAddress } from '../features/paths/server/index.ts'
@@ -181,7 +181,7 @@ export {
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
 export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
-export { listAudit, listAuditActions } from '../features/audit/server/index.ts'
+export { listAudit, listAuditActions } from '../modules/audit/audit/server/index.ts'
 export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 // The refusal recorder is the kernel's since RS4d (decision 0018 point 6): it emits `kernel.refusal.recorded` on the bus.
 export { recordRefusal, type RefusalContext, type RefusalRecord } from '../kernel/events/index.ts'
@@ -288,17 +288,17 @@ export {
   setTeamAppearance,
   updateSettings,
   withSettingsRead
-} from '../features/settings/server/settings.ts'
-export { getPinnedPages, setPinnedPages } from '../features/team/server/pinned-pages.ts'
-export { listModules, resumeModule, setModule } from '../features/settings/server/module-switches.ts'
+} from '../modules/settings/settings/server/settings.ts'
+export { getPinnedPages, setPinnedPages } from '../modules/team/team/server/pinned-pages.ts'
+export { listModules, resumeModule, setModule } from '../modules/settings/settings/server/module-switches.ts'
 export { refreshModuleSwitch } from '../kernel/modules/module-switches.ts'
 export {
   getMaintenance,
   refreshMaintenance,
   setMaintenanceMode,
   switchMaintenanceAsSystem
-} from '../features/settings/server/maintenance.ts'
-export { aboutShade, type AboutFiles } from '../features/settings/server/about.ts'
+} from '../modules/settings/settings/server/maintenance.ts'
+export { aboutShade, type AboutFiles } from '../modules/settings/settings/server/about.ts'
 export {
   allowPasskeyAddition,
   assertPasskeyAdditionAllowed,
@@ -327,10 +327,10 @@ export {
   updateOwnProfile,
   updateTeamMember,
   verifyTwoFactor
-} from '../features/team/server/team.ts'
+} from '../modules/team/team/server/team.ts'
 // The owner's account on a fresh instance's first visit (decision 0009 point 2).
-export { createOwner, issueOwnerSetupCode, OWNER_CODE_MS, ownerSetupOpen } from '../features/team/server/owner-setup.ts'
-export { createTokenRequestLog, listTokenRequests, type TokenRequestLog } from '../features/team/server/token-requests.ts'
+export { createOwner, issueOwnerSetupCode, OWNER_CODE_MS, ownerSetupOpen } from '../modules/team/team/server/owner-setup.ts'
+export { createTokenRequestLog, listTokenRequests, type TokenRequestLog } from '../modules/team/team/server/token-requests.ts'
 export {
   createCustomRole,
   deleteCustomRole,
@@ -342,16 +342,16 @@ export {
   loadCustomRoles,
   syncModuleRoles,
   updateCustomRole
-} from '../features/team/server/roles.ts'
-export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
-export { teamMemberByEmail, teamMemberNames } from '../features/team/server/directory.ts'
+} from '../modules/team/team/server/roles.ts'
+export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../modules/team/team/server/groups.ts'
+export { teamMemberByEmail, teamMemberNames } from '../modules/team/team/server/directory.ts'
 export {
   confirmEmailChange,
   requestEmailChange,
   requestPasswordReset,
   resetPasswordWithLink,
   sendInvitation
-} from '../features/team/server/password-links.ts'
+} from '../modules/team/team/server/password-links.ts'
 // The one way a copy of the instance's data leaves it (decision 0007 point 10), and its producers (`backupDataProducer`).
 export {
   confirmTakeData,
@@ -361,8 +361,8 @@ export {
   takeDataPasskeyOptions,
   takeDataResult,
   type DataProducer
-} from '../features/team/server/take-data.ts'
-export { auditDataProducer } from '../features/team/server/audit-export.ts'
+} from '../modules/team/team/server/take-data.ts'
+export { auditDataProducer } from '../modules/team/team/server/audit-export.ts'
 export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../features/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/packages/server/outbound-limits.ts'
 export {
@@ -627,7 +627,7 @@ export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, qu
 export { moduleOfJobQueue } from '../kernel/queue/module-jobs.ts'
 export { cancelQueuedJob, type QueueReport, readQueueReport } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
-export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/errors/server/index.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from '../modules/errors/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
 export {
   createChannel,
@@ -687,8 +687,8 @@ export {
 } from '../features/realtime/server/index.ts'
 export { QueueConsumer } from '../kernel/queue/consumer.ts'
 export { getRetention, previewPurge, purgeExpired, updateRetention } from '../features/retention/server/retention.ts'
-export { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../features/dashboard/server/dashboard.ts'
-export { editedLately } from '../features/dashboard/server/edited-lately.ts'
+export { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../modules/admin-shell/dashboard/server/dashboard.ts'
+export { editedLately } from '../modules/admin-shell/dashboard/server/edited-lately.ts'
 
 export {
   eraseConsentReceipts,
@@ -706,8 +706,8 @@ export {
   reportSiteError,
   setErrorResolved,
   type ErrorReport
-} from '../features/errors/server/errors.ts'
-export { burst, getAlertRules, listAlerts, registerAlertRule, updateAlertRules } from '../features/errors/server/alerts.ts'
+} from '../modules/errors/errors/server/errors.ts'
+export { burst, getAlertRules, listAlerts, registerAlertRule, updateAlertRules } from '../modules/errors/errors/server/alerts.ts'
 export {
   backgroundWorkStatus,
   lastWorkerHeartbeat,
@@ -716,6 +716,6 @@ export {
   WORKER_HEARTBEAT_EVERY_MS,
   workerHeartbeatFresh,
   writeWorkerHeartbeat
-} from '../features/errors/server/background.ts'
+} from '../modules/errors/errors/server/background.ts'
 // Core's own schedules, registered by each feature (review kernel 3), for the worker.
 export { coreSchedules } from '../kernel/schedules/registry.ts'

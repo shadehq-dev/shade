@@ -1,6 +1,6 @@
 import { boolean, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { updatedAt } from '../db/columns.ts'
-import { teamMembers } from '../identity/identity.sql.ts'
+import { teamMembers } from '../../modules/team/team/server/identity.sql.ts'
 import type { ModuleProblem } from '../module-switch.ts'
 
 /**

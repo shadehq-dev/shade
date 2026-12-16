@@ -88,7 +88,7 @@ describe('the renumbering of the decision records', () => {
     expect(isRenumbered(`docs/decisions/${n(1)}-one.md`)).toBe(false)
     expect(isRenumbered('test/scripts/decisions.test.ts')).toBe(false)
     expect(isRenumbered('e2e/fixtures/dev-probe-0.0.1.shade-module.json')).toBe(false)
-    expect(isRenumbered('shade/features/team/README.md')).toBe(true)
+    expect(isRenumbered('shade/modules/team/team/README.md')).toBe(true)
   })
 
   it('has a map whose every point leads to a record it lists, and whose main records are their own', () => {

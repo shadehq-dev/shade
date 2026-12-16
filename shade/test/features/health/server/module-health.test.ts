@@ -3,7 +3,7 @@ import '../../../../exports/register-modules.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 // The errors part sets the fault boundary's ports when it loads.
-import '../../../../features/errors/server/index.ts'
+import '../../../../modules/errors/errors/server/index.ts'
 import { listModuleHealth } from '../../../../features/health/server/module-health.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

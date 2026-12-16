@@ -1,5 +1,5 @@
 // What the team's own settings need, and the capability check the API runs, as the API registers them.
-import '../../../../features/team/server/kept-data.ts'
+import '../../../../modules/team/team/server/kept-data.ts'
 import '../../../../features/packages/server/capabilities.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'

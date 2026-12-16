@@ -21,7 +21,7 @@ export {
 // Permissions: the tests set the roles and the other actions by hand.
 export { assertCan, customRoleOf, resetPermissions } from '../kernel/permissions.ts'
 export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
-export { roleGrants, setCustomRoles } from '../features/team/shared/roles.ts'
+export { roleGrants, setCustomRoles } from '../modules/team/team/shared/roles.ts'
 export { registerCollections } from '../features/entries/shared/registry.ts'
 
 // Modules, features and maintenance: switched on and off without the admin.
@@ -50,10 +50,10 @@ export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 
 // Passwords, tokens and sign-in mail.
 export { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, passwordHashing, PASSWORD_HASH_LINE } from '../kernel/passwords.ts'
-export { hashToken } from '../features/team/server/crypto.ts'
+export { hashToken } from '../modules/team/team/server/crypto.ts'
 export type { AccountMail } from '../features/accounts/server/auth-common.ts'
-export type { TokenCall } from '../features/team/server/token-requests.ts'
-export { checkAlerts } from '../features/errors/server/alerts.ts'
+export type { TokenCall } from '../modules/team/team/server/token-requests.ts'
+export { checkAlerts } from '../modules/errors/errors/server/alerts.ts'
 
 // The admin's host components and imports for module screens.
 export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../features/packages/shared/index.ts'

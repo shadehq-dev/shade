@@ -147,7 +147,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   sign-in and sign-up, per IPv4 address, per IPv6 /64 and for mapped addresses, under a burst and for other spellings
   of the path; per user account: sign-in from 21 different /64s refused at the 21st, 3 sign-up and confirmation
   emails an hour together, 3 reset links an hour of their own, still sent once the sign-up budget is spent, 422
-  without an address (see [Signing in](../../features/team/README.md)).
+  without an address (see [Signing in](../../modules/team/team/README.md)).
 - `apps/api/test/flows/account-confirm.test.ts` (Postgres): `POST /api/v1/account/confirm` limited to 10 a
   minute per address, the refusal audited.
 - The forms module's and `shade-plugin-appointments`' `test/server/service.test.ts`: a submission
@@ -213,7 +213,7 @@ Facts the guide used to give, kept here for developers.
   private_ranges`). The token key is the bearer token from the `Authorization` header. One connection usually holds a
   whole IPv6 /64, so a fresh address inside it gets no new budget.
 - The `protection.rate-limited` audit entry has target type `route` (the limit's name) and meta the client's hashed
-  key, never the IP. It is written by `recordRefusal` (`features/audit/server/refusals.ts`, plan F2a) once per client
+  key, never the IP. It is written by `recordRefusal` (`modules/audit/audit/server/refusals.ts`, plan F2a) once per client
   and window, also while refusals go on into later windows: its marker is a fixed window of its own on the counters
   port (`refusal:rate-limit:<name>:<client>:<window>`), not the limit's sliding estimate. An audit that cannot be
   written is reported to the error log and the answer stays 429.

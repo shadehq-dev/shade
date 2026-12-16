@@ -15,7 +15,7 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { useOutboundCounters } from '../../../../kernel/outbound-limit.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../../../features/packages/server/outbound-limits.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { isDeclaredHost, networkVerdict, moduleFetch, providerUrl, stubModuleNetwork } from '../../../../features/packages/server/network.ts'
 import { testContext } from '../../../testing/context.ts'
 

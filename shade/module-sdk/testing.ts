@@ -30,7 +30,7 @@ import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
 import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
 import { rebuildPage } from '../features/search/server/index.ts'
-import { loadCustomRoles, syncModuleRoles } from '../features/team/server/roles.ts'
+import { loadCustomRoles, syncModuleRoles } from '../modules/team/team/server/roles.ts'
 
 export { createTestDatabase, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; module code itself uses the services (decision 0012).
@@ -74,7 +74,7 @@ export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a module lets each role do; `resetPermissions` forgets them.
 export { resetPermissions } from '../kernel/permissions.ts'
 export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
-export { setCustomRoles } from '../features/team/shared/roles.ts'
+export { setCustomRoles } from '../modules/team/team/shared/roles.ts'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
 export { isInstalledModuleOn, setInstalledModuleSwitch, validateModule } from '../exports/installed-all.ts'
 

@@ -61,7 +61,7 @@ pinned reference in `SHADE_IMAGE` in `/etc/shade/.env` instead (`ghcr.io/shadehq
 - With no team member yet, the `admin` (or `all`) container prints one line at start: the admin's address with
   `/create-owner`, and a one-time code that works once, for an hour (`printOwnerSetupCode`,
   `apps/api/src/bootstrap/start.ts`). Opening that address and entering the code creates the owner. A restart prints a
-  new code and leaves the earlier ones working until their hour is up (each admin container prints its own). The guard is decision 0009 point 2's (`shade/features/team/README.md`).
+  new code and leaves the earlier ones working until their hour is up (each admin container prints its own). The guard is decision 0009 point 2's (`shade/modules/team/team/README.md`).
 - The page answers only to requests addressed to `SHADE_ADMIN_URL`'s host (else `SHADE_API_URL`'s), read from the
   `Host` header: a filter, not the guard (the code is). The proxy in front must pass that header through; Coolify's and the server profile's do. Otherwise, or for a script, `create-admin` still makes the
   first admin.

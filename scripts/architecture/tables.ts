@@ -124,6 +124,32 @@ export function tableImports(graph: Graph, read: (file: string) => string, parts
   return [...found].sort()
 }
 
+/**
+ * Whether the edge `from -> to` carries only table references: `from` is a `*.sql.ts` and every name it imports from
+ * `to` resolves, through re-exports, to a `pgTable` declaration. Such an edge is a foreign key, which decision 0003
+ * point 20.2 allows across parts — and across the team/accounts wall, whose sides never import each other's code.
+ */
+export function edgeImportsOnlyTables(graph: Graph, read: (file: string) => string, from: string, to: string): boolean {
+  if (!from.endsWith('.sql.ts')) return false
+  const { files, moduleOf, declaredIn } = resolverCached(graph, read)
+  let any = false
+  for (const [, { spec, name }] of moduleOf(from).imports) {
+    if (resolveIn(files, from, spec) !== to) continue
+    any = true
+    const origin = declaredIn(to, name)
+    if (!origin || !origin.file.endsWith('.sql.ts')) return false
+  }
+  return any
+}
+
+/** `resolver` cached per graph: the checks call it for every edge, and it parses every file. */
+const resolverCache = new WeakMap<Graph, ReturnType<typeof resolver>>()
+function resolverCached(graph: Graph, read: (file: string) => string) {
+  let cached = resolverCache.get(graph)
+  if (!cached) resolverCache.set(graph, cached = resolver(graph, read))
+  return cached
+}
+
 /** The tables a front door exports, by the table's own name, through any re-export (`export * from`, `export { a as b } from`). */
 export function exportedTables(graph: Graph, read: (file: string) => string, door: string): string[] {
   const { files, moduleOf, declaredIn } = resolver(graph, read)

@@ -7,7 +7,7 @@ The API is its own Hono app (decision 0003). This page holds the API's shape (de
 it is built this way; each feature's own routes are in that feature's `README.md`) and how its container roles,
 health answers, start and shutdown are built (decision 0004 points 3, 4, 5 and 13). The deployment template beside it
 is in [`deploy/README.md`](../../deploy/README.md); maintenance mode in
-[`shade/features/settings/README.md`](../../shade/features/settings/README.md); usage limits in
+[`shade/modules/settings/settings/README.md`](../../shade/modules/settings/settings/README.md); usage limits in
 [`shade/features/limits/README.md`](../../shade/features/limits/README.md).
 
 ## Layout (decision 0003 point 10)

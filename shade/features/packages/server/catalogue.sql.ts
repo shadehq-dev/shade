@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, pgTable, smallint, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 
 /**
  * The first-run module step, once an admin went through it or skipped it (decision 0011 point 10): one row, and the

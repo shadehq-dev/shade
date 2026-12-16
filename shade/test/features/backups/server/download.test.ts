@@ -10,16 +10,16 @@ import { can, mayHold } from '../../../../kernel/permissions.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import { runBackup } from '../../../../features/backups/server/backup.ts'
 import { backupDataProducer, listDownloadableBackups } from '../../../../features/backups/server/download.ts'
-import { confirmTakeData, startTakeData, takeDataFactors } from '../../../../features/team/server/take-data.ts'
+import { confirmTakeData, startTakeData, takeDataFactors } from '../../../../modules/team/team/server/take-data.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
-import type { TeamMember } from '../../../../features/team/shared/auth.ts'
-import { isAssignable } from '../../../../features/team/shared/roles.ts'
-import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../../../../features/team/server/team.ts'
+import type { TeamMember } from '../../../../modules/team/team/shared/auth.ts'
+import { isAssignable } from '../../../../modules/team/team/shared/roles.ts'
+import { createTeamAuth, type TeamAuth } from '../../../../modules/team/team/server/auth-loader.ts'
+import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../../../../modules/team/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { chunks, fakeTarget, rowsDump, stampedMigrations } from '../../../testing/backups.ts'
@@ -27,7 +27,7 @@ import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
  * Downloading a backup from the admin (decision 0007 point 10): the producer `backup` on the one way a copy of the
- * instance's data leaves it (the shell's own rules are in `test/features/team/server/take-data.test.ts`): admins only; a
+ * instance's data leaves it (the shell's own rules are in `test/modules/team/team/server/take-data.test.ts`): admins only; a
  * ticket for one backup; the `.tar` streamed from the bucket with every part checked; audited as `data.taken` with the IP
  * as a keyed hash; emailed in the backup's own wording. Real team sign-in and codes.
  */

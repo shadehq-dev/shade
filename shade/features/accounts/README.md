@@ -41,7 +41,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `accounts.errors.passwordWrong`, `notConfirmed`, `passwordLength`, `linkExpired`, `limits.errors.accounts`; anything
     else goes on to the API's error handler); the settings and links both read are in `server/auth-common.ts`, so nothing that only
     imports core loads Better Auth (Better Auth config; passwords hashed in the `accounts` line of
-    `features/team/server/crypto.ts`; no Better Auth plugins; decision 0010, pre-account hijacking: `disabledPaths: ['/verify-email']`,
+    `modules/team/team/server/crypto.ts`; no Better Auth plugins; decision 0010, pre-account hijacking: `disabledPaths: ['/verify-email']`,
     `beforeEmailVerification` refusing any call with a request, `autoSignInAfterVerification: false`,
     `onPasswordReset` confirming the address (audited `accounts.confirm`), `revokeSessionsOnPasswordReset`,
     `onExistingAccountSignUp` sending the `exists` email with a reset link through `requestPasswordReset`; the
@@ -188,7 +188,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   (`bindRequestAccount`); the ability check before the handler, 403 ("Your account roles do not allow this"), also
   for an ability it cannot read; `controllers/accounts.ts` and `routes/api.ts`: the admin's routes.
 - `shade/module-sdk/server.ts`: `inScope(column, account, ability)` and `assignAccountRole(ctx, by, { account, role, scope, take })`.
-- `features/errors/server/alerts.ts`: the rule `account-roles`.
+- `modules/errors/errors/server/alerts.ts`: the rule `account-roles`.
 - The fixture `shade/test/testing/fixtures/modules/account-probe` (was `visitor-probe`): roles `member`, `helper` and
   `keeper` per place (`account_probe_places`), routes that need their abilities.
 - Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts accounts; a sign-up past the limit is refused in Better Auth's `account.create.before` with 409, `LIMIT_USERS` and `limits.errors.accounts` (a 403 there turns into Better Auth's made-up success). Tested in `accounts.test.ts`.
@@ -264,7 +264,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   `apps/api/test/http/controllers/modules.account-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
   session, giving through a route, shared roles), `shade/test/features/packages/server/packages.test.ts` (the consent asks again),
   `shade/module-sdk/test/tools/package.test.ts` (`shade-module build` refuses shipped code that imports the testing entry),
-  `apps/api/test/installed/package-imports.test.ts` (a server package's `import()` of it fails), `shade/test/features/errors/server/alerts.test.ts`, and the browser
+  `apps/api/test/installed/package-imports.test.ts` (a server package's `import()` of it fails), `shade/test/modules/errors/errors/server/alerts.test.ts`, and the browser
   test `e2e/tests/visitor-account-roles.spec.ts` (the Roles dialog, the route following at once).
 
 - `shade/test/features/accounts/server/export.test.ts` (Postgres): accounts in the instance export: name, address, roles
@@ -384,7 +384,7 @@ Facts the guide used to give, kept here for developers.
   role answers 404. CORS allows only the site's origin (Site URL), with credentials, `GET`/`POST`, on these endpoints
   and on modules' account routes only; other account API routes never get credentials. Better Auth also trusts only that
   origin. Rate limits are SHADE's own limiter in Redis before Better Auth sees the request (Better Auth's is off).
-- Accounts' passwords are hashed with the team's function (`shade/features/team/server/crypto.ts`) in their own waiting
+- Accounts' passwords are hashed with the team's function (`shade/modules/team/team/server/crypto.ts`) in their own waiting
   line behind the team's (at most 50 waiting, 10 s each; past that 503 "Too many passwords are being checked at once.
   Try again in a moment."); a sign-in that fails on the server's side answers 500 or 503 and is recorded in the error
   log.

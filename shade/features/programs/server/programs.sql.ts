@@ -1,6 +1,6 @@
 import { jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, updatedAt } from '../../../kernel/db/columns.ts'
-import { apiTokens, teamMembers } from '../../team/server/index.ts'
+import { apiTokens, teamMembers } from '../../../modules/team/team/server/index.ts'
 import { ProgramStatus, type ProgramDeclaration } from '../shared/programs.ts'
 
 export const programStatusEnum = pgEnum('program_status', enumValues(ProgramStatus))

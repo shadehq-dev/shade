@@ -9,7 +9,7 @@ import { assertCan, canOnEntry, type EntryLimit } from '../../../kernel/permissi
 import { entryLimitOf } from '../shared/permissions.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
-import { existingGroupIds, groupIdsOf } from '../../team/server/index.ts'
+import { existingGroupIds, groupIdsOf } from '../../../modules/team/team/server/index.ts'
 import { EntryGroupsInput, type Entry } from '../shared/entries.ts'
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, lockRow, notTrashed, type Key, type Verb } from './entry-rows.ts'

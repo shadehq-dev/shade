@@ -2,17 +2,20 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ADMIN_LOCALES } from '../../modules/shade-modules.ts'
-import { localeDirs, PART_FOLDERS, root } from '../testing/locales.ts'
+import { localeDirs, MODULES_FOLDER, PART_FOLDERS, root } from '../testing/locales.ts'
 
 function keys(value: unknown, prefix = ''): string[] {
   if (typeof value === 'string') return [prefix]
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keys(child, prefix ? `${prefix}.${key}` : key))
 }
 
-/** Folders whose .vue/.ts files use admin texts: the app, every feature's and field's admin part. */
+/** Folders whose .vue/.ts files use admin texts: the app, every part's and field's admin part. */
 function sourceDirs(): string[] {
   const dirs = [join(root, 'apps/admin/app'), join(root, 'apps/admin/gallery')]
-  for (const folder of PART_FOLDERS) for (const feature of readdirSync(join(root, folder))) dirs.push(join(root, folder, feature, 'admin'))
+  for (const folder of PART_FOLDERS) for (const part of readdirSync(join(root, folder))) dirs.push(join(root, folder, part, 'admin'))
+  for (const module of readdirSync(join(root, MODULES_FOLDER))) {
+    for (const part of readdirSync(join(root, MODULES_FOLDER, module))) dirs.push(join(root, MODULES_FOLDER, module, part, 'admin'))
+  }
   for (const field of readdirSync(join(root, 'shade/fields'))) dirs.push(join(root, 'shade/fields', field, 'admin'))
   return dirs.filter(dir => existsSync(dir))
 }

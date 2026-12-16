@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamMembers } from '../../../modules/team/team/server/index.ts'
 import type { OrganisationId } from '../../../kernel/identity/ids.ts'
 import { accounts } from './accounts.sql.ts'
 

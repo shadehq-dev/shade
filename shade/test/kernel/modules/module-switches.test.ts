@@ -11,10 +11,10 @@ import { AUDIT_RECORD, subscribersOf, unsubscribe } from '../../../kernel/events
 import { configureLog } from '../../../kernel/log.ts'
 import { resetPermissions } from '../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../kernel/ports.ts'
-import { subscribeAudit } from '../../../features/audit/server/audit.ts'
+import { subscribeAudit } from '../../../modules/audit/audit/server/audit.ts'
 // The errors part sets the fault boundary's ports when it loads.
-import '../../../features/errors/server/index.ts'
-import { listModules, listOffModules, setModule } from '../../../features/settings/server/module-switches.ts'
+import '../../../modules/errors/errors/server/index.ts'
+import { listModules, listOffModules, setModule } from '../../../modules/settings/settings/server/module-switches.ts'
 import { testActor, testContext } from '../../testing/context.ts'
 
 /*
@@ -22,7 +22,7 @@ import { testActor, testContext } from '../../testing/context.ts'
  * read into the in-memory switch at start, on a message, every 60 seconds and after Redis comes back (so a pause survives
  * a Redis wipe), and pausing as the system, audited through the kernel's recordAudit, whose record the audit module hears
  * on the bus in the same transaction (decision 0019 point 9). An admin's switch and resume are the settings part's
- * (`shade/test/features/settings/server/module-switches.test.ts`).
+ * (`shade/test/modules/settings/settings/server/module-switches.test.ts`).
  */
 describe('the module switch in the kernel', () => {
   let test: TestDatabase

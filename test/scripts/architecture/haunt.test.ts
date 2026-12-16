@@ -29,11 +29,15 @@ describe('SHADE’s module map for Haunt', () => {
     expect(map.parts.find(part => part.name === 'money')).toMatchObject({ layer: 'business', folder: 'shade/business/money', uses: [] })
     expect(map.parts.find(part => part.name === 'entries')).toMatchObject({ layer: 'content', folder: 'shade/features/entries' })
     expect(map.parts.find(part => part.name === 'entries')!.uses).toContain('fields')
+    // A ported part lives in its module's folder (RS9a): the part-to-module map is read from there.
+    expect(map.parts.find(part => part.name === 'team')).toMatchObject({ layer: 'team', folder: 'shade/modules/team/team' })
+    expect(map.parts.find(part => part.name === 'dashboard')).toMatchObject({ layer: 'admin-shell', folder: 'shade/modules/admin-shell/dashboard' })
   })
 
   it('places core’s files in their parts and leaves the rest to Haunt', () => {
     expect(map.partOf('shade/kernel/errors.ts')).toBe('kernel')
     expect(map.partOf('shade/features/entries/server/model.ts')).toBe('entries')
+    expect(map.partOf('shade/modules/team/team/server/team.ts')).toBe('team')
     expect(map.partOf('apps/api/src/server.ts')).toBeNull()
     expect(map.partOf('packages/svg/src/index.ts')).toBeNull()
   })

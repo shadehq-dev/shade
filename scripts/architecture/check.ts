@@ -1,6 +1,6 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
-import { tableImports } from './tables.ts'
-import { ASSEMBLERS, CLOSED_PART_FILES, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, RUNTIME_LIBRARY_TYPE_IMPORTS, SEPARATE_PARTS, type Part } from './map.ts'
+import { edgeImportsOnlyTables, tableImports } from './tables.ts'
+import { ASSEMBLERS, CLOSED_PART_FILES, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, KERNEL_TEAM_DOOR_USES, KERNEL_TEAM_FILES, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, RUNTIME_LIBRARY_TYPE_IMPORTS, SEPARATE_PARTS, type Part } from './map.ts'
 
 /*
  * The architecture rules (decisions 0003 and 0019) as checks on an import graph. Each finding has a stable key, so the
@@ -29,6 +29,15 @@ export function mayUse(parts: Record<string, Part>, from: string, to: string): b
   if (!parts[from] || !parts[to]) return false
   if (from === KERNEL) return to === KERNEL
   return !ENTRY_POINTS.includes(to) || ENTRY_POINTS.includes(from)
+}
+
+/**
+ * Whether the edge is the kernel importing one of the team's files where `KERNEL_TEAM_DOOR_USES` (map.ts) lists the
+ * importing file (RS9b): the team's two tables live in the team, so the kernel's `*.sql.ts` holds its foreign keys to
+ * a team member through them. Any other kernel-to-team import is a finding.
+ */
+export function kernelTeamUse(from: string, to: string): boolean {
+  return partOf(from) === KERNEL && partOf(to) === 'team' && KERNEL_TEAM_FILES.includes(to) && !!KERNEL_TEAM_DOOR_USES[from]
 }
 
 /** The runtime import cycles (strongly connected components of two or more files), as sorted file lists. */
@@ -96,7 +105,8 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: 
     if (from === to || !parts[from] || !parts[to]) continue
     const key = `${edge.from} -> ${edge.to}`
     // The admin's auto-imports are its way into a part's admin screens: held to `needs`, not to the front doors.
-    if (!edge.auto && !ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
+    // RS9b: the kernel's listed files may reach the team's table file for a foreign key (kernelTeamUse).
+    if (!edge.auto && !kernelTeamUse(edge.from, edge.to) && !ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
   }
   const cycle = runtimeCycles(graph)
     .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))
@@ -119,7 +129,9 @@ export function boundaryFindings(graph: Graph, parts: Record<string, Part> = PAR
     const from = partOf(edge.from), to = partOf(edge.to)
     const key = `${edge.from} -> ${edge.to}`
     if (from !== to && parts[from] && parts[to] && !mayUse(parts, from, to)) {
-      found.add(from === KERNEL ? `${key}: the kernel imports no module (nor an entry point)` : `${key}: a module imports no entry point`)
+      // RS9b: the kernel imports the team's files where KERNEL_TEAM_DOOR_USES lists the importing file (the team's two
+      // tables live in the team since RS9b; the kernel's *.sql.ts holds foreign keys to a team member through them).
+      if (!kernelTeamUse(edge.from, edge.to)) found.add(from === KERNEL ? `${key}: the kernel imports no module (nor an entry point)` : `${key}: a module imports no entry point`)
     }
     if (library.includes(edge.from) && !library.includes(edge.to) && !(edge.typeOnly && typeImports.includes(edge.from))) found.add(`${key}: the runtime library loads only the runtime library`)
   }
@@ -159,12 +171,17 @@ export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS)
  * either direction, and a `feature.ts` that lists the other side in `needs` (`needsOf`): `from -> to`. Never accepted,
  * never in the baseline.
  */
-export function crossedSides(graph: Graph, pairs: readonly (readonly [string, string])[] = SEPARATE_PARTS, needsOf: (part: string) => readonly string[] = () => []): string[] {
+export function crossedSides(graph: Graph, pairs: readonly (readonly [string, string])[] = SEPARATE_PARTS, needsOf: (part: string) => readonly string[] = () => [], read?: (file: string) => string): string[] {
   const found = new Set<string>()
   for (const [a, b] of pairs) {
     for (const edge of graph.imports) {
       const from = partOf(edge.from), to = partOf(edge.to)
-      if ((from === a && to === b) || (from === b && to === a)) found.add(`${edge.from} -> ${edge.to}`)
+      if ((from !== a || to !== b) && (from !== b || to !== a)) continue
+      // A foreign key in a *.sql.ts is allowed across the wall (decision 0003 point 20.2): the edge carries only
+      // tables, no code. Since RS9b the team's tables live in the team, so the accounts' side holds its two foreign
+      // keys to a team member through the team's front door this way.
+      if (read && edgeImportsOnlyTables(graph, read, edge.from, edge.to)) continue
+      found.add(`${edge.from} -> ${edge.to}`)
     }
     for (const [x, y] of [[a, b], [b, a]] as const) if (needsOf(x).includes(y)) found.add(`feature.ts: ${x} needs ${y}`)
   }

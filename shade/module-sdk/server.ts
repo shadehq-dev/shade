@@ -13,7 +13,7 @@ import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } 
 import { asModule, moduleOfContext, principalActorOf, requireModuleOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
-import { memberGroupsOf, teamMemberNames as memberNames } from '../features/team/server/index.ts'
+import { memberGroupsOf, teamMemberNames as memberNames } from '../modules/team/team/server/index.ts'
 import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
 import type { Paginated } from '../kernel/common.ts'
@@ -21,18 +21,18 @@ import type * as z from 'zod'
 import type { McpToolSpec } from '../features/ai/server/mcp/spec.ts'
 import type { ModuleMcpTool } from '../features/ai/server/mcp/manifest.ts'
 
-import { recordError } from '../features/errors/server/index.ts'
+import { recordError } from '../modules/errors/errors/server/index.ts'
 import type { PublishedMedia } from '../features/media/shared/media.ts'
 import type { ModuleAccount, ModuleAccountRole } from '../kernel/modules/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
 import { messagesFrom, moduleCatalogue, textsIn as catalogueTextsIn, type Messages } from '../kernel/messages.ts'
 // Every part of the manifest (each feature declares its own part, decision 0003).
 import '../exports/manifest-parts.ts'
-import type { ErrorLevel } from '../features/errors/shared/errors.ts'
+import type { ErrorLevel } from '../modules/errors/errors/shared/errors.ts'
 import { organisationsOfMember } from '../features/accounts/server/organisation-members.ts'
 import { trashedEntryIds as entriesInTrash } from '../features/entries/server/index.ts'
 import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../features/paths/server/index.ts'
-import { readSiteSettings as siteSettings } from '../features/settings/server/settings.ts'
+import { readSiteSettings as siteSettings } from '../modules/settings/settings/server/settings.ts'
 import { recordAudit as auditEntry } from '../kernel/events/index.ts'
 import { versionsAwaitingPublish as awaitingPublish } from '../features/entries/server/waiting.ts'
 import { lockLatestVersion as latestVersionLocked } from '../features/entries/server/collections.ts'
@@ -92,11 +92,11 @@ export { scrub } from '../kernel/scrub.ts'
 export { stableJson } from '../kernel/canonical-json.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
 // Forwarding errors to a server the client chose, before core's own error reporting (decision 0018 point 11.5): the manifest's `errorForwarding`.
-export type { ModuleErrorForwarding } from '../features/errors/server/manifest.ts'
-export type { ErrorForwardAnswer } from '../features/errors/server/forwarding.ts'
+export type { ModuleErrorForwarding } from '../modules/errors/errors/server/manifest.ts'
+export type { ErrorForwardAnswer } from '../modules/errors/errors/server/forwarding.ts'
 export type { ReportedError } from '../kernel/ports.ts'
 // How bad a reported error is (decision 0018 point 2): `reportError(ctx, error, scope, { level: 'warning' })`.
-export type { ErrorLevel } from '../features/errors/shared/errors.ts'
+export type { ErrorLevel } from '../modules/errors/errors/shared/errors.ts'
 // The logger on a module's context, `ctx.log` (decision 0018 point 11.2).
 export type { Logger as ModuleLogger } from '../kernel/log.ts'
 // Spans on a module's context, `ctx.trace` (decision 0018 point 11.3).
@@ -173,7 +173,7 @@ export const recordAudit = handleFirst(auditEntry)
 // A refusal recorded once per window, and the alert rule over it (decision 0018 point 6; experimental): the
 // manifest part `alerts`. The kernel's `recordRefusal` emits it on the bus since RS4d.
 export { recordModuleRefusal, type ModuleRefusal } from '../kernel/events/index.ts'
-export type { ModuleAlertRule } from '../features/errors/server/manifest.ts'
+export type { ModuleAlertRule } from '../modules/errors/errors/server/manifest.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the module acting as itself.
 export { teamMemberIdOf }
 
@@ -430,7 +430,7 @@ export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText
 export const mediaIdsByFilename = handleFirst(mediaIdsByName)
 // Work a team member starts in a trusted module's session route and the module finishes later on its own jobs as them,
 // with their role as it is at each step (decision 0010 point 11). Experimental until a second module uses them.
-export { actAsTeamMember, endMemberRun, startMemberRun } from '../features/team/server/member-runs.ts'
+export { actAsTeamMember, endMemberRun, startMemberRun } from '../modules/team/team/server/member-runs.ts'
 // The names of team members by id, for a screen that says who started something (the import's result). Experimental.
 export const teamMemberNames = handleFirst(memberNames)
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'

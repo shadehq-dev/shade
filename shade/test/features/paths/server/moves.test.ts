@@ -13,7 +13,7 @@ import { probeAddresses } from '../../../testing/fixtures/modules/entry-probe/se
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { FOLLOW_EVERY_MS, followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
 import { languagesOf, pathOf, publicAddresses, sourceAddresses, type PublishedAddress, type PublishedLanguages } from '../../../../features/paths/server/addresses.ts'
-import { readSiteSettings } from '../../../../features/settings/server/index.ts'
+import { readSiteSettings } from '../../../../modules/settings/settings/server/index.ts'
 import { coreSchedules } from '../../../../kernel/schedules/registry.ts'
 import { purgeEntry } from '../../../../features/entries/server/trash.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'

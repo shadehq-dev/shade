@@ -60,15 +60,15 @@ trigger, errors) come in part 4.
   `recordAudit(ctx, by, entry)` and `recordAuditAlone(ctx, by, entry)` keep their names and signatures and emit
   `kernel.audit.recorded`, a transaction-only message on the bus: not written to `events`, no durable or
   immediate subscriber, no external view, no webhook. The audit module's in-transaction subscriber
-  (`features/audit/server/audit.ts`) writes `audit_log` in the same transaction; with no subscriber the kernel
+  (`modules/audit/audit/server/audit.ts`) writes `audit_log` in the same transaction; with no subscriber the kernel
   refuses the record (it throws), never drops it. `AuditAction` and `AuditInput` live here too.
 - `shade/kernel/events/refusals.ts` (RS4d, decision 0018 point 6, [0019](../../../docs/decisions/0019-kernel-modules-and-flavours.md)
   point 9.1): the refusal on the bus. `kernel.refusal.recorded` is declared `immediateOnly` and `coreOnly` (only
   core's subscribers hear it; a plugin's `on` for it is refused). `recordRefusal(ctx, refusal)` emits it through
   `emitImmediate` and never throws or changes the answer; `recordModuleRefusal(ctx, refusal, now)` keeps the SDK's
   name and signature and emits the same event. Core's immediate subscribers record it: the audit module's
-  (`features/audit/server/refusals.ts`, the window rule on the counters port) and the errors module's
-  (`features/errors/server/refusals.ts`, the hour's counts).
+  (`modules/audit/audit/server/refusals.ts`, the window rule on the counters port) and the errors module's
+  (`modules/errors/errors/server/refusals.ts`, the hour's counts).
 - An event's **audit line** (RS4c, same decision): `defineEvent` (and a module's `emits`) may declare
   `audit: { action, summary(data) }`, or `false` with the reason beside it. Emitted, the bus records one audit
   entry for the event in the change's transaction — once per emission of its subject, so an event written in parts
@@ -106,7 +106,7 @@ trigger, errors) come in part 4.
   page, the event while it is kept) and `resendFailedEventDelivery(ctx, id)` (`errors.manage`; CONFLICT
   `events.errors.notFailed` or `events.errors.eventGone`; audited `events.resend`), served at
   `GET /api/errors/deliveries` and `POST /api/errors/deliveries/:id/resend` — is the errors module's
-  (`shade/features/errors/server/deliveries.ts`), reading the kernel's records through its front door, as the queue's
+  (`shade/modules/errors/errors/server/deliveries.ts`), reading the kernel's records through its front door, as the queue's
   report is.
 - The entries' events (`entries.entry.saved`, `.published`, `.unpublished`, `.deleted`) are declared and emitted by
   entries (`shade/features/entries/server/events.ts`).

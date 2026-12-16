@@ -10,7 +10,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { log } from '../../../kernel/log.ts'
 import { fittingLanguage } from '../../../kernel/languages.ts'
 import { coreCatalogue, messagesFrom, moduleCatalogue, textsIn, type MessageCatalogue } from '../../../kernel/messages.ts'
-import { readLanguages } from '../../settings/server/index.ts'
+import { readLanguages } from '../../../modules/settings/settings/server/index.ts'
 import {
   EMAIL_TEMPLATES,
   emailTextIssues,

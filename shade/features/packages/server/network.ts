@@ -2,7 +2,7 @@ import { inStep, moduleOfContext, type ServiceContext } from '../../../kernel/co
 import { forbidden, refusedModule, refusedReason } from '../../../kernel/errors.ts'
 import { networkRefusal } from '../../../kernel/modules/capabilities/index.ts'
 import { guardedFetch, hostOf, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
-import { recordPermissionRefusal } from '../../errors/server/index.ts'
+import { recordPermissionRefusal } from '../../../modules/errors/errors/server/index.ts'
 import { span } from '../../../kernel/trace.ts'
 import { activeCapabilityParams } from './capabilities.ts'
 import { outboundLimitIn } from './outbound-limits.ts'

@@ -18,8 +18,8 @@ const stand = vi.hoisted(() => ({ handled: 0, tried: [] as string[], session: nu
 
 // The team's sign-in (core's auth-loader.ts, as the API and core's team part import it), with stand-ins for the calls
 // the sign-in routes make.
-vi.mock('../../../../../shade/features/team/server/auth-loader.ts', async (importOriginal) => {
-  const loader = await importOriginal<typeof import('../../../../../shade/features/team/server/auth-loader.ts')>()
+vi.mock('../../../../../shade/modules/team/team/server/auth-loader.ts', async (importOriginal) => {
+  const loader = await importOriginal<typeof import('../../../../../shade/modules/team/team/server/auth-loader.ts')>()
   return {
     ...loader,
     readTeamSession: vi.fn(async () => ({ session: stand.session, headers: new Headers() })),
