@@ -368,7 +368,7 @@ const RESERVED_WORDS: readonly string[] = [
   'catalog', 'setup', 'packages', 'server', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   // Core tables' first words.
   'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'counters', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold',
-  'holds', 'idempotency', 'instance', 'limit', 'links', 'locations', 'mailing', 'media', 'module', 'notification', 'notifications', 'notify', 'number', 'permission', 'personal', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time', 'untrusted', 'upgrade', 'vat', 'webhook',
+  'holds', 'idempotency', 'instance', 'limit', 'links', 'locations', 'mailing', 'media', 'module', 'notification', 'notifications', 'notify', 'number', 'permission', 'personal', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time', 'untrusted', 'upgrade', 'vat', 'webhook'
 ]
 
 /**
