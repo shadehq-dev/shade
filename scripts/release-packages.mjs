@@ -452,7 +452,7 @@ function packageJsonOf(manifest, registry, provide, found) {
 }
 
 /**
- * What is wrong with a package's name or description (decision 0016, old 0074): neither says "plugin". The
+ * What is wrong with a package's name or description (decision 0016 (names: 0005)): neither says "plugin". The
  * `@shadestack` scope is settled and no package is a plugin, so a new package whose name or description carries
  * the word is refused here.
  */
@@ -460,7 +460,7 @@ export function namingProblems(manifest) {
   const problems = []
   for (const field of ['name', 'description']) {
     if (/\bplugins?\b/i.test(manifest[field] ?? '')) {
-      problems.push(`${manifest.name ?? '(no name)'}: its ${field} says "plugin"; SHADE's packages are modules, and no package name or description says plugin (decision 0016, old 0074)`)
+      problems.push(`${manifest.name ?? '(no name)'}: its ${field} says "plugin"; SHADE's packages are modules, and no package name or description says plugin (decision 0016 (names: 0005))`)
     }
   }
   return problems

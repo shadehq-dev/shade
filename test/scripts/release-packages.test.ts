@@ -334,11 +334,11 @@ describe('the npm dist-tag', () => {
   })
 })
 
-describe('the naming verdict (decision 0016, old 0074)', () => {
+describe('the naming verdict (decision 0016 (names: 0005))', () => {
   it('refuses a package whose name or description says "plugin"', () => {
     expect(namingProblems({ name: '@x/shade-plugin', description: 'A plugin for x' })).toEqual([
-      '@x/shade-plugin: its name says "plugin"; SHADE\'s packages are modules, and no package name or description says plugin (decision 0016, old 0074)',
-      '@x/shade-plugin: its description says "plugin"; SHADE\'s packages are modules, and no package name or description says plugin (decision 0016, old 0074)'
+      '@x/shade-plugin: its name says "plugin"; SHADE\'s packages are modules, and no package name or description says plugin (decision 0016 (names: 0005))',
+      '@x/shade-plugin: its description says "plugin"; SHADE\'s packages are modules, and no package name or description says plugin (decision 0016 (names: 0005))'
     ])
     expect(namingProblems({ name: '@x/svg', description: 'The SVG an uploaded image may be' })).toEqual([])
   })

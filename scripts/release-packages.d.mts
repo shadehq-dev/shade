@@ -75,7 +75,7 @@ export function publishProblems(registry: string, env?: Record<string, string | 
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
 export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void, contracts?: boolean, bump?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
 export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string, bump: boolean }
-/** What is wrong with a package's name or description: neither says "plugin" (decision 0016, old 0074). */
+/** What is wrong with a package's name or description: neither says "plugin" (decision 0016 (names: 0005)). */
 export function namingProblems(manifest: Record<string, unknown>): string[]
 /** The npm dist-tag a version publishes under: next until a stable 0.1.0, latest from then. */
 export const distTag: (version: string) => 'next' | 'latest'
