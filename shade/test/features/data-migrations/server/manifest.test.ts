@@ -63,8 +63,9 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
     await createProbeRows(test.owner, 15)
     await loadModules([shop], { db: test.db, migrate: false, modulesDir: '.' })
     setInstalledModuleSwitch(['shop'], ['shop'])
-    // This test is of a module's own task: core's `references-index` (registered at import) is not queued here.
+    // This test is of a module's own task: core's `references-index` and `personal-data-index` (registered at import) are not queued here.
     unregisterDataMigration('core:references-index')
+    unregisterDataMigration('core:personal-data-index')
   })
   afterAll(async () => {
     await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })

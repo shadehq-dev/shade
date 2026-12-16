@@ -16,6 +16,8 @@ import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
 import { modules as modulesTable } from './modules.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { forgetDataMigration, queueDataMigrations } from '../../../kernel/upgrades/data-migration-runner.ts'
+import { dataMigrationId } from '../../../kernel/upgrades/data-migrations.ts'
 
 /*
  * Rotating APP_SECRET (decision 0007 point 12). The operator sets a new APP_SECRET with the old one in
@@ -132,6 +134,13 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
       meta: { keyId: vault.keyId, stores, plugins, complete }
     })
   })
+  // The personal-data index (RS5g): its hashes are keyed with the instance secret, so a rotation rebuilds it as a
+  // data migration: its row goes and the queueing below runs `core:personal-data-index` again from the beginning
+  // (its first batch clears the index and refills it with the new key's hashes).
+  await inTransaction(ctx, async (inTx) => {
+    await forgetDataMigration(inTx.db, dataMigrationId(null, 'personal-data-index'))
+  })
+  await queueDataMigrations(ctx)
   return { keyId: vault.keyId, stores, plugins, complete }
 }
 

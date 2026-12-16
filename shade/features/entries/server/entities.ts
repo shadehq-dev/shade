@@ -18,6 +18,8 @@ import { buildEntrySchema, mergePatch } from '../shared/zod.ts'
 import { toColumns, type Data, type Row } from './mapping.ts'
 import { underData } from './validate.ts'
 import { entityEventName, entityEventSubject, registerEntityEvents, unregisterEntityEvents } from './entity-events.ts'
+import { deletePersonalData, personalDataHash, registerPersonalDataPart, writePersonalData } from '../../../kernel/personal-data/index.ts'
+import { collectPersonalRows, scrubPersonalValues } from './personal.ts'
 
 /*
  * The generated record service (RS5b): one per record entity, made from the declaration in the kernel and run on the
@@ -434,6 +436,11 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
   const handle = options.data
   const names = entityActionNames(entity)
   const schema = (mode: 'publish' | 'patch') => buildEntrySchema({ fields: entity.fields as never }, mode)
+  // The personal-data index (RS5g): a record entity's personal values are keyed under `<module>.<name>`.
+  const entityKey = `${entity.module}.${entity.name}`
+  const hasPersonal = [...allFields(entity.fields as never)].some(field => (field as { personal?: unknown }).personal !== undefined)
+  /** The entity's personal values of `data` as index inputs. */
+  const personalRowsOf = (data: Data) => collectPersonalRows(entity.fields as never, data as Record<string, unknown>)
 
   /** Validates the data with the field kinds' schemas; VALIDATION with the issues under `data` otherwise. */
   const parseData = (mode: 'publish' | 'patch', raw: unknown): Data => {
@@ -470,7 +477,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
     return rows[0]
   }
 
-  return {
+  const service: RecordService = {
     async list(ctx, query) {
       const action = check(ctx, 'read')
       const parsed = parseInput(RecordListQuery, query)
@@ -510,6 +517,8 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         for (const saveCheck of entity.checks ?? []) await saveCheck(ctx, tx, entity.name, null, data)
         // RS5c: the entity's event, in the write's transaction, with its audit line recorded by the bus.
         await emitEvents(inTx, [{ name: entityEventName(entity, 'created'), subject: entityEventSubject(entity, String(saved!.id)), data }])
+        // The personal-data index (RS5g): the row's personal values, in this transaction.
+        await writePersonalData(tx, ctx.vault, { entity: entityKey, id: String(saved!.id) }, 'latest', personalRowsOf(data))
         return recordRow(entity, columns, saved!, rules)
       })
     },
@@ -531,6 +540,8 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         const data = parseData('publish', mergePatch(current, raw))
         await tx.update(table).set({ ...toRecordColumns(entity, data), updatedBy: ctx.actor?.id ?? null } as never).where(eq(columns.id, key))
         for (const saveCheck of entity.checks ?? []) await saveCheck(ctx, tx, entity.name, key, data)
+        // The personal-data index (RS5g): the row's personal values, in this transaction.
+        await writePersonalData(tx, ctx.vault, { entity: entityKey, id: String(key) }, 'latest', personalRowsOf(data))
         const [saved] = await tx.select().from(table).where(eq(columns.id, key)) as Row[]
         // RS5c: the entity's event, in the write's transaction, with its audit line recorded by the bus.
         await emitEvents(inTx, [{ name: entityEventName(entity, 'updated'), subject: entityEventSubject(entity, key), data }])
@@ -555,9 +566,56 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         }
         // RS5c: the entity's event about the row as it was, in the write's transaction, with its audit line.
         await emitEvents(inTx, [{ name: entityEventName(entity, 'deleted'), subject: entityEventSubject(entity, key), data: recordData(entity, stored) }])
+        // The personal-data index (RS5g): a row deleted forever leaves no personal value behind. Trashing keeps its rows.
+        if (!columns.deletedAt) await deletePersonalData(tx, entityKey, String(key))
       })
     }
   }
+
+  // The personal-data index (RS5g): this entity's part answers look-up and erasure for the rows it holds, read and
+  // erased through the module's own handle, so privacy names no module.
+  if (hasPersonal) {
+    registerPersonalDataPart(entityKey, {
+      find: async (ctx, vault, rows) => {
+        const mine = rows.filter(row => row.entity === entityKey)
+        if (!mine.length) return []
+        const hashes = new Set(mine.map(row => row.hash))
+        const records: { entity: string, id: string, fieldPath: string, kind: string, value: string }[] = []
+        const asModule = handle.db(ctx)
+        for (const row of mine) {
+          const found = await asModule.select().from(table).where(eq(columns.id, row.id as never)) as Row[]
+          if (!found[0]) continue
+          for (const input of personalRowsOf(recordData(entity, found[0]))) {
+            if (hashes.has(personalDataHash(vault, input.kind, input.value))) {
+              records.push({ entity: entityKey, id: row.id, fieldPath: input.fieldPath, kind: input.kind, value: input.value })
+            }
+          }
+        }
+        return records
+      },
+      erase: async (ctx, vault, rows) => {
+        const mine = rows.filter(row => row.entity === entityKey)
+        if (!mine.length) return 0
+        const hashes = new Set(mine.map(row => row.hash))
+        const asModule = handle.db(ctx)
+        let erased = 0
+        for (const row of mine) {
+          const found = await asModule.select().from(table).where(eq(columns.id, row.id as never)) as Row[]
+          if (!found[0]) continue
+          const data = recordData(entity, found[0])
+          const scrubbed = scrubPersonalValues(entity.fields as never, data as Record<string, unknown>, (kind, value) => hashes.has(personalDataHash(vault, kind, value)))
+          if (!scrubbed) continue
+          await asModule.update(table).set({ ...toRecordColumns(entity, data), updatedAt: new Date() } as never).where(eq(columns.id, row.id as never))
+          // The index is rewritten in the same transaction, so the scrubbed values leave no stale row.
+          await writePersonalData(ctx.db, vault, { entity: entityKey, id: row.id }, 'latest', personalRowsOf(data))
+          erased++
+        }
+        return erased
+      }
+    })
+  }
+
+  return service
 }
 
 // ─── the dispatchers, as `@shadestack/core/services` exports them ────────────────────────────────────

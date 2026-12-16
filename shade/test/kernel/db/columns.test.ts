@@ -40,6 +40,7 @@ const NOT_SECRET: Record<string, string> = {
   'programs.token_id': 'which token a program holds, by id',
   'module_kv.value': 'a plugin\'s stored value (its secrets are sealed in modules.secrets)',
   'notifications.key': 'a plugin\'s key for a notification',
+  'personal_data_index.hash': 'a keyed hash of a personal value, to match it — never the value in clear (RS5g), not a credential',
   'module_files.key': 'a private file\'s name',
   'module_kv.key': 'a kv entry\'s name',
   'public_paths.key': 'a path\'s name',

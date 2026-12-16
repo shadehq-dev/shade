@@ -14,6 +14,7 @@ import { loadData } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
 import { deleteReferences } from '../../../kernel/references/index.ts'
+import { deletePersonalData } from '../../../kernel/personal-data/index.ts'
 import { titleOf } from './title.ts'
 import { entryTrash } from './trash.sql.ts'
 import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
@@ -70,6 +71,8 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
         .where(eq(idColumn(model), key))
       // The references index (RS5f): nothing is published now. The working copy's references stay: its rows stay.
       await deleteReferences(tx, slug, String(key), 'published')
+      // The personal-data index (RS5g): the published version's personal values go with it; the working copy's stay.
+      await deletePersonalData(tx, slug, String(key), 'published')
     }
     await tx.insert(entryTrash).values({ collection: slug, entryId: String(key), title, deletedBy: accountIdOf(ctx) })
     // Audited by the `entries.entry.deleted` event's audit line (events.ts): `collections.<slug>.trash`.
@@ -130,6 +133,8 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
   await tx.delete(model.main.table).where(eq(idColumn(model), key))
   // The references index (RS5f): the entry is gone, its references with it.
   await deleteReferences(tx, model.slug, String(key))
+  // The personal-data index (RS5g): the entry is gone, its personal values with it.
+  await deletePersonalData(tx, model.slug, String(key))
   await forgetEntryGroups(tx, model.slug, key)
   await tx.delete(entryTrash).where(and(eq(entryTrash.collection, model.slug), eq(entryTrash.entryId, trashed.entryId)))
   return trashed.title

@@ -23,6 +23,10 @@ import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.
 import { altTextIssues } from './alt-text.ts'
 import { collectReferences, findReferrers, missingReferenceIssues, writeEntryReferences } from './refs.ts'
 import { deleteReferences } from '../../../kernel/references/index.ts'
+import { deletePersonalData, personalDataHash } from '../../../kernel/personal-data/index.ts'
+import type { PersonalDataKind } from '../../../kernel/entities/index.ts'
+import type { Vault } from '../../../kernel/vault.ts'
+import { holdsPersonalValue, scrubPersonalValues, writeEntryPersonalData } from './personal.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
@@ -165,6 +169,8 @@ async function writeEntry(
   if (translations) await writeTranslations(tx, model.main, model.fields, key, translations, ids)
   // The references index (RS5f): the working copy's references, in this transaction, from the fields that refer.
   await writeEntryReferences(tx, model.slug, String(key), 'latest', model.fields, data)
+  // The personal-data index (RS5g): the working copy's personal values, in this transaction, from the fields marked `personal`.
+  await writeEntryPersonalData(tx, ctx.vault, model.slug, String(key), 'latest', model.fields, data)
   if (!model.versions) return { key, versionId: null }
   const current = hasTranslatable(model.fields)
     ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
@@ -174,6 +180,48 @@ async function writeEntry(
   if (ctx.actor?.role === 'ai') await tx.insert(entryAiVersions).values({ collection: model.slug, versionId })
   await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
   return { key, versionId }
+}
+
+/**
+ * Erases the personal values whose hash is in `hashes` from the entry's copy `state`, in the caller's transaction
+ * (privacy's erase, RS5g): the working copy (`latest`) is rewritten through `writeEntry`, so its new version and its
+ * index rows go with it; the published version (`published`) is scrubbed in place, its index rows rewritten with it.
+ * Returns whether anything was erased.
+ */
+export async function eraseEntryPersonalData(tx: DbOrTx, ctx: ServiceContext, slug: string, id: string, state: 'latest' | 'published', hashes: Set<string>, vault: Vault): Promise<boolean> {
+  const model = resolveModel(slug)
+  const key = keyOf(model, id)
+  const match = (kind: PersonalDataKind, value: string) => hashes.has(personalDataHash(vault, kind, value))
+  if (state === 'latest') {
+    const row = await lockRow(tx, model, key)
+    if (!row) return false
+    const [data] = await loadData(tx, model.main, model.fields, [row])
+    if (!data || !holdsPersonalValue(model.fields, data, match)) return false
+    scrubPersonalValues(model.fields, data, match)
+    const translations = hasTranslatable(model.fields) ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0] ?? {} : undefined
+    if (translations) for (const translation of Object.values(translations)) scrubPersonalValues(model.fields, translation, match)
+    await writeEntry(tx, ctx, model, key, data, 'Erased on the person’s request', translations)
+    return true
+  }
+  const row = await lockRow(tx, model, key)
+  if (!row || !model.versions) return false
+  const versionId = row.publishedVersionId as string | null
+  if (!versionId) return false
+  const versions = model.versions
+  const versionRows = await tx.select().from(versions.table)
+    .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
+  if (!versionRows[0]) return false
+  const [snapshot] = await loadData(tx, versions, model.fields, versionRows)
+  if (!snapshot || !holdsPersonalValue(model.fields, snapshot, match)) return false
+  scrubPersonalValues(model.fields, snapshot, match)
+  await tx.update(versions.table).set({ ...toColumns(model.fields, snapshot) } as never).where(eq(column(versions.table, 'id'), versionId))
+  const ids = await writeLists(tx, versions, model.fields, versionId, snapshot)
+  const translations = hasTranslatable(model.fields) ? (await loadTranslations(tx, versions, model.fields, versionRows))[0] ?? {} : {}
+  for (const translation of Object.values(translations)) scrubPersonalValues(model.fields, translation, match)
+  if (Object.keys(translations).length) await writeTranslations(tx, versions, model.fields, versionId, translations, ids)
+  // The personal-data index (RS5g): the published version's scrubbed values, in this transaction.
+  await writeEntryPersonalData(tx, vault, slug, String(key), 'published', model.fields, snapshot)
+  return true
 }
 
 /** Default data of a new entry (every field's default). */
@@ -680,6 +728,8 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       .where(eq(idColumn(model), key))
     // The references index (RS5f): the published version's references, in this transaction.
     await writeEntryReferences(tx, slug, String(key), 'published', model.fields, data)
+    // The personal-data index (RS5g): the published version's personal values, in this transaction.
+    await writeEntryPersonalData(tx, ctx.vault, slug, String(key), 'published', model.fields, data)
     // Audited by the `entries.entry.published` event's audit line (events.ts): `collections.<slug>.publish`.
     const published = (await readEntry(tx, model, key))!
     await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId, undefined, note)
@@ -712,6 +762,8 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
         .where(eq(idColumn(model), key))
       // The references index (RS5f): nothing is published now.
       await deleteReferences(tx, model.slug, String(key), 'published')
+      // The personal-data index (RS5g): the published version's personal values go with it.
+      await deletePersonalData(tx, model.slug, String(key), 'published')
       changed = true
     }
     const current = (await readEntry(tx, model, key))!

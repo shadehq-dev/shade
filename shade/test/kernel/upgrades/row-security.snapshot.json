@@ -796,6 +796,20 @@
       "kernel"
     ]
   },
+  "personal_data_index": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
   "provider_settings": {
     "select": [
       "kernel"
