@@ -66,7 +66,7 @@ export async function runImport(argv: string[], deps: ImportDeps): Promise<numbe
   }
   try {
     const loaded = await deps.load(file)
-    deps.out(`Loaded ${loaded.entries} entries in ${loaded.collections} collections and ${loaded.media} media items, with the settings.`)
+    deps.out(`Loaded ${loaded.entries} entries in ${loaded.collections} collections, ${loaded.media} media items and ${loaded.entityRows} entity rows in ${loaded.entities} entity ${loaded.entities === 1 ? 'file' : 'files'}, with the settings.`)
     // What modules kept in their cache was read from what was there before: none of it may come back.
     deps.out(await deps.clearCaches() ? CACHES_CLEARED : cachesNotCleared('import'))
     for (const left of loaded.settingsLeft) deps.out(`Left as it was: ${left}`)

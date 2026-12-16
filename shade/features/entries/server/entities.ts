@@ -350,6 +350,15 @@ function afterSql(sort: { column: PgColumn, descending: boolean }, columns: Reco
 const cursorOf = (sortValue: unknown, id: string): string =>
   Buffer.from(JSON.stringify([sortValue instanceof Date ? sortValue.toISOString() : sortValue, id]), 'utf8').toString('base64url')
 
+/**
+ * The row's `data` from its columns (the field kinds' `fromColumns`, groups recursing in the same table), the fields in
+ * declaration order, a `refersTo` field's id from its `<name>_id` column. RS5d: the instance's export writes each entity
+ * from its declaration through this, so the export's files hold what the declaration says, in its order.
+ */
+export function entityDataOf(entity: EntityDeclaration, row: Row): Data {
+  return recordData(entity, row)
+}
+
 /** The row's `data` from its columns (the field kinds' `fromColumns`, groups recursing in the same table). */
 function recordData(entity: EntityDeclaration, row: Row): Data {
   const read = (fields: readonly { name: string, kind: string, refersTo?: string, fields?: unknown }[], source: Row, prefix: string[]): Data => {
@@ -372,6 +381,14 @@ function recordData(entity: EntityDeclaration, row: Row): Data {
     return data
   }
   return read(entity.fields as never, row, [])
+}
+
+/**
+ * The column values of a record's `data`: as the field kinds map them, with a `refersTo` field's value in its
+ * `<name>_id` column. RS5d: the import of an instance's export reads each entity's file back through this.
+ */
+export function entityColumnsOf(entity: EntityDeclaration, data: Data): Row {
+  return toRecordColumns(entity, data)
 }
 
 /** The column values of a record's `data`: as the field kinds map them, with a `refersTo` field's value in its `<name>_id` column. */

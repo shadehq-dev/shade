@@ -1,4 +1,5 @@
 import { asModule, type ServiceContext } from '../../../kernel/context.ts'
+import { entityExports } from '../../../kernel/entities/index.ts'
 import { exportedEmailTemplates } from '../../email/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, exportEntriesPage } from '../../entries/server/index.ts'
@@ -7,8 +8,8 @@ import { moduleOwnedRows, moduleSettingsWithoutSecrets, moduleTables, type Expor
 import { listProviders, readProviderSettings } from '../../../kernel/providers/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { exportedTeamMembers } from '../../team/server/index.ts'
-import { exportedAccounts } from '../../accounts/server/index.ts'
 import type { InstanceExportScope } from '../shared/instance-export.ts'
+import { entityFilePath, entityLines, holdsPersonalData } from './entities.ts'
 import type { ModuleExportBody } from './manifest.ts'
 import { db } from './data.ts'
 
@@ -16,9 +17,11 @@ import { db } from './data.ts'
  * What goes where in an instance's export (decision 0007 points 11.2 to 11.4). `writeExport` writes every file through a
  * sink, in a fixed order, reading only through `ctx.db` (the export's snapshot): run twice, it writes the same files,
  * which is how the export is measured first and streamed after. Each kind's fields are an allow-list kept by the part
- * that owns it (`exportedTeamMembers`, `exportedAccounts`, `exportedMedia`, `exportEntriesPage`);
- * settings come through their own schemas and without secrets (point 3). A content export (`scope: 'content'`, point
- * 11.12) writes no person: no team or accounts, and of each module only its settings without secrets.
+ * that owns it (`exportedTeamMembers`, `exportedMedia`, `exportEntriesPage`); settings come through their own schemas and
+ * without secrets (point 3). RS5d: every registered entity is written from its declaration, one file each
+ * (`entities/<module>/<entity>.ndjson`), read a page at a time as the entity's own module. A content export
+ * (`scope: 'content'`, point 11.12) writes no person: no team, and no entity that holds personal data (accounts and
+ * organisations among them); of each module only its settings without secrets.
  */
 
 /** Where the export's files go: written now, or (a media original) read only when streamed. */
@@ -90,7 +93,13 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
 
   if (scope === 'instance') {
     await sink.write('team.ndjson', ndjson(exportedTeamMembers(ctx)))
-    await sink.write('accounts.ndjson', ndjson(exportedAccounts(ctx)))
+  }
+
+  // entities/<module>/<entity>.ndjson: every registered entity from its declaration (RS5d), a content export only those
+  // that hold no personal data.
+  for (const entry of entityExports()) {
+    if (scope === 'content' && holdsPersonalData(entry.entity)) continue
+    await sink.write(entityFilePath(entry.entity), ndjson(entityLines(ctx, entry)))
   }
 
   // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave

@@ -6,7 +6,7 @@
  *   export --content --out <file>   writes the .tar to a new file (never over an existing one)
  *   export --content --out -        writes the .tar to stdout, for `docker exec … > content.tar`; the log goes to stderr
  *
- * The .tar is SHADE's export format (`shade-export/1`, its manifest's `scope` is `content`): collections and their entries
+ * The .tar is SHADE's export format (`shade-export/2`, its manifest's `scope` is `content`): collections and their entries
  * with drafts, the media library with each original, the site's and the
  * providers' settings, and each module's settings. Never the team, accounts, form submissions, modules' own data, tokens,
  * passwords, two-factor data, sessions, secret settings, visitor IP hashes or the audit and error logs. The whole

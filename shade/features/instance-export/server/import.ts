@@ -3,6 +3,7 @@ import { recordAudit } from '../../../kernel/events/index.ts'
 import * as z from 'zod'
 import { stableJson } from '../../../kernel/canonical-json.ts'
 import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'
+import { entityExportOf } from '../../../kernel/entities/index.ts'
 import { conflict, forbidden, isShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { updateEmailTemplate } from '../../email/server/index.ts'
@@ -14,6 +15,7 @@ import { exportedModules, updateModuleSettings } from '../../packages/server/ind
 import { listProviders } from '../../../kernel/providers/index.ts'
 import { updateSettings } from '../../settings/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
+import { entityFilePath, EntityLine, entityTableEmpty, holdsPersonalData, importEntityLines } from './entities.ts'
 import { mediaFileName } from './layout.ts'
 import { db } from './data.ts'
 
@@ -44,6 +46,9 @@ export interface ContentImportResult {
   collections: number
   entries: number
   media: number
+  /** RS5d: the entity files it read back, and their rows. */
+  entities: number
+  entityRows: number
   /** `<provider or module>: <why>` for settings their service refused: left as they were here. */
   settingsLeft: string[]
   /** The modules the export says were on, by name: switching them on is left to the operator. */
@@ -52,6 +57,7 @@ export interface ContentImportResult {
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
 const ContentManifest = z.object({
+  // RS5d: `shade-export/2`; there is no reader for `shade-export/1`.
   format: z.literal(INSTANCE_EXPORT_FORMAT),
   scope: z.literal('content'),
   shadeVersion: z.string(),
@@ -60,6 +66,8 @@ const ContentManifest = z.object({
   languages: z.object({ default: z.string(), others: z.array(z.string()) }),
   plugins: z.array(z.object({ name: z.string(), version: z.string(), trusted: z.boolean(), enabled: z.boolean() })),
   missingMedia: z.array(z.string()),
+  /** RS5d: the personal marks; a content export holds none. */
+  personal: z.array(z.object({ path: z.string(), fields: z.array(z.object({ name: z.string(), kind: z.string() })) })).default([]),
   files: z.array(z.object({ path: z.string().max(300), bytes: z.number().int().nonnegative(), rows: z.number().int().nullable(), sha256: Sha256 }))
 })
 type ContentManifest = z.infer<typeof ContentManifest>
@@ -170,6 +178,19 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
   await library.return(undefined)
   if (!first.done) throw conflict(NOT_EMPTY, 'Not imported: this instance is not empty (its media library has items). Import into an empty instance.')
 
+  // RS5d: the entity files, each its registered entity's declaration here; a content export holds no personal data.
+  const entityPaths = manifest.files.map(file => /^entities\/(.+)\/(.+)\.ndjson$/.exec(file.path) ?? null)
+    .map((match, index) => match ? { path: manifest.files[index]!.path, module: match[1]!, name: match[2]! } : null)
+    .filter((entry): entry is { path: string, module: string, name: string } => !!entry)
+  const entityFiles = new Map<string, z.infer<typeof EntityLine>[]>()
+  for (const { path, module, name } of entityPaths) {
+    const entry = entityExportOf(module, name)
+    if (!entry) throw refused(`the entity ${module}/${name} is not registered here`)
+    if (holdsPersonalData(entry.entity)) throw refused(`the entity ${module}/${name} holds personal data: a content export holds no person`)
+    entityFiles.set(path, await linesOf(source, path, EntityLine))
+    if (!await entityTableEmpty(ctx, entry)) throw conflict(NOT_EMPTY, `Not imported: this instance is not empty (${module}/${name} has rows). Import into an empty instance.`)
+  }
+
   const entries = new Map<string, ExportedEntry[]>()
   for (const slug of slugs) entries.set(slug, await linesOf(source, `collections/${slug}.ndjson`, EntryLine) as ExportedEntry[])
   const media = source.paths.includes('media/media.ndjson') ? await linesOf(source, 'media/media.ndjson', MediaLine) : []
@@ -206,17 +227,23 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     }
     for (const [slug, rows] of entries) for (const entry of rows) await importEntryShell(inTx, tx, slug, entry)
     for (const [slug, rows] of entries) for (const entry of rows) await importEntryContent(inTx, tx, slug, entry)
+    // RS5d: the entity files, read back into their main tables from their declarations.
+    let entityRows = 0
+    for (const { module, name } of entityPaths) {
+      const entry = entityExportOf(module, name)!
+      entityRows += await importEntityLines(inTx, entry, entityFiles.get(entityFilePath(entry.entity))!)
+    }
     for (const { name } of manifest.plugins) {
       const path = `modules/${name}/settings.json`
       if (!source.paths.includes(path)) continue
       const values = await jsonOf(source, path)
       if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updateModuleSettings(inTx, name, { values: values as Record<string, unknown> }))
     }
-    const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
+    const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length, entities: entityPaths.length, entityRows }
     await recordAudit(txCtx, ctx, {
       action: 'instance.import',
       targetType: 'instance',
-      summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items)`,
+      summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items, ${loaded.entityRows} entity rows)`,
       meta: { ...loaded, settingsLeft, from: manifest.address, exportedAt: manifest.createdAt, shadeVersion: manifest.shadeVersion }
     })
     return loaded

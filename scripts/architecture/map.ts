@@ -234,9 +234,6 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
     consent: 'the public site data carries the consent categories (siteConsent)',
     webhooks: 'purge targets sign their requests as webhooks do (generateWebhookSecret, webhookHeaders)'
   },
-  export: {
-    accounts: 'the instance export writes the accounts (exportedAccounts)'
-  },
   packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
     files: 'the files capability\'s parameters',
