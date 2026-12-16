@@ -168,6 +168,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PUT /api/packages/catalog/:name/settings': { body: { values: {} } },
   'PUT /api/packages/outbound': { body: { plugin: 'no-such-plugin', callsPerMinute: 5 } },
   'POST /api/packages/catalog/:name/uninstall': { body: { confirm: 'no-such-plugin' } },
+  // An unknown flavour: the service refuses it (VALIDATION) before any fetch.
+  'POST /api/packages/flavours/install': { body: { flavour: 'no-such-flavour' } },
   'POST /api/packages/server': { body: { file: 'not a package', acceptTrusted: true } },
   'POST /api/packages/server/check': { body: { file: 'not a package' } },
   'POST /api/packages/server/batch': { body: { acceptTrusted: true, packages: [{ file: 'not a package' }] } },

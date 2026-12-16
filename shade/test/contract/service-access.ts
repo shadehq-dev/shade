@@ -80,6 +80,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   recordBackupTargetChange: checks({ target: null, endpoint: null }),
   assertModuleAdmin: checks(),
   cataloguePackageFile: checks({ catalogue: null, approvalsOn: false }, 'pages'),
+  installFlavour: checks({ flavour: 'bare' }, { catalogue: null }),
   checkAlerts: checks(),
   capabilityStates: checks('weather'),
   checkSandboxPackage: checks(),
