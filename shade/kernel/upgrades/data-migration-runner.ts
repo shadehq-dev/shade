@@ -181,6 +181,14 @@ export async function queueDataMigrations(ctx: ServiceContext): Promise<string[]
   return queued
 }
 
+/**
+ * Forgets a task's row, so the next `queueDataMigrations` queues it again from the beginning — a rebuild under a new
+ * version of the task, or, for the personal-data index (RS5g), under a rotated instance secret whose hashes differ.
+ */
+export async function forgetDataMigration(tx: DbOrTx, id: string): Promise<void> {
+  await kernelData.db({ db: tx }).delete(dataMigrationsTable).where(eq(dataMigrationsTable.id, id))
+}
+
 /** A task's row, as `data_migrations` keeps it. */
 export type DataMigrationRow = typeof dataMigrationsTable.$inferSelect
 

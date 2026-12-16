@@ -367,7 +367,7 @@ const RESERVED_WORDS: readonly string[] = [
   // connections (decision 0002 point 9.9); `setup`, the first-run module step (decision 0011 point 10).
   'catalog', 'setup', 'packages', 'server', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   // Core tables' first words.
-  'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
+  'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module', 'personal',
   'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time',
   'untrusted', 'upgrade', 'vat', 'webhook'
 ]

@@ -36,6 +36,7 @@
       "emailSuppressions": "Blocked email address (erasing it lets mail reach the address again)",
       "consentReceipts": "Consent receipts of their account",
       "events": "Events",
+      "entries": "Entries and records holding their data in a field marked personal",
       "fiscalRecords": "Fiscal records: invoices and credit invoices issued to them",
       "fiscalRecordsKept": "Kept by law until the date each says (under Dutch law, the default for Dutch setups, seven years from the end of the year it was issued).",
       "termsAcceptances": "Terms they accepted (a shop’s terms, a booking’s consent)",
