@@ -66,6 +66,7 @@ describe('the worker container role (decision 0004 point 3)', () => {
   it('runs no schedules or queued jobs on the admin container role', async () => {
     // This test's worker runs on a stub database (port 1): core's data-migration tasks are not queued here.
     unregisterDataMigration('core:references-index')
+    unregisterDataMigration('core:counters')
     const clock = manualClock(0)
     let runs = 0
     const schedule = { name: 'demo.sync', intervalMs: 1000, run: async () => void runs++ }

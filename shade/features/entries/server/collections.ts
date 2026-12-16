@@ -26,8 +26,7 @@ import { deleteReferences } from '../../../kernel/references/index.ts'
 import { deletePersonalData, personalDataHash } from '../../../kernel/personal-data/index.ts'
 import type { PersonalDataKind } from '../../../kernel/entities/index.ts'
 import type { Vault } from '../../../kernel/vault.ts'
-import { holdsPersonalValue, scrubPersonalValues, writeEntryPersonalData } from './personal.ts'
-import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
+import { holdsPersonalValue, scrubPersonalValues, writeEntryPersonalData } from './personal.ts'import { bumpCounter } from '../../../kernel/counters/index.ts'import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
@@ -462,6 +461,8 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
     const { key } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
+    // The entries counter (RS5h): one more entry of this collection, in the write's transaction.
+    await bumpCounter(tx, model.slug, 'entries', 1)
     // It belongs to its creator's groups, as they are now (decision 0010 point 19).
     await copyCreatorGroups(tx, ctx, model, key)
     // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.create`.

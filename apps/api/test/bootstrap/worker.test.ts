@@ -49,6 +49,7 @@ describe('startBackground', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     // These tests' containers run on stub databases: core's own data-migration task is not queued here (its own probe is).
     unregisterDataMigration('core:references-index')
+    unregisterDataMigration('core:counters')
   })
   afterEach(() => {
     vi.restoreAllMocks()

@@ -1,3 +1,4 @@
+import { bumpCounter } from '../../../kernel/counters/index.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { and, eq, like, lt, lte, not } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -20,16 +21,24 @@ import { db, own } from './data.ts'
  * module's admin page stay: they are core's, not the module's data (review F3).
  */
 async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise<number> {
-  return (await db.delete(moduleKvData).where(and(
+  const gone = await db.delete(moduleKvData).where(and(
     eq(moduleKvData.module, plugin),
     lt(moduleKvData.updatedAt, before),
     not(like(moduleKvData.key, `${ADMIN_KV_PREFIX}%`))
-  )).returning({ key: moduleKvData.key })).length
+  )).returning({ key: moduleKvData.key })
+  // The kv-keys counter (RS5h): the deleted keys' places go back, in the same transaction.
+  if (gone.length) await bumpCounter(db, plugin, 'kv-keys', -gone.length)
+  return gone.length
 }
 
 /** Deletes every module's expired keys; returns how many. */
 async function purgeExpiredKv(db: DbOrTx, now = new Date()): Promise<number> {
-  return (await db.delete(moduleKvData).where(lte(moduleKvData.expiresAt, now)).returning({ key: moduleKvData.key })).length
+  const gone = await db.delete(moduleKvData).where(lte(moduleKvData.expiresAt, now)).returning({ module: moduleKvData.module, key: moduleKvData.key })
+  // The kv-keys counter (RS5h): per module, one fewer per expired key, in the same transaction.
+  const perModule = new Map<string, number>()
+  for (const row of gone) perModule.set(row.module, (perModule.get(row.module) ?? 0) + 1)
+  for (const [module, count] of perModule) await bumpCounter(db, module, 'kv-keys', -count)
+  return gone.length
 }
 
 // A module's keys under the retention kind its kv declares go with that kind's period, in retention's own purge.

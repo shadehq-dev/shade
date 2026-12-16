@@ -32,6 +32,8 @@ describe('background data migrations (decision 0004 point 6.1)', () => {
     await test.owner.delete(tables.queueOutbox)
     await test.owner.delete(tables.dataMigrationsTable)
     await createProbeRows(test.owner, 25)
+    // Core's own task (registered at import) is not queued here: this test's probe is.
+    unregisterDataMigration('core:counters')
   })
   afterEach(() => {
     for (const id of dataMigrationIds()) unregisterDataMigration(id)

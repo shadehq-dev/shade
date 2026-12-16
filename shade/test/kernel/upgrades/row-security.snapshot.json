@@ -740,6 +740,20 @@
       "files"
     ]
   },
+  "counters": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
   "data_migrations": {
     "select": [
       "kernel"

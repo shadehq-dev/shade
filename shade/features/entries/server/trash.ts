@@ -14,8 +14,7 @@ import { loadData } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
 import { deleteReferences } from '../../../kernel/references/index.ts'
-import { deletePersonalData } from '../../../kernel/personal-data/index.ts'
-import { titleOf } from './title.ts'
+import { deletePersonalData } from '../../../kernel/personal-data/index.ts'import { bumpCounter } from '../../../kernel/counters/index.ts'import { titleOf } from './title.ts'
 import { entryTrash } from './trash.sql.ts'
 import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
 import { db, own } from './data.ts'
@@ -131,6 +130,8 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
     throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
   }
   await tx.delete(model.main.table).where(eq(idColumn(model), key))
+  // The entries counter (RS5h): one entry of this collection fewer, in the same transaction.
+  await bumpCounter(tx, model.slug, 'entries', -1)
   // The references index (RS5f): the entry is gone, its references with it.
   await deleteReferences(tx, model.slug, String(key))
   // The personal-data index (RS5g): the entry is gone, its personal values with it.

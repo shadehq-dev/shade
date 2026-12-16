@@ -1,5 +1,7 @@
 import { and, asc, count, desc, eq, isNotNull, lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
@@ -11,6 +13,9 @@ import { media as mediaTable, mediaOrphans } from './media.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { withDb, inTransaction } from '../../../kernel/context.ts'
+
+/** A media row's bytes: the original and every variant (the storage counter's measure, RS5h). */
+const bytesOf = (row: { size: number, variants: readonly { size: number }[] }) => row.size + row.variants.reduce((total, variant) => total + variant.size, 0)
 
 /*
  * Media's part of the trash (decision 0008 point 14). Deleting an item moves it to the trash: it leaves the library,
@@ -73,6 +78,8 @@ export async function purgeMedia(ctx: ServiceContext, id: string): Promise<void>
     const usage = await usageOf(tx, current.id, { trashed: true })
     if (usage.length) throw stillUsed(current.filename, usage)
     await tx.delete(mediaTable).where(eq(mediaTable.id, current.id))
+    // The storage counter (RS5h): the item's bytes are gone, in the same transaction.
+    await bumpCounter(tx, USAGE_OWNER, 'storage', -bytesOf(current))
     await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.purge',
       targetType: 'media',
@@ -124,6 +131,8 @@ export async function purgeExpiredMedia(ctx: DataContext, before: Date, limit = 
     if ((await usageOf(db(ctx), row.id, { trashed: true })).length) continue
     await db(ctx).transaction(async (savepoint) => {
       await savepoint.delete(mediaTable).where(eq(mediaTable.id, row.id))
+      // The storage counter (RS5h): the item's bytes are gone, in the same transaction.
+      await bumpCounter(savepoint as DbOrTx, USAGE_OWNER, 'storage', -bytesOf(row))
       await savepoint.insert(mediaOrphans).values([row.storageKey, ...row.variants.map(variant => variant.storageKey)].map(storageKey => ({ storageKey }))).onConflictDoNothing()
     })
     deleted++

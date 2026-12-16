@@ -1,6 +1,7 @@
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
+import { bumpCounter, readCounter, registerCounterKind } from '../../../kernel/counters/index.ts'
 import { advisoryLock } from '../../../kernel/db/index.ts'
-import { and, asc, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isTracing, span } from '../../../kernel/trace.ts'
@@ -150,16 +151,16 @@ const sameAccount = (scope: Scope): SQL => (scope.accountId ? sql`${t.accountId}
 /** Escapes `%`, `_` and `\` for a LIKE that matches the start of a key. */
 /**
  * Makes room for one new key of `scope.plugin` in `tx`, under the module's lock: CONFLICT when its kv holds `maxKeys`
- * keys already (keys of all its accounts count). Expired keys are deleted first when it is full, so they never hold a
- * place.
+ * keys already (keys of all its accounts count). The count is the module's `kv-keys` counter (RS5h), kept on write —
+ * never a `count(*)` here. Expired keys are deleted first when it is full, so they never hold a place.
  */
 async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promise<void> {
   // One writer of new keys per module at a time: two can't both take the last place.
   await advisoryLock(tx, `kv:${scope.plugin}`)
-  const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.module, scope.plugin)))[0]?.count ?? 0
-  if (await count() < limits.maxKeys) return
-  await tx.delete(t).where(and(eq(t.module, scope.plugin), lte(t.expiresAt, sql`now()`)))
-  if (await count() >= limits.maxKeys) throw conflict(`The plugin's kv is full (${limits.maxKeys} keys)`)
+  if (await readCounter(tx, scope.plugin, 'kv-keys') < limits.maxKeys) return
+  const gone = await tx.delete(t).where(and(eq(t.module, scope.plugin), lte(t.expiresAt, sql`now()`))).returning({ key: t.key })
+  if (gone.length) await bumpCounter(tx, scope.plugin, 'kv-keys', -gone.length)
+  if (await readCounter(tx, scope.plugin, 'kv-keys') >= limits.maxKeys) throw conflict(`The plugin's kv is full (${limits.maxKeys} keys)`)
 }
 
 /** Whether a row of this exact stored key exists for another scope (an old key that looks like an account's). */
@@ -204,13 +205,17 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
         const inserted = await tx.insert(t).values({ module: scope.plugin, key: name, accountId: scope.accountId, value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
           .onConflictDoNothing().returning({ key: t.key })
         if (!inserted.length) throw expected === undefined ? conflict(`The key "${key}" is taken`) : changed()
+        // The kv-keys counter (RS5h): one more key of this module, in the same transaction.
+        await bumpCounter(tx, scope.plugin, 'kv-keys', 1)
       })
     },
 
     async delete(key) {
       const name = storedKey(scope, checkedKey(key))
       await check()
-      await db(ctx).delete(t).where(and(inScope(scope), eq(t.key, name)))
+      const gone = await db(ctx).delete(t).where(and(inScope(scope), eq(t.key, name))).returning({ key: t.key })
+      // The kv-keys counter (RS5h): one key of this module fewer.
+      if (gone.length) await bumpCounter(db(ctx), scope.plugin, 'kv-keys', -gone.length)
     },
 
     async list(options = {}) {
@@ -237,6 +242,8 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       return inTransaction(ctx, async (inTx) => {
         const tx = db(inTx)
         await roomForOneMore(tx, scope, limits)
+        // Whether the key is there already, under the module's lock: only a new key takes a place (RS5h's counter).
+        const [existing] = await tx.select({ key: t.key }).from(t).where(and(inScope(scope), eq(t.key, name)))
         // A new counter, or one that expired; the same upsert counts on when another call made it meanwhile.
         const [row] = await tx.insert(t).values({ module: scope.plugin, key: name, accountId: scope.accountId, value: null, counter: step, expiresAt: null, updatedAt: sql`now()` })
           .onConflictDoUpdate({
@@ -250,7 +257,10 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
             setWhere: sql`${sameAccount(scope)} and (${expired} or (${t.counter} is not null and abs(${t.counter} + ${step}) <= ${MAX_COUNT}))`
           })
           .returning({ counter: t.counter })
-        if (row) return row.counter!
+        if (row) {
+          if (!existing) await bumpCounter(tx, scope.plugin, 'kv-keys', 1)
+          return row.counter!
+        }
         if (await takenElsewhere(tx, scope, name)) throw conflict(`The key "${key}" is taken`)
         const [held] = await tx.select({ counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name)))
         throw conflict(held?.counter === null ? `"${key}" holds a value, not a counter` : `"${key}" would count past ${MAX_COUNT}`)
@@ -304,10 +314,19 @@ export async function kvOfAccounts(ctx: DataContext, accountIds: readonly string
   return rows.map(row => ({ plugin: row.module, key: ownKey({ plugin: row.module, accountId: row.accountId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
 }
 
+/** The kv-keys counters of the modules whose keys went: one fewer per key deleted (RS5h), in the same transaction. */
+async function bumpRemovedKeys(tx: DbOrTx, gone: { module: string }[]): Promise<void> {
+  const perModule = new Map<string, number>()
+  for (const row of gone) perModule.set(row.module, (perModule.get(row.module) ?? 0) + 1)
+  for (const [module, count] of perModule) await bumpCounter(tx, module, 'kv-keys', -count)
+}
+
 /** Deletes accounts' keys of every module (their erasure, or their account deleted); returns how many. */
 export async function forgetKvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<number> {
   if (!accountIds.length) return 0
-  return (await db(ctx).delete(t).where(inArray(t.accountId, [...accountIds])).returning({ key: t.key })).length
+  const gone = await db(ctx).delete(t).where(inArray(t.accountId, [...accountIds])).returning({ module: t.module, key: t.key })
+  await bumpRemovedKeys(db(ctx), gone)
+  return gone.length
 }
 
 /** A module's keys as stored, for its backup before uninstalling and its export. */
@@ -317,8 +336,17 @@ export async function kvRowsOf(ctx: DataContext, plugin: string): Promise<(typeo
 
 /** Deletes every key of a module (uninstalling it, after its backup); returns how many. */
 export async function forgetKv(ctx: DataContext, plugin: string): Promise<number> {
-  return (await db(ctx).delete(t).where(eq(t.module, plugin)).returning({ key: t.key })).length
+  const gone = await db(ctx).delete(t).where(eq(t.module, plugin)).returning({ key: t.key })
+  if (gone.length) await bumpCounter(db(ctx), plugin, 'kv-keys', -gone.length)
+  return gone.length
 }
+
+// The kv-keys counter kind (RS5h): recounted per module for the `core:counters` fill and the daily reconcile —
+// the count on a write is the counter, this count runs once a day.
+registerCounterKind('kv-keys', own(async (countDb) => {
+  const rows = await countDb.select({ owner: t.module, value: count() }).from(t).groupBy(t.module)
+  return rows.map(row => ({ owner: row.owner, value: row.value }))
+}))
 
 // A module's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).
 registerModuleOwnedData({

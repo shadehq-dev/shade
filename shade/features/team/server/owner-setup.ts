@@ -8,6 +8,7 @@ import { hashPassword } from '../../../kernel/passwords.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { isUniqueViolation } from '../../../kernel/service-helpers.ts'
 import { assertRoom } from '../../limits/server/index.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 import { OwnerSetupInput } from '../shared/auth.ts'
 import { storePasswordHash } from './auth-store.ts'
 import { inTransaction } from '../../../kernel/context.ts'
@@ -93,6 +94,8 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
       }
       await assertRoom(inTx, 'team-members')
       const [created] = await tx.insert(teamMembers).values({ email, name, role: 'admin' }).returning({ id: teamMembers.id, email: teamMembers.email })
+      // The team members counter (RS5h): the owner is an active member too, in the same transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'team-members', 1)
       await storePasswordHash(tx, created!.id, passwordHash)
       await recordAudit(inTx, { actor: null, via: ctx.via }, {
         action: 'team.manage',

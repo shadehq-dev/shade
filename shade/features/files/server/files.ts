@@ -1,5 +1,6 @@
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
-import { advisoryLock } from '../../../kernel/db/index.ts'
+import { bumpCounter, readCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
+import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { keyPage, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { and, asc, eq, getTableName, like, lt, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -92,14 +93,18 @@ export function moduleFiles(ctx: ServiceContext): ModuleFiles {
         const tx = db(inTx)
         // One writer per module at a time: two can't both take the last bytes.
         await advisoryLock(tx, `files:${plugin}`)
-        const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
-          .where(and(eq(t.module, plugin), sql`${t.key} <> ${name}`))
-        // The instance's storage limit (decision 0004 point 15), for what this write adds over the file it replaces.
+        // The files' bytes counter (RS5h): the quota reads the module's counter, never a scan of every file.
+        const held = await readCounter(tx, plugin, 'files-bytes')
         const [before] = await tx.select({ size: t.size }).from(t).where(and(eq(t.module, plugin), eq(t.key, name)))
-        if (body.byteLength > (before?.size ?? 0)) await assertRoom(withDb(ctx, tx), 'storage', body.byteLength - (before?.size ?? 0))
-        if (Number(used?.bytes ?? 0) + body.byteLength > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)
+        const growth = body.byteLength - (before?.size ?? 0)
+        // The instance's storage limit (decision 0004 point 15), for what this write adds over the file it replaces.
+        if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
+        if (held + growth > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)
         await tx.insert(t).values({ module: plugin, key: name, contentType: options.contentType, size: body.byteLength, body })
           .onConflictDoUpdate({ target: [t.module, t.key], set: { contentType: options.contentType, size: body.byteLength, body, updatedAt: sql`now()` } })
+        // The counters (RS5h): the module's bytes and the storage limit's, in the same transaction.
+        await bumpCounter(tx, plugin, 'files-bytes', growth)
+        await bumpCounter(tx, USAGE_OWNER, 'storage', growth)
       })
     },
 
@@ -113,7 +118,12 @@ export function moduleFiles(ctx: ServiceContext): ModuleFiles {
     async delete(key) {
       const name = checkedKey(key)
       const { plugin } = await checked(ctx)
-      await db(ctx).delete(t).where(and(eq(t.module, plugin), eq(t.key, name)))
+      const [gone] = await db(ctx).delete(t).where(and(eq(t.module, plugin), eq(t.key, name))).returning({ size: t.size })
+      // The counters (RS5h): the file's bytes go back to the module's quota and the storage limit's.
+      if (gone) {
+        await bumpCounter(db(ctx), plugin, 'files-bytes', -gone.size)
+        await bumpCounter(db(ctx), USAGE_OWNER, 'storage', -gone.size)
+      }
     },
 
     async list(options = {}) {
@@ -135,14 +145,26 @@ export async function fileRowsOf(ctx: DataContext, plugin: string): Promise<Reco
   return rows.map(row => ({ ...row, body: Buffer.from(row.body).toString('base64') }))
 }
 
+/** The bytes of the deleted files go back to the counters (RS5h), in the same transaction. */
+async function bumpRemovedFiles(tx: DbOrTx, plugin: string, gone: { size: number }[]): Promise<void> {
+  if (!gone.length) return
+  const bytes = gone.reduce((total, row) => total + row.size, 0)
+  await bumpCounter(tx, plugin, 'files-bytes', -bytes)
+  await bumpCounter(tx, USAGE_OWNER, 'storage', -bytes)
+}
+
 /** Deletes every file of a module (uninstalling it, after its backup); returns how many. */
 export async function forgetFiles(ctx: DataContext, plugin: string): Promise<number> {
-  return (await db(ctx).delete(t).where(eq(t.module, plugin)).returning({ key: t.key })).length
+  const gone = await db(ctx).delete(t).where(eq(t.module, plugin)).returning({ size: t.size })
+  await bumpRemovedFiles(db(ctx), plugin, gone)
+  return gone.length
 }
 
 /** Deletes a module's files written before `before` (its retention kind's period); returns how many. */
 export async function purgeFiles(ctx: DataContext, plugin: string, before: Date): Promise<number> {
-  return (await db(ctx).delete(t).where(and(eq(t.module, plugin), lt(t.createdAt, before))).returning({ key: t.key })).length
+  const gone = await db(ctx).delete(t).where(and(eq(t.module, plugin), lt(t.createdAt, before))).returning({ size: t.size })
+  await bumpRemovedFiles(db(ctx), plugin, gone)
+  return gone.length
 }
 
 // A module's private files, each body as base64, backed up and forgotten when it is uninstalled (review foundation 1).

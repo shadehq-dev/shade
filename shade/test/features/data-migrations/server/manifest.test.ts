@@ -65,7 +65,11 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
     setInstalledModuleSwitch(['shop'], ['shop'])
     // This test is of a module's own task: core's `references-index` and `personal-data-index` (registered at import) are not queued here.
     unregisterDataMigration('core:references-index')
+<<<<<<< HEAD
     unregisterDataMigration('core:personal-data-index')
+=======
+    unregisterDataMigration('core:counters')
+>>>>>>> e3eef1e68 (RS5h: counters kept on write)
   })
   afterAll(async () => {
     await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })

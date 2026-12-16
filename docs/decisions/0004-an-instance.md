@@ -271,8 +271,13 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     - **15.5 API requests are counted, never refused**: refusing would take a client's site down for a number. They are
       counted per hour in Redis, kept 62 days, and warn only; the rate limits stop floods.
     - **15.6 Counted cheaply**, never a full scan on a request: each part that owns a count registers it with the limits
-      part. Storage, team members and users are exact, under a lock per limit in the write's transaction; the rest come
-      from a snapshot every 5 minutes, which may let a few minutes' worth past and is counted live once stale.
+      part. Storage, team members, users and entries are kept as counters (the kernel's `counters` table, one row per
+      owner and kind — entries per collection, a plugin's files' bytes and kv keys, the Usage limits), written in the
+      write's own transaction with one upsert and read under a lock per limit in the check, so concurrent writers
+      cannot pass a limit together; a counter that cannot be read fails closed. A schedule reconciles the counters
+      with a count once a day and reports a drift; the `core:counters` data migration fills them once. The rest come
+      from a snapshot every 5 minutes, which may let a few minutes' worth past and is counted live once stale. (Amended
+      by RS5h, 16 December 2026.)
     - **15.7 Warn at 80%.** At 80% and 100% the admin shows a banner to those who may read settings, and an alert is
       raised once per limit and level a day ([0018](0018-errors-alerts-and-security-testing.md) point 7).
     - **15.8 The operator sees it too**, in the metrics ([0018](0018-errors-alerts-and-security-testing.md) point 11.4),

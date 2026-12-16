@@ -3,6 +3,7 @@ import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What counts toward the team members limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { programActor } from '../../../kernel/actor.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember, type TeamOidcSettings } from '../shared/auth.ts'
@@ -597,6 +598,8 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
       await assertRoom(inTx, 'team-members')
       await assertTeamRoom(inTx, ctx.actor!)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
+      // The team members counter (RS5h): one more active member, in the same transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'team-members', 1)
       if (passwordHash) await storePasswordHash(tx, created!.id, passwordHash)
       // An invited member can sign in through an identity provider before choosing a password (decision 0009 point 10).
       else if (role !== 'ai') await keepTeamLogin(tx, created!.id)
@@ -730,6 +733,8 @@ async function writeMember(
     .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
     .where(eq(teamMembers.id, memberId))
     .returning(publicTeamMemberColumns)
+  // The team members counter (RS5h): deactivated is one fewer, reactivated one more, in the same transaction.
+  if (before.active !== after.active) await bumpCounter(tx, USAGE_OWNER, 'team-members', after.active ? 1 : -1)
   // Better Auth's copy follows the address and name it signs in by.
   if (diff.email || diff.name) await followTeamMember(tx, memberId)
   if (before.role === 'ai' && after.role !== 'ai') await keepTeamLogin(tx, memberId)
@@ -824,6 +829,8 @@ export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise
       throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
     }
     await tx.delete(teamMembers).where(eq(teamMembers.id, memberId))
+    // The team members counter (RS5h): an active member deleted is one fewer, in the same transaction.
+    if (before.active) await bumpCounter(tx, USAGE_OWNER, 'team-members', -1)
     await recordAudit(inTx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: memberId, summary: `Deleted a teamMember account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   })
 }

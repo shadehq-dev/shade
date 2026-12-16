@@ -31,6 +31,7 @@ const namedLikeASecret = (column: string) => !column.endsWith('_at')
 /** Columns named like a credential that are not one, and why. */
 const NOT_SECRET: Record<string, string> = {
   'api_token_requests.token_id': 'which token made a request, by id',
+  'counters.value': 'a counter\'s count, not a stored value',
   'consent_configurations.hash': 'the hash of a published consent text',
   'email_objections.address_hash': 'a keyed hash of an address that objected, to match it, not a credential',
   'idempotency_keys.key': 'a client\'s key for a request; the response it holds is marked',

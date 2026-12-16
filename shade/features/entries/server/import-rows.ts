@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { bumpCounter } from '../../../kernel/counters/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
@@ -72,6 +73,8 @@ export async function importEntryShell(ctx: ServiceContext, tx: DbOrTx, slug: st
   const { model, key } = prepared(ctx, slug, entry)
   const data = await validateData(ctx, tx, model, withoutRelations(model.fields, working(entry).data), 'draft', { entryId: String(key), storedData: async () => undefined })
   await tx.insert(model.main.table).values({ ...toColumns(model.fields, data), id: key, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.updatedAt) } as never)
+  // The entries counter (RS5h): one more entry of this collection, in the import's transaction.
+  await bumpCounter(tx, slug, 'entries', 1)
   // The references index (RS5f): this pass's references (relations empty), in the import's transaction.
   await writeEntryReferences(tx, slug, String(key), 'latest', model.fields, data)
 }
