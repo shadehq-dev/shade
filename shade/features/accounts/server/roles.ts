@@ -15,9 +15,10 @@ import type { ModuleAccountRole } from '../../../kernel/modules/define.ts'
 import { includedAccountRoles, sharedAccountRolesOf, storedAccountRole, accountRoleAbilities, accountRolesOf, ORGANISATION_SCOPE, type OrganisationGiverRank } from '../../../kernel/modules/account-roles.ts'
 import { onOrganisationLeave } from './organisation-members.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
-import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
+import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
+import { ListQuery, type Paginated } from '../../../kernel/common.ts'
 import { toTeamMemberId, type AccountId } from '../../../kernel/identity/ids.ts'
-import { GiveAccountRoleInput, type AccountRoleOption, type AccountRoleGrant } from '../shared/roles.ts'
+import { AccountRoleHoldersQuery, GiveAccountRoleInput, type AccountRoleOption, type AccountRoleGrant } from '../shared/roles.ts'
 import { ChangeOrganisationRoleInput, type OrganisationRoles } from '../shared/organisations.ts'
 import { accountRoles, accounts } from './accounts.sql.ts'
 // What this part keeps about people (the memberships are personal data, decision 0009).
@@ -503,11 +504,13 @@ export async function changeOrganisationRole(ctx: ServiceContext, by: AccountId 
 /**
  * The confirmed accounts that hold `plugin`'s role `role` (by its short name), in `scope` when given, as the role is
  * declared now (a membership that no longer fits counts not); for a role per organisation only its members (the SDK's
- * `accountsWithRole`).
+ * `accountsWithRole`). Paged (RS5i: it was unbounded): `query` takes `page`/`perPage` (the first 100 by default) and
+ * the answer says `total`, so a caller can ask for the rest.
  */
-export async function accountsHoldingRole(ctx: DataContext, plugin: string, role: string, scope: string | null): Promise<{ id: string, email: string, name: string }[]> {
+export async function accountsHoldingRole(ctx: DataContext, plugin: string, role: string, scope: string | null, query?: z.input<typeof AccountRoleHoldersQuery>): Promise<Paginated<{ id: string, email: string, name: string }>> {
   const registered = roles.get(storedAccountRole(plugin, role))
   if (!registered || registered.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role } }, `The ${plugin} plugin has no account role "${role}"`)
+  const parsed = parseInput(AccountRoleHoldersQuery, query ?? {})
   const rows = await db(ctx).select({ id: accounts.id, email: accounts.email, name: accounts.name, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable })
     .from(accountRoles).innerJoin(accounts, eq(accounts.id, accountRoles.accountId))
     .where(and(eq(accountRoles.role, registered.stored), scope === null ? undefined : eq(accountRoles.scope, scope)))
@@ -518,7 +521,10 @@ export async function accountsHoldingRole(ctx: DataContext, plugin: string, role
         .where(inArray(organisationMembers.accountId, fitting.map(row => row.id)))).map(row => `${row.accountId}|${row.organisationId}`))
     : null
   const confirmed = await confirmedAmong(db(ctx), fitting.map(row => row.id))
-  return [...new Map(fitting
+  const holders = [...new Map(fitting
     .filter(row => confirmed.has(row.id) && (!members || members.has(`${row.id}|${row.scope}`)))
     .map(row => [row.id, { id: row.id, email: row.email, name: row.name }])).values()]
+  // The fitting is checked after the join (a membership that no longer fits counts not), so the page is cut here.
+  const { limit, offset } = pageOf(parsed)
+  return { items: holders.slice(offset, offset + limit), total: holders.length, page: parsed.page, perPage: parsed.perPage }
 }
