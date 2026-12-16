@@ -164,6 +164,20 @@
         "apps__admin"
       ],
       "reviewed": "2026-12-04"
+    },
+    "GHSA-5qxq-cgm8-6j7r": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.0 or later, which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-16"
+    },
+    "GHSA-343g-5v7x-x325": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.0 or later, which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-16"
     }
   }
 }
