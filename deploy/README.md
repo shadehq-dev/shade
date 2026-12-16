@@ -8,6 +8,14 @@ template: Postgres, Redis and the `admin`, `public` and `worker` container roles
 profile: one `all` container beside Postgres and Redis, with no scratch database for the restore rehearsal. Both files
 explain their settings in their opening comments; the API's side is in [`apps/api/README.md`](../apps/api/README.md).
 
+## Pinning the image by digest
+
+Both templates take an optional `SHADE_IMAGE_DIGEST` beside `SHADE_IMAGE`: set it to the image's digest (`sha256:…`,
+without the `@`, from `docker buildx imagetools inspect <image>`) and every SHADE container runs `image@sha256:…`, so a
+tag pushed again changes nothing until the digest does. Empty (the default) runs the tag as it is, which is what a
+development build wants. On the server profile (`deploy/server/`, `shade install`) there is no such variable: put the
+pinned reference in `SHADE_IMAGE` in `/etc/shade/.env` instead (`ghcr.io/shadehq-dev/shade:<version>@sha256:…`).
+
 ## Secrets generated on the first start (decision 0004 point 17)
 
 - `secrets`, a one-shot container of the same image (`node console/generate-secrets.mjs`), runs before every other

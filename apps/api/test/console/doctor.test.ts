@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createVault, generateModuleKeys, signModuleFile } from '@shadestack/core/services'
 import { setReleaseKeysForTesting } from '@shadestack/core/testing'
 import { BACKUP_TARGET_NAMES, type BackupTargetName, type BackupTargetOrigin, type BackupTargetSource } from '../../src/backup-target.ts'
-import { backupKeyCheck, backupTargetCheck, catalogueCheck, databaseRoleCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, outsideRouteCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { backupKeyCheck, backupTargetCheck, catalogueCheck, databaseRoleCheck, envCheck, freshInstanceCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, outsideRouteCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, trustProxyCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -25,13 +25,25 @@ describe('the secrets check (decision 0004 point 17)', () => {
   })
 
   it('names which secrets were generated and which set, and asks for a copy of a generated backup key', () => {
-    const result = secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'set' }, { name: 'SHADE_BACKUP_KEY', origin: 'generated' }, { name: 'REDIS_PASSWORD', origin: 'generated' }])
+    const result = secretsCheck(DIR, [{ name: 'SHADE_BACKUP_KEY', origin: 'generated' }, { name: 'REDIS_PASSWORD', origin: 'generated' }])
     expect(result.status).toBe('ok')
     expect(result.message).toContain('Generated on the first start, kept in SHADE_SECRETS_DIR: SHADE_BACKUP_KEY, REDIS_PASSWORD.')
-    expect(result.message).toContain('Set in the environment: APP_SECRET.')
     expect(result.message).toContain('Keep a copy of APP_SECRET and SHADE_BACKUP_KEY apart from this server')
     expect(secretsCheck(DIR, [{ name: 'SHADE_BACKUP_KEY', origin: 'set' }]).message).not.toContain('Keep a copy')
     expect(secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'generated' }]).message).toContain('Keep a copy of APP_SECRET')
+  })
+
+  it('warns for secrets that come from the plain environment while SHADE_SECRETS_DIR holds the generated ones', () => {
+    // The database passwords, the backup key, APP_SECRET and the Redis password are the environment's here; an SMTP
+    // password is not an environment variable (it is sealed in the database), so it never appears.
+    const result = secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'set' }, { name: 'SHADE_DB_PASSWORD', origin: 'set' }, { name: 'SHADE_BACKUP_KEY', origin: 'generated' }, { name: 'REDIS_PASSWORD', origin: 'generated' }])
+    expect(result.status).toBe('warning')
+    expect(result.message).toContain('APP_SECRET, SHADE_DB_PASSWORD come from the environment, not from SHADE_SECRETS_DIR')
+    expect(result.message).toContain('docker inspect')
+    expect(result.message).toContain('Set in the environment: APP_SECRET, SHADE_DB_PASSWORD.')
+    expect(result.message).not.toContain('SMTP')
+    // All of them in the files: no warning.
+    expect(secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'generated' }]).status).toBe('ok')
   })
 
   it('warns until the owner confirmed a kept copy of APP_SECRET and the backup key, as they are now', () => {
@@ -325,10 +337,12 @@ describe('the doctor command', () => {
       'ok       env: The environment is valid: the API starts with it.',
       'ok       secrets: SHADE_SECRETS_DIR is not set: every secret comes from the environment, and none is generated.',
       'ok       url-passwords: The passwords in DATABASE_URL, DATABASE_BACKUP_URL, REDIS_URL are URL-safe.',
+      'ok       trust-proxy: SHADE_TRUST_PROXY_IDS is off: no router in front, so every request gets its own id.',
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
       'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
       'ok       backup-target: Backups go to s3://bucket; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.',
+      'ok       fresh-instance: Not tried: this run has no database or Redis to ask.',
       'ok       database-role: DATABASE_URL\'s role owns no table, schema or database, is no superuser, has no BYPASSRLS and is a member of no role that has one of these.',
       'ok       row-security: Every table has row-level security on.',
       'ok       migrations: Core\'s migrations are applied.',
@@ -367,7 +381,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'backup-target ok', 'database-role ok', 'row-security ok', 'migrations ok', 'last-upgrade ok', 'kept-copy ok', 'account-route ok', 'catalogue ok'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'trust-proxy ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'backup-target ok', 'fresh-instance ok', 'database-role ok', 'row-security ok', 'migrations ok', 'last-upgrade ok', 'kept-copy ok', 'account-route ok', 'catalogue ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 
@@ -443,5 +457,73 @@ describe('the catalogue check (batch RS6c, audit E3)', () => {
       throw new Error('connect ECONNREFUSED')
     }
     expect((await catalogueCheck({ SHADE_MODULE_CATALOGUE: 'https://catalogue.example.test' }, unreachable)).status).toBe('warning')
+  })
+})
+
+describe('the trust-proxy check', () => {
+  it('is ok when the trust is on, or off without a router in front', () => {
+    expect(trustProxyCheck({ SHADE_TRUST_PROXY_IDS: 'true', SHADE_API_URL: 'https://admin.example.com' })).toMatchObject({ name: 'trust-proxy', status: 'ok', message: expect.stringContaining('is on') })
+    expect(trustProxyCheck({ SHADE_API_URL: 'http://localhost:3000' })).toMatchObject({ status: 'ok', message: expect.stringContaining('no router in front') })
+    expect(trustProxyCheck({})).toMatchObject({ status: 'ok', message: expect.stringContaining('no router in front') })
+  })
+
+  it('warns when a public https address means a router sits in front but the trust is off', () => {
+    const result = trustProxyCheck({ SHADE_API_URL: 'https://admin.example.com' })
+    expect(result).toMatchObject({ name: 'trust-proxy', status: 'warning', message: expect.stringContaining('SHADE_TRUST_PROXY_IDS is off while SHADE_API_URL is a public https address') })
+    expect(result.message).toContain('Set SHADE_TRUST_PROXY_IDS=true')
+    // A local or http address is not a router in front.
+    expect(trustProxyCheck({ SHADE_API_URL: 'https://localhost:4000' }).status).toBe('ok')
+  })
+})
+
+describe('the fresh-instance check', () => {
+  const now = 1_800_000_000_000
+  const readers = (overrides: { hasOwner?: () => Promise<boolean>, heartbeat?: () => Promise<{ worker: string, at: number } | null> } = {}) => ({
+    hasOwner: async () => true,
+    heartbeat: async () => ({ worker: 'worker-1:1:abc', at: now - 10_000 }),
+    now: () => now,
+    ...overrides
+  })
+
+  it('is ok when an owner exists, a worker answers and a backup target is set', async () => {
+    const result = await freshInstanceCheck({ SHADE_BACKUP_URL: 's3://bucket' }, readers())
+    expect(result).toMatchObject({ name: 'fresh-instance', status: 'ok' })
+    expect(result.message).toContain('An owner exists.')
+    expect(result.message).toContain('Worker heartbeat 10 seconds ago, from worker-1:1:abc.')
+  })
+
+  it('warns on a fresh instance: no owner yet, and no backup target set', async () => {
+    const result = await freshInstanceCheck({ SHADE_API_URL: 'https://admin.example.com' }, readers({ hasOwner: async () => false }))
+    expect(result.status).toBe('warning')
+    expect(result.message).toContain('No owner yet: this instance is fresh.')
+    expect(result.message).toContain('https://admin.example.com/create-owner')
+    expect(result.message).toContain('No backup target is set')
+  })
+
+  it('fails when no worker heartbeat answers, or it is stale', async () => {
+    const none = await freshInstanceCheck({ SHADE_BACKUP_URL: 's3://bucket' }, readers({ heartbeat: async () => null }))
+    expect(none.status).toBe('failed')
+    expect(none.message).toContain('No worker heartbeat in Redis: background work is not running.')
+    const stale = await freshInstanceCheck({ SHADE_BACKUP_URL: 's3://bucket' }, readers({ heartbeat: async () => ({ worker: 'worker-1:1:abc', at: now - 5 * 60_000 }) }))
+    expect(stale.status).toBe('failed')
+    expect(stale.message).toContain('300 seconds old')
+  })
+
+  it('warns, not fails, when the database or Redis cannot be read', async () => {
+    const result = await freshInstanceCheck({ SHADE_BACKUP_URL: 's3://bucket' }, readers({
+      hasOwner: async () => {
+        throw new Error('connect ECONNREFUSED')
+      },
+      heartbeat: async () => {
+        throw new Error('no answer within 3 s')
+      }
+    }))
+    expect(result.status).toBe('warning')
+    expect(result.message).toContain('The owner could not be read: connect ECONNREFUSED.')
+    expect(result.message).toContain('The worker heartbeat could not be read: no answer within 3 s.')
+  })
+
+  it('says it was not tried when the run has no database or Redis to ask', async () => {
+    expect((await freshInstanceCheck({}, {})).message).toContain('Not tried: this run has no database or Redis to ask.')
   })
 })

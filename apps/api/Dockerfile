@@ -85,6 +85,10 @@ ENV NODE_ENV=production \
 
 # server.mjs, console/ (create-admin, restore, maintenance), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
+# The release-build marker (apps/api/src/config.ts reads it beside the server or one folder up): baked into every image,
+# so a release build refuses the development-only variables (SHADE_DEV_MODULES, SHADE_TEST_ENTITIES) whatever the
+# environment says. Running from the repository (pnpm dev, the tests) has no marker, and they work there.
+RUN printf '{"release":true}\n' > release-build.json
 COPY --from=build /repo/shade/kernel/db/migrations ./migrations
 COPY --from=build /repo/docs/releases/operator-steps.json ./releases/operator-steps.json
 COPY --from=build /repo/shade/locales ./locales

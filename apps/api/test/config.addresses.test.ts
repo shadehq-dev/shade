@@ -62,7 +62,11 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
       throw new Error('exit')
     })
     expect(() => loadConfig({ ...TEST_ENV, SHADE_API_URL: `${API}/shade` })).toThrow('exit')
-    expect(errors).toEqual([`[config] ${addressProblem(`${API}/shade`, API)}`])
+    expect(errors).toEqual([
+      '[config] SHADE refuses to start: 1 problem in its configuration.',
+      '[config] urls:',
+      `[config]   ${addressProblem(`${API}/shade`, API)}`
+    ])
   })
 
   it('leads an admin screen opened at the API\'s address to the admin\'s, with its path and query', async () => {

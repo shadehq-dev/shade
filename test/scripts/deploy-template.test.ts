@@ -159,9 +159,17 @@ ${written}`).toBe(written)
       const withFlavour = template(file, { SHADE_FLAVOUR: 'website' })
       for (const role of roles) expect(withFlavour[role]!.environment?.SHADE_FLAVOUR, `${file} ${role}`).toBe('website')
     }
-    // The image is a plain reference Coolify lists as a variable, the release to run.
+    // The image is a plain reference Coolify lists as a variable, the release to run; SHADE_IMAGE_DIGEST is optional and
+    // pins it (`image@sha256:…` when set, the tag as it is when empty).
     expect(compose).toContain('image: ${SHADE_IMAGE}')
     expect(compose).not.toMatch(/SHADE_IMAGE:-/)
+    expect(compose.match(/image: \$\{SHADE_IMAGE\}.*/g)).toHaveLength(2)
+    for (const line of compose.match(/image: \$\{SHADE_IMAGE\}.*/g) ?? []) expect(line).toBe('image: ${SHADE_IMAGE}${SHADE_IMAGE_DIGEST:+@${SHADE_IMAGE_DIGEST}}')
+    expect(compose).not.toMatch(/SHADE_IMAGE_DIGEST:(\?|-)/)
+    for (const file of ['compose.yml', 'compose.small.yml'] as const) {
+      const text = readFileSync(`${root}deploy/${file}`, 'utf8')
+      expect(text.match(/image: \$\{SHADE_IMAGE\}.*/g), file).toHaveLength(2)
+    }
   })
 
   it('publishes no port, the database\'s least of all', () => {

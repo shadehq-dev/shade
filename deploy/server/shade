@@ -395,6 +395,33 @@ host_checks() {
   fi
 }
 
+# The value of flag $1 among the remaining arguments, or nothing when the flag is not there.
+arg_of() {
+  flag=$1
+  shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "$flag" ] && [ $# -gt 1 ]; then say "$2"; return 0; fi
+    shift
+  done
+  return 1
+}
+
+# Whether a domain resolves to an address (A or AAAA). Warns rather than stops: on a first install the records are
+# pointed at this server around the install, and Caddy gets the certificate once they are.
+dns_check() {
+  domain=$1
+  found=''
+  if command -v getent >/dev/null 2>&1 && getent ahostsv4 "$domain" 2>/dev/null | grep -q .; then found=1; fi
+  if [ -z "$found" ] && command -v host >/dev/null 2>&1 && host "$domain" 2>/dev/null | grep -q 'has address\|has IPv6 address'; then found=1; fi
+  if [ -z "$found" ] && command -v dig >/dev/null 2>&1 && [ -n "$(dig +short "$domain" 2>/dev/null)" ]; then found=1; fi
+  if [ -z "$found" ] && command -v nslookup >/dev/null 2>&1 && nslookup "$domain" 2>/dev/null | grep -q '^Address'; then found=1; fi
+  if [ -n "$found" ]; then
+    say "ok       $domain resolves"
+  else
+    warn "DNS for $domain does not resolve (or no resolver could be asked): point its A and AAAA records at this server; Caddy then gets its certificate."
+  fi
+}
+
 # Every container restarts after a reboot or a crash, as the compose file says.
 check_restarts() {
   for id in $(compose ps -q); do
@@ -469,6 +496,10 @@ cmd_install() {
   need_root install
   need_docker
   host_checks "$programs"
+  # The domains must resolve before the first request; on a first install they are pointed here around now.
+  for flag in --api-domain --admin-domain --site-domain; do
+    if domain=$(arg_of "$flag" "$@"); then dns_check "$domain"; fi
+  done
   image=$(resolve_image "$image" install)
   mkdir -p -m 700 "$SHADE_DIR"
   # What an update that stopped halfway left is not part of a fresh install.

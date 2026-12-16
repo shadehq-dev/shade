@@ -61,10 +61,12 @@
 #   more than one `public` container behind the proxy, or separate resources per role (decision 0004 point 13.5).
 #
 # The image is SHADE's one image (apps/api/Dockerfile, decision 0004): set SHADE_IMAGE to the version to run. Without
-# it, `docker compose build` builds it from this repository.
+# it, `docker compose build` builds it from this repository. To pin the exact image a tag points at, also set
+# SHADE_IMAGE_DIGEST to its digest (`sha256:…`, without the `@`, from `docker buildx imagetools inspect <image>`): every
+# SHADE container then runs `image@sha256:…`. Empty (the default): the tag as it is.
 
 x-api: &api
-  image: ${SHADE_IMAGE}
+  image: ${SHADE_IMAGE}${SHADE_IMAGE_DIGEST:+@${SHADE_IMAGE_DIGEST}}
   build:
     context: ..
     dockerfile: apps/api/Dockerfile
@@ -99,7 +101,7 @@ services:
   # as root, before its entrypoint drops to its own user. Every other container mounts only the volumes it needs,
   # read-only, but for the admin's `secrets-backup`, where the backup-target command writes.
   secrets:
-    image: ${SHADE_IMAGE}
+    image: ${SHADE_IMAGE}${SHADE_IMAGE_DIGEST:+@${SHADE_IMAGE_DIGEST}}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile

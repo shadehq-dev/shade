@@ -584,6 +584,23 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
     expect(result.out.indexOf('worker is healthy')).toBeLessThan(result.out.indexOf('caddy is healthy'))
   })
 
+  it('checks that each chosen domain resolves (ok when it does, a warning while it does not), before anything is written', () => {
+    server(STAGING)
+    const resolver = (name: string, body: string) => {
+      writeFileSync(at(bin, name), `#!/bin/sh\n${body}\n`)
+      chmodSync(at(bin, name), 0o755)
+    }
+    resolver('getent', 'echo "10.0.0.1 api.example.com"')
+    const resolved = run(install, { STUB_CA: STAGING })
+    expect(resolved.status, resolved.out).toBe(0)
+    expect(resolved.out).toContain('ok       api.example.com resolves')
+    for (const name of ['getent', 'host', 'dig', 'nslookup']) resolver(name, 'exit 1')
+    const notYet = run(install, { STUB_CA: STAGING })
+    expect(notYet.status, notYet.out).toBe(0)
+    expect(notYet.out).toContain('DNS for api.example.com does not resolve')
+    expect(notYet.out).toContain('A and AAAA records')
+  })
+
   it('removes what a stopped update left, so a forced install starts clean', () => {
     server(LIVE)
     writeFileSync(at(dir, 'etc', '.env.new'), `SHADE_IMAGE=${NEW}

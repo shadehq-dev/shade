@@ -125,6 +125,28 @@ describe('shade install\'s files', () => {
     expect(lines.at(-2)).toMatch(/keeping shade\.env, postgres-password/)
   })
 
+  it('prints the exact settings and environment it will write before writing anything, and never a password file\'s value', () => {
+    expect(run(...installArgs)).toBe(0)
+    // Everything printed before the "Wrote the server's files" line is the preview.
+    const all = lines.join('\n')
+    const preview = all.slice(0, all.indexOf('Wrote the server\'s files'))
+    expect(preview.startsWith('The server\'s settings and environment, written before anything starts:\n')).toBe(true)
+    // The settings (.env) and each env file, exactly as they go to disk.
+    const shadeEnv = preview.slice(preview.indexOf('--- shade.env '))
+    expect(shadeEnv).toContain(`DATABASE_URL=postgres://shade_app:${read('shade-db-password')}@postgres:5432/shade`)
+    expect(shadeEnv).toContain(read('shade.env').trimEnd())
+    expect(preview.slice(preview.indexOf('--- .env '))).toContain(read('.env').trimEnd())
+    expect(preview.slice(preview.indexOf('--- shade-owner.env '))).toContain(read('shade-owner.env').trimEnd())
+    // The password files are named, their value never printed.
+    expect(preview).toContain('postgres-password: a generated secret (mode 600, postgres); its value is not printed.')
+    expect(preview).toContain('redis.conf: a generated secret')
+    expect(preview).not.toContain(read('postgres-password'))
+    expect(preview).not.toContain(`requirepass ${new URL(parseEnv(read('shade.env')).REDIS_URL!).password}`)
+    // The compose file and the Caddyfile are named as written from the image, not dumped.
+    expect(preview).toContain('compose.yml: written from this image')
+    expect(preview).toContain('caddy/Caddyfile: written from this image')
+  })
+
   it.each([
     [['--api-domain', 'https://api.example.com/'], /not a domain name/],
     [['--api-domain', 'api.example.com', '--site-domain', 'api.example.com'], /must differ/],
