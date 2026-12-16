@@ -21,7 +21,7 @@ import { buildModulePackage, signModulePackage } from '../shade/module-sdk/tools
 
 export interface E2eModule {
   dir: string
-  plugin: ShadeModule
+  module: ShadeModule
   pkg: ModulePackageFile
 }
 
@@ -34,29 +34,29 @@ export function e2eModuleFolders(): string[] {
  * Packages and signs SHADE_E2E_MODULES' folders and `extra` ones; returns them with the key to trust
  * (`<name>=<public key>`), or null for none.
  */
-export async function packE2eModules(extra: readonly string[] = []): Promise<{ plugins: E2eModule[], trustedKey: string | null }> {
+export async function packE2eModules(extra: readonly string[] = []): Promise<{ modules: E2eModule[], trustedKey: string | null }> {
   const folders = [...extra, ...e2eModuleFolders()]
-  if (!folders.length) return { plugins: [], trustedKey: null }
+  if (!folders.length) return { modules: [], trustedKey: null }
   const keys = generateModuleKeys()
-  const plugins: E2eModule[] = []
+  const modules: E2eModule[] = []
   for (const { plugin, dir } of await loadDevModules(folders)) {
-    plugins.push({ dir, plugin, pkg: signModulePackage(await buildModulePackage(dir), keys.privateKeyPem, 'shade-e2e-plugins') })
+    modules.push({ dir, module: plugin, pkg: signModulePackage(await buildModulePackage(dir), keys.privateKeyPem, 'shade-e2e-modules') })
     console.info(`[e2e] installing the ${plugin.name} ${plugin.version} package from ${dir}`)
   }
-  return { plugins, trustedKey: `shade-e2e-plugins=${keys.publicKey}` }
+  return { modules, trustedKey: `shade-e2e-modules=${keys.publicKey}` }
 }
 
 /**
  * Registers the modules in this process as the API will (data sources, actions, their collections' tables),
  * so a seed can put their collections' entries in. Nothing is migrated here.
  */
-export async function registerE2eModules(plugins: readonly E2eModule[]): Promise<void> {
-  if (!plugins.length) return
-  await loadModules(plugins.map(({ plugin }) => plugin), {
+export async function registerE2eModules(modules: readonly E2eModule[]): Promise<void> {
+  if (!modules.length) return
+  await loadModules(modules.map(({ module }) => module), {
     // Only migrating would use it.
     db: undefined as unknown as Database,
     migrate: false,
-    moduleDirs: Object.fromEntries(plugins.map(({ plugin, dir }) => [plugin.name, dir]))
+    moduleDirs: Object.fromEntries(modules.map(({ module, dir }) => [module.name, dir]))
   })
 }
 
@@ -64,9 +64,9 @@ export async function registerE2eModules(plugins: readonly E2eModule[]): Promise
  * Stores the packages as installed: switched off, as after installing (a test switches it on), or `enabled` (all of
  * them, or those it says yes to).
  */
-export async function installE2eModules(db: Database, plugins: readonly E2eModule[], options: { enabled?: boolean | ((name: string) => boolean) } = {}): Promise<void> {
-  for (const { pkg } of plugins) {
-    await db.insert(tables.modulePackages).values({ name: pkg.name, version: pkg.version, package: pkg as unknown as Record<string, unknown>, signedBy: 'shade-e2e-plugins' })
+export async function installE2eModules(db: Database, modules: readonly E2eModule[], options: { enabled?: boolean | ((name: string) => boolean) } = {}): Promise<void> {
+  for (const { pkg } of modules) {
+    await db.insert(tables.modulePackages).values({ name: pkg.name, version: pkg.version, package: pkg as unknown as Record<string, unknown>, signedBy: 'shade-e2e-modules' })
     const enabled = typeof options.enabled === 'function' ? options.enabled(pkg.name) : options.enabled
     if (enabled) await db.insert(tables.modules).values({ name: pkg.name, enabled: true, settings: {} })
   }
@@ -79,10 +79,10 @@ export async function installE2eModules(db: Database, plugins: readonly E2eModul
  * `seedSiteLast(ctx)`, once every module's `seedSite` ran: for what is built from the others' content (the pages of
  * starters with a pick, which need their items published first, decision 0012 point 26).
  */
-export async function seedE2eModuleSites(ctx: ServiceContext, plugins: readonly E2eModule[]): Promise<void> {
+export async function seedE2eModuleSites(ctx: ServiceContext, modules: readonly E2eModule[]): Promise<void> {
   type Seed = { seedSite?: (ctx: ServiceContext) => Promise<void>, seedSiteLast?: (ctx: ServiceContext) => Promise<void> }
   const seeds: Seed[] = []
-  for (const { dir } of plugins) {
+  for (const { dir } of modules) {
     const file = join(dir, 'e2e', 'site-seed.ts')
     if (!existsSync(file)) continue
     const seed = await import(pathToFileURL(file).href) as Seed

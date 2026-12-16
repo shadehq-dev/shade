@@ -29,7 +29,7 @@ export interface PendingMigrations {
 }
 
 /** The history table of a module's migrations, in the `drizzle` schema. */
-export const moduleMigrationsTable = (plugin: string): string => `__drizzle_migrations_${snakeName(plugin)}`
+export const moduleMigrationsTable = (module: string): string => `__drizzle_migrations_${snakeName(module)}`
 
 /** The history table of core's migrations, in the `drizzle` schema. */
 export const CORE_MIGRATIONS_TABLE = '__drizzle_migrations'
@@ -56,11 +56,11 @@ export async function appliedStamps(db: DbOrTx, table: string): Promise<Set<numb
  * Whether any of a module's schema migrations ran: none means a first install, with no data of its own yet. Safe inside
  * a transaction: it looks the history table up first rather than reading one that may not be there.
  */
-export async function moduleHasMigrated(db: DbOrTx, plugin: string): Promise<boolean> {
-  const table = `drizzle.${moduleMigrationsTable(plugin)}`
+export async function moduleHasMigrated(db: DbOrTx, module: string): Promise<boolean> {
+  const table = `drizzle.${moduleMigrationsTable(module)}`
   const [found] = await db.execute<{ found: string | null }>(sql`select to_regclass(${table}) as found`)
   if (!found?.found) return false
-  const [row] = await db.execute<{ any: boolean }>(sql`select exists (select 1 from drizzle.${sql.identifier(moduleMigrationsTable(plugin))}) as any`)
+  const [row] = await db.execute<{ any: boolean }>(sql`select exists (select 1 from drizzle.${sql.identifier(moduleMigrationsTable(module))}) as any`)
   return row?.any === true
 }
 

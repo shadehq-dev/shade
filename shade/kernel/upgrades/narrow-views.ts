@@ -56,7 +56,7 @@ const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`
  * but its owner writes through it.
  */
 export function narrowViewSql(view: NarrowView, readers: readonly string[]): string[] {
-  for (const reader of readers) if (!reader.startsWith('package:')) throw new Error(`Narrow views: ${reader} is no plugin; only a plugin's statements read ${view.view}`)
+  for (const reader of readers) if (!reader.startsWith('package:')) throw new Error(`Narrow views: ${reader} is no module; only a module's statements read ${view.view}`)
   const name = `"public".${ident(view.view)}`
   const columns = view.columns.map(ident).join(', ')
   return [

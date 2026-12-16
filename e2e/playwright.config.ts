@@ -7,11 +7,12 @@ process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
 process.env.E2E_ADMIN_PASSWORD ??= randomBytes(18).toString('base64url')
 
 /**
- * The specs by area, so CI runs the areas side by side (E2E_AREA; .github/workflows/ci.yml): `plugins` (installing, approving and running modules, their places in the admin) and `admin`, every
- * other spec. Each spec is in exactly one area; without E2E_AREA every spec runs.
+ * The specs by area, so CI runs the areas side by side (E2E_AREA; .github/workflows/ci.yml): `modules` (installing,
+ * approving and running modules, their places in the admin) and `admin`, every other spec. Each spec is in exactly
+ * one area; without E2E_AREA every spec runs.
  */
 const AREAS: Record<string, RegExp> = {
-  plugins: /[\\/](plugins|plugins-[^\\/]+|slots)\.spec\.ts$/
+  modules: /[\\/](modules|modules-[^\\/]+|module-[^\\/]+|installed-modules|slots)\.spec\.ts$/
 }
 const area = process.env.E2E_AREA
 if (area !== undefined && area !== 'admin' && !Object.hasOwn(AREAS, area)) throw new Error(`E2E_AREA must be admin or ${Object.keys(AREAS).join(', ')}, not "${area}"`)

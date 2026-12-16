@@ -19,8 +19,8 @@ const folderWith = (name: string, source: string) => {
   return dir
 }
 
-describe('checking a plugin folder', () => {
-  it('passes a valid plugin', async () => {
+describe('checking a module folder', () => {
+  it('passes a valid module', async () => {
     expect(await checkModuleFolder(devProbe)).toEqual({ folder: devProbe, name: 'dev-probe', problems: [] })
   })
 
@@ -31,13 +31,13 @@ describe('checking a plugin folder', () => {
     expect(checked.problems).toEqual(expect.arrayContaining([expect.stringContaining('kebab-case'), expect.stringContaining('telepathy')]))
   })
 
-  it('says why a folder\'s plugin could not be imported', async () => {
+  it('says why a folder\'s module could not be imported', async () => {
     const missing = join(scratch, 'none')
     expect(await checkModuleFolder(missing)).toEqual({ folder: missing, name: null, problems: [expect.stringContaining('No module.ts')] })
   })
 })
 
-describe('plugin check', () => {
+describe('module check', () => {
   const run = async (argv: string[], results: Record<string, CheckedModule>, linked: string[] = []) => {
     const out: string[] = []
     const err: string[] = []
@@ -47,20 +47,20 @@ describe('plugin check', () => {
   const good: CheckedModule = { folder: '/modules/good', name: 'good', problems: [] }
   const bad: CheckedModule = { folder: '/modules/bad', name: 'bad', problems: ['capabilities.telepathy is not a capability this SHADE knows'] }
 
-  it('checks the linked plugins when no folder is given, and fails when one has a problem', async () => {
+  it('checks the linked modules when no folder is given, and fails when one has a problem', async () => {
     const { code, out } = await run(['check', '--json'], { '/modules/good': good, '/modules/bad': bad }, ['/modules/good', '/modules/bad'])
     expect(code).toBe(1)
-    expect(JSON.parse(out[0]!)).toEqual({ ok: false, plugins: [good, bad] })
+    expect(JSON.parse(out[0]!)).toEqual({ ok: false, modules: [good, bad] })
   })
 
-  it('prints one line per plugin, and one per problem', async () => {
+  it('prints one line per module, and one per problem', async () => {
     const { code, out } = await run(['check'], { '/modules/good': good, '/modules/bad': bad }, ['/modules/good', '/modules/bad'])
     expect(code).toBe(1)
     expect(out).toEqual(['ok       good', 'failed   bad: capabilities.telepathy is not a capability this SHADE knows'])
   })
 
   it('passes with nothing to check, and refuses another action', async () => {
-    expect(await run(['check', '--json'], {})).toMatchObject({ code: 0, out: ['{"ok":true,"plugins":[]}'] })
+    expect(await run(['check', '--json'], {})).toMatchObject({ code: 0, out: ['{"ok":true,"modules":[]}'] })
     expect((await run(['build'], {})).code).toBe(1)
     expect((await run([], {})).code).toBe(1)
   })

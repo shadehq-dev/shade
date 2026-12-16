@@ -83,8 +83,8 @@ export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrat
   if (!entry || version === 'skip') return
   if (version === 'later') throw handBack(`This container has version ${entry.task.version} of the task ${job.id}, not ${job.version}; tried again later`)
   // A module's task waits while the module is off, without using up its tries, and goes on once it is switched on.
-  if (entry.plugin && !isInstalledModuleOn(entry.plugin)) throw handBack(`The plugin ${entry.plugin} is off; its task ${job.id} waits`)
-  const runCtx = entry.plugin ? asModule(ctx, entry.plugin) : ctx
+  if (entry.module && !isInstalledModuleOn(entry.module)) throw handBack(`The module ${entry.module} is off; its task ${job.id} waits`)
+  const runCtx = entry.module ? asModule(ctx, entry.module) : ctx
   try {
     await inTransaction(runCtx, async (tx) => {
       const [row] = await kernelData.db(tx).select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, job.id)).for('update', { skipLocked: true })
@@ -221,10 +221,10 @@ export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRec
  * then did on stored data, which an earlier version may not read (switching to a kept version). Infrastructure, as
  * `dataMigrationRecords`.
  */
-export async function moduleDataMigrationsRunSince(db: DbOrTx, plugin: string, since: Date): Promise<string[]> {
+export async function moduleDataMigrationsRunSince(db: DbOrTx, module: string, since: Date): Promise<string[]> {
   db = kernelData.db({ db })
   const rows = await db.select({ id: dataMigrationsTable.id }).from(dataMigrationsTable)
-    .where(and(like(dataMigrationsTable.id, `${plugin}:%`), gte(dataMigrationsTable.updatedAt, since), or(gt(dataMigrationsTable.batches, 0), inArray(dataMigrationsTable.state, ['done', 'failed']))))
+    .where(and(like(dataMigrationsTable.id, `${module}:%`), gte(dataMigrationsTable.updatedAt, since), or(gt(dataMigrationsTable.batches, 0), inArray(dataMigrationsTable.state, ['done', 'failed']))))
     .orderBy(asc(dataMigrationsTable.id))
   return rows.map(row => row.id)
 }
@@ -233,7 +233,7 @@ export async function moduleDataMigrationsRunSince(db: DbOrTx, plugin: string, s
 // skipped, as their tasks are no longer registered.
 registerModuleOwnedData({
   key: 'data-migrations',
-  forget: kernelData.own(async (tx, plugin) => ({
-    dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataMigrationsTable.id })).length
+  forget: kernelData.own(async (tx, module) => ({
+    dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(module, '')}%`)).returning({ id: dataMigrationsTable.id })).length
   }))
 })
