@@ -22,7 +22,7 @@ import { settingsSchema } from './settings-schema.ts'
 import { resolveModel } from '../../entries/server/index.ts'
 import { UpdateModuleSettingsInput, type InstalledModuleInfo } from '../shared/modules.ts'
 import type { UntrustedModuleInfo } from '../shared/untrusted.ts'
-import { defineEvent, emitEvent, emitEvents, subscribe } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, emitEvents, subscribe } from '../../../kernel/events/index.ts'
 import { followEveryAddress } from '../../paths/server/index.ts'
 import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -52,7 +52,7 @@ export function moduleNamed(name: string): ShadeModule {
 /** The item paths one `packages.module.switched` carries: a module may have thousands, and an event is at most 64 KB. */
 export const ITEM_PATHS_PER_EVENT = 300
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     'packages.module.switched': ModuleSwitchedData
     /** The names of the settings that changed, never a value. */

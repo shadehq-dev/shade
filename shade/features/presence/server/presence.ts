@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { forbidden, serviceUnavailable } from '../../../kernel/errors.ts'
-import { subscribe } from '../../events/server/index.ts'
+import { subscribe } from '../../../kernel/events/index.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import type { Cache, ShadeChannel } from '../../../kernel/ports.ts'
 import { entryLastSave } from '../../entries/server/index.ts'

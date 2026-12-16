@@ -5,7 +5,7 @@ import * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { clearContentTags, entryTags } from '../../cache/server/index.ts'
-import { defineEvent, emitEvent, subscribe, type ShadeEvent } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, subscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import { idColumn, inLanguage, keyOf, readEntries, withLanguageMeta } from './entry-rows.ts'
 import type { Row } from './mapping.ts'
@@ -63,7 +63,7 @@ async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryE
   return { ...event.data as EntryEventData, entry: locale ? withLanguageMeta(inLanguage(model, entry, locale, translations)) : entry }
 }
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     'entries.entry.saved': EntryEventView
     'entries.entry.published': EntryEventView

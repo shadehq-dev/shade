@@ -1,6 +1,6 @@
 # 0014 — One event bus, and realtime
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/features/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/features/presence/README.md`, `shade/features/content-delivery/README.md`, `shade/features/packages/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 4, 5 and 7; the body changes with the batch that builds each. Changes: [history](history/0014.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/kernel/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/features/presence/README.md`, `shade/features/content-delivery/README.md`, `shade/features/packages/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 4, 5 and 7; the body changes with the batch that builds each. Changes: [history](history/0014.md).
 
 ## Context
 On 15 November 2026 "something happened" travelled on nine separate fan-outs (core's entry events, plugin hooks, hooks
@@ -41,7 +41,7 @@ webhooks at all.
    A durable delivery is written with the event and is its own delivery record, kept after it ends; admins list the
    ones that gave up and send one again from the error log. It gets the `full` view, as the system. An immediate
    subscriber gets the event as stored, without a database, so a change emits from a transaction SHADE runs; an
-   event is kept until its deliveries are done. The rules as built: `shade/features/events/README.md`.
+   event is kept until its deliveries are done. The rules as built: `shade/kernel/events/README.md` (the bus has been the kernel's since 3 December 2026, RS4a).
 5. **Subscriptions.** Core features subscribe in code: search, path moves and review withdrawal durably, cache tag
    clearing and team presence immediately; the kernel's own core events are gone.
    Plugins subscribe in the manifest part `on`, with the capability `subscribe` (its consent lines are the events it

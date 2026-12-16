@@ -8,7 +8,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
 import { keepRebuildLease, type RebuildLeaseOptions } from '../../../kernel/rebuild-lease.ts'
-import { deliveriesUnfinished } from '../../events/server/index.ts'
+import { deliveriesUnfinished } from '../../../kernel/events/index.ts'
 import { followPublicPaths } from '../../paths/server/index.ts'
 // What asks for a rebuild on the worker: the entries' events (decision 0014).
 import './rebuild-events.ts'

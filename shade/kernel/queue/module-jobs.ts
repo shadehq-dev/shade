@@ -49,6 +49,16 @@ export function setRoomCheck(check: RoomCheck | null): void {
   roomCheck = check
 }
 
+/**
+ * The usage limits' check before the kernel writes for a module (decision 0004 point 15): `enqueueJob` for one of its
+ * jobs, `emit` for one of its event's deliveries. Deny by default: without the limits' check (`setRoomCheck`), the
+ * write is refused, never let through.
+ */
+export async function assertRoom(ctx: { db: DbOrTx }, limit: 'queued-jobs', adding = 1): Promise<void> {
+  if (!roomCheck) throw new Error('No room check is installed, so a plugin\'s write can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
+  await roomCheck(kernelData.db(ctx), limit, adding)
+}
+
 /** How long a job of a module that is off waits before it is looked at again. */
 const PLUGIN_OFF_WAIT_MS = 60_000
 

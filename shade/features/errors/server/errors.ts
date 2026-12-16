@@ -3,7 +3,7 @@ import type * as z from 'zod'
 import { moduleActor, type Actor, type Via } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { defineEvent, emitEvent, outsideEvents } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, outsideEvents } from '../../../kernel/events/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, parseInput, refusedAction, refusedModule, refusedReason } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
@@ -114,7 +114,7 @@ function prepare(report: ErrorReport, now: Date) {
 // whether it is `new`, `reopened` (it was resolved) or a `repeat`; never sent to webhooks, never heard by untrusted
 // modules. A group with `reported: 'browser'` holds the browser's text, or an attacker's: a forwarder sends it as such,
 // and never quotes it in a message to people.
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** The group with its latest sample, already scrubbed, and whether it is new, reopened or a repeat. */
     'errors.error.reported': { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }

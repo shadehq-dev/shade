@@ -1,13 +1,13 @@
 import * as z from 'zod'
-import { asModule, type ServiceContext } from '../../../kernel/context.ts'
-import { refusedAction } from '../../../kernel/errors.ts'
-import { linesWith, registerCapability, requireCapability } from '../../../kernel/modules/capabilities/index.ts'
-import type { ShadeModule } from '../../../kernel/modules/define.ts'
-import { onUntrustedModules } from '../../../kernel/modules/loader.ts'
-import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
-import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
-import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
-import type { EventPayloads, ShadeEvent } from '../shared/events.ts'
+import { asModule, type ServiceContext } from '../context.ts'
+import { refusedAction } from '../errors.ts'
+import { linesWith, registerCapability, requireCapability } from '../modules/capabilities/index.ts'
+import type { ShadeModule } from '../modules/define.ts'
+import { onUntrustedModules } from '../modules/loader.ts'
+import { registerManifestPart } from '../modules/manifest-parts.ts'
+import { isInstalledModuleOn } from '../modules/switch.ts'
+import { QueueHandBack } from '../queue/consumer.ts'
+import type { EventPayloads, ShadeEvent } from './shared/events.ts'
 import { EVENT_NAME, eventDeclaration } from './catalog.ts'
 import { forgetModuleSubscriptions, subscribe, type ModuleSubscriber } from './subscriptions.ts'
 
@@ -52,7 +52,7 @@ export type ModuleEventHandlers
   = & { [E in keyof EventPayloads]?: ModuleSubscription<EventPayloads[E]> }
     & { [event: string]: ModuleSubscription | undefined }
 
-declare module '../../../kernel/modules/define' {
+declare module '../modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadeModule<N extends string = string> {
     /**

@@ -240,10 +240,11 @@ export interface ConnectionStatus {
 
 /**
  * The usage limits' check before a write the kernel makes for a module (decision 0004 point 15): a module's new job
- * (`enqueueJob`) under the `queued-jobs` limit. CONFLICT past the maximum. The limits part sets it
+ * (`enqueueJob`), and its event's deliveries (`emit`), under the `queued-jobs` limit, for `adding` of them.
+ * CONFLICT past the maximum. The limits part sets it
  * (`setRoomCheck` in `kernel/queue/module-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
  */
-export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs') => Promise<void>
+export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs', adding?: number) => Promise<void>
 
 /*
  * What the kernel's fault boundary (`kernel/modules/fault-boundary.ts`, decision 0003 point 20.6) asks of the modules,

@@ -3,7 +3,7 @@ import { PgTransaction, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
 import { installedModuleDb, moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { recordAudit, type AuditInput } from '../../../features/audit/server/index.ts'
-import { emit, type EventSubject } from '../../../features/events/server/index.ts'
+import { emit, type EventSubject } from '../../../kernel/events/index.ts'
 
 /*
  * The lifecycle guard (decision 0002 point 21.10): an SDK helper, not a workflow engine. A module gives the table of

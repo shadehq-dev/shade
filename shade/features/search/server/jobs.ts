@@ -1,7 +1,7 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { subscribe } from '../../events/server/index.ts'
+import { subscribe } from '../../../kernel/events/index.ts'
 import { resolveModel, type Model } from '../../entries/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { recordError } from '../../errors/server/index.ts'

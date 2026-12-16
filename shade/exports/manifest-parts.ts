@@ -15,7 +15,7 @@ import '../features/data/server/manifest.ts'
 import '../features/email/server/manifest.ts'
 import '../features/entries/server/manifest.ts'
 // The events modules publish (decision 0014): the manifest part `emits`.
-import '../features/events/server/manifest.ts'
+import '../kernel/events/manifest.ts'
 // Forwarding errors (decision 0018 point 11.5): errors registers the part a trusted module forwards them with.
 import '../features/errors/server/manifest.ts'
 // The capabilities of files, realtime updates, notify and webhooks (decisions 0013 points 16, 17 and 20, and 0014 point 11).

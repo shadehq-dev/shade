@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { log } from '../../../kernel/log.ts'
-import { defineEvent, emitEvents } from '../../events/server/index.ts'
+import { defineEvent, emitEvents } from '../../../kernel/events/index.ts'
 
 /*
  * A stored file was deleted (decision 0016 point 11.3; 0002's extension point D5, decision 0014): one event per file,
@@ -10,7 +10,7 @@ import { defineEvent, emitEvents } from '../../events/server/index.ts'
  * above it.
  */
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** The deleted file's public address. */
     'media.file.deleted': { url: string }

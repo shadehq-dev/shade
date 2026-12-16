@@ -9,7 +9,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
-import { defineEvent, emitEvent, subscribe } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, subscribe } from '../../../kernel/events/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { generateWebhookSecret } from '../../webhooks/server/index.ts'
@@ -175,7 +175,7 @@ export async function purgeAfterBurst(ctx: ServiceContext): Promise<void> {
   await queuePurges(ctx, due, everything)
 }
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** No data: its subject says what was built. */
     'content-delivery.build.succeeded': Record<string, never>

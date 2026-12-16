@@ -1,20 +1,19 @@
-import { and, inArray, sql } from 'drizzle-orm'
 import type { Paginated } from '../../../kernel/common.ts'
 import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
+import { readEventSummaries } from '../../../kernel/events/deliveries.ts'
+import { announceJobs, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { announceJobs, eventsWithUnfinishedDelivery, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
-import type { FailedEventDelivery } from '../shared/events.ts'
-import { events } from './events.sql.ts'
+import type { FailedEventDelivery } from '../../../kernel/events/shared/events.ts'
 import { db } from './data.ts'
-import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * The delivery records of durable subscribers (decision 0014 point 4): each delivery is its job's outbox row, with its
- * outcome, tries and last error. Admins read the ones that gave up (`errors.read`) and send one again
- * (`errors.manage`): failed work is the error log's, as its other failures are.
+ * The delivery records of durable subscribers (decision 0014 point 4): each delivery is its job's outbox row, in the
+ * kernel's queue, with its outcome, tries and last error. Admins read the ones that gave up here (`errors.read`) and
+ * send one again (`errors.manage`): failed work is the error log's, as its other failures are. The kernel's records
+ * are read through its front door, as the queue's report is.
  */
 
 /** Deliveries per page. */
@@ -29,7 +28,7 @@ export async function listFailedEventDeliveries(ctx: ServiceContext, page = 1): 
   const query = { page: Math.max(1, Math.floor(page)), perPage: PER_PAGE }
   const { items, total } = await failedEventDeliveries(db(ctx), pageOf(query))
   const ids = [...new Set(items.map(item => item.eventId))]
-  const stored = ids.length ? await db(ctx).select({ id: events.id, name: events.name, subjectType: events.subjectType, subjectId: events.subjectId, at: events.at }).from(events).where(inArray(events.id, ids)) : []
+  const stored = await readEventSummaries(db(ctx), ids)
   const byId = new Map(stored.map(row => [row.id, row]))
   return {
     items: items.map((item) => {
@@ -62,7 +61,7 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
     const { items } = await failedEventDeliveries(db(tx), { limit: 1, offset: 0, id: key })
     const delivery = items[0]
     if (!delivery) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
-    const [event] = await db(tx).select({ name: events.name }).from(events).where(inArray(events.id, [delivery.eventId]))
+    const [event] = await readEventSummaries(db(tx), [delivery.eventId])
     if (!event) throw conflict({ key: 'events.errors.eventGone' }, 'Its event is no longer kept: it can\'t be sent again')
     if (!await resendEventDelivery(db(tx), key)) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
     await recordAudit(tx, tx, {
@@ -74,16 +73,4 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
     })
     await afterCommit(tx, () => announceJobs(tx))
   })
-}
-
-/**
- * Whether a delivery of an event named one of `names` still waits or runs (decision 0014): the rebuild trigger waits
- * while the path moves' deliveries (the website's redirects) are under way, so a site never builds without them.
- */
-export async function deliveriesUnfinished(ctx: DataContext, names: readonly string[]): Promise<boolean> {
-  const waiting = await eventsWithUnfinishedDelivery(ctx)
-  if (!waiting.length) return false
-  // One array parameter, however many events wait.
-  const [row] = await db(ctx).select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), sql`${events.id} = any(${sql.param(waiting)}::uuid[])`)).limit(1)
-  return !!row
 }

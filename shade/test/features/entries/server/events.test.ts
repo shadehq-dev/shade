@@ -11,7 +11,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
-import { eventInView, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { eventInView, type ShadeEvent } from '../../../../kernel/events/index.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 

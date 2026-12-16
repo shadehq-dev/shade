@@ -1,6 +1,6 @@
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { createRegistry } from '../../../kernel/registry.ts'
-import { EVENT_NAME, type EventView, type ShadeEvent } from '../shared/events.ts'
+import type { ServiceContext } from '../context.ts'
+import { createRegistry } from '../registry.ts'
+import { EVENT_NAME, type EventView, type ShadeEvent } from './shared/events.ts'
 
 /*
  * The catalog of events (decision 0014 point 2): every event is declared once, where its source lives: a core

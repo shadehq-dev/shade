@@ -559,7 +559,7 @@ export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, qu
 export { moduleOfJobQueue } from '../kernel/queue/module-jobs.ts'
 export { cancelQueuedJob, type QueueReport, readQueueReport } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
-export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
 export {
   createChannel,

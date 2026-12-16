@@ -1,4 +1,4 @@
-import '../../../../features/events/server/kept-data.ts'
+import '../../../../kernel/events/kept-data.ts'
 import '../../../../features/webhooks/server/kept-data.ts'
 import '../../../../features/channels/server/kept-data.ts'
 import '../../../../features/packages/server/kept-data.ts'

@@ -136,7 +136,7 @@ export async function assertRoom(ctx: DataContext, limit: Exclude<LimitName, 'ap
 }
 
 // The kernel asks it before a module's new job (the room check port, `kernel/ports.ts`).
-setRoomCheck((db, limit) => assertRoom({ db }, limit))
+setRoomCheck((db, limit, adding = 1) => assertRoom({ db }, limit, adding))
 
 /** Whether there is room, without refusing: for an email over the day's limit, logged as `limited` and not sent. */
 export async function hasRoom(ctx: DataContext, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<boolean> {

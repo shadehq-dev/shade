@@ -43,7 +43,7 @@ export const KERNEL = 'kernel'
 export const ENTRY_POINTS: readonly string[] = ['exports', 'module-sdk', 'sdk']
 
 export const PARTS: Record<string, Part> = {
-  'kernel': root('the kernel: database, context, errors, permissions, jobs, the module switch and fault boundary, provider readiness, vault, registries, identity'),
+  'kernel': root('the kernel: database, context, errors, permissions, jobs, the event bus, the module switch and fault boundary, provider readiness, vault, registries, identity'),
 
   'audit': feature('the audit log'),
   'settings': feature('site settings and languages'),
@@ -64,8 +64,6 @@ export const PARTS: Record<string, Part> = {
   'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
   // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
   'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
-  // One event bus (decision 0014): the catalogue of events, each written in its change's transaction.
-  'events': feature('the event bus: the catalogue of events, emitting one in the transaction of its change, subscriptions and their delivery'),
   // Channels (decision 0013): the team's chats modules' messages go to, drawn for each chat, on the queue.
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from modules, the delivery log, on the queue.

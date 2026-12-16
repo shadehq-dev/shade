@@ -19,7 +19,7 @@ import { dataTokenActions, isDataTokenCollection } from '../../entries/shared/in
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit, recordAuditAlone, recordRefusal } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
-import { emitEvent } from '../../events/server/index.ts'
+import { emitEvent } from '../../../kernel/events/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { forgetPasswordLinks, invitationThroughProvider, sendInvitation } from './password-links.ts'
 import { countPasswordCheck, passwordCheckFailed } from './passwords.ts'
