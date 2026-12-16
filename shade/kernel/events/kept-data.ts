@@ -36,5 +36,9 @@ export async function purgeEvents(handle: DbOrTx, before: Date): Promise<number>
   // The queue's rows are the kernel's: it says which events still wait for a delivery, read in the same transaction,
   // and they go in as one array parameter, however many there are.
   const waiting = await eventsWithUnfinishedDelivery({ db })
-  return (await db.delete(events).where(and(lt(events.at, before), sql`${events.id} <> all(${sql.param(waiting)}::uuid[])`)).returning({ id: events.id })).length
+  // Counted in the delete itself (a `with deleted as …`): after a long pause the purged ids are many, and they are not
+  // held in memory (evaluation, 1 December 2026, events' performance).
+  const where = and(lt(events.at, before), sql`${events.id} <> all(${sql.param(waiting)}::uuid[])`)
+  const [row] = await db.execute(sql`with deleted as (delete from ${events} where ${where} returning id) select count(*)::int as count from deleted`) as unknown as { count: number }[]
+  return row?.count ?? 0
 }
