@@ -28,6 +28,8 @@ export {
   rootContext,
   type ServiceContext
 } from '../kernel/context.ts'
+// A module's own way to its rows (decision 0019 point 8.1): `moduleData(<module>)` for a generated entity's service.
+export { moduleData } from '../kernel/data/module-data.ts'
 // The structured logger and the request id of what is running (decision 0018 point 11).
 export { configureCoreLocales } from '../kernel/messages.ts'
 export { configureLog, log, loggerFor, logHereOnly } from '../kernel/log.ts'
@@ -208,6 +210,9 @@ export {
 export {
   createEntityRecord,
   deleteEntityRecord,
+  descriptorEntityRecord,
+  entityDescriptorOf,
+  entityPathOf,
   entityServiceOf,
   getEntityRecord,
   listEntityRecords,

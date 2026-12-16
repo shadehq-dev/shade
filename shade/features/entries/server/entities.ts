@@ -11,7 +11,7 @@ import type { ValidationIssue } from '../../../kernel/common.ts'
 import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, conditionOf, type Grant } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { RecordListQuery, type RecordPage, type RecordRow } from '../shared/records.ts'
+import { RecordListQuery, type EntityDescriptor, type EntityListColumn, type EntityListFilter, type RecordPage, type RecordRow } from '../shared/records.ts'
 import { columnName, propertyName } from '../shared/naming.ts'
 import { buildEntrySchema, mergePatch } from '../shared/zod.ts'
 import { toColumns, type Data, type Row } from './mapping.ts'
@@ -94,6 +94,64 @@ export function registeredEntities(): readonly EntityDeclaration[] {
 /** The generated service of one registered entity, or null. */
 export function entityServiceOf(module: string, name: string): RecordService | null {
   return registered.get(`${module}/${name}`)?.service ?? null
+}
+
+/** The path of one entity's collection route, under `/api`: the declaration's `routes.path` or `<module>/<entity>`. */
+export function entityPathOf(entity: EntityDeclaration): string {
+  return (entity.routes?.path ?? `${entity.module}/${entity.name}`).replace(/^\/+/, '').replace(/\/+$/, '')
+}
+
+/** Every leaf field of `fields` with its dotted path: groups (nested in the same table) flatten into it. */
+function* leafFields(fields: readonly { name: string, kind: string, label: string, fields?: unknown }[], prefix: string[] = []): Generator<{ field: { name: string, kind: string, label: string } & Record<string, unknown>, path: string }> {
+  for (const field of fields) {
+    const nested = fieldType(field as unknown as FieldDescriptor).nested?.(field as unknown as FieldDescriptor)
+    if (nested?.table === 'same') yield* leafFields(nested.fields as never, [...prefix, field.name])
+    else yield { field: field as never, path: [...prefix, field.name].join('.') }
+  }
+}
+
+/**
+ * The descriptor of one entity (RS5e), served at `GET /api/<module>/<entity>/descriptor`: what the generated admin
+ * views build themselves from. The list's columns are the scalar leaf fields (groups flatten to dotted paths), its
+ * filters the filterable ones, and `search` whether a top-level field's kind asks for it (as the service's
+ * `searchSql` reads it).
+ */
+export function entityDescriptorOf(entity: EntityDeclaration): EntityDescriptor {
+  const columns: EntityListColumn[] = []
+  const filters: EntityListFilter[] = []
+  const sorts: string[] = []
+  for (const { field, path } of leafFields(entity.fields as never)) {
+    // A `refersTo` field holds the referred row's id in its `<name>_id` column, which the service neither lists nor filters on.
+    if ((field as { refersTo?: string }).refersTo) continue
+    const label = (field as { label: string }).label
+    const kind = (field as { kind: string }).kind as EntityListColumn['kind']
+    if (fieldType(field as unknown as FieldDescriptor).scalar) columns.push({ path, label, kind })
+    const filter = serverFieldType(field as unknown as FieldDescriptor).filter?.(field as unknown as FieldDescriptor)
+    if (filter) {
+      filters.push({
+        path,
+        label,
+        kind,
+        type: filter.type,
+        ...(kind === 'select' ? { options: (field as unknown as { options: readonly { label: string, value: string }[] }).options } : {})
+      })
+      sorts.push(path)
+    }
+  }
+  const search = entity.fields.some((field) => {
+    if ((field as { search?: unknown }).search === false || (field as { refersTo?: string }).refersTo) return false
+    return serverFieldType(field as unknown as FieldDescriptor).filter?.(field as unknown as FieldDescriptor)?.type === 'text'
+  })
+  return {
+    module: entity.module,
+    name: entity.name,
+    path: `/api/${entityPathOf(entity)}`,
+    labels: { singular: entity.label.singular, plural: entity.label.plural },
+    fields: entity.fields as unknown as readonly FieldDescriptor[],
+    list: { columns, search, filters, sorts: [...sorts, 'createdAt', 'updatedAt', 'id'] },
+    trash: entity.trash === true,
+    permissions: entityActionNames(entity)
+  }
 }
 
 /** Every field of `fields`, and of their groups (whose nested fields sit under `fields`). */
@@ -575,4 +633,14 @@ export async function patchEntityRecord(ctx: ServiceContext, module: string, ent
 /** Deletes a record of a registered entity (`DELETE /api/<module>/<entity>/:id`), to the trash where it says so. Permission: delete. */
 export async function deleteEntityRecord(ctx: ServiceContext, module: string, entity: string, id: string): Promise<void> {
   return serviceOf(module, entity).service.remove(ctx, id)
+}
+
+/**
+ * The descriptor of a registered entity (`GET /api/<module>/<entity>/descriptor`, RS5e): what the generated admin
+ * list and form views build themselves from. Permission: read.
+ */
+export async function descriptorEntityRecord(ctx: ServiceContext, module: string, entity: string): Promise<EntityDescriptor> {
+  const found = serviceOf(module, entity)
+  assertCan(ctx.actor, entityActionNames(found.entity).read as never)
+  return entityDescriptorOf(found.entity)
 }

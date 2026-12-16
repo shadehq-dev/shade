@@ -1,4 +1,6 @@
 import * as z from 'zod'
+import type { FieldDescriptor, FieldKind } from '../../../fields/index.ts'
+import type { EntityVerb } from '../../../kernel/entities/index.ts'
 import { EntryFilter } from './entries.ts'
 
 /*
@@ -53,4 +55,50 @@ export interface RecordPage {
   items: RecordRow[]
   /** The cursor to pass as `after` for the next page; absent on the last. */
   next?: string
+}
+
+/** One column of an entity's generated admin list (RS5e): a leaf scalar field, groups flattened to dotted paths. */
+export interface EntityListColumn {
+  /** The field's dotted path (`seo.heading`). */
+  path: string
+  /** The field's label as declared; the admin shows it in its language (the module's locales). */
+  label: string
+  /** The field's kind, so the admin renders the cell with the kind's own list cell. */
+  kind: FieldKind
+}
+
+/** One filter of an entity's generated admin list (RS5e): a filterable leaf field. */
+export interface EntityListFilter extends EntityListColumn {
+  /** The column's value type, which decides the operators and the filter's input. */
+  type: 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid'
+  /** A select field's choices, as declared. */
+  options?: readonly { label: string, value: string }[]
+}
+
+/**
+ * A record entity's descriptor (RS5e), served at `GET /api/<module>/<entity>/descriptor`: what the generated admin
+ * views (EntityList, EntityForm) build themselves from. Plain data (no functions), so it serialises; the labels
+ * are as declared and the admin localises them.
+ */
+export interface EntityDescriptor {
+  module: string
+  name: string
+  /** The entity's API path under `/api`: the declaration's `routes.path` or `<module>/<entity>`. */
+  path: string
+  labels: { singular: string, plural: string }
+  /** The declaration's fields, in order: the form renders them (FieldForm, a FieldRenderer per field). */
+  fields: readonly FieldDescriptor[]
+  list: {
+    /** The list's columns, in declaration order. */
+    columns: readonly EntityListColumn[]
+    /** Whether the list takes `search` (a top-level text field whose kind asks for it). */
+    search: boolean
+    filters: readonly EntityListFilter[]
+    /** What the list may sort on: the filterable field paths, plus `createdAt`, `updatedAt` and `id`. */
+    sorts: readonly string[]
+  }
+  /** Whether the entity deletes to the trash (`trashed` on the list). */
+  trash: boolean
+  /** The action each verb checks, as the declaration names it. */
+  permissions: Record<EntityVerb, string>
 }

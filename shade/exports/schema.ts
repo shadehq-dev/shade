@@ -19,7 +19,7 @@ export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slu
 export { ContentSource, ContentSources, withContentSources } from '../kernel/content-sources.ts'
 // Entries, trash, media and the content the site reads.
 export { CreateEntryInput, EntryGroupsInput, EntryListQuery, type PublishedEntry, PublishedEntryListQuery, PublishEntryInput, SaveEntryInput } from '../features/entries/shared/entries.ts'
-export { RecordListQuery, type RecordPage, type RecordRow } from '../features/entries/shared/records.ts'
+export { RecordListQuery, type EntityDescriptor, type EntityListColumn, type EntityListFilter, type RecordPage, type RecordRow } from '../features/entries/shared/records.ts'
 export { TrashQuery } from '../features/trash/shared/trash.ts'
 export { CropMediaInput, MAX_PLAYABLE_UPLOAD_BYTES, MAX_UPLOAD_BYTES, MediaListQuery, PublishedMedia, SVG_CSP, UpdateMediaInput } from '../features/media/shared/media.ts'
 export { PublishedSiteData, PublishedSiteWords } from '../features/content-delivery/shared/public.ts'
@@ -114,7 +114,7 @@ export { VatNumberCheckInput, VatRateChange } from '../business/tax/shared/setti
 export { type AccountId, toAccountId } from '../kernel/identity/ids.ts'
 // Fields, search, locations and releases.
 export { fieldShown } from '../fields/base.ts'
-export { type FieldDescriptor } from '../fields/descriptor.ts'
+export { type FieldDescriptor, type FieldKind } from '../fields/descriptor.ts'
 export { LinkValue } from '../fields/values.ts'
 export { type SearchHighlight, type SearchHit, SearchQuery, type SearchResult } from '../features/search/shared/search.ts'
 export { LocationInput, UpdateLocationInput } from '../business/locations/shared/locations.ts'

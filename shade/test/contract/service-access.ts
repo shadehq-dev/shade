@@ -104,6 +104,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   deleteFrontend: checks(),
   deletePurgeTarget: checks(),
   deleteMedia: checks(),
+  descriptorEntityRecord: checks('test-entities', 'widgets'),
   emptyTrash: signedIn(),
   listTrash: signedIn(),
   purgeEntry: checks(PROBE_COLLECTION, ID),

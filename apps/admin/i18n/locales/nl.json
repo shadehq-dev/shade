@@ -59,6 +59,7 @@
     "untitled": "Zonder titel",
     "loading": "Laden…",
     "list": {
+      "search": "Zoeken…",
       "loadFailed": "Dit kon niet worden geladen.",
       "noAccess": "Je hebt geen toegang tot deze lijst.",
       "noMatches": "Niets gevonden voor “{query}”",
@@ -68,6 +69,22 @@
       "filtersOn": "Filters ({count} aan)",
       "removeFilter": "Filter weghalen: {filter}",
       "done": "Klaar"
+    },
+    "entities": {
+      "new": "Nieuw: {item}",
+      "empty": "Nog niets hier",
+      "notFound": "Deze lijst bestaat niet",
+      "created": "Aangemaakt",
+      "saved": "Opgeslagen",
+      "createdToast": "{item} aangemaakt",
+      "savedToast": "{item} opgeslagen",
+      "deletedToast": "{item} verwijderd",
+      "deleteTitle": "{item} verwijderen",
+      "deleteDescription": "Het gaat naar de prullenbak als de module dat zegt, en is voorgoed weg als de prullenbak wordt geleegd.",
+      "deleteConfirm": "Verwijderen",
+      "page": "Pagina {page}",
+      "previous": "Vorige",
+      "next": "Volgende"
     },
     "validation": {
       "email": "Vul een geldig e-mailadres in, zoals naam{'@'}voorbeeld.nl",

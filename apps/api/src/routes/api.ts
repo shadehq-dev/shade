@@ -257,10 +257,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
   // The generated routes of the registered record entities (RS5b): `/api/<module>/<entity>`, mounted from the
-  // registry (`entityRoutes`), each served by its generated service on the module's own handle.
+  // registry (`entityRoutes`), each served by its generated service on the module's own handle. The query arrives as
+  // one string per name (`c.req.query()`): `queries()` would hand the route's schema an array per name, which its
+  // `where`/`search`/`sort`/`trashed` refuse.
   for (const route of entityRoutes()) {
     api.on([route.method], route.path, async (c: Ctx) => {
-      const answer = await route.run(c.var.ctx, { params: c.req.param(), query: c.req.queries(), body: await rawBody(c) })
+      const answer = await route.run(c.var.ctx, { params: c.req.param(), query: c.req.query(), body: await rawBody(c) })
       if (route.method === 'DELETE') return c.body(null, 204)
       return c.json(answer, route.method === 'POST' ? 201 : 200)
     })

@@ -153,6 +153,7 @@ const Env = z.object({
    * The module platform (decisions 0011, 0013).
    */
   SHADE_PACKAGE_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
+  SHADE_TEST_ENTITIES: bool.default(false).describe('Test only: register the record entity of core\'s tests (`test-entities.widgets`, with its table made by the test server\'s seed) and its generated routes, so the browser tests can drive the generated admin views. Off in every real instance; never set it there.'),
   SHADE_MODULE_CATALOGUE: z.string().default('').describe('The plugin catalogue (decision 0011 point 10): a folder in the image with plugin packages and `purposes.json`, from which a new instance\'s first-run step asks what the site is for. Empty: no such step.'),
   SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default('').describe('The update notice\'s feed (decision 0001 point 10): an https address the operator chooses, read on the admin\'s Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.'),
   /**
@@ -408,6 +409,11 @@ export interface Config extends Env {
    * packages are left out at start (reason `approval`).
    */
   moduleApprovals: boolean
+  /**
+   * `SHADE_TEST_ENTITIES`: register the record entity of core's tests (`test-entities.widgets`) with its generated
+   * routes, for the browser tests' servers only. Read only from the environment; off in every real instance.
+   */
+  testEntities: boolean
   /** `SHADE_MODULE_CATALOGUE`: the module catalogue's folder (decision 0011 point 10), or null when it isn't set. */
   moduleCatalogue: string | null
   /** `SHADE_UPDATE_FEED_URL`: the update notice's feed, or null when the operator chose none (the default). */
@@ -786,6 +792,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
     moduleApprovals: value.SHADE_PACKAGE_APPROVAL,
+    testEntities: value.SHADE_TEST_ENTITIES,
     moduleCatalogue: value.SHADE_MODULE_CATALOGUE || null,
     updateFeedUrl: value.SHADE_UPDATE_FEED_URL || null,
     limits: Object.fromEntries(Object.entries({

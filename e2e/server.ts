@@ -98,6 +98,15 @@ async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise
       role: 'admin',
       password: required('E2E_ADMIN_PASSWORD')
     })
+    // The record entity of core's tests (RS5e's browser spec drives the generated admin views on it): its table, as
+    // shade/test/kernel/entities/records.test.ts makes it, with the owner policy a module's table gets, so the start's
+    // row-security step leaves the entity's own handle (owner "test-entities") through; the API registers the entity
+    // itself (SHADE_TEST_ENTITIES).
+    await db.$client.unsafe(tables.CREATE_WIDGETS_TABLE)
+    const scope = `(select current_setting('shade.owner', true) in ('test-entities') and current_setting('shade.tenant', true) = 'main')`
+    for (const [verb, check] of [['select', `using (${scope})`], ['insert', `with check (${scope})`], ['update', `using (${scope}) with check (${scope})`], ['delete', `using (${scope})`]] as const) {
+      await db.$client.unsafe(`create policy shade_${verb} on test_entity_widgets for ${verb} ${check}`)
+    }
   } finally {
     await db.$client.end()
   }
@@ -124,6 +133,8 @@ async function main(): Promise<void> {
     env: {
       ...process.env,
       SHADE_API_ROLE: 'all',
+      // The record entity of core's tests, for the generated admin views' spec (entity-views.spec.ts).
+      SHADE_TEST_ENTITIES: 'true',
       // Core's queues retry after 200 ms, 400 ms… instead of a minute, so a form delivery runs out of tries at once.
       QUEUE_RETRY_WAIT_MS: '200',
       HOST: '127.0.0.1',

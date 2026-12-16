@@ -1080,6 +1080,8 @@
       "ConnectionCard": { "since": "0.1.0", "kind": "component", "experimental": true },
       "ContactPanelList": { "since": "0.1.0", "kind": "component" },
       "CopyField": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "EntityForm": { "since": "0.1.0", "kind": "component", "experimental": true },
+      "EntityList": { "since": "0.1.0", "kind": "component", "experimental": true },
       "FieldDate": { "since": "0.1.0", "kind": "component" },
       "FieldEmails": { "since": "0.1.0", "kind": "component" },
       "FieldFile": { "since": "0.1.0", "kind": "component" },
