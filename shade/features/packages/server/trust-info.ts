@@ -83,6 +83,7 @@ export function moduleTrustView(plugin: ShadeModule, trust: Readonly<Record<stri
   const known = Object.hasOwn(trust, plugin.name) ? trust[plugin.name]! : null
   if (!known || known.level !== 'trusted') return null
   switch (known.by) {
+    case 'official': return { level: 'trusted', by: 'official', key: known.key }
     case 'signature': return { level: 'trusted', by: 'signature', signedBy: known.key }
     case 'approval': return { level: 'trusted', by: 'approval', approvedBy: known.approvedBy ? approvers.get(known.approvedBy) ?? null : null, approvedAt: known.approvedAt, hash: known.hash }
     case 'development': return { level: 'trusted', by: 'development' }

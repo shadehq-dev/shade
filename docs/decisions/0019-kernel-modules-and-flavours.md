@@ -93,6 +93,14 @@ production, so no migration is needed. It changes the shape only: the stack, the
       ([0011](0011-trusted-and-untrusted-plugins.md) point 5). The image carries the public keys only, a
       main and a backup; a new key comes only with a new image. An official server package installs trusted with no
       key pair of the operator's and no approval; the consent screen still shows its capabilities.
+      *As built (16 December 2026, batch RS6a):* the image carries them in `shade/kernel/modules/release-keys.json`,
+      read at start and never from the environment; `trustOf` works the signer `official` out of a server
+      package signed by a release key (`kind: "package"` inside the signed bytes), trusted with no approval, beside
+      `signature` and `approval`; the install, consent and Plugins screens label the signer "Official", and
+      `module_packages.signer` keeps the signer a package was installed under. Tests put a test key list in
+      through a test-only setter of `@shadestack/core/testing`, which no production entry point exports (the
+      architecture test holds it); the production list is empty until the project's keys exist, so no package is
+      official and everything works as without them.
    2. **The operator's**: keys the operator lists, or an admin's approval, as
       [0011](0011-trusted-and-untrusted-plugins.md) points 5 and 6 decide, for the operator's own server plugins. Such
       a plugin runs trusted exactly as an official one does; only the signer's label differs.

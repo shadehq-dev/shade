@@ -407,6 +407,8 @@ export {
   signModuleFile,
   type TrustedModuleKey
 } from '../features/packages/server/signatures.ts'
+// The release keys of the image (`release-keys.json`, read at start, never from the environment; decision 0019 point 6.1).
+export { loadReleaseKeys, type ReleaseKey } from '../kernel/modules/release-keys.ts'
 export {
   describeUnlisted,
   hasUnlistedCapabilities,

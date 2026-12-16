@@ -8,6 +8,7 @@ import { log, loggerFor, type Logger } from './log.ts'
 import { span, trace, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
+import type { ReleaseKey } from './modules/release-keys.ts'
 
 /**
  * First argument of every core service. Built per request by the API
@@ -75,6 +76,8 @@ export interface ServiceContext {
   providerUrls?: Readonly<Record<string, string>>
   /** Keys modules may be signed with (`SHADE_TRUSTED_MODULE_KEYS`, decision 0011); none when not set. */
   trustedModuleKeys?: readonly { name: string, publicKey: string }[]
+  /** The release keys of the image (`release-keys.json`, read at start; decision 0019 point 6.1); none when the list is empty. */
+  releaseKeys?: readonly ReleaseKey[]
   /** Signs and reads preview tokens with the instance's secret (decision 0012); the API sets it. */
   previews?: PreviewTokens
   /**

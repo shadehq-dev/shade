@@ -17,6 +17,7 @@ import { moduleCapabilities } from './capabilities.sql.ts'
 import { approvalsForTrust, checkConsent, checkedPackage, detailOf, keepReplaced, listInstalledPackages, requirementsOf, summaryOf } from './packages.ts'
 import { modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import type { TrustedModuleKey } from './signatures.ts'
+import type { ReleaseKey } from '../../../kernel/modules/release-keys.ts'
 import { withDb, inTransaction } from '../../../kernel/context.ts'
 import { db } from './data.ts'
 
@@ -29,6 +30,8 @@ import { db } from './data.ts'
 /** What the trust checks read besides the package: the trusted keys and whether approvals are on (decision 0011). */
 export interface PackageTrustSettings {
   trustedKeys: readonly TrustedModuleKey[]
+  /** The release keys of the image (decision 0019 point 6.1). */
+  releaseKeys?: readonly ReleaseKey[]
   approvalsOn: boolean
 }
 
@@ -116,7 +119,7 @@ type InstalledRow = typeof modulePackages.$inferSelect
  * (c) no data migration of the module ran since the installed version was: it reshaped no stored data.
  */
 async function keptProblem(db: Database, kept: PreviousRow, installed: InstalledRow, settings: PackageTrustSettings): Promise<string | null> {
-  const checked = checkedPackage(kept.package, settings.trustedKeys, { approvals: await approvalsForTrust(db), approvalsOn: settings.approvalsOn }, kept.approvalId)
+  const checked = checkedPackage(kept.package, settings.trustedKeys, { approvals: await approvalsForTrust(db), approvalsOn: settings.approvalsOn }, kept.approvalId, { releaseKeys: settings.releaseKeys ?? [] })
   if ('error' in checked) return detailOf(checked.error)
   try {
     await requirementsOf(db, checked.pkg)
@@ -159,7 +162,7 @@ async function stagedPackages(db: DbOrTx): Promise<Map<string, { version: string
  */
 export async function listModulePackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, ModulePackageLeftOut>> = {}, settings?: PackageTrustSettings): Promise<{ packages: InstalledModulePackage[], restartPending: boolean }> {
   const listed = await listInstalledPackages(ctx, loaded, leftOut)
-  const [staged, kept] = await Promise.all([stagedPackages(db(ctx)), keptPackages(db(ctx), settings ?? { trustedKeys: ctx.trustedModuleKeys ?? [], approvalsOn: false })])
+  const [staged, kept] = await Promise.all([stagedPackages(db(ctx)), keptPackages(db(ctx), settings ?? { trustedKeys: ctx.trustedModuleKeys ?? [], releaseKeys: ctx.releaseKeys ?? [], approvalsOn: false })])
   return { ...listed, packages: listed.packages.map(item => ({ ...item, staged: staged.get(item.name) ?? null, kept: kept.get(item.name) ?? null })) }
 }
 

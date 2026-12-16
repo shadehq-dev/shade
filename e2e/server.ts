@@ -10,14 +10,14 @@
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createTeamMember, log, trace, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { startFakeHost } from './fake-host.ts'
-import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
+import { PACKAGE_TEST_KEY, RELEASE_TEST_PUBLIC_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
 import { e2eModuleFolders, installE2eModules, packE2eModules, type E2eModule } from './modules.ts'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
@@ -123,6 +123,10 @@ async function main(): Promise<void> {
   await seed(databaseUrl, modules)
   rmSync(uploads, { recursive: true, force: true })
 
+  // The test release key, as the image carries its `release-keys.json` (decision 0019 point 6.1, batch RS6a): the
+  // build copies the production (empty) one beside the bundle (`apps/api/scripts/build.mjs`); the browser tests'
+  // API gets the test one, so a release-signed fixture installs as official. Never set from the environment.
+  writeFileSync(`${root}apps/api/dist/release-keys.json`, `${JSON.stringify({ main: { id: 'main', publicKey: RELEASE_TEST_PUBLIC_KEY }, backup: null }, null, 2)}\n`)
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
   // A stand-in for shade-programs (decision 0006 point 2): the Programs screen starts and stops programs on it.
   const hostToken = randomBytes(32).toString('hex')

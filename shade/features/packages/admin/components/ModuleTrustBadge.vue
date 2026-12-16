@@ -22,6 +22,10 @@ const view = computed((): { label: string, color: 'success' | 'warning' | 'neutr
     }
   }
   const label = t('packages.trust.badge.trusted')
+  // Official (decision 0019 point 6.1): the project's release key signed it; `key` is the release key's id.
+  if (trust.by === 'official') {
+    return { label, color: 'success', meaning: t('packages.trust.badge.meaning.official'), detail: t('packages.trust.badge.official', { key: trust.key }) }
+  }
   if (trust.by === 'signature') {
     return { label, color: 'success', meaning: t('packages.trust.badge.meaning.signature'), detail: t('packages.trust.badge.signedBy', { name: trust.signedBy }) }
   }

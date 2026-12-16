@@ -105,8 +105,10 @@ export interface InstalledModulePackage {
   name: string
   version: string
   description: string
-  /** The trusted key it was signed with; null for an approved package. */
+  /** The trusted key it was signed with; null for an approved package. For an official package, the release key's id. */
   signedBy: string | null
+  /** The signer it was installed under (decision 0019 point 6.1): "official", the operator key's name, or "approved". */
+  signer: string
   /** For an approved package (decision 0011 point 6): who approved it (their name) and when; null for a signed one. */
   approval: { approvedBy: string | null, approvedAt: string, revoked: boolean } | null
   installedAt: string
@@ -189,8 +191,10 @@ export interface ModulePackageSummary {
   shade: string
   /** Made for a later SHADE (batch UP2): stored now, it switches in when SHADE starts on a version in `shade`. */
   staged: boolean
-  /** The trusted key it was signed with; null for a package an admin approves (decision 0011 point 6). */
+  /** The trusted key it was signed with; null for a package an admin approves (decision 0011 point 6). For an official package, the release key's id. */
   signedBy: string | null
+  /** Whether the signer is a release key of the image (decision 0019 point 6.1): the screens label it "Official". */
+  official: boolean
   /** `installed`: an earlier version of the package; `development`: the module loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null

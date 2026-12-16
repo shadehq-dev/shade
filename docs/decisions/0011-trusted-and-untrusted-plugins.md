@@ -24,7 +24,9 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 
 ## What it decides
 1. **Two kinds of plugin, named by what they are given.** Trusted and untrusted are their only names.
-   - **Trusted**: a server package a trusted key signed (point 5) or an admin approved (point 6). It runs in the API's
+   - **Trusted**: a server package a release key of the image signed — **official**, [0019](0019-kernel-modules-and-flavours.md)
+     point 6.1 — or a trusted key signed (point 5) or an admin approved (point 6). "Official" names the signer, never a
+     kind of trust: an official package is trusted exactly as a signed one, with no operator key and no approval. It runs in the API's
      process, with its own tables, migrations, routes, schedules, admin screens, collections, site part and MCP tools,
      and can do anything that process can; its declaration bounds what core grants it (its `uses`, what it may do as
      itself, its hosts), not what its code can do, and the consent says plainly that it can read and change everything.
@@ -61,7 +63,11 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    out. The private key is never in a repository or on a server; whoever signs keeps an offline backup key pair that
    every instance also trusts, so a lost or leaked main key is replaced at once. A leaked key is removed from every
    instance and a new one made. A client who leaves signs with a key of
-   their own. The Plugins screen shows admins, in plain words, what each kind may do and how many run, and in details the
+   their own. The project's own packages are signed with the **release key** on the maintainer's machine
+   ([0019](0019-kernel-modules-and-flavours.md) point 6.1, built 16 December 2026): the image carries its public
+   keys — a `main` and a `backup` — in `shade/kernel/modules/release-keys.json`, read at start and never from the
+   environment, so a new key comes only with a new image; a server package a release key signed (`kind: "package"`
+   inside the signed bytes) is official: trusted, with no operator key and no approval. The Plugins screen shows admins, in plain words, what each kind may do and how many run, and in details the
    keys by name and fingerprint (never the key), whether approvals and development folders are on, and approved hashes.
 6. **Trusted by approval**, for operators who don't sign: off by default, switched on per instance only in the
    environment (no database row, no admin switch, so an admin session can't switch it on). Off, its routes do not exist

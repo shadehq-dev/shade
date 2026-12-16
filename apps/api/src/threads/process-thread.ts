@@ -166,6 +166,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       internalSmtp: config.SHADE_SMTP_ALLOW_INTERNAL,
       teamOidcRequired: config.oidc?.required ?? false,
       trustedModuleKeys: config.trustedModuleKeys,
+      releaseKeys: config.releaseKeys,
       previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS),
       get leases() {
         return redisPorts().leases

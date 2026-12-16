@@ -64,20 +64,23 @@ async function readPackageFile(path: string): Promise<Record<string, unknown>> {
  * folder isn't set, is missing or holds no package. A broken `purposes.json` or package file is an error naming it:
  * the operator built the image wrong.
  */
-export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'trustedModuleKeys'>, config: CatalogueConfig): Promise<ModuleCatalogue | null> {
+export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'trustedModuleKeys' | 'releaseKeys'>, config: CatalogueConfig): Promise<ModuleCatalogue | null> {
   if (!config.catalogue) return null
   const files = await packageFiles(config.catalogue)
   if (!files.size) return null
   const purposesPath = join(config.catalogue, PURPOSES_FILE)
   const purposes = PurposesFile.safeParse(JSON.parse(await readFile(purposesPath, 'utf8')))
   if (!purposes.success) throw new Error(`The plugin catalogue's ${PURPOSES_FILE} is not valid: ${purposes.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`)
+  const releaseSigners = (ctx.releaseKeys ?? []).map(key => ({ name: key.id, publicKey: key.publicKey }))
   const packages: CataloguePackage[] = []
   for (const [name, path] of files) {
     const file = await readPackageFile(path)
     const listed = ListedPackage.safeParse(file)
     if (!listed.success || listed.data.name !== name) throw new Error(`The plugin catalogue's ${path} is not a package named ${name}`)
-    const signer = signatureOf(file, ctx.trustedModuleKeys ?? []).status
-    const installPath = listed.data.format === 1 ? 'sandbox' : signer === 'trusted' ? 'package' : config.approvalsOn ? 'approval' : 'package'
+    // A release key of the image signs the project's own packages (decision 0019 point 6.1): listed as official.
+    const release = signatureOf(file, releaseSigners).status
+    const signer = release === 'trusted' ? 'official' as const : signatureOf(file, ctx.trustedModuleKeys ?? []).status
+    const installPath = listed.data.format === 1 ? 'sandbox' : signer === 'trusted' || signer === 'official' ? 'package' : config.approvalsOn ? 'approval' : 'package'
     packages.push({ name, version: listed.data.version, description: listed.data.description, requires: Object.keys(listed.data.requires ?? {}), signer, path: installPath })
   }
   return { purposes: purposes.data.purposes, offered: purposes.data.offered, packages }

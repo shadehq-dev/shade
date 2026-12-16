@@ -65,7 +65,7 @@ export async function loadInstalledAndDevModules(
     log.warn(warning)
     await reportError({ source: `package:${name}`, plugin: name, error: loadFailure(message) })
   }
-  const { packages, skipped, trust } = await modulePackagesForStart({ db }, config.trustedModuleKeys, { approvalsOn: config.moduleApprovals })
+  const { packages, skipped, trust } = await modulePackagesForStart({ db }, config.trustedModuleKeys, { approvalsOn: config.moduleApprovals, releaseKeys: config.releaseKeys })
   for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
   registerPackageImports([config.MODULE_PACKAGES_DIR])
   const unpacked = unpackModulePackages(packages, config.MODULE_PACKAGES_DIR)
@@ -110,7 +110,7 @@ export async function loadInstalledAndDevModules(
     moduleTrust: {
       ...Object.fromEntries(running.flatMap(({ plugin, pkg }) => trust[pkg.name] ? [[plugin.name, trust[pkg.name]!]] : [])),
       ...Object.fromEntries(devLoaded.flatMap(({ plugin, dir }) => {
-        const folder = trustOf({ format: 2, file: {}, trustedKeys: config.trustedModuleKeys, approvals: [], approvalsOn: false, devFolder: dir })
+        const folder = trustOf({ format: 2, file: {}, trustedKeys: config.trustedModuleKeys, releaseKeys: config.releaseKeys, approvals: [], approvalsOn: false, devFolder: dir })
         return folder ? [[plugin.name, folder]] : []
       }))
     },

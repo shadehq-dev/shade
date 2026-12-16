@@ -22,8 +22,8 @@ const InstallBody = FileBody.loose()
 /** Route middleware: up to five server packages at once (batch UP2), each up to 10 MB. */
 export const filesLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2 * MAX_PACKAGES_AT_ONCE, 'api.errors.serverPackagesTooLarge', 'Too much at once: up to five server packages of 10 MB each')
 
-/** What the trust checks read besides a package: the instance's trusted keys and its approval switch (decision 0011). */
-const trustSettings = (c: Ctx): PackageTrustSettings => ({ trustedKeys: c.var.runtime.config.trustedModuleKeys, approvalsOn: c.var.runtime.config.moduleApprovals })
+/** What the trust checks read besides a package: the instance's trusted keys, the image's release keys and its approval switch (decision 0011, 0019 point 6.1). */
+const trustSettings = (c: Ctx): PackageTrustSettings => ({ trustedKeys: c.var.runtime.config.trustedModuleKeys, releaseKeys: c.var.runtime.config.releaseKeys, approvalsOn: c.var.runtime.config.moduleApprovals })
 
 /** What installing would do, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await inspectModulePackage(c.var.ctx, (await body(c, FileBody)).file))

@@ -110,6 +110,7 @@
       "removeFailed": "Het pakket kon niet worden verwijderd",
       "remove": "{name} verwijderen",
       "signedBy": "Ondertekend door {key}",
+      "official": "Official: ondertekend door de releasessleutel van SHADE ({key})",
       "active": "Actief",
       "waiting": "Na een herstart",
       "leftOut": "Draait niet",
@@ -197,11 +198,13 @@
         "trusted": "Vertrouwd",
         "untrusted": "Niet vertrouwd",
         "meaning": {
+          "official": "Deze module draait met volledige toegang tot deze omgeving, ondertekend door de releasessleutel van SHADE.",
           "signature": "Deze module draait met volledige toegang tot deze omgeving.",
           "approval": "Deze module draait met volledige toegang tot deze omgeving, omdat een beheerder hem heeft goedgekeurd.",
           "development": "Deze module draait met volledige toegang tot deze omgeving, geladen uit een map op de computer van een ontwikkelaar.",
           "untrusted": "Deze module draait in een sandbox en kan alleen wat je bij het installeren hebt toegestaan."
         },
+        "official": "Official: releasessleutel {key}.",
         "signedBy": "Ondertekend door {name}.",
         "approvedBy": "Goedgekeurd door {name} op {date}.",
         "approvedByUnknown": "Goedgekeurd op {date} door een account dat inmiddels is verwijderd."
@@ -526,6 +529,7 @@
       "author": "Door {author}",
       "noAuthor": "Geen maker opgegeven",
       "signer": {
+        "official": "Official: ondertekend door de releasessleutel van SHADE ({key}). Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
         "trusted": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
         "approval": "Door jou goedgekeurd op dit scherm, voor precies dit bestand: jij staat ervoor in. Dat zegt wie het nakeek, niet wat het mag: kijk hieronder wat het vraagt.",
         "unknown": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze module gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
