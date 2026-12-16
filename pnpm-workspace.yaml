@@ -28,6 +28,9 @@ overrides:
   node-forge@<1.4.4: 1.4.4
   # terser 5.51.3 has the fix for GHSA-6jpm-p5cq-9q44.
   terser@<5.51.3: 5.51.4
+  # node-tar 8.0.0 fixes GHSA-9239-v992-p74f, GHSA-5qxq-cgm8-6j7r, GHSA-343g-5v7x-x325 and the earlier advisories;
+  # 8.1.5 is the newest release the minimumReleaseAge allows today.
+  tar@<8.0.0: 8.1.5
   # @nuxt/ui brings @nuxt/content as an optional dependency; the admin uses none of it (not a module, no Content
   # components), and it brings zod 3.25.76 with GHSA-mrhx-c7xc-m3w5. Left out of the install.
   '@nuxt/ui>@nuxt/content': '-'
