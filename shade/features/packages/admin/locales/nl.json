@@ -579,6 +579,26 @@
         "title": "Wacht op SHADE {range}",
         "help": "Dit pakket is gemaakt voor een latere SHADE. {version} blijft werken tot SHADE start op een versie waar dit pakket mee werkt; dan wisselt het vanzelf."
       }
+    },
+    "firstRun": {
+      "title": "Je site instellen",
+      "intro": "Twee korte keuzes en je site is klaar: de taal, dan waarmee je begint.",
+      "language": "Taal",
+      "flavour": "Begin met",
+      "coming": "Binnenkort",
+      "sampleContent": "Voorbeeldinhoud meeneveren",
+      "fetchFrom": "Modules worden opgehaald van {where}.",
+      "submit": "Mijn site instellen",
+      "done": "{flavour} is ingesteld in het {language}. Herstarten…",
+      "flavours": {
+        "website": "Website",
+        "shop": "Winkel",
+        "bookings": "Reserveringen",
+        "bare": "Leeg"
+      },
+      "errors": {
+        "firstRunClosed": "De eerste keer instellen is al gedaan"
+      }
     }
   }
 }

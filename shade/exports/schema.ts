@@ -84,6 +84,9 @@ export {
   UntrustedModuleSettings,
   UpdateModuleSettingsInput
 } from '../features/packages/shared/index.ts'
+// The flavours and the first run (batches RS6c and RS6d): the flavour ids and the first run's input and views.
+export { BARE_FLAVOUR, FLAVOUR_IDS, REVOCATIONS_PATH, type FlavourId, type FlavourManifest, type FlavourInstallReport, type FlavourPackage } from '../features/packages/shared/flavour.ts'
+export { FirstRunChoice, FIRST_RUN_LANGUAGES, type FirstRunFlavour, type FirstRunOverview, type FirstRunResult } from '../features/packages/shared/first-run.ts'
 export { RetryOutsideServiceInput } from '../features/health/shared/health.ts'
 // Data, paths, email, mailing lists and contacts.
 export { DataItem, type DataResult, type ItemField } from '../features/data/shared/sources.ts'

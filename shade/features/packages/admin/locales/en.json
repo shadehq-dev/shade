@@ -579,6 +579,26 @@
         "title": "Waits for SHADE {range}",
         "help": "This package is made for a later SHADE. {version} keeps running until SHADE starts on a version this package works with; then it switches in on its own."
       }
+    },
+    "firstRun": {
+      "title": "Set up your site",
+      "intro": "Two quick choices and your site is ready: the language, then what to start with.",
+      "language": "Language",
+      "flavour": "Start with",
+      "coming": "Coming soon",
+      "sampleContent": "Include sample content",
+      "fetchFrom": "Packages are fetched from {where}.",
+      "submit": "Set up my site",
+      "done": "{flavour} is set up in {language}. Restarting…",
+      "flavours": {
+        "website": "Website",
+        "shop": "Shop",
+        "bookings": "Bookings",
+        "bare": "Bare"
+      },
+      "errors": {
+        "firstRunClosed": "The first run is already done"
+      }
     }
   }
 }

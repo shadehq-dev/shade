@@ -31,13 +31,14 @@ import { chownSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
+import { FLAVOUR_IDS, type FlavourId } from '@shadestack/core/schema'
 import type { ServerDomains, ServerProfile } from '../deploy/routes.ts'
 import { ACME_SERVER, ADMIN_COOKIE, caddyfile, LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../deploy/caddy.ts'
 import { envFileText } from '../env-file.ts'
 
 const USAGE = [
   'usage: install --api-domain <domain> --email <address> --image <ref> [--admin-domain <domain>] [--site-domain <domain>]',
-  '               [--small] [--staging | --acme-server <url>] [--force] [--dir /etc/shade]',
+  '               [--small] [--staging | --acme-server <url>] [--flavour <website|shop|bookings|bare>] [--force] [--dir /etc/shade]',
   '       install --refresh --image <ref> [--dir /etc/shade]'
 ].join('\n')
 
@@ -147,8 +148,8 @@ const roleEnvFile = (path: string, note: string, line: string): ServerFile => ({
 })
 
 /** The secrets of a new server: SHADE's env files and the passwords, generated once. */
-export function secretFiles(settings: ServerSettings): ServerFile[] {
-  const { domains, profile } = settings
+export function secretFiles(settings: ServerSettings & { flavour?: string }): ServerFile[] {
+  const { domains, profile, flavour } = settings
   const db = password()
   const owner = password()
   const backup = password()
@@ -162,6 +163,7 @@ export function secretFiles(settings: ServerSettings): ServerFile[] {
         redisUrl: `redis://:${redis}@redis:6379`,
         ...domains.admin ? { adminUrl: `https://${domains.admin}` } : {},
         ...domains.site ? { accountUrl: `https://${domains.site}` } : {},
+        ...flavour ? { flavour } : {},
         server: profile === 'split' ? { rehearsalDatabaseUrl: `postgres://rehearsal:${rehearsal}@postgres-rehearsal:5432/rehearsal` } : {}
       }),
       mode: 0o600,
@@ -217,6 +219,8 @@ function folders(dir: string, deps: InstallDeps): void {
 export interface InstallOptions extends ServerSettings {
   dir: string
   force: boolean
+  /** `--flavour`: `SHADE_FLAVOUR` in shade.env (batch RS6d), empty to ask on the first run. */
+  flavour?: string
 }
 
 /** A new server's files. Refuses when one exists, unless `force`; never writes a secret over another. */
@@ -269,6 +273,7 @@ export function main(argv: string[], deps: InstallDeps): number {
         'small': { type: 'boolean', default: false },
         'staging': { type: 'boolean', default: false },
         'acme-server': { type: 'string' },
+        'flavour': { type: 'string' },
         'force': { type: 'boolean', default: false },
         'refresh': { type: 'boolean', default: false },
         'dir': { type: 'string', default: '/etc/shade' }
@@ -290,6 +295,8 @@ export function main(argv: string[], deps: InstallDeps): number {
     if (values.staging && values['acme-server']) throw new Error('Give --staging or --acme-server, not both')
     const caServer = values['acme-server'] ?? (values.staging ? LETS_ENCRYPT_STAGING : LETS_ENCRYPT)
     if (!ACME_SERVER.test(caServer)) throw new Error('--acme-server must be an https address (no quotes, braces or spaces)')
+    const flavour = values.flavour?.trim() ?? ''
+    if (flavour && !FLAVOUR_IDS.includes(flavour as FlavourId)) throw new Error(`--flavour must be one of ${FLAVOUR_IDS.join(', ')} (empty: the first run asks)\n${USAGE}`)
     install({
       dir: values.dir,
       force: values.force,
@@ -297,7 +304,8 @@ export function main(argv: string[], deps: InstallDeps): number {
       profile: values.small ? 'small' : 'split',
       email,
       caServer,
-      domains: { api, ...admin && admin !== api ? { admin } : {}, ...site ? { site } : {} }
+      domains: { api, ...admin && admin !== api ? { admin } : {}, ...site ? { site } : {} },
+      ...flavour ? { flavour } : {}
     }, deps)
     return 0
   } catch (error) {

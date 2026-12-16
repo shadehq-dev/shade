@@ -9,6 +9,8 @@ export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, MODULE_RO
 export { adminFilesOf, adminPartsView, hasAdminPlaces, type ModuleAdmin, type ModuleAdminPage, type ModuleContactPanelProps, type ModuleEntryColumn, type ModuleEntryColumnValues, type ModuleEntryColumnView, type ModuleEntrySlot, type ModuleEntrySlotProps, type ModuleEntrySlotView, inboxItemsOf, type ModuleInboxItem, type ModuleInboxItems, type ModuleInboxSource, type ModuleInboxSourceView, type ModuleListAction, type ModuleOrganisationPanelProps, type ModulePanel, SEARCH_SOURCE_LIMIT, SEARCH_SOURCE_TIMEOUT_MS, searchItemsOf, type ModuleSearchItem, type ModuleSearchItems, type ModuleSearchSource, type ModuleSearchSourceView, type ModulePanelProps, type ModuleSettingsProps, type ModuleSettingsSection, type ModuleSidebarEntry, type ModuleSidebarGroup, type ModuleWidget, type ModuleWidgetSize, type ModuleWidgetView, sidebarEntriesOf, sidebarGroupOf } from './admin-parts.ts'
 export { ApproveModuleInput, ReauthenticateForApprovalInput } from './trust.ts'
 // The flavours (batch RS6c): their manifests in the signed catalogue index, and what the install pipeline reports.
-export { BARE_FLAVOUR, FLAVOUR_IDS, FlavourManifest, flavourPath, packagePath, CATALOGUE_INDEX_PATH, type FlavourInstallReport, type FlavourPackage } from './flavour.ts'
+export { BARE_FLAVOUR, FLAVOUR_IDS, FlavourManifest, flavourPath, packagePath, CATALOGUE_INDEX_PATH, REVOCATIONS_PATH, type FlavourId, type FlavourInstallReport, type FlavourPackage } from './flavour.ts'
+// The first run on the owner link (batch RS6d): the choice and what the screen shows.
+export { FirstRunChoice, FIRST_RUN_LANGUAGES, type FirstRunFlavour, type FirstRunOverview, type FirstRunResult } from './first-run.ts'
 export { type CataloguePackage, type ModuleCatalogue, FinishModuleSetupInput } from './catalogue.ts'
 export type { OAuthAccount, ModuleOAuthProvider } from './oauth.ts'

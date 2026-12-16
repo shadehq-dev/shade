@@ -2,9 +2,11 @@
 # shade: sets up and updates SHADE on a server of your own (shade-docs: content/2.run/2.own-server.md).
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
-#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin] [--force]
+#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
+#                 [--flavour <website|shop|bookings|bare>] [--force]
 #   shade update  [--version <version> | --image <ref>] [--timeout <seconds>] [--maintenance]
 #   shade doctor  [--json]
+#   shade module install <package-file>   (offline: one signed package from a file, e.g. the mirror's)
 #
 #   --maintenance  updates a release marked "needs maintenance" (a breaking migration): maintenance mode goes on before
 #                  the update and off after it, always, even if it was on before.
@@ -663,6 +665,14 @@ cmd_doctor() {
   compose exec -T "$(admin_service)" node console/doctor.mjs --proxy caddy:8443 --host-clock "$clock" "$@"
 }
 
+# `shade module …`: the module console command in the admin container (console/module.mjs): `shade module install
+# <package-file>` installs one signed package from a file — from the mirror's folder or any package file — through
+# the same path an upload takes (batch RS6e); `shade module check` checks modules under development.
+cmd_module() {
+  [ -f "$SHADE_DIR/.env" ] || fail "$SHADE_DIR has no SHADE server: set one up with shade install."
+  compose exec -T "$(admin_service)" node console/module.mjs "$@"
+}
+
 [ $# -gt 0 ] || usage
 command=$1
 shift
@@ -670,6 +680,7 @@ case $command in
   install) cmd_install "$@" ;;
   update) cmd_update "$@" ;;
   doctor) cmd_doctor "$@" ;;
+  module) cmd_module "$@" ;;
   -h|--help|help) usage 0 ;;
   *) usage ;;
 esac

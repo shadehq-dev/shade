@@ -86,6 +86,17 @@ describe('the plugin platform\'s settings (decisions 0007, 0011)', () => {
     expect(loadConfig({ ...BASE, ...redis, SHADE_PROXY_SECRET: 'p'.repeat(32) }).SHADE_PROXY_SECRET).toBe('p'.repeat(32))
     expect(refusal({ ...BASE, ...redis, SHADE_PROXY_SECRET: 'short' })[0]).toContain('SHADE_PROXY_SECRET must be at least 32 characters')
   })
+
+  it('reads SHADE_FLAVOUR as "ask" by default, a flavour id when set, and stops the start on an unknown one (batch RS6d)', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).flavour).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, SHADE_FLAVOUR: '' }).flavour).toBeNull()
+    for (const id of ['website', 'shop', 'bookings', 'bare'] as const) {
+      expect(loadConfig({ ...BASE, ...redis, SHADE_FLAVOUR: id }).flavour, id).toBe(id)
+    }
+    // An unknown flavour stops the start with a message naming it.
+    expect(refusal({ ...BASE, ...redis, SHADE_FLAVOUR: 'everything' }).join(' ')).toContain('SHADE_FLAVOUR')
+  })
 })
 
 describe('KEEP_ALIVE_TIMEOUT_MS', () => {

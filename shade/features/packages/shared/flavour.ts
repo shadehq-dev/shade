@@ -12,6 +12,9 @@ import * as z from 'zod'
 /** The flavours a first run may offer: website, shop, bookings and bare (shop and bookings marked "coming" until RS8). */
 export const FLAVOUR_IDS = ['website', 'shop', 'bookings', 'bare'] as const
 
+/** One of the flavour ids. */
+export type FlavourId = (typeof FLAVOUR_IDS)[number]
+
 /** The bare flavour: no package, no switch, and it calls nothing (the pipeline makes no outbound call for it). */
 export const BARE_FLAVOUR = 'bare'
 
@@ -71,6 +74,8 @@ export interface FlavourInstallReport {
 
 /** The signed index's path, relative to the catalogue's address or folder. */
 export const CATALOGUE_INDEX_PATH = 'index.json'
+/** The signed revocation list's path, relative to the catalogue's address or folder (RS6e's daily fetch). */
+export const REVOCATIONS_PATH = 'revocations.json'
 /** A flavour's signed, resolved list's path, relative to the catalogue's address or folder. */
 export const flavourPath = (id: string): string => `flavours/${id}.json`
 /** A flavour's signed sample content's path, relative to the catalogue's address or folder (RS6f; the release job writes it). */

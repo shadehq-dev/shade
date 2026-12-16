@@ -339,6 +339,7 @@ export const RAW_CLIENT_USERS: readonly string[] = [
   'apps/api/src/console/import.ts',
   'apps/api/src/console/maintenance.ts',
   'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/module.ts',
   'apps/api/src/console/queue.ts',
   'apps/api/src/console/restore.ts',
   'apps/api/src/console/rotate-secrets.ts',

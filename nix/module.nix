@@ -61,6 +61,14 @@ let
         default = null;
         description = "SHADE_ADMIN_URL: an address of its own for the admin, if it has one.";
       };
+      flavour = mkOption {
+        type = types.enum [ "" "website" "shop" "bookings" "bare" ];
+        default = "";
+        description = ''
+          SHADE_FLAVOUR: the first run's flavour, chosen without the screen at the owner's first sign-in (batch RS6d).
+          Empty: the first run asks.
+        '';
+      };
       settings = mkOption {
         type = types.attrsOf (types.oneOf [ types.str types.int types.bool ]);
         default = { };
@@ -137,6 +145,7 @@ let
         HOST = cfg.host;
         SHADE_API_URL = cfg.apiUrl;
         SHADE_ADMIN_URL = if cfg.adminUrl == null then "" else cfg.adminUrl;
+        SHADE_FLAVOUR = cfg.flavour;
         # Its own database over the local socket, as its own system user (peer authentication): no password. This role
         # owns nothing (decision 0007 point 9); the owner and the backup role connect over the loopback address with
         # their passwords (withDatabaseRoles).

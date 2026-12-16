@@ -65,3 +65,50 @@ describe('module check', () => {
     expect((await run([], {})).code).toBe(1)
   })
 })
+
+describe('module install <file> (batch RS6e, offline)', () => {
+  const runInstall = async (argv: string[], installed: { name: string, version: string } | Error = { name: 'leaflets', version: '1.2.0' }) => {
+    const out: string[] = []
+    const err: string[] = []
+    const code = await runModule(argv, {
+      linked: () => [],
+      check: async () => ({ folder: '', name: null, problems: [] }),
+      readFile: async () => ({ kind: 'package' }),
+      install: async () => {
+        if (installed instanceof Error) throw installed
+        return installed
+      },
+      out: line => out.push(line),
+      err: line => err.push(line)
+    })
+    return { code, out, err }
+  }
+
+  it('installs one package file through the upload’s path, and prints what went on', async () => {
+    expect(await runInstall(['install', '/mirror/packages/leaflets-1.2.0.json'])).toEqual({ code: 0, out: ['Installed leaflets@1.2.0. It runs after the next restart.'], err: [] })
+    expect(await runInstall(['install', '/mirror/packages/leaflets-1.2.0.json', '--json'])).toEqual({ code: 0, out: ['{"installed":true,"name":"leaflets","version":"1.2.0"}'], err: [] })
+  })
+
+  it('refuses the usage without a file or with two, and a package the check refuses', async () => {
+    expect((await runInstall(['install'])).code).toBe(1)
+    expect((await runInstall(['install', 'a.json', 'b.json'])).code).toBe(1)
+    const refused = await runInstall(['install', 'x.json'], new Error('VALIDATION: its hash is on the revocation list'))
+    expect(refused.code).toBe(1)
+    expect(refused.err[0]).toContain('revocation list')
+  })
+
+  it('reports a file that cannot be read or parsed', async () => {
+    const out: string[] = []
+    const err: string[] = []
+    const code = await runModule(['install', 'x.json'], {
+      linked: () => [],
+      check: async () => ({ folder: '', name: null, problems: [] }),
+      readFile: async () => { throw new Error('not JSON') },
+      install: async () => ({ name: 'x', version: '1.0.0' }),
+      out: line => out.push(line),
+      err: line => err.push(line)
+    })
+    expect(code).toBe(1)
+    expect(err[0]).toContain('Could not read')
+  })
+})
