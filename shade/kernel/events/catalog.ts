@@ -135,6 +135,11 @@ export function forgetModuleEvents(): void {
   moduleEvents.clear()
 }
 
+/** Forgets one core event by name — a generated entity's, when its service unregisters; the hand-written core events stay. */
+export function unregisterEvent(name: string): void {
+  coreEvents.unregister(name)
+}
+
 /** Whether the module `plugin` hears `event`, by its declaration's `notHeardBy` and `heardOnlyBy`. */
 export function moduleHears(event: ShadeEvent, plugin: string): boolean {
   const declaration = eventDeclaration(event.name)

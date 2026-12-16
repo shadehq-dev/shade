@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import * as tables from '../../../exports/tables-all.ts'
 import { entityActionsOf, validateEntities } from '../../../kernel/entities/index.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
 import { forModule, type ServiceContext } from '../../../kernel/context.ts'
@@ -57,6 +58,16 @@ describe('the generated record service, routes and permissions (RS5b)', () => {
     test = await createTestDatabase()
     await test.owner.execute(sql`DROP TABLE IF EXISTS test_entity_widgets`)
     await test.owner.execute(sql.raw(CREATE_WIDGETS_TABLE))
+    // RS5c: every write of the generated service is audited now, and the audit log's actor must be a team member.
+    for (const [id, name, role] of [
+      ['00000000-0000-4000-8000-0000000000aa', 'Admin', 'admin'],
+      [ACCOUNT_A, 'Editor A', 'editor'],
+      [ACCOUNT_B, 'Editor B', 'editor'],
+      ['00000000-0000-4000-8000-0000000000cc', 'Locked', 'editor'],
+      ['00000000-0000-4000-8000-0000000000dd', 'Plain', 'editor']
+    ] as const) {
+      await test.owner.insert(tables.teamMembers).values({ id, email: `${id}@example.org`, name, role }).onConflictDoNothing()
+    }
     validateEntities([widgetsEntity])
     registerActions('test-entities', entityActionsOf([widgetsEntity]) as never, { editor: ['test-entities.widgets.read'] } as never)
     setCustomRoles([

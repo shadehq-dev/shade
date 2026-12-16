@@ -78,6 +78,17 @@ export interface EntityDeclaration<F extends readonly EntityField[] = readonly E
   trash?: boolean
   /** RS5b: the routes the entity is served on; default `/api/<module>/<entity>`. A module names another path so an existing entity keeps its own. */
   routes?: { path?: string }
+  /**
+   * RS5c: the entity's events — `<module>.<entity>.created`, `.updated`, `.deleted`, declared from the declaration
+   * when the entity's service registers and emitted by the generated service in the write's transaction. Each
+   * carries its audit line (RS4c), so a generated write is audited by the bus with no `recordAudit` call.
+   * `external` asks for the events' external view (webhooks): built from the fields, never a personal one. A
+   * content entity keeps the entries' events and declares none.
+   */
+  events?: {
+    /** The events' external view for webhooks, built from the fields minus the personal ones. */
+    external?: boolean
+  }
 }
 
 /**

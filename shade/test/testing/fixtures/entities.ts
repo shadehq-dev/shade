@@ -56,3 +56,41 @@ export const widgetsEntity = defineEntity({
     }
   ]
 })
+
+/** The second test entity's main table (RS5c): no trash mark, so its delete removes the row. */
+
+export const gadgetsTable = pgTable('test_entity_gadgets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title'),
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by')
+})
+
+/** The `CREATE TABLE` of `gadgetsTable`, for a test database that makes it. */
+
+export const CREATE_GADGETS_TABLE = `CREATE TABLE test_entity_gadgets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text, note text,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid, updated_by uuid
+)`
+
+/**
+ * The second test entity (RS5c): a record that asks for its events' external view and holds a personal field, so the
+ * tests prove the external view never carries the personal field and webhooks offer only the declared external events.
+ */
+
+export const gadgetsEntity = defineEntity({
+  name: 'gadgets',
+  module: 'test-entities',
+  label: { singular: 'Gadget', plural: 'Gadgets' },
+  behaviour: 'record',
+  events: { external: true },
+  fields: [
+    { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 100 },
+    { kind: 'text', name: 'note', label: 'Note', personal: 'free text' }
+  ] as unknown as EntityField[]
+})

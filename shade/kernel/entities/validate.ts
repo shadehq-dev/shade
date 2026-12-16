@@ -40,6 +40,7 @@ export function validateEntities(entities: readonly EntityDeclaration[]): void {
     names.add(entity.name)
     if (!entity.module) problems.push(`${where}: module is missing`)
     if (entity.behaviour !== 'record' && entity.behaviour !== 'content') problems.push(`${where}: behaviour must be "record" or "content"`)
+    if (entity.behaviour === 'content' && entity.events) problems.push(`${where}: a content entity keeps the entries' events; it declares none`)
     const fieldNames = new Set<string>()
     for (const field of allFields(entity.fields)) {
       if (!CAMEL.test(field.name)) problems.push(`${where}, field "${field.name}": name must be camelCase`)
