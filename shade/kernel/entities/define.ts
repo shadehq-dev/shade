@@ -89,6 +89,7 @@ export interface EntityDeclaration<F extends readonly EntityField[] = readonly E
     /** The events' external view for webhooks, built from the fields minus the personal ones. */
     external?: boolean
   }
+  /**
    * RS5d: the entity holds personal data of people as a whole (an account, its roles, an organisation and its members):
    * the instance's export marks its `personal` fields in the manifest, and a content export holds no person, so it leaves
    * the entity's file out.

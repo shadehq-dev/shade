@@ -42,6 +42,8 @@ describe('the kernel\'s functions that take a handle', () => {
       await test.owner.execute(sql`create trigger record_owner after insert or update on ${sql.identifier(table)} for each row execute function record_owner()`)
     }
     registerDataMigration('kernel-owner-probe', { version: 1, run: async () => ({ cursor: null, done: true, processed: 0 }) })
+    // Core's own task (registered at import) is not queued here: the probe is.
+    unregisterDataMigration('core:counters')
   })
   afterEach(async () => {
     unregisterDataMigration('core:kernel-owner-probe')

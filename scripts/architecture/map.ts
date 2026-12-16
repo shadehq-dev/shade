@@ -55,8 +55,9 @@ export const PARTS: Record<string, Part> = {
   // Who uses what, answered by the parts that know (decision 0003): the registry and the references index are the kernel's
   // since RS5f (kernel/references); this part names the place in the map and owns nothing.
   'references': feature('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
-  // Usage limits per instance (decision 0004 point 15): uses nothing but the kernel; the parts that count register with it.
-  'limits': feature('usage limits per instance: the operator\'s limits, the counts and the check before a write'),
+  // Usage limits per instance (decision 0004 point 15): the counters it checks are the kernel's since RS5h
+  // (kernel/counters); this part keeps the operator's limits, the snapshot counts and the check before a write, and its screens.
+  'limits': feature('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
   // Modules ask consent with their texts, and the public site data carries the categories.
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, modules and sites report to it; alerts email admins.

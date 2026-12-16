@@ -20,6 +20,7 @@ import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
 import { deleteOrRemember, findRow, unusedMediaOf, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
+import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 // What media count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { db } from './data.ts'
@@ -327,6 +328,8 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
       const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
+      // The storage counter (RS5h): the file's bytes, in the write's transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'storage', file.data.byteLength)
       // Audited by the `media.file.uploaded` event's audit line: `media.upload`.
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime })
       return inserted!
@@ -429,6 +432,8 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
         createdBy,
         createdAt: now
       }).returning()
+      // The storage counter (RS5h): the original and every variant's bytes, in the write's transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
       // Audited by the `media.file.uploaded` event's audit line: `media.upload`.
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime: info.mime })
       return inserted!
@@ -661,6 +666,8 @@ async function swapFile(
       const growth = bytesOf(set) - bytesOf(current)
       if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
+      // The storage counter (RS5h): what the new file adds over the old one, in the same transaction.
+      await bumpCounter(tx, USAGE_OWNER, 'storage', growth)
       // Audited by the `media.file.changed` event's audit line: `media.update`.
       await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: row.id }, { filename: after!.filename, change: 'replaced', summary: file.summary })
       return after!

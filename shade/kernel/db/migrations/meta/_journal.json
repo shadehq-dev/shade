@@ -344,6 +344,13 @@
       "when": 1797408982223,
       "tag": "0048_sturdy_frightful_four",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797408725794,
+      "tag": "0049_counters",
+      "breakpoints": true
     }
   ]
 }

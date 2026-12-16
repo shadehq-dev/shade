@@ -11,6 +11,7 @@ import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { defineModule } from '../../../../kernel/modules/define.ts'
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { fileRowsOf, forgetFiles, moduleFiles, PLUGIN_FILE_MAX_BYTES } from '../../../../features/files/server/files.ts'
+import { readCounter } from '../../../../kernel/counters/index.ts'
 // The purge of files by retention kind, as the API loads it.
 import '../../../../features/files/server/purge.ts'
 import { previewPurge, purgeExpired } from '../../../../features/retention/server/retention.ts'
@@ -54,7 +55,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
   })
   beforeEach(async () => {
     setInstalledModuleSwitch(['shop', 'other', 'quiet'], ['shop', 'other', 'quiet'])
-    for (const table of [tables.moduleFileData, tables.auditLog]) await test.owner.delete(table)
+    for (const table of [tables.moduleFileData, tables.counters, tables.auditLog]) await test.owner.delete(table)
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
@@ -100,6 +101,8 @@ describe('private files of plugins (decision 0013 point 17)', () => {
     await files('shop').delete('a.bin')
     const results = await Promise.allSettled(Array.from({ length: 4 }, (_, i) => files('shop').put(`c${i}.bin`, new Uint8Array(400), { contentType: 'application/octet-stream' })))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(2)
+    // The files-bytes counter kept on write says the same: 800 bytes of the shop's 1000.
+    expect(await readCounter(test.db, 'shop', 'files-bytes')).toBe(800)
   })
 
   it('is kept with the change it belongs to: none when that rolls back', async () => {

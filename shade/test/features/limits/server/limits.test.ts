@@ -1,14 +1,20 @@
-import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { eq, sql } from 'drizzle-orm'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import { readCounter, sumOfKind } from '../../../../kernel/counters/index.ts'
+import { counters as countersTable } from '../../../../kernel/counters/counters.sql.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'
 import { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, setLimits, takeUsageSnapshot } from '../../../../features/limits/server/limits.ts'
 import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
+import { createEntry } from '../../../../features/entries/server/collections.ts'
+import { PAGES, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 import '../../../../features/email/server/limit-counts.ts'
+import '../../../../features/entries/server/limit-counts.ts'
 
 describe('limit maxima', () => {
   afterEach(() => setLimits())
@@ -26,6 +32,7 @@ describe('limit maxima', () => {
 describe('usage limits', () => {
   let test: TestDatabase
 
+  afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
   })
@@ -37,10 +44,16 @@ describe('usage limits', () => {
   const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const snapshot = (limit: string, used: number, takenAt = new Date()) => test.owner.insert(limitUsage).values({ limit, period: '', used, takenAt })
+  /** Sets a counter to a value outright (the reconcile's repair does the same). */
+  const setCounter = (owner: string, kind: string, value: number) =>
+    test.owner.insert(countersTable).values({ owner, kind, value }).onConflictDoUpdate({ target: [countersTable.owner, countersTable.kind], set: { value } })
+
+  /** Runs a check in a transaction, as a write does (the counted limits take their lock there). */
+  const inTx = <T>(work: (tx: DbOrTx) => Promise<T>): Promise<T> => test.db.transaction(work)
 
   it('refuses nothing without a limit', async () => {
-    await snapshot('entries', 1_000_000)
-    await expect(assertRoom(test, 'entries')).resolves.toBeUndefined()
+    await setCounter('pages', 'entries', 1_000_000)
+    await expect(inTx(tx => assertRoom({ db: tx }, 'entries'))).resolves.toBeUndefined()
     expect(await hasRoom(test, 'emails-per-day', 1000)).toBe(true)
   })
 
@@ -67,14 +80,27 @@ describe('usage limits', () => {
   })
 
   it('counts live when the snapshot is older than two rounds: the worker is down, or maintenance holds it', async () => {
-    setLimits({ entries: 10 })
+    setLimits({ 'queued-jobs': 10 })
     const now = new Date()
-    await snapshot('entries', 10, new Date(now.getTime() - 9 * 60_000))
-    await expect(assertRoom(test, 'entries', 1, now)).rejects.toMatchObject({ key: 'limits.errors.entries' })
+    await snapshot('queued-jobs', 10, new Date(now.getTime() - 9 * 60_000))
+    await expect(assertRoom(test, 'queued-jobs', 1, now)).rejects.toMatchObject({ key: 'limits.errors.queued-jobs' })
     // Eleven minutes old: not trusted. Counted live, nothing is there (and the Usage card says it is a live count).
-    await test.owner.update(limitUsage).set({ takenAt: new Date(now.getTime() - 11 * 60_000) }).where(eq(limitUsage.limit, 'entries'))
-    await expect(assertRoom(test, 'entries', 1, now)).resolves.toBeUndefined()
-    expect((await getUsage(admin(), now)).limits.find(row => row.limit === 'entries')).toMatchObject({ used: 0, takenAt: null, level: 0 })
+    await test.owner.update(limitUsage).set({ takenAt: new Date(now.getTime() - 11 * 60_000) }).where(eq(limitUsage.limit, 'queued-jobs'))
+    await expect(assertRoom(test, 'queued-jobs', 1, now)).resolves.toBeUndefined()
+    expect((await getUsage(admin(), now)).limits.find(row => row.limit === 'queued-jobs')).toMatchObject({ used: 0, takenAt: null, level: 0 })
+  })
+
+  it('reads the entries counter, kept on write, and fails closed when it cannot be read', async () => {
+    setLimits({ entries: 10 })
+    await setCounter('pages', 'entries', 8)
+    await setCounter('posts', 'entries', 1)
+    // Every collection's counter added up: 9 used, one more fits, two do not.
+    await expect(inTx(tx => assertRoom({ db: tx }, 'entries'))).resolves.toBeUndefined()
+    await expect(inTx(tx => assertRoom({ db: tx }, 'entries', 2))).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.entries' })
+    expect((await getUsage(admin())).limits.find(row => row.limit === 'entries')).toMatchObject({ used: 9, takenAt: null })
+    // A counter that cannot be read refuses the write (fail closed), never lets it through.
+    await test.owner.execute(sql`drop table counters`)
+    await expect(inTx(tx => assertRoom({ db: tx }, 'entries'))).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.entries' })
   })
 
   it('does not count yesterday\'s emails after midnight in the site\'s time zone, however fresh the snapshot', async () => {
@@ -85,13 +111,26 @@ describe('usage limits', () => {
     expect(await hasRoom(test, 'emails-per-day', 1, new Date('2026-11-11T23:01:00Z'))).toBe(true)
   })
 
-  it('reads the snapshot for the counted limits, and says so without refusing', async () => {
-    setLimits({ 'entries': 10, 'emails-per-day': 5 })
-    await snapshot('entries', 9)
-    await expect(assertRoom(test, 'entries')).resolves.toBeUndefined()
-    await expect(assertRoom(test, 'entries', 2)).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.entries' })
+  it('reads the snapshot for the snapshot-counted limits, and says so without refusing', async () => {
+    setLimits({ 'emails-per-day': 5, 'queued-jobs': 4 })
     await snapshot('emails-per-day', 5)
     expect(await hasRoom(test, 'emails-per-day')).toBe(false)
+    await snapshot('queued-jobs', 3)
+    await expect(assertRoom(test, 'queued-jobs')).resolves.toBeUndefined()
+    await expect(assertRoom(test, 'queued-jobs', 2)).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.queued-jobs' })
+  })
+
+  it('lets exactly the limit through under 16 concurrent writers (RS5h)', async () => {
+    await loadEntryProbe(test)
+    setLimits({ entries: 5 })
+    const results = await Promise.allSettled(Array.from({ length: 16 }, (_, i) => createEntry(admin(), PAGES, { data: { title: `Race ${i}`, slug: `race-${i}` } })))
+    const kept = results.filter(result => result.status === 'fulfilled')
+    expect(kept).toHaveLength(5)
+    expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason))
+      .toEqual(Array.from({ length: 11 }, () => expect.objectContaining({ code: 'CONFLICT', key: 'limits.errors.entries' })))
+    // The counters kept on write say the same: five entries, no more, no fewer.
+    expect(await sumOfKind(test.db, 'entries')).toBe(5)
+    expect(await readCounter(test.db, PAGES, 'entries')).toBe(5)
   })
 
   it('holds the database limit against the team only, never a visitor, a plugin or the system', async () => {
@@ -132,7 +171,7 @@ describe('usage limits', () => {
 
   it('shows the Usage card only to those who may read the settings, with each level', async () => {
     setLimits({ 'entries': 10, 'queued-jobs': 4 })
-    await snapshot('entries', 8)
+    await setCounter('pages', 'entries', 8)
     await snapshot('queued-jobs', 4)
     const usage = await getUsage(admin())
     expect(usage.limits.find(row => row.limit === 'entries')).toMatchObject({ used: 8, max: 10, level: 80 })
@@ -144,19 +183,19 @@ describe('usage limits', () => {
 
   it('alerts each limit once a day per level', async () => {
     setLimits({ entries: 10 })
-    await snapshot('entries', 8)
+    await setCounter('pages', 'entries', 8)
     const day = new Date('2026-11-11T09:00:00Z')
     expect(await limitsToAlert(test, day)).toEqual([{ limit: 'entries', level: 80 }])
     expect(await limitsToAlert(test, new Date('2026-11-11T10:00:00Z'))).toEqual([])
-    await test.owner.update(limitUsage).set({ used: 10 }).where(and(eq(limitUsage.limit, 'entries'), eq(limitUsage.period, '')))
+    await setCounter('pages', 'entries', 10)
     expect(await limitsToAlert(test, new Date('2026-11-11T11:00:00Z'))).toEqual([{ limit: 'entries', level: 100 }])
     expect(await limitsToAlert(test, new Date('2026-11-12T08:00:00Z'))).toEqual([{ limit: 'entries', level: 100 }])
   })
 
   it('alerts a limit moving between 80% and 100% once per level that day, not on every round', async () => {
     setLimits({ entries: 10 })
-    const used = (value: number) => test.owner.update(limitUsage).set({ used: value }).where(and(eq(limitUsage.limit, 'entries'), eq(limitUsage.period, '')))
-    await snapshot('entries', 10)
+    const used = (value: number) => setCounter('pages', 'entries', value)
+    await setCounter('pages', 'entries', 10)
     expect(await limitsToAlert(test, new Date('2026-11-11T09:00:00Z'))).toEqual([{ limit: 'entries', level: 100 }])
     // Some room made (80%), then full again: nothing more today, neither 80% after 100% nor 100% again.
     await used(8)
