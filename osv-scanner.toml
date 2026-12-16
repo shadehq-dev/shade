@@ -153,6 +153,16 @@ id = "GHSA-xm6h-2993-3ch9"
 ignoreUntil = 2027-03-04
 reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
 
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 16 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 16 December 2026."
+
 # cross-spawn 7.0.6 comes with Nuxt devtools (execa) and the Model Context Protocol packages; SHADE uses their HTTP transport,
 # and the advisories concern Windows, while the image runs on Linux. The fix, 7.1.0 (28 November), is still inside
 # minimumReleaseAge.
