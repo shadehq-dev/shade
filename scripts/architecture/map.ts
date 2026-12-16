@@ -286,6 +286,16 @@ export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'te
 export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 'accounts']]
 
 /**
+ * Part files no file outside their part may import, by file relative to `shade/`, with the reason (decision 0019
+ * point 9, RS4c). Never accepted, never in the baseline, like SEPARATE_PARTS: `features/audit/server/audit.ts` is
+ * the audit module's internals — other parts enter the module through its door (`server/index.ts`), and
+ * `recordAudit`/`recordAuditAlone` are the kernel's (`kernel/events/audit.ts`).
+ */
+export const CLOSED_PART_FILES: Readonly<Record<string, string>> = {
+  'features/audit/server/audit.ts': 'the audit log is written only through the bus since RS4c: the audit module owns this file, its door is server/index.ts, and recordAudit is the kernel\'s (kernel/events/audit.ts)'
+}
+
+/**
  * The files that may use the database owner's address or its handle (decision 0007 point 9), from the repository's
  * root: the owner owns every table and skips row-level security, so only what changes the schema holds it: the
  * migrations at the start and in the console, modules' migrations, the backup before them and the restore. The

@@ -4,7 +4,8 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { testContext } from '../../../testing/context.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
 import { AUDIT_TOTAL_CAP } from '../../../../features/audit/shared/audit.ts'
-import { listAudit, listAuditActions, recordAudit, recordAuditAlone } from '../../../../features/audit/server/audit.ts'
+import { listAudit, listAuditActions } from '../../../../features/audit/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../../../kernel/events/index.ts'
 
 /* The audit list's own filters (decision 0018 point 12): whole days in UTC, both ends inclusive; the recorded actions; a malformed action. */
 describe('listing the audit log', () => {

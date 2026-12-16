@@ -1,4 +1,5 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { moduleOfContext, stepCache, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
@@ -25,7 +26,6 @@ import {
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import type { ShadeModule } from '../../../kernel/modules/define.ts'
 import type { ModuleTrustLevel } from '../../../kernel/modules/trust.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { providerStatus } from '../../../kernel/providers/index.ts'
 import {

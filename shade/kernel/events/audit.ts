@@ -1,19 +1,18 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import * as z from 'zod'
-import { Actor, Via } from '../actor.ts'
 import type { ServiceContext } from '../context.ts'
 import type { DataContext } from '../data/module-data.ts'
-import { defineEvent } from './catalog.ts'
 import { db } from './data.ts'
-import { emitEvent } from './emit.ts'
+import { principalOf } from './emit.ts'
+import { auditRequestId, deliverAuditRecord } from './audit-record.ts'
 import { AuditAction, type AuditInput } from './shared/audit.ts'
 
 /*
  * The audit record (decision 0019 point 9, amending decision 0014 points 4 and 7): `recordAudit` and
  * `recordAuditAlone` live in the kernel and keep their names and signatures; each emits an audit record, an
- * in-transaction-only message on the bus, which the audit module's in-transaction subscriber writes to `audit_log`
- * in the same transaction. The record is not written to `events`, has no durable or immediate subscriber, no external
- * view and no webhook, and with no subscriber the kernel refuses it (it throws), never drops it.
+ * in-transaction-only message on the bus (declared in `audit-record.ts`), which the audit module's in-transaction
+ * subscriber writes to `audit_log` in the same transaction. The record is not written to `events`, has no durable
+ * or immediate subscriber, no external view and no webhook, and with no subscriber the kernel refuses it (it throws),
+ * never drops it.
  */
 
 /** An audit action, checked when an entry is recorded: browser-safe, kept in `shared/audit.ts`. */
@@ -21,32 +20,10 @@ export { AuditAction }
 /** One entry of the audit log as it is recorded: browser-safe, kept in `shared/audit.ts`. */
 export type { AuditInput }
 
-/** The audit record's data: the entry, who caused it, and through what. */
-const AuditRecordData = z.strictObject({
-  entry: z.strictObject({
-    action: z.string(),
-    targetType: z.string(),
-    targetId: z.string().nullish(),
-    summary: z.string(),
-    meta: z.record(z.string(), z.unknown()).nullish()
-  }),
-  actor: Actor.nullable(),
-  via: Via
-})
-
-/** What the audit module's in-transaction subscriber gets as the record's data. */
-export type AuditRecord = z.infer<typeof AuditRecordData>
-
 /** The audit record: an in-transaction-only message on the bus, heard by the audit module in the change's transaction. */
-export const AUDIT_RECORD = 'kernel.audit.recorded'
-
-defineEvent({
-  name: AUDIT_RECORD,
-  source: 'kernel',
-  description: 'An audit entry: recorded in the change\'s transaction by the audit module\'s in-transaction subscriber, never stored as an event',
-  transactionOnly: true,
-  data: AuditRecordData
-})
+export { AUDIT_RECORD } from './audit-record.ts'
+/** What the audit module's in-transaction subscriber gets as the record's data. */
+export type { AuditRecord } from './audit-record.ts'
 
 /**
  * Records one audit entry by `by` for `entry`, in the transaction (`ctx.db`, or `{ db: tx }`) of the change it records,
@@ -61,16 +38,8 @@ export async function recordAudit(
   by: Pick<ServiceContext, 'actor' | 'via'>,
   entry: AuditInput
 ): Promise<void> {
-  const tx = db(ctx)
-  if (!(tx instanceof PgTransaction)) throw new Error(`The audit entry "${entry.action}" is recorded outside a transaction: record it in the transaction of the change it is about`)
-  // A malformed action is a bug in the caller: fail loudly instead of writing an entry no filter finds.
-  if (!AuditAction.safeParse(entry.action).success) throw new Error(`Invalid audit action "${entry.action}"`)
-  await emitEvent(
-    { ...ctx, actor: by.actor ?? null, via: by.via } as unknown as ServiceContext,
-    AUDIT_RECORD,
-    { type: entry.targetType, id: entry.targetId ?? '' },
-    { entry, actor: by.actor ?? null, via: by.via }
-  )
+  if (!(db(ctx) instanceof PgTransaction)) throw new Error(`The audit entry "${entry.action}" is recorded outside a transaction: record it in the transaction of the change it is about`)
+  await deliverAuditRecord(ctx, by, entry, principalOf(by.actor ?? null), auditRequestId(ctx))
 }
 
 /**

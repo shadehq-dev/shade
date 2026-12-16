@@ -8,6 +8,7 @@ import { announceJobs, enqueueMany } from '../queue/queue.ts'
 import { assertRoom } from '../queue/module-jobs.ts'
 import { eventDeclaration, moduleHears } from './catalog.ts'
 import { EVENT_CHAIN_MAX, handledEvent, runInEvent } from './chain.ts'
+import { deliverAuditRecord } from './audit-record.ts'
 import { db } from './data.ts'
 import { events } from './events.sql.ts'
 import { isHeard, subscribersOf, IN_TRANSACTION_SUBSCRIBERS } from './subscriptions.ts'
@@ -23,6 +24,10 @@ import { isHeard, subscribersOf, IN_TRANSACTION_SUBSCRIBERS } from './subscripti
  * and the change rolls back. Only the kernel's list `IN_TRANSACTION_SUBSCRIBERS` may register one. A transaction-only
  * record (the audit one) is not written to `events` at all and has no durable or immediate subscriber: its in-transaction
  * subscribers run here, and with none registered the record is refused (it throws), never dropped.
+ *
+ * An event whose declaration carries an audit line (`audit`) is also recorded as an audit entry here, in the same
+ * transaction, before any other subscriber runs: the one audit path, so a change that emits needs no `recordAudit`
+ * call beside it.
  */
 
 /** The most an event's data may be, as JSON (decision 0014 point 8). */
@@ -117,6 +122,25 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
   const at = new Map(rows.map(row => [row.id, row.at]))
   const emitted: ShadeEvent[] = stored.map(item => ({ id: item.id, name: item.name, source: item.source, subject: { type: item.subject.type, id: item.subject.id }, at: at.get(item.id)!.toISOString(), causedBy, requestId, data: JSON.parse(item.json) as unknown }))
   for (const event of emitted) heard.set(event.id, event)
+
+  // An event's audit line (decision 0019 point 9): the bus records one audit entry for the event in this
+  // transaction, before any other subscriber runs and before the durable deliveries are written. Emitted in parts
+  // about one subject (`packages.module.switched`), it is recorded once for the batch.
+  const audited = new Set<string>()
+  for (const item of stored) {
+    const line = item.declaration.audit
+    if (!line) continue
+    const key = `${item.name}:${item.subject.type}:${item.subject.id}`
+    if (audited.has(key)) continue
+    audited.add(key)
+    const data = JSON.parse(item.json) as unknown
+    await deliverAuditRecord(ctx, ctx, {
+      action: typeof line.action === 'function' ? line.action(data) : line.action,
+      targetType: item.subject.type,
+      targetId: item.subject.id,
+      summary: line.summary(data)
+    }, causedBy, requestId)
+  }
 
   // The in-transaction subscribers run before the durable deliveries are written: a failure throws, and the change
   // with it rolls back.

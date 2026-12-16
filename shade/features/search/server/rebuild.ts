@@ -1,7 +1,7 @@
 import { gte, sql } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, unfinishedJobs } from '../../../kernel/queue/queue.ts'
 import type { SearchRebuildStatus } from '../shared/index.ts'
 import { queueBuilds, rebuildQueue } from './jobs.ts'

@@ -26,8 +26,10 @@ const EntryEventData = z.strictObject({
   locale: z.string().optional(),
   status: z.enum(['draft', 'published']),
   title: z.string(),
-  /** A save's kind: created, saved (or translated), or restored from the trash. */
-  change: z.enum(['create', 'update', 'restore']).optional()
+  /** A save's kind: created, saved (or translated), restored from an earlier version, or put back from the trash. */
+  change: z.enum(['create', 'update', 'restore', 'untrash']).optional(),
+  /** A publish's note, when the publisher gave one. */
+  note: z.string().optional()
 })
 export type EntryEventData = z.infer<typeof EntryEventData>
 
@@ -76,26 +78,62 @@ type EntryEventView = EntryEventData & { entry: Entry | null }
 
 const common = { source: 'entries', data: EntryEventData, full: fullEntry, external: EntryEventExternal }
 
-defineEvent({ ...common, name: 'entries.entry.saved', description: 'A new version of an entry was saved: created, saved, restored from the trash or an earlier version, or translated', externalOptIn: true })
-defineEvent({ ...common, name: 'entries.entry.published', description: 'A version of an entry went live' })
-defineEvent({ ...common, name: 'entries.entry.unpublished', description: 'An entry was taken off the public API' })
-defineEvent({ ...common, name: 'entries.entry.deleted', description: 'An entry was moved to the trash' })
+/*
+ * The entry events carry their audit line (decision 0019 point 9, RS4c): emitted, the bus records the entry's audit
+ * entry in the change's transaction, so the services below no longer call `recordAudit` beside `emitEntryEvent`.
+ * The action is the collection's own (`collections.<slug>.publish`), the summary one line of it; the event's subject
+ * is the entry, which the audit entry's target is.
+ */
+const labelOf = (collection: string): string => resolveModel(collection).config.labels.singular.toLowerCase()
+const savedAudit = {
+  action: (data: unknown) => {
+    const { collection, change } = data as EntryEventData
+    return `collections.${collection}.${change ?? 'update'}`
+  },
+  summary: (data: unknown) => {
+    const { collection, change, locale, title } = data as EntryEventData
+    const label = labelOf(collection)
+    if (change === 'create') return `Created ${label} "${title}"`
+    if (change === 'untrash') return `Restored ${label} "${title}" from the trash`
+    if (change === 'restore') return `Restored an earlier version of ${label} "${title}"`
+    if (locale) return `Saved the ${locale} text of ${label} "${title}"`
+    return `Saved ${label} "${title}"`
+  }
+}
+
+defineEvent({ ...common, name: 'entries.entry.saved', description: 'A new version of an entry was saved: created, saved, restored from the trash or an earlier version, or translated', externalOptIn: true, audit: savedAudit })
+defineEvent({ ...common, name: 'entries.entry.published', description: 'A version of an entry went live', audit: {
+  action: (data: unknown) => `collections.${(data as EntryEventData).collection}.publish`,
+  summary: (data: unknown) => {
+    const { collection, title, note } = data as EntryEventData
+    return `Published ${labelOf(collection)} "${title}"${note ? `: ${note}` : ''}`
+  }
+} })
+defineEvent({ ...common, name: 'entries.entry.unpublished', description: 'An entry was taken off the public API', audit: {
+  action: (data: unknown) => `collections.${(data as EntryEventData).collection}.unpublish`,
+  summary: (data: unknown) => `Unpublished ${labelOf((data as EntryEventData).collection)} "${(data as EntryEventData).title}"`
+} })
+defineEvent({ ...common, name: 'entries.entry.deleted', description: 'An entry was moved to the trash', audit: {
+  action: (data: unknown) => `collections.${(data as EntryEventData).collection}.trash`,
+  summary: (data: unknown) => `Moved ${labelOf((data as EntryEventData).collection)} "${(data as EntryEventData).title}" to the trash`
+} })
 
 /** The verbs of the entry events. */
 type EntryEventVerb = 'saved' | 'published' | 'unpublished' | 'deleted'
 
 /**
  * Emits `entries.entry.<verb>` for `entry` in the transaction `ctx` is on (`withDb(ctx, tx)`), about `versionId`
- * (`EntryEventData`); a translation saved names its language (`entry.meta.locale`).
+ * (`EntryEventData`); a translation saved names its language (`entry.meta.locale`), a publish its note.
  */
-export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, model: Model, entry: Entry, versionId: string | null, change?: EntryEventData['change']): Promise<void> {
+export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, model: Model, entry: Entry, versionId: string | null, change?: EntryEventData['change'], note?: string | null): Promise<void> {
   const data: EntryEventData = {
     collection: model.slug,
     versionId,
     ...(entry.meta.locale ? { locale: entry.meta.locale } : {}),
     status: entry.meta.status,
     title: titleOf(model, entry.data),
-    ...(change ? { change } : {})
+    ...(change ? { change } : {}),
+    ...(note ? { note } : {})
   }
   await emitEvent(ctx, `entries.entry.${verb}`, { type: model.slug, id: entry.id }, data)
 }

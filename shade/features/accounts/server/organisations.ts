@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -7,7 +8,6 @@ import { toAccountId, toOrganisationId, type AccountId, type OrganisationId } fr
 import { assertCan } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import {
   ChangeMembershipInput,
   CreateOrganisationInput,

@@ -1,7 +1,6 @@
-import { AUDIT_TOTAL_CAP, AuditAction, AuditQuery, type AuditEntry } from '../shared/audit.ts'
+import { AUDIT_TOTAL_CAP, AuditQuery, type AuditEntry } from '../shared/audit.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gte, ilike, lt, sql, type SQL } from 'drizzle-orm'
-import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { parseInput } from '../../../kernel/errors.ts'
@@ -47,10 +46,9 @@ export function subscribeAudit(): void {
 
 subscribeAudit()
 
-/** One entry of the audit log as the kernel's `recordAudit` records it: the audit module writes the row. */
-export type { AuditInput } from '../../../kernel/events/index.ts'
-/** Records one audit entry in the transaction of the change it records: the kernel's, re-exported here for one batch (removed in RS4c). */
-export { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
+// Since RS4c the kernel's `recordAudit` and `recordAuditAlone` are imported from the kernel
+// (`kernel/events/index.ts`), not through this door: the audit module is the record's only writer, its
+// in-transaction subscriber, and no other part reaches this file (the architecture test refuses it).
 
 /**
  * Lists audit entries, newest first (oldest first with `order: 'asc'`).

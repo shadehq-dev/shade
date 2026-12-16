@@ -1,7 +1,7 @@
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { toAccountId, type AccountId, type OrganisationId } from '../../../kernel/identity/ids.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'

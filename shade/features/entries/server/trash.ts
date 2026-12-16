@@ -1,10 +1,10 @@
 import { and, count, desc, eq, getTableName, inArray, lt } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { entryLimitOf, getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import { accountIdOf } from './announce.ts'
@@ -69,13 +69,7 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
         .where(eq(idColumn(model), key))
     }
     await tx.insert(entryTrash).values({ collection: slug, entryId: String(key), title, deletedBy: accountIdOf(ctx) })
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.trash`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Moved ${model.config.labels.singular.toLowerCase()} "${title}" to the trash`,
-      meta: { title }
-    })
+    // Audited by the `entries.entry.deleted` event's audit line (events.ts): `collections.<slug>.trash`.
     // About its last version (Dimitri, 16 November 2026), so the full view reads what was deleted.
     const deleted = toEntry(model, row, data!)
     await emitEntryEvent(withDb(ctx, tx), 'deleted', model, deleted, deleted.meta.latestVersionId)
@@ -112,15 +106,9 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
       throw conflict({ key: 'entries.errors.usesTrashed', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} uses something that is in the trash. Restore that first.`)
     }
     await tx.delete(entryTrash).where(and(eq(entryTrash.collection, slug), eq(entryTrash.entryId, trashed.entryId)))
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: `collections.${slug}.untrash`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Restored ${model.config.labels.singular.toLowerCase()} "${trashed.title}" from the trash`,
-      meta: { title: trashed.title }
-    })
+    // Audited by the `entries.entry.saved` event's audit line (events.ts): `collections.<slug>.restore`.
     const restored = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId, 'restore')
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId, 'untrash')
     return restored
   })
   return entry

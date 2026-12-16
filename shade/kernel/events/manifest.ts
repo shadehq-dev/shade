@@ -1,5 +1,5 @@
 import { registerManifestPart } from '../modules/manifest-parts.ts'
-import { forgetModuleEvents, isEventDataSchema, registerModuleEvent, type EventDataSchema } from './catalog.ts'
+import { forgetModuleEvents, isEventDataSchema, registerModuleEvent, type EventAuditLine, type EventDataSchema } from './catalog.ts'
 // The manifest part `on` and the subscribe capability: modules' subscriptions (decision 0014 point 5).
 import './module-subscriptions.ts'
 
@@ -22,6 +22,11 @@ export interface ModuleEventDeclaration {
   external?: EventDataSchema | true
   /** The external view holds personal data: shown on the consent of a webhook address that takes it. */
   personal?: true
+  /**
+   * The event's audit line (experimental, RS4c; decision 0019 point 9): emitted, the bus records one audit entry for
+   * it in the change's transaction, as a core event's does. `false` declares the event deliberately unaudited.
+   */
+  audit?: EventAuditLine | false
 }
 
 declare module '../modules/define' {
@@ -38,7 +43,7 @@ declare module '../modules/define' {
 
 /** An event's name in its module: lowercase words joined by dots, at least a thing and a verb (`order.paid`). */
 const EMITTED_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/
-const DECLARATION_KEYS = ['description', 'data', 'external', 'personal']
+const DECLARATION_KEYS = ['description', 'data', 'external', 'personal', 'audit']
 
 registerManifestPart({
   key: 'emits',
@@ -62,6 +67,7 @@ registerManifestPart({
       if (declaration.data !== undefined && !isEventDataSchema(declaration.data)) problems.push(`emits: "${name}"'s data must be a zod schema`)
       if (declaration.external !== undefined && declaration.external !== true && !isEventDataSchema(declaration.external)) problems.push(`emits: "${name}"'s external must be a zod schema or true`)
       if (declaration.personal !== undefined && declaration.personal !== true) problems.push(`emits: "${name}"'s personal can only be true`)
+      if (declaration.audit !== undefined && declaration.audit !== false && (typeof declaration.audit !== 'object' || (typeof (declaration.audit as { action?: unknown }).action !== 'string' && typeof (declaration.audit as { action?: unknown }).action !== 'function') || typeof (declaration.audit as { summary?: unknown }).summary !== 'function')) problems.push(`emits: "${name}"'s audit must be { action, summary } (the action a string or one made from the data, the summary a function of it), or false`)
     }
   },
   // On the consent screen, under the webhooks capability: each event it sends (the ones with an external view).
@@ -78,7 +84,8 @@ registerManifestPart({
         description: declaration.description,
         ...(declaration.data ? { data: declaration.data } : {}),
         ...(declaration.external ? { external: declaration.external } : {}),
-        ...(declaration.personal ? { personal: true } : {})
+        ...(declaration.personal ? { personal: true } : {}),
+        ...(declaration.audit ? { audit: declaration.audit } : {})
       })
     }
   }

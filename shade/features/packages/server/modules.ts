@@ -16,7 +16,6 @@ import type { ShadeModule } from '../../../kernel/modules/define.ts'
 import type { ModuleTrust } from '../../../kernel/modules/trust.ts'
 import { setCatalogSwitch } from '../../../kernel/modules/switch.ts'
 import { openSealed } from '../../../kernel/vault.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import { settingsSchema } from './settings-schema.ts'
 import { resolveModel } from '../../entries/server/index.ts'
@@ -81,6 +80,14 @@ defineEvent({
   notHeardBy: (event) => {
     const switched = event.data as { plugin: string, enabled: boolean }
     return switched.enabled ? null : switched.plugin
+  },
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c), once for the whole batch of parts: the switch's own entry.
+  audit: {
+    action: data => `packages.${(data as { enabled: boolean }).enabled ? 'enable' : 'disable'}`,
+    summary: (data) => {
+      const { plugin, enabled } = data as { plugin: string, enabled: boolean }
+      return `Switched the ${plugin} plugin ${enabled ? 'on' : 'off'}`
+    }
   }
 })
 // A module's settings were saved: the names of those that changed, never a value (decision 0014).
@@ -89,7 +96,12 @@ defineEvent({
   source: 'packages',
   description: 'A plugin\'s settings were saved',
   data: z.strictObject({ plugin: z.string(), changed: z.array(z.string()) }),
-  external: true
+  external: true,
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): the settings change's own entry.
+  audit: {
+    action: 'packages.settings',
+    summary: data => `Changed the settings of the ${(data as { plugin: string }).plugin} plugin`
+  }
 })
 
 async function rows(db: DbOrTx): Promise<Map<string, ModuleRow>> {
@@ -258,13 +270,7 @@ export async function switchInstalledModule(
     }
     await tx.insert(modulesTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: modulesTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: enabled ? 'packages.enable' : 'packages.disable',
-      targetType: 'package',
-      targetId: name,
-      summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`,
-      ...(meta ? { meta } : {})
-    })
+    // Audited by the `packages.module.switched` event's audit line, once per switch: `packages.enable`/`packages.disable`.
     await alsoInTransaction?.(tx)
     // The other modules hear it (decision 0012): its item pages are gone or back. A switch-off's paths in parts, each
     // event under 64 KB (decision 0014).
@@ -370,13 +376,7 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
     }
     await tx.insert(modulesTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: modulesTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'packages.settings',
-      targetType: 'package',
-      targetId: name,
-      summary: `Changed the settings of the ${name} plugin`,
-      meta: { settings: changed }
-    })
+    // Audited by the `packages.module.settings-changed` event's audit line: `packages.settings`.
     // The modules hear which settings changed (a module follows its own: planned reminders move with their hours).
     await emitEvent(withDb(ctx, tx), 'packages.module.settings-changed', { type: 'package', id: name }, { plugin: name, changed })
     return changed

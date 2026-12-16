@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
@@ -24,7 +25,6 @@ import {
   type OAuthTokens
 } from '../../../kernel/protection/oauth.ts'
 import { countOldSealed, openSealed, resealRows, type SealedCount, type SealedRow, type Vault } from '../../../kernel/vault.ts'
-import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import type { OAuthAccount, ModuleOAuthProvider } from '../shared/oauth.ts'
 import { networkSeams, moduleFetch } from './network.ts'
 import { moduleOauthGrants as grants, moduleOauthStates as states } from './oauth.sql.ts'

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type * as z from 'zod'
 import { stepCache, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -6,7 +7,6 @@ import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, va
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { CreateTeamGroupInput, UpdateTeamGroupInput, type TeamGroup } from '../shared/groups.ts'
 import { teamGroupMembers, teamGroups } from './groups.sql.ts'
 import { db } from './data.ts'

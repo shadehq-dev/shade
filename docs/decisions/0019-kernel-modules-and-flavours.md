@@ -154,7 +154,12 @@ production, so no migration is needed. It changes the shape only: the stack, the
       (`shade/kernel/events/audit.ts`) and emit an audit record on the bus, and the audit module's in-transaction
       subscriber writes `audit_log` in the same transaction. Without that subscriber the kernel refuses the record
       (it throws), never drops it. The kernel's writer port for audit from RS1f is gone: the fault boundary, the module
-      switch and the upgrades call the kernel's `recordAudit` like everyone else.
+      switch and the upgrades call the kernel's `recordAudit` like everyone else. **Built 16 December 2026 (RS4c):**
+      every core call site imports `recordAudit` from the kernel (`kernel/events/index.ts`; the audit module's front
+      door no longer re-exports it, and the architecture test refuses an import of `features/audit/server/audit.ts`
+      outside the audit module), and an event declaration may carry its audit line (`audit: { action, summary(data) }`,
+      or `false` with a reason, on `defineEvent` and on a module's `emits`): emitted, the bus records the entry in the
+      change's transaction, so the places that both emit and record drop the second call.
 10. **Declare an entity once, generate the rest.**
     1. A module declares each entity in Zod; from it come the table, the API routes, the permission names, the admin
        list and form views, the export format and the events. Hand-written code is for behaviour, with escape hatches

@@ -51,12 +51,18 @@ trigger, errors) come in part 4.
   caller's transaction, before it returns, in registration order, before the durable deliveries are written; a failure
   throws and the change rolls back. Only the kernel's list `IN_TRANSACTION_SUBSCRIBERS` (holding `audit`) may
   register one — a module or a plugin that tries is refused at start — and only for a transaction-only record.
-- `shade/kernel/events/audit.ts`: the audit record (RS4b, decision 0019 point 9, amending decision 0014 points 4
-  and 7). `recordAudit(ctx, by, entry)` and `recordAuditAlone(ctx, by, entry)` keep their names and signatures and
-  emit `kernel.audit.recorded`, a transaction-only message on the bus: not written to `events`, no durable or
+- `shade/kernel/events/audit.ts` (with the record's declaration in `audit-record.ts`, a leaf so `emit.ts` can use it
+  without a cycle): the audit record (RS4b, decision 0019 point 9, amending decision 0014 points 4 and 7).
+  `recordAudit(ctx, by, entry)` and `recordAuditAlone(ctx, by, entry)` keep their names and signatures and emit
+  `kernel.audit.recorded`, a transaction-only message on the bus: not written to `events`, no durable or
   immediate subscriber, no external view, no webhook. The audit module's in-transaction subscriber
   (`features/audit/server/audit.ts`) writes `audit_log` in the same transaction; with no subscriber the kernel
   refuses the record (it throws), never drops it. `AuditAction` and `AuditInput` live here too.
+- An event's **audit line** (RS4c, same decision): `defineEvent` (and a module's `emits`) may declare
+  `audit: { action, summary(data) }`, or `false` with the reason beside it. Emitted, the bus records one audit
+  entry for the event in the change's transaction — once per emission of its subject, so an event written in parts
+  (`packages.module.switched`) is audited once — through the same audit record, so a change that emits needs no
+  `recordAudit` call beside it. The entry's target is the event's subject.
 - `shade/kernel/events/module-subscriptions.ts`: modules' subscriptions. The manifest part `on` (each key a
   catalog event's full name, never the module's own; a `ModuleEventListener` or `{ handler, delivery, repair }`,
   `ModuleSubscription`) with the capability `subscribe` (moved here from webhooks; its lines `hears <event>`).

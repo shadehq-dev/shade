@@ -190,7 +190,7 @@ describe('the trash (decision 0008 point 14)', () => {
     await restoreEntry(admin(), NOTES, note.id)
     expect((await listPublicEntries(admin(), NOTES, {})).items.map(item => item.id)).toEqual([note.id])
     await settle()
-    expect(rebuilds).toEqual(['delete note "Notitie"', 'restore note "Notitie"'])
+    expect(rebuilds).toEqual(['delete note "Notitie"', 'untrash note "Notitie"'])
   })
 
   it('backs up and forgets the entries of a plugin in the trash when it is uninstalled', async () => {

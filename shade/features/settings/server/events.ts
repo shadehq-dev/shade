@@ -20,5 +20,7 @@ defineEvent({
   name: 'settings.settings.saved',
   source: 'settings',
   description: 'The site settings were saved',
-  data: SettingsSavedData
+  data: SettingsSavedData,
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): the save's own `settings.update` entry.
+  audit: { action: 'settings.update', summary: () => 'Updated the site settings' }
 })

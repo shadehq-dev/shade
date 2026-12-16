@@ -116,6 +116,7 @@ export type { ModuleHealth } from '../../features/health/shared/health.ts'
 export * from '../../features/ai/server/ai-changes.ts'
 // An MCP tool call with every check, which the MCP server runs for each call (decision 0010 point 15).
 export { runMcpTool } from '../../features/ai/server/mcp/server.ts'
+export { recordAudit, recordAuditAlone } from '../../kernel/events/audit.ts'
 export * from '../../features/audit/server/audit.ts'
 export * from '../../features/audit/server/refusals.ts'
 export { contentModel, registerContentModel } from '../../features/entries/server/content-model.ts'

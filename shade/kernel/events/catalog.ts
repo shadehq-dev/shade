@@ -20,6 +20,17 @@ export interface EventDataSchema {
 /** How a view is made from the stored event, when it is delivered. */
 export type EventViewBuilder = (ctx: ServiceContext, event: ShadeEvent) => Promise<unknown>
 
+/**
+ * An event's audit line (decision 0019 point 9, RS4c): when an event that carries one is emitted, the bus records one
+ * audit entry for it in the change's transaction, as `recordAudit` does — the same record, written by the audit
+ * module's in-transaction subscriber, so a change that emits needs no second call. The entry's target is the event's
+ * subject; `action` is a fixed action or one made from the event's data, `summary(data)` its one line.
+ */
+export interface EventAuditLine {
+  action: string | ((data: unknown) => string)
+  summary: (data: unknown) => string
+}
+
 /** One declared event. */
 export interface EventDeclaration {
   /** `<source>.<thing>.<verb>`. */
@@ -65,6 +76,13 @@ export interface EventDeclaration {
    * it was); core's own subscribers hear it as always. Null for every module.
    */
   heardOnlyBy?: (event: ShadeEvent) => string | null
+  /**
+   * The event's audit line (decision 0019 point 9): emitted, the bus records one audit entry for it in the change's
+   * transaction — once per emission of its subject, so an event written in parts (`packages.module.switched`) is
+   * audited once. `false` declares the event deliberately unaudited, with the reason in a comment beside it; left
+   * out, emitting it records no entry (a `recordAudit` call may still record one).
+   */
+  audit?: EventAuditLine | false
 }
 
 /** A core feature's event: declared once, at import, by the feature it belongs to (`source`). */

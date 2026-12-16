@@ -1,4 +1,5 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
+import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
 import { changelogBetween } from '../shared/changelog.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { asc, eq, sql } from 'drizzle-orm'
@@ -17,7 +18,6 @@ import { REALTIME_TOPIC, type ModuleRequest, type ModuleRoute, type ShadeModule 
 import { installedModules, isUntrustedModule, validateModule } from '../../../kernel/modules/loader.ts'
 import { parseCron, shortestCronGapMinutes, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 import { openSealed } from '../../../kernel/vault.ts'
-import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { sendRealtimeUpdate } from '../../realtime/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'

@@ -13,8 +13,7 @@ import { assertUnchangedSince, conflict, fromZodError, INVALID_INPUT, notFound, 
 import { isReadOnlyTransaction } from '../../../kernel/data/scoped.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson, assertSignedIn } from '../../../kernel/permissions.ts'
-import { recordAudit } from '../../audit/server/index.ts'
-import { emitEvent } from '../../../kernel/events/index.ts'
+import { emitEvent, recordAudit } from '../../../kernel/events/index.ts'
 import './events.ts'
 import { settings as settingsTable } from './settings.sql.ts'
 import { withDb, inTransaction } from '../../../kernel/context.ts'
@@ -165,12 +164,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit(inTx, ctx, {
-      action: 'settings.update',
-      targetType: 'settings',
-      summary: 'Updated the site settings',
-      meta: { changed }
-    })
+    // Audited by the `settings.settings.saved` event's audit line (events.ts): `settings.update`.
     // The modules' cache hears this and clears its `site` tag (decision 0007 point 3).
     await emitEvent(withDb(ctx, tx), 'settings.settings.saved', { type: 'settings', id: String(ROW_ID) }, { changed })
   })

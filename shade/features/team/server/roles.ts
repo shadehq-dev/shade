@@ -1,4 +1,5 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
+import { recordAudit } from '../../../kernel/events/index.ts'
 import type * as z from 'zod'
 import { rootContext, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
@@ -8,7 +9,6 @@ import { assertCan, builtInGrantsOf, decide, listActions, setCustomRoles, type G
 import { declaredActionsOf, type ShadeModule } from '../../../kernel/modules/define.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { declaredTeamRoles, teamRoleKey } from '../../../kernel/modules/team-roles.ts'
-import { recordAudit } from '../../audit/server/index.ts'
 import { entryLimitProblem, fieldRuleProblem, type EntryLimits, type FieldRules } from '../../entries/shared/index.ts'
 import { CreateCustomRoleInput, isAssignable, roleGrants, roleView, UpdateCustomRoleInput, WhyQuery, type BuiltInRole, type CustomRole, type WhyAnswer } from '../shared/roles.ts'
 import { teamRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'

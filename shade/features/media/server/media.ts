@@ -14,7 +14,7 @@ import { sniffPlayable } from './sniff.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
@@ -63,7 +63,7 @@ declare module '../../../kernel/events/shared' {
     /** Its name and type, and the media item as it is when heard (null once deleted). */
     'media.file.uploaded': { filename: string, mime: string, media: Media | null }
     /** What changed about an existing media item: its alt text or name (`updated`), its file (`replaced`), or its place in the trash (`trashed`, `restored`). */
-    'media.file.changed': { filename: string, change: 'updated' | 'replaced' | 'trashed' | 'restored' }
+    'media.file.changed': { filename: string, change: 'updated' | 'replaced' | 'trashed' | 'restored', summary?: string }
   }
 }
 
@@ -77,7 +77,12 @@ defineEvent({
     const [row] = await db(ctx).select().from(mediaTable).where(eq(mediaTable.id, event.subject.id))
     return { ...(event.data as object), media: row ? toMedia(ctx.files, row) : null }
   },
-  external: z.object({ filename: z.string(), mime: z.string() })
+  external: z.object({ filename: z.string(), mime: z.string() }),
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): the upload's own entry.
+  audit: {
+    action: 'media.upload',
+    summary: data => `Uploaded "${(data as { filename: string }).filename}"`
+  }
 })
 
 // An existing media item changed (decision 0014): what changed, and its name then. The modules' cache hears it and
@@ -86,7 +91,24 @@ defineEvent({
   name: 'media.file.changed',
   source: 'media',
   description: 'A media library item changed: its alt text or name, its file, or its place in the trash',
-  data: z.strictObject({ filename: z.string(), change: z.enum(['updated', 'replaced', 'trashed', 'restored']) })
+  data: z.strictObject({
+    filename: z.string(),
+    change: z.enum(['updated', 'replaced', 'trashed', 'restored']),
+    /** An edit's or a new file's own line (`Updated alt of "x"`), when the event's data alone does not make it. */
+    summary: z.string().optional()
+  }),
+  // Audited by the bus when emitted (decision 0019 point 9, RS4c): one entry per change, the action by its kind.
+  audit: {
+    action: (data) => {
+      const { change } = data as { change: string }
+      return change === 'trashed' ? 'media.trash' : change === 'restored' ? 'media.untrash' : 'media.update'
+    },
+    summary: (data) => {
+      const { filename, change, summary } = data as { filename: string, change: string, summary?: string }
+      if (summary) return summary
+      return change === 'trashed' ? `Moved "${filename}" to the trash` : `Restored "${filename}" from the trash`
+    }
+  }
 })
 
 function toMedia(storage: FilesDriver, row: MediaRow, translations: Translations = {}): Media {
@@ -305,7 +327,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
       const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
-      await recordAudit(withDb(ctx, tx), ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
+      // Audited by the `media.file.uploaded` event's audit line: `media.upload`.
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime })
       return inserted!
     })
@@ -407,13 +429,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
         createdBy,
         createdAt: now
       }).returning()
-      await recordAudit(withDb(ctx, tx), ctx, {
-        action: 'media.upload',
-        targetType: 'media',
-        targetId: id,
-        summary: `Uploaded "${filename}"`,
-        meta: { mime: info.mime, size: data.byteLength, width: info.width, height: info.height }
-      })
+      // Audited by the `media.file.uploaded` event's audit line: `media.upload`.
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime: info.mime })
       return inserted!
     })
@@ -514,18 +530,8 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
       }
     }
     const fields = [...Object.keys(set), ...translated.map(([code]) => `alt (${code})`)]
-    await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'media.update',
-      targetType: 'media',
-      targetId: before.id,
-      summary: `Updated ${fields.join(', ')} of "${after!.filename}"`,
-      meta: {
-        fields,
-        ...(set.alt !== undefined ? { altBefore: before.alt, altAfter: set.alt } : {}),
-        ...(translated.length ? { translations: Object.fromEntries(translated.map(([code, { alt }]) => [code, { altBefore: current[code]?.alt ?? '', altAfter: alt }])) } : {})
-      }
-    })
-    await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: before.id }, { filename: after!.filename, change: 'updated' })
+    // Audited by the `media.file.changed` event's audit line: `media.update`.
+    await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: before.id }, { filename: after!.filename, change: 'updated', summary: `Updated ${fields.join(', ')} of "${after!.filename}"` })
     changedLive = set.alt !== undefined || set.focal !== undefined || translated.length > 0
     return after!
   })
@@ -655,8 +661,8 @@ async function swapFile(
       const growth = bytesOf(set) - bytesOf(current)
       if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
-      await recordAudit(withDb(ctx, tx), ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
-      await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: row.id }, { filename: after!.filename, change: 'replaced' })
+      // Audited by the `media.file.changed` event's audit line: `media.update`.
+      await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: row.id }, { filename: after!.filename, change: 'replaced', summary: file.summary })
       return after!
     })
   } catch (error) {

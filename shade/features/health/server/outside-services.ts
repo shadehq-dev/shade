@@ -1,9 +1,9 @@
 import { listBreakers, resetBreaker } from '../../../kernel/breaker.ts'
+import { recordAuditAlone } from '../../../kernel/events/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAuditAlone } from '../../audit/server/index.ts'
 import { RetryOutsideServiceInput, type OutsideService } from '../shared/health.ts'
 
 /*

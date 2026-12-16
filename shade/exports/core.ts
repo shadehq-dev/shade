@@ -179,7 +179,8 @@ export {
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
 export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
-export { listAudit, listAuditActions, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+export { listAudit, listAuditActions } from '../features/audit/server/index.ts'
+export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 export { recordRefusal } from '../features/audit/server/refusals.ts'
 
 export { publicCollectionSchemas } from '../features/entries/server/published.ts'
