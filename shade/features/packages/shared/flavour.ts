@@ -73,5 +73,7 @@ export interface FlavourInstallReport {
 export const CATALOGUE_INDEX_PATH = 'index.json'
 /** A flavour's signed, resolved list's path, relative to the catalogue's address or folder. */
 export const flavourPath = (id: string): string => `flavours/${id}.json`
+/** A flavour's signed sample content's path, relative to the catalogue's address or folder (RS6f; the release job writes it). */
+export const samplePath = (id: string): string => `sample/${id}.json`
 /** A package's path, relative to the catalogue's address or folder: `<name>-<version>.json` under `packages/`. */
 export const packagePath = (name: string, version: string): string => `packages/${name}-${version}.json`

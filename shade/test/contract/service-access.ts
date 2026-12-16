@@ -192,6 +192,10 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   sendTestMessage: checks(),
   startContentExport: checks(),
   importContent: checks({ paths: [], size: () => 0, read: async () => new Uint8Array() }),
+  // RS6f: the sample content's import, state and removal (`packages.manage`, like the flavour install).
+  importSampleContent: checks({ flavour: 'bare' }, { catalogue: null }),
+  sampleContentState: checks(),
+  removeSampleContent: checks(),
   listAuditActions: checks(),
   listAutomationActions: checks(),
   listCustomRoles: checks(),

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join, normalize } from 'node:path'
 
 import { guardedFetch, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
-import { CATALOGUE_INDEX_PATH, flavourPath, packagePath } from '../shared/flavour.ts'
+import { CATALOGUE_INDEX_PATH, flavourPath, packagePath, samplePath } from '../shared/flavour.ts'
 
 /*
  * The catalogue's fetch (decision 0019 point 5.5, batch RS6c): `SHADE_MODULE_CATALOGUE` is an address
@@ -48,7 +48,7 @@ export function defaultCatalogueSource(): CatalogueSource {
 }
 
 /** The fixed paths the catalogue holds, as path shapes: the policy allows these and nothing else. */
-const FIXED_PATHS = [/^\/index\.json$/, /^\/flavours\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/packages\/[a-z0-9][a-z0-9-]{0,38}-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.json$/]
+const FIXED_PATHS = [/^\/index\.json$/, /^\/flavours\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/sample\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/packages\/[a-z0-9][a-z0-9-]{0,38}-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.json$/]
 
 /**
  * The outbound policy for the catalogue's address: only the configured origin (scheme, host and port), only a fixed
@@ -110,4 +110,10 @@ export function fetchFlavourList(source: CatalogueSource, id: string, seams?: Ou
 /** One package the flavour's list names (`packages/<name>-<version>.json`): the fetch takes nothing the list doesn't name. */
 export function fetchCataloguePackage(source: CatalogueSource, name: string, version: string, seams?: OutboundSeams): Promise<unknown> {
   return readCatalogueJson(source, packagePath(name, version), seams)
+}
+
+/** A flavour's signed sample content (`sample/<id>.json`, RS6f): fetched only when the flavour offers sample content. */
+
+export function fetchSampleContent(source: CatalogueSource, id: string, seams?: OutboundSeams): Promise<unknown> {
+  return readCatalogueJson(source, samplePath(id), seams)
 }

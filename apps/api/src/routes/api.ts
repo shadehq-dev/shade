@@ -328,7 +328,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The flavour install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c): install one flavour from the
   // catalogue — its packages through the upload's path, its modules switched on, then a restart.
   personal.group({ prefix: '/packages/flavours' }, group => group
-    .post('/install', moduleFlavours.install))
+    .post('/install', moduleFlavours.install)
+    // RS6f: the sample content per flavour — import the flavour's signed sample file, see what is in place, remove it in one action.
+    .post('/sample', moduleFlavours.sample)
+    .get('/sample', moduleFlavours.sampleState)
+    .post('/sample/remove', moduleFlavours.removeSample))
 
   // Each module's capabilities (decision 0011): their states, and an admin's switch of an optional one.
   api.group({ prefix: '/packages/capabilities' }, group => group
