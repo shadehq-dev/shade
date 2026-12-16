@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { generateModuleKeys } from '../../features/packages/server/signatures.ts'
 import { generateModuleCollections } from './collections.ts'
+import { generateModuleEntities } from './entities.ts'
 import { buildModulePackage, loadModuleManifest, neededDeclaration, packageFileName, signModulePackage, type ModulePackage } from './package.ts'
 import { createModuleRepository } from './template.ts'
 
@@ -13,6 +14,7 @@ import { createModuleRepository } from './template.ts'
  *   shade-module keys --out <private key file>              → prints the public key for SHADE_TRUSTED_MODULE_KEYS
  *   shade-module init <name> [--out <folder>]               → a new module repository, ./shade-module-<name>
  *   shade-module collections [folder]                       → server/collections.generated.sql.ts
+ *   shade-module entities [folder]                          → server/entities.generated.sql.ts
  *   shade-module capabilities [folder]                      → prints the capabilities declaration its manifest needs
  * `sign` reads the private key from --key, else from SHADE_MODULE_SIGNING_KEY (CI keeps it as a secret).
  */
@@ -23,6 +25,7 @@ const USAGE = `Usage:
   shade-module keys --out <private key file>
   shade-module init <name> [--out <folder>]
   shade-module collections [folder]
+  shade-module entities [folder]
   shade-module capabilities [folder]`
 
 /** Runs one command; returns the exit code. `log` and `fail` print (tests pass their own). */
@@ -71,6 +74,11 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
     if (command === 'collections') {
       const { file, collections } = await generateModuleCollections(resolve(positionals[0] ?? '.'))
       log(`Wrote ${file}: the tables of ${collections} collection(s). Next: pnpm db:generate, then review the migration.`)
+      return 0
+    }
+    if (command === 'entities') {
+      const { file, entities } = await generateModuleEntities(resolve(positionals[0] ?? '.'))
+      log(`Wrote ${file}: the tables of ${entities} entity declaration(s). Next: pnpm db:generate, then review the migration.`)
       return 0
     }
     if (command === 'capabilities') {

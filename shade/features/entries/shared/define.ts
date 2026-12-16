@@ -1,6 +1,7 @@
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { ActionClass } from '../../../kernel/actions.ts'
 import type { GrantableRole } from '../../../kernel/actor.ts'
+import { defineEntity, type EntityDeclaration } from '../../../kernel/entities/index.ts'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */
 export const COLLECTION_VERBS = ['read', 'create', 'update', 'publish', 'delete'] as const
@@ -128,4 +129,14 @@ export function defineCollection<const S extends string, const F extends readonl
   config: CollectionConfig<S, F>
 ): CollectionConfig<S, F> {
   return config
+}
+
+/**
+ * A collection as the content entity it is (RS5a): declared through `defineEntity` with `behaviour: 'content'`.
+ * The SDK's `collections` manifest part and `shade-module collections` keep their names and shapes; inside, a
+ * module's collections build content entities that carry the module's name, and the table plan and renderer plan
+ * and render them exactly as collections always were (the golden test holds the generated files byte-identical).
+ */
+export function contentEntity(collection: CollectionConfig, module: string): EntityDeclaration {
+  return defineEntity({ ...collection, name: collection.slug, module, behaviour: 'content', label: collection.labels })
 }
