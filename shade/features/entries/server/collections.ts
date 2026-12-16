@@ -1,4 +1,4 @@
-import { buildEntrySchema, columnName } from '../shared/index.ts'
+import { buildEntrySchema, columnName, mergePatch } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries.ts'
 import type { Paginated, ValidationIssue } from '../../../kernel/common.ts'
@@ -421,6 +421,28 @@ export async function saveEntry(ctx: ServiceContext, slug: string, id: string, i
   const model = resolveModel(slug)
   can(ctx, model, 'update')
   return save(ctx, model, id, input)
+}
+
+/**
+ * Patches the working copy (RS5b): only the fields `input.data` sends change, the rest keep what they hold — the patch
+ * is merged over the stored data (over the stored translation of `locale`) and then saved as a save is, with the
+ * same permission, field rules, checks, conflict rules and event.
+ */
+export async function patchEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'update')
+  const { data: raw, locale, ...rest } = parseInput(SaveEntryInput, input)
+  const key = keyOf(model, id)
+  const language = await languageOf(ctx, locale)
+  if (language) {
+    const rows = await db(ctx).select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
+    if (!rows[0]) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+    const [translations] = await loadTranslations(db(ctx), model.main, model.fields, rows)
+    return save(ctx, model, id, { ...rest, locale, data: mergePatch((translations?.[language] ?? {}) as Data, raw as Data) })
+  }
+  const stored = await readEntry(db(ctx), model, key)
+  if (!stored) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  return save(ctx, model, id, { ...rest, data: mergePatch(stored.data, raw as Data) })
 }
 
 async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {

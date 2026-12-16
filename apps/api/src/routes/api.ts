@@ -14,6 +14,8 @@ import * as media from '../http/controllers/media.ts'
 import * as moduleCatalog from '../http/controllers/module-catalog.ts'
 import * as moduleSetup from '../http/controllers/module-setup.ts'
 import { moduleBodyLimit, moduleDispatcher } from '../http/controllers/modules.ts'
+import { entityRoutes } from '@shadestack/core/services'
+import { rawBody } from '../http/input.ts'
 import * as presence from '../http/controllers/presence.ts'
 import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
@@ -50,7 +52,7 @@ import * as trash from '../http/controllers/trash.ts'
 import * as accounts from '../http/controllers/accounts.ts'
 import * as organisations from '../http/controllers/organisations.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
-import type { AppEnv } from '../http/env.ts'
+import type { AppEnv, Ctx } from '../http/env.ts'
 import { withSession, withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { moduleOn } from '../http/middleware/modules.ts'
@@ -243,6 +245,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/singleton', collections.singleton)
     .get('/:id', collections.show)
     .put('/:id', collections.update)
+    // Patch (RS5b): only the fields sent change, beside the full replace above.
+    .patch('/:id', collections.patch)
     .delete('/:id', collections.destroy)
     .post('/:id/publish', collections.publish)
     .post('/:id/unpublish', collections.unpublish)
@@ -250,6 +254,16 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .get('/:id/versions/:versionId/changes', collections.versionChanges)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
+
+  // The generated routes of the registered record entities (RS5b): `/api/<module>/<entity>`, mounted from the
+  // registry (`entityRoutes`), each served by its generated service on the module's own handle.
+  for (const route of entityRoutes()) {
+    api.on([route.method], route.path, async (c: Ctx) => {
+      const answer = await route.run(c.var.ctx, { params: c.req.param(), query: c.req.queries(), body: await rawBody(c) })
+      if (route.method === 'DELETE') return c.body(null, 204)
+      return c.json(answer, route.method === 'POST' ? 201 : 200)
+    })
+  }
 
   // Who else has an entry open (decision 0014 point 11): team members' sessions only, never a token, read without
   // extending them (an open editor sends these by itself); part of the realtime feature, so not found while it is off.

@@ -107,3 +107,19 @@ function withPresence(schema: z.ZodType, mode: EntrySchemaMode, fallback: unknow
   if (fallback === undefined) return schema
   return schema.prefault(() => structuredClone(fallback) as never)
 }
+
+/**
+ * Merges a patch over stored data (RS5b's patch): plain objects merge key by key, anything else — a list, a scalar, a
+ * date — is replaced as it is sent. Used by the record entities' service and by `patchEntry`.
+ */
+export function mergePatch(stored: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...stored }
+  for (const [key, value] of Object.entries(patch)) {
+    const current = merged[key]
+    merged[key] = isPlainObject(current) && isPlainObject(value) ? mergePatch(current, value) : value
+  }
+  return merged
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Date)

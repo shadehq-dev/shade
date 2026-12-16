@@ -411,6 +411,8 @@ PUT /api/me/locale                                                 401       401
 PUT /api/me/pinned-pages                                           401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/me/profile                                                401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/channels/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
+PATCH /api/collections/:slug/:id                                   401       401  404    403    401  401   401  401       401         401 401       404        404
+PATCH /api/collections/:slug/:id#pages                             401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id/groups                              401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -434,6 +436,8 @@ PUT /api/settings/modules/:name                                   401       401 
 PUT /api/tax/rates                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/tax/vies                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/accounts/settings                                         401       401  403    403    401  401   401  401       401         401 401       401        409
+PATCH /api/v1/data/collections/:slug/:id                           401       401  401    401    401  401   404  403       403         401 401       401        401
+PATCH /api/v1/data/collections/:slug/:id#pages                     401       401  401    401    401  401   403  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401        401
 PUT /api/webhooks/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
