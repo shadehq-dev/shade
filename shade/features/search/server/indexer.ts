@@ -55,10 +55,38 @@ function publicFieldsOf(model: Model): ReadonlySet<string> | null | undefined {
 /** A row to insert, its vector an SQL expression the insert evaluates. */
 type Row = Omit<typeof searchDocuments.$inferInsert, 'vector'> & { vector: SQL }
 
-async function rowFor(ctx: ServiceContext, model: Model, id: string, kind: 'published' | 'working', version: SearchVersion, language: string, fingerprint: string): Promise<Row> {
+/** What the search reads of an entry: its working copy and its published version (the type entries does not export). */
+type Source = NonNullable<Awaited<ReturnType<typeof readSearchSource>>>
+
+/**
+ * The parts of an entry's rows, computed from `source`: per language, for the working row and, when the collection
+ * has a public API and the entry is published, for the published row. The plugins' `searchText` texts run here, so
+ * their cost is paid before the indexer's transaction, once per field and language (evaluation P44).
+ */
+async function prepareParts(ctx: ServiceContext, model: Model, source: Source, languages: readonly string[]): Promise<{ working: Record<string, SearchPart[]>, published: Record<string, SearchPart[]> | null }> {
+  const visible = publicFieldsOf(model)
+  const working: Record<string, SearchPart[]> = {}
+  const published: Record<string, SearchPart[]> = {}
+  for (const language of languages) {
+    working[language] = await collectParts(model.fields, source.working.byLanguage[language]!, { titleField: model.titleField, publicFields: null, jsonText: jsonTextIn(ctx, language) })
+    if (source.published && visible !== undefined) {
+      published[language] = await collectParts(model.fields, source.published.byLanguage[language]!, { titleField: model.titleField, publicFields: visible ?? null, jsonText: jsonTextIn(ctx, language) })
+    }
+  }
+  return { working, published: source.published && visible !== undefined ? published : null }
+}
+
+/** Whether two reads of an entry saw the same versions: nothing changed between them. */
+function sameSource(a: Source, b: Source | null): boolean {
+  if (!b) return false
+  const sameVersion = (one: SearchVersion | null, other: SearchVersion | null) =>
+    (one?.versionId ?? null) === (other?.versionId ?? null) && (one?.at.getTime() ?? null) === (other?.at.getTime() ?? null)
+  return sameVersion(a.working, b.working) && sameVersion(a.published, b.published)
+}
+
+function rowFor(model: Model, id: string, kind: 'published' | 'working', version: SearchVersion, language: string, fingerprint: string, parts: SearchPart[]): Row {
   const data = version.byLanguage[language]!
   const visible = kind === 'published' ? publicFieldsOf(model) ?? null : null
-  const parts: SearchPart[] = await collectParts(model.fields, data, { titleField: model.titleField, publicFields: visible, jsonText: jsonTextIn(ctx, language) })
   const config = configSql(language)
   const vector = parts.length
     ? sql.join(parts.map(part => sql`setweight(to_tsvector(${config}, ${normalizeSql(part.text)}), ${part.weight}::"char")`), sql` || `)
@@ -92,7 +120,9 @@ async function removeEntry(db: DbOrTx, collection: string, id: string): Promise<
  * every language when the collection has a public API and the entry is published. Rows of an entry that is gone,
  * unpublished or of a language the site no longer has are removed. A collection that is no longer loaded is left alone.
  * Two jobs of one entry (a change queued while one runs, a rebuild) take turns (`search.entry:…`), each reading the
- * entry after the other wrote: the later one never writes back what an unpublish took out.
+ * entry after the other wrote: the later one never writes back what an unpublish took out. The plugins' `searchText`
+ * texts are computed before that transaction (evaluation P44), so the lock and the connection are held only for the
+ * writes; an entry that changed meanwhile is read again under the lock and its texts are computed there.
  */
 export async function indexEntry(ctx: ServiceContext, collection: string, id: string): Promise<void> {
   let model: Model
@@ -101,20 +131,27 @@ export async function indexEntry(ctx: ServiceContext, collection: string, id: st
   } catch {
     return
   }
+  const languages = await siteLanguages(db(ctx))
+  // Before the transaction (evaluation P44): the entry is read and the plugins' `searchText` texts are computed here,
+  // once per field and language for both the working and the published row, so the advisory lock and the connection
+  // below are held only for the writes.
+  const source = await readSearchSource(ctx, collection, id, languages)
+  const fingerprint = fingerprintOf(model, languages)
+  const prepared = source ? await prepareParts(ctx, model, source, languages) : null
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     await advisoryLock(tx, `search.entry:${collection}:${id}`)
-    const languages = await siteLanguages(tx)
-    const source = await readSearchSource(withDb(ctx, tx), collection, id, languages)
-    if (!source) {
+    const current = await readSearchSource(withDb(ctx, tx), collection, id, languages)
+    if (!current) {
       await removeEntry(tx, collection, id)
       return
     }
-    const fingerprint = fingerprintOf(model, languages)
+    // The entry changed between the read outside and this one: compute what the rows need here, as before.
+    const parts = prepared && sameSource(current, source) ? prepared : await prepareParts(ctx, model, current, languages)
     const rows: Row[] = []
     for (const language of languages) {
-      rows.push(await rowFor(ctx, model, id, 'working', source.working, language, fingerprint))
-      if (source.published && publicFieldsOf(model) !== undefined) rows.push(await rowFor(ctx, model, id, 'published', source.published, language, fingerprint))
+      rows.push(rowFor(model, id, 'working', current.working, language, fingerprint, parts.working[language]!))
+      if (current.published && publicFieldsOf(model) !== undefined) rows.push(rowFor(model, id, 'published', current.published, language, fingerprint, parts.published![language]!))
     }
     const kinds = [...new Set(rows.map(row => row.kind))]
     await tx.delete(searchDocuments).where(and(
