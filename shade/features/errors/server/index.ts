@@ -8,3 +8,4 @@ export { accountIds, audited, burst, FAILED_SIGN_IN_BURST, line, raiseAlert, reg
 export { scrub } from './fingerprint.ts'
 export { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from './background.ts'
 export { setTeamPeople } from './team-people.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from './deliveries.ts'

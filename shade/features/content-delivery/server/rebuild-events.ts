@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { subscribe, type ShadeEvent } from '../../events/server/index.ts'
+import { subscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
 import { rebuildReason, resolveModel, type EntryEventData, type Model } from '../../entries/server/index.ts'
 import { hasAddresses } from '../../paths/server/index.ts'
 import { buildsHere } from '../../../kernel/rebuild-lease.ts'

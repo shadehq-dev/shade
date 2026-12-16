@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { moduleHears } from '../../../../features/events/server/index.ts'
+import { moduleHears } from '../../../../kernel/events/index.ts'
 import { heldCount, hold, releaseHold } from '../../../../business/holds/server/holds.ts'
 import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
 import { acceptOffer, claim, groupClaims, offerNext, withdrawClaim } from '../../../../business/holds/server/waitlists.ts'

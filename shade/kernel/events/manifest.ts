@@ -1,4 +1,4 @@
-import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
+import { registerManifestPart } from '../modules/manifest-parts.ts'
 import { forgetModuleEvents, isEventDataSchema, registerModuleEvent, type EventDataSchema } from './catalog.ts'
 // The manifest part `on` and the subscribe capability: modules' subscriptions (decision 0014 point 5).
 import './module-subscriptions.ts'
@@ -24,7 +24,7 @@ export interface ModuleEventDeclaration {
   personal?: true
 }
 
-declare module '../../../kernel/modules/define' {
+declare module '../modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadeModule<N extends string = string> {
     /**

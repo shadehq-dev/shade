@@ -13,6 +13,7 @@ import { advisoryLock } from '../../../kernel/db/index.ts'
 import { retentionPeriods } from './retention.sql.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
+import { purgeEvents } from '../../../kernel/events/kept-data.ts'
 import { log } from '../../../kernel/log.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
@@ -293,7 +294,7 @@ export const RETENTION_SCHEDULE = {
 
 // ─── kinds kept here ────────────────────────────────────────────────────────────────────────────────────────────
 // Every part registers what it keeps (its `server/kept-data.ts`, cleanup step 5). Kept here: the audit log (audit is
-// below retention) and the kernel's request protection.
+// below retention) and the kernel's own: its request protection and its event bus.
 
 registerRetention({
   key: 'audit-log',
@@ -313,6 +314,17 @@ registerRetention({
   minDays: 1,
   fixed: true,
   purge: own(purgeIdempotencyKeys)
+})
+
+// The kernel's event bus (decision 0014): an event, for 7 days by default, never while one of its deliveries still
+// waits or runs. Its purge is the kernel's function over its own table.
+registerRetention({
+  key: 'events',
+  label: 'retention.kinds.events',
+  help: 'retention.kinds.eventsHelp',
+  defaultDays: 7,
+  minDays: 1,
+  purge: own(purgeEvents)
 })
 
 // The worker runs it with core's other schedules (`coreSchedules`).

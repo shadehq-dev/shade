@@ -6,7 +6,7 @@ import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, ilike, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { defineEvent, emitEvent } from '../../events/server/index.ts'
+import { defineEvent, emitEvent } from '../../../kernel/events/index.ts'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { createVariants, cropImage, isAnimated, readImageInfo, stripMetadata, type ImageInfo } from './images.ts'
 import { checkSvg, looksLikeXml, type SvgCheck } from './svg.ts'
@@ -59,7 +59,7 @@ const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: '
 
 type Translations = Media['translations']
 
-declare module '../../events/shared' {
+declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** Its name and type, and the media item as it is when heard (null once deleted). */
     'media.file.uploaded': { filename: string, mime: string, media: Media | null }

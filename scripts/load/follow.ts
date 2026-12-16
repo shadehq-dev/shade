@@ -9,7 +9,7 @@
 // - emitting N `paths.addresses.moved` events of 100 moves in one transaction, for N = 1, 53 and 500: one at a time
 //   (`emitEvent`) and together (`emitEvents`, where this checkout has it), with one durable subscriber.
 import { SYSTEM_ACTOR_ID } from '../../shade/features/audit/server/audit.ts'
-import * as events from '../../shade/features/events/server/index.ts'
+import * as events from '../../shade/kernel/events/index.ts'
 import { followPublicPaths } from '../../shade/features/paths/server/moves.ts'
 import * as tables from '../../shade/exports/tables-all.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../shade/kernel/context.ts'

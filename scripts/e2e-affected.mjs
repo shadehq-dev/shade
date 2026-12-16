@@ -45,8 +45,8 @@ export const FEATURE_SPECS = {
   'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
   'errors': ['errors', 'outside-services'],
-  // The event bus (decision 0014): entries emit its first events.
-  'events': ['entries', 'trash'],
+  // The event bus is the kernel's (RS4a); its old paths still map here: webhooks deliver its events, errors resends their failed deliveries.
+  'events': ['webhooks', 'errors'],
   'files': ['modules-processes'],
   // Fiscal records (decision 0002 point 21.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],

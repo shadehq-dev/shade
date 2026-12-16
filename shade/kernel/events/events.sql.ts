@@ -1,5 +1,5 @@
 import { index, jsonb, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import type { EventPrincipal } from '../shared/events.ts'
+import type { EventPrincipal } from './shared/events.ts'
 
 /**
  * The events (decision 0014 points 1 and 3): one row per event, written in the transaction of the change it is about

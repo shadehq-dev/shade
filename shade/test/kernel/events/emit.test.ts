@@ -1,18 +1,18 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { loadModules } from '../../../../exports/installed-all.ts'
-import * as tables from '../../../../exports/tables-all.ts'
-import { systemActor, moduleActor } from '../../../../kernel/actor.ts'
-import { asModule, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
-import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { defineModule } from '../../../../kernel/modules/define.ts'
-import { validateModule } from '../../../../kernel/modules/loader.ts'
-import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
-import { setLimits } from '../../../../features/limits/server/index.ts'
+import { loadModules } from '../../../exports/installed-all.ts'
+import * as tables from '../../../exports/tables-all.ts'
+import { systemActor, moduleActor } from '../../../kernel/actor.ts'
+import { asModule, inTransaction, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { MAIN_TENANT, scopedDb } from '../../../kernel/data/scoped.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { defineModule } from '../../../kernel/modules/define.ts'
+import { validateModule } from '../../../kernel/modules/loader.ts'
+import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
+import { setLimits } from '../../../features/limits/server/index.ts'
 // The queued-jobs count: the queue part registers it about the kernel's outbox, as core's entry loads it.
-import '../../../../features/queue/server/limit-counts.ts'
+import '../../../features/queue/server/limit-counts.ts'
 
 /*
  * One event bus (decision 0014 points 1–3 and 8): an event is written in the transaction of its change, declared once
@@ -102,7 +102,7 @@ describe('emitting an event (decision 0014)', () => {
     const emitted: number[] = []
     const next = (): Promise<void> => inTransaction(ctx(), async (tx) => {
       const event = await emitEvent(tx, 'probe.thing.kept', thing, {})
-      const [row] = await scopedDb(tx.db, { owner: 'events', tenant: MAIN_TENANT }).select({ depth: tables.events.depth, parentId: tables.events.parentId }).from(tables.events).where(eq(tables.events.id, event.id))
+      const [row] = await scopedDb(tx.db, { owner: 'kernel', tenant: MAIN_TENANT }).select({ depth: tables.events.depth, parentId: tables.events.parentId }).from(tables.events).where(eq(tables.events.id, event.id))
       expect(row!.parentId).toBe(parent.id || null)
       emitted.push(row!.depth)
       parent = { id: event.id, depth: row!.depth }

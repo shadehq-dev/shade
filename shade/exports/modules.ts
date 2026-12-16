@@ -41,7 +41,5 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'programs', parts: ['programs'], always: false }),
   defineModule({ name: 'contacts', parts: ['contacts'], always: true }),
   // On wherever a flavour or a module needs it; it can't be switched off while it holds fiscal records within their retention period.
-  defineModule({ name: 'business', parts: ['codes', 'fiscal-records', 'holds', 'lifecycle', 'locations', 'mailing-lists', 'money', 'numbering', 'tax', 'terms', 'time-rules'], always: false }),
-  // Bound for the kernel (the bus): a module of its own until it moves.
-  defineModule({ name: 'events', parts: ['events'], always: true })
+  defineModule({ name: 'business', parts: ['codes', 'fiscal-records', 'holds', 'lifecycle', 'locations', 'mailing-lists', 'money', 'numbering', 'tax', 'terms', 'time-rules'], always: false })
 ]

@@ -139,7 +139,6 @@
       "delivery",
       "email",
       "errors",
-      "events",
       "files",
       "kernel",
       "kv",
@@ -727,20 +726,6 @@
       "errors"
     ]
   },
-  "events": {
-    "select": [
-      "events"
-    ],
-    "insert": [
-      "events"
-    ],
-    "update": [
-      "events"
-    ],
-    "delete": [
-      "events"
-    ]
-  },
   "module_files": {
     "select": [
       "files"
@@ -756,6 +741,20 @@
     ]
   },
   "data_migrations": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "events": {
     "select": [
       "kernel"
     ],

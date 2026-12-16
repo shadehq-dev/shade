@@ -1,15 +1,15 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { isPartOn } from '../../../kernel/module-switch.ts'
-import { createRegistry } from '../../../kernel/registry.ts'
-import { defineQueue, unregisterQueue, type QueueDefinition } from '../../../kernel/queue/queue.ts'
-import type { EventView, ShadeEvent } from '../shared/events.ts'
+import type { ServiceContext } from '../context.ts'
+import type { DbOrTx } from '../db/index.ts'
+import { isPartOn } from '../module-switch.ts'
+import { createRegistry } from '../registry.ts'
+import { defineQueue, unregisterQueue, type QueueDefinition } from '../queue/queue.ts'
+import type { EventView, ShadeEvent } from './shared/events.ts'
 import { eventDeclaration, eventInView, moduleHears, type EventDeclaration } from './catalog.ts'
 import { runInEvent } from './chain.ts'
 import { events } from './events.sql.ts'
 import { db } from './data.ts'
-import type { DataContext } from '../../../kernel/data/module-data.ts'
+import type { DataContext } from '../data/module-data.ts'
 
 /*
  * Subscriptions (decision 0014 points 4 and 5). Core's features subscribe in code, at import:

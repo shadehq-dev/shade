@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { defineModule, type AddressMove, type EventPayload, type ModuleEventHandlers } from '../server.ts'
+import { defineModule, type AddressMove, type EventPayload, type ModuleEventHandlers } from '../../../module-sdk/server.ts'
 
 /*
  * Typed event data (decision 0014): a handler in `on` gets its catalog event's data typed (`EventPayloads`), without a

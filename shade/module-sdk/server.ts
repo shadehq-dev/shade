@@ -511,13 +511,13 @@ export { QueueHandBack } from '../kernel/queue/consumer.ts'
 export type { DataMigration as ModuleDataMigration, DataMigrationBatch, DataMigrationInput } from '../kernel/upgrades/data-migrations.ts'
 // One event bus (decision 0014, experimental while it is built): a module declares its events in the manifest part `emits`
 // (`ModuleEventDeclaration`) and emits one with `emit(ctx, 'order.paid', subject, data)` in its change's transaction.
-export { emit } from '../features/events/server/emit.ts'
-export type { EventPayload, EventPayloads, EventPrincipal, EventSubject, ShadeEvent } from '../features/events/shared/events.ts'
-export type { ModuleEventDeclaration } from '../features/events/server/manifest.ts'
+export { emit } from '../kernel/events/emit.ts'
+export type { EventPayload, EventPayloads, EventPrincipal, EventSubject, ShadeEvent } from '../kernel/events/shared/events.ts'
+export type { ModuleEventDeclaration } from '../kernel/events/manifest.ts'
 // What it hears (decision 0014 point 5): the manifest part `on`, each entry a `ModuleEventListener` (or `{ handler, delivery }`,
 // `ModuleSubscription`), run as the module with the event's full view.
 // Each catalog event's data is typed (`EventPayloads`), so a handler reads `event.data` without a cast.
-export type { ModuleEventHandlers, ModuleEventListener, ModuleSubscription } from '../features/events/server/module-subscriptions.ts'
+export type { ModuleEventHandlers, ModuleEventListener, ModuleSubscription } from '../kernel/events/module-subscriptions.ts'
 // Realtime (decision 0002 point 9.1), its updates channel (decision 0014 point 11): `sendRealtimeUpdate(ctx,
 // 'order:<id>')` in the change's transaction (it goes once that commits) or after it, for routes with `realtime`.
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'

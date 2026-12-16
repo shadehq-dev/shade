@@ -237,7 +237,7 @@ export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataM
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../../kernel/queue/queue.ts'
 export { moduleOfJobQueue } from '../../kernel/queue/module-jobs.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
-export { listFailedEventDeliveries, resendFailedEventDelivery } from '../../features/events/server/index.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from '../../features/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
 export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChannelDeliveries, listChannelKinds, listChannels, resendChannelDelivery, sendChannelMessage, sendTestMessage, setChannelSeams, updateChannel } from '../../features/channels/server/index.ts'
 // Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a module's events.

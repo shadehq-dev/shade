@@ -27,7 +27,7 @@ import {
 } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
+import { subscribe, unsubscribe } from '../../../../kernel/events/index.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { testContext } from '../../../testing/context.ts'
 

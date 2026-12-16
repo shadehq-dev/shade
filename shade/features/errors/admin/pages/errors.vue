@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { FailedEventDelivery } from '../../../events/shared'
+import type { FailedEventDelivery } from '../../../../kernel/events/shared'
 import type { ErrorGroup, ErrorLevel, ErrorStatus, SecurityAlert } from '../../shared/errors'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).

@@ -51,9 +51,10 @@ architecture test reads statically, like `feature.ts`).
   imports and the module SDK's paths.
 - **The modules**: `shade/exports/modules.ts` lists each module, its parts and whether it is always on or switched;
   `content`, for one, holds entries, fields, paths and the other content parts, and `business` the business parts.
-  The part bound for the kernel (`events`, the bus) is an always-on module of its own until it moves;
-  the jobs (`queue`, `data-migrations`) moved on 2 December 2026, and the module switch, the fault boundary and provider
-  readiness the same day (`kernel/modules/`, `kernel/providers/`; the health screens stay in `operations`). Switched means switchable per instance in the target shape; today's switch still covers
+  The part bound for the kernel moved on 3 December 2026: the event bus (`events`) is the kernel's
+  (`kernel/events/`), and the jobs (`queue`, `data-migrations`) moved on 2 December 2026, as did the module switch,
+  the fault boundary and provider readiness (`kernel/modules/`, `kernel/providers/`; the health screens stay in
+  `operations`). Switched means switchable per instance in the target shape; today's switch still covers
   only the switchable modules (`features/settings/README.md`, "Module switch").
 - **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason, such as
   backups → files. A switched module stays loaded while off, so these are safe; each is inverted when its modules are

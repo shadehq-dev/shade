@@ -99,7 +99,7 @@ export { ContactListQuery } from '../features/contacts/shared/contacts.ts'
 export { UpdateWebhookEndpointInput, WebhookEndpointInput } from '../features/webhooks/shared/webhooks.ts'
 // Channels, events, programs, retention, dashboard, consent and privacy.
 export { ChannelInput, UpdateChannelInput } from '../features/channels/shared/channels.ts'
-export { EventDeliveriesQuery } from '../features/events/shared/events.ts'
+export { EventDeliveriesQuery } from '../kernel/events/shared/events.ts'
 export { ApproveProgramInput, RegisterProgramInput } from '../features/programs/shared/programs.ts'
 export { UpdateRetentionInput } from '../features/retention/shared/retention.ts'
 export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../features/dashboard/shared/dashboard.ts'
