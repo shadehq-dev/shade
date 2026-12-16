@@ -50,7 +50,7 @@ export function siteSeedContext(db: Database, instance: SiteInstance): ServiceCo
 }
 
 /** Seeds the content; what to sign in and build with. */
-export async function seedSiteContent(databaseUrl: string, plugins: readonly E2eModule[], instance: SiteInstance): Promise<SiteContent> {
+export async function seedSiteContent(databaseUrl: string, modules: readonly E2eModule[], instance: SiteInstance): Promise<SiteContent> {
   const { apiUrl, siteUrl, appSecret } = instance
   // Core has no built-in collection; the installed modules' collections join once the API made their tables.
   registerCollections(builtinCollections)
@@ -89,7 +89,7 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     await db.insert(tables.modules).values({ name: 'dev-probe', enabled: true, settings: {} })
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a module repository's own
     // package (SHADE_E2E_MODULES), installed and switched on; their content is seeded once the API runs (modules.ts).
-    await installE2eModules(db, plugins, { enabled: true })
+    await installE2eModules(db, modules, { enabled: true })
     // Accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')

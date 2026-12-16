@@ -99,9 +99,9 @@ async function main(): Promise<void> {
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
-  const { plugins, trustedKey } = await packE2eModules([`${root}shade/test/testing/fixtures/modules/test-consent`])
+  const { modules, trustedKey } = await packE2eModules([`${root}shade/test/testing/fixtures/modules/test-consent`])
   const instance = { apiUrl, siteUrl, appSecret, uploads }
-  const content = await seedSiteContent(databaseUrl, plugins, instance)
+  const content = await seedSiteContent(databaseUrl, modules, instance)
   const { token } = content
   mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
   // Test-only data for the site tests: a generated admin login of this throwaway database (the website module's
@@ -146,10 +146,10 @@ async function main(): Promise<void> {
   // this process's content model (loading them registers it, with the built-in collections), and their content goes
   // in now. Their actions are registered once, so the seed's own go first.
   resetPermissions()
-  await registerE2eModules(plugins)
+  await registerE2eModules(modules)
   const db = createDb(databaseUrl, { max: 1 })
   try {
-    await seedE2eModuleSites(siteSeedContext(db, instance), plugins)
+    await seedE2eModuleSites(siteSeedContext(db, instance), modules)
     // The site's addresses as publishing in the admin leaves them (modules may count only these): the seeds publish
     // through the collection services in this process, where no module hears it.
     await followPublicPaths(siteSeedContext(db, instance))

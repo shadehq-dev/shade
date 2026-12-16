@@ -43,7 +43,7 @@ export interface DataMigration {
 
 /** A registered task and the module it belongs to (null for core's). */
 export interface RegisteredDataMigration {
-  plugin: string | null
+  module: string | null
   task: DataMigration
 }
 
@@ -54,12 +54,12 @@ export const dataMigrationId = (owner: string | null, name: string) => `${owner 
 
 /** Registers one of core's tasks (at import, beside the migration it follows). */
 export function registerDataMigration(name: string, task: DataMigration): void {
-  tasks.register(dataMigrationId(null, name), { plugin: null, task })
+  tasks.register(dataMigrationId(null, name), { module: null, task })
 }
 
 /** Registers a module's task (the `dataMigrations` manifest part). */
-export function registerModuleDataMigration(plugin: string, name: string, task: DataMigration): void {
-  tasks.register(dataMigrationId(plugin, name), { plugin, task })
+export function registerModuleDataMigration(module: string, name: string, task: DataMigration): void {
+  tasks.register(dataMigrationId(module, name), { module, task })
 }
 
 /** Forgets a task: the modules' when the catalog loads again, a test's own. */
@@ -118,12 +118,12 @@ export interface ContractProblem {
  * whose schema migrations ran yet (`firstInstall`) has no data of its own to wait for. The words name the migration,
  * the version it needs and what the database holds.
  */
-export function contractProblems(plugin: string, marks: Readonly<Record<string, number>> | undefined, records: readonly DataMigrationRecord[], firstInstall: boolean): ContractProblem[] {
+export function contractProblems(module: string, marks: Readonly<Record<string, number>> | undefined, records: readonly DataMigrationRecord[], firstInstall: boolean): ContractProblem[] {
   if (!marks || firstInstall) return []
   const byId = new Map(records.map(record => [record.id, record]))
   const problems: ContractProblem[] = []
   for (const [name, version] of Object.entries(marks)) {
-    const record = byId.get(dataMigrationId(plugin, name))
+    const record = byId.get(dataMigrationId(module, name))
     if (record && record.state === 'done' && record.version >= version) continue
     const now = record ? `version ${record.version} is ${record.state}` : 'it never ran'
     problems.push({ name, version, problem: `its data migration ${name} must be done at version ${version} or later first (${now})` })

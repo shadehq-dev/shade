@@ -53,7 +53,7 @@ async function prepareDatabase(serverUrl: string): Promise<string> {
   return copyOfTemplate(serverUrl, e2eDatabaseName(new URL(serverUrl).pathname.slice(1), index), testSlot())
 }
 
-async function seed(databaseUrl: string, plugins: readonly E2eModule[]): Promise<void> {
+async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise<void> {
   const db = createDb(databaseUrl, { max: 1 })
   const unavailable = (): never => {
     throw new Error('Not available while seeding')
@@ -91,7 +91,7 @@ async function seed(databaseUrl: string, plugins: readonly E2eModule[]): Promise
     // (incoming webhooks, decision 0002 point 9.9) and newsletter-probe (the Lists screen, decision 0013 point 24.8):
     // their specs switch them on,
     // so no other screen has them.
-    await installE2eModules(db, plugins, { enabled: name => !e2eModuleFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' && name !== 'test-consent' && name !== 'webhook-probe' && name !== 'newsletter-probe' })
+    await installE2eModules(db, modules, { enabled: name => !e2eModuleFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' && name !== 'test-consent' && name !== 'webhook-probe' && name !== 'newsletter-probe' })
     await createTeamMember(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -110,8 +110,8 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2eModules(e2eModuleFolders().length ? [] : [`${root}shade/test/testing/fixtures/modules/entry-probe`, `${root}shade/test/testing/fixtures/modules/account-probe`, `${root}shade/test/testing/fixtures/modules/slot-probe`, `${root}shade/test/testing/fixtures/modules/process-probe`, `${root}shade/test/testing/fixtures/modules/backfill-probe`, `${root}shade/test/testing/fixtures/modules/webhook-probe`, `${root}shade/test/testing/fixtures/modules/event-probe`, `${root}shade/test/testing/fixtures/modules/newsletter-probe`, `${root}shade/test/testing/fixtures/modules/test-consent`])
-  await seed(databaseUrl, plugins)
+  const { modules, trustedKey } = await packE2eModules(e2eModuleFolders().length ? [] : [`${root}shade/test/testing/fixtures/modules/entry-probe`, `${root}shade/test/testing/fixtures/modules/account-probe`, `${root}shade/test/testing/fixtures/modules/slot-probe`, `${root}shade/test/testing/fixtures/modules/process-probe`, `${root}shade/test/testing/fixtures/modules/backfill-probe`, `${root}shade/test/testing/fixtures/modules/webhook-probe`, `${root}shade/test/testing/fixtures/modules/event-probe`, `${root}shade/test/testing/fixtures/modules/newsletter-probe`, `${root}shade/test/testing/fixtures/modules/test-consent`])
+  await seed(databaseUrl, modules)
   rmSync(uploads, { recursive: true, force: true })
 
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))

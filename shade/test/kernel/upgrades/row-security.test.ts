@@ -321,7 +321,7 @@ describe('row-level security', () => {
       // Applied without readers, as for core alone, the views show rows to nobody.
       await applyRowSecurity(test.owner, registeredCoreTables())
       expect(await count('package:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(0)
-      expect(() => narrowViewSql(ACCOUNT_ADDRESSES, ['content'])).toThrow(/no plugin/)
+      expect(() => narrowViewSql(ACCOUNT_ADDRESSES, ['content'])).toThrow(/no module/)
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
       await test.owner.delete(all.entryTrash).where(eq(all.entryTrash.collection, 'rls-pages'))

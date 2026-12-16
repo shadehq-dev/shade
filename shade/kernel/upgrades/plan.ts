@@ -61,25 +61,25 @@ export interface UpgradePlan {
 
 /** What moving the instance in `state` to `target` means (see the top of this file). */
 export function upgradePlan(target: UpgradeTarget, state: UpgradeState): UpgradePlan {
-  const byName = new Map(state.modules.map(plugin => [plugin.name, plugin]))
-  for (const plugin of target.modules ?? []) byName.set(plugin.name, plugin)
+  const byName = new Map(state.modules.map(module => [module.name, module]))
+  for (const module of target.modules ?? []) byName.set(module.name, module)
   const after = [...byName.values()]
   const appliedOf = (name: string) => new Set(state.applied.modules[name] ?? [])
 
   const migrations: PendingMigrations = { core: target.journal ? missingTags(target.journal, new Set(state.applied.core)) : [], modules: {} }
-  for (const plugin of after) {
-    const missing = plugin.journal ? missingTags(plugin.journal, appliedOf(plugin.name)) : []
-    if (missing.length) migrations.modules[plugin.name] = missing
+  for (const module of after) {
+    const missing = module.journal ? missingTags(module.journal, appliedOf(module.name)) : []
+    if (missing.length) migrations.modules[module.name] = missing
   }
 
   const modules: UpgradePlan['modules'] = []
-  for (const plugin of after) {
-    if (plugin.shade !== undefined && !satisfiesVersion(target.shade, plugin.shade)) modules.push({ name: plugin.name, version: plugin.version, problem: `works with SHADE ${plugin.shade}, not ${target.shade}` })
+  for (const module of after) {
+    if (module.shade !== undefined && !satisfiesVersion(target.shade, module.shade)) modules.push({ name: module.name, version: module.version, problem: `works with SHADE ${module.shade}, not ${target.shade}` })
   }
-  const outOfRange = new Set(modules.map(plugin => plugin.name))
+  const outOfRange = new Set(modules.map(module => module.name))
   // A module left out for its range is not there for those that build on it, as at start.
-  for (const { plugin, problem } of requirementProblems(after.filter(plugin => !outOfRange.has(plugin.name)), outOfRange)) {
-    modules.push({ name: plugin, version: byName.get(plugin)?.version ?? '', problem })
+  for (const { plugin: module, problem } of requirementProblems(after.filter(module => !outOfRange.has(module.name)), outOfRange)) {
+    modules.push({ name: module, version: byName.get(module)?.version ?? '', problem })
   }
 
   const open = new Map<string, UpgradePlan['openDataMigrations'][number]>()
@@ -92,9 +92,9 @@ export function upgradePlan(target: UpgradeTarget, state: UpgradeState): Upgrade
   const openDataMigrations = [...open.values()].sort((a, b) => a.id.localeCompare(b.id))
 
   const blocking: UpgradePlan['blocking'] = []
-  for (const plugin of after) {
-    const firstInstall = appliedOf(plugin.name).size === 0
-    for (const { problem } of contractProblems(plugin.name, plugin.contractAfter, state.dataMigrations, firstInstall)) blocking.push({ module: plugin.name, version: plugin.version, problem })
+  for (const module of after) {
+    const firstInstall = appliedOf(module.name).size === 0
+    for (const { problem } of contractProblems(module.name, module.contractAfter, state.dataMigrations, firstInstall)) blocking.push({ module: module.name, version: module.version, problem })
   }
 
   return { migrations, modules, openDataMigrations, blocking, ready: modules.length === 0 && blocking.length === 0 }
