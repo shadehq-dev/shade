@@ -457,7 +457,7 @@ describe('plugin packages with full access (decision 0011)', () => {
 
   it('installs a package a release key of the image signed as official — trusted, no operator key, no approval — and keeps the signer it was installed under (decision 0019 point 6.1)', async () => {
     const release = generateModuleKeys()
-    const releaseKeys = [{ id: 'main', publicKey: release.publicKey }]
+    const releaseKeys = [{ id: 'main', publicKey: release.publicKey, slot: 'main' as const }]
     const officialCtx = testContext(test.db, { actor: testActor('admin'), trustedModuleKeys: [], releaseKeys })
     // The release job puts `kind: "package"` inside the signed bytes; only such a file is an official server package.
     const official = signModulePackage({ ...pkg, name: 'official-probe', kind: 'package' } as unknown as ModulePackage, release.privateKeyPem, 'main')

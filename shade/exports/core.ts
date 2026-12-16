@@ -409,6 +409,37 @@ export {
 } from '../features/packages/server/signatures.ts'
 // The release keys of the image (`release-keys.json`, read at start, never from the environment; decision 0019 point 6.1).
 export { loadReleaseKeys, type ReleaseKey } from '../kernel/modules/release-keys.ts'
+// The signed catalogue index and revocation list (decision 0019 points 5, 6.4 and 6.5, batch RS6b): formats, checks and the image's list.
+export {
+  applyRevocationList,
+  checkIndexedPackage,
+  emptyRevocationState,
+  indexEntryOf,
+  isKeyRevoked,
+  isPackageRevoked,
+  loadImageRevocations,
+  parseImageRevocationsFile,
+  revocationsOf,
+  revocationStateOf,
+  verifyCatalogueIndex,
+  verifyRevocationList,
+  INDEX_FILE,
+  REVOCATIONS_FILE,
+  SIGNED_KINDS,
+  type CatalogueIndex,
+  type CatalogueIndexEntry,
+  type RevocationList,
+  type RevocationState,
+  type RevokedKey
+} from '../kernel/modules/catalogue-index.ts'
+// The stored revocations (`module_revocations`, adds only) and their application at start (batch RS6b).
+export {
+  applyFetchedRevocationList,
+  applyRevocationListToDb,
+  currentRevocations,
+  revocationsAtStart,
+  storedRevocationState
+} from '../features/packages/server/revocations.ts'
 export {
   describeUnlisted,
   hasUnlistedCapabilities,

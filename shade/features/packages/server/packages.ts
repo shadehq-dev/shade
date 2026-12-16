@@ -16,6 +16,7 @@ import { installedModules } from '../../../kernel/modules/loader.ts'
 import { requiredModules, requirementCycles, requiresRangeProblem } from '../../../kernel/modules/requires.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type ModuleTrust, type TrustApproval } from '../../../kernel/modules/trust.ts'
 import type { ReleaseKey } from '../../../kernel/modules/release-keys.ts'
+import { keyFingerprintFull, packageHash } from '../../../kernel/modules/signing.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { contractProblems } from '../../../kernel/upgrades/data-migrations.ts'
 import { moduleHasMigrated } from '../../../kernel/upgrades/migrations.ts'
@@ -30,6 +31,7 @@ import { moduleCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshInstalledModuleSwitch } from './modules.ts'
 import { turnOffModule } from './turn-off.ts'
 import { signatureOf, type TrustedModuleKey } from './signatures.ts'
+import { currentRevocations } from './revocations.ts'
 import { moduleApprovals } from './approvals.sql.ts'
 import { instanceRestarts, modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import { customRolesChanged, removeModuleRoles, teamMemberNames } from '../../team/server/index.ts'
@@ -75,8 +77,8 @@ export function importedModules(code: string): string[] {
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted module of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[]): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
-  const checked = checkedPackage(file, trusted, undefined, null, { later: true, releaseKeys })
+function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[], revocations: { keys: readonly string[], packages: readonly string[] } = { keys: [], packages: [] }): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
+  const checked = checkedPackage(file, trusted, undefined, null, { later: true, releaseKeys, revocations })
   if ('error' in checked) {
     // The way left for a package nobody signed (decision 0011 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
@@ -117,20 +119,36 @@ export interface ApprovalsForTrust {
  * key, or approved for exactly this hash while approvals are on); a package installed by an approval (`approvalId`)
  * that no longer holds is left out for its approval (`approval`), saying what lapsed.
  */
-export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, releaseKeys?: readonly ReleaseKey[] } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
+export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
   const parsed = ModulePackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const whole = file as Record<string, unknown>
-  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
+  const revocations = options.revocations ?? { keys: [], packages: [] }
+  // A revoked package hash is left out whatever signs it (decision 0019 point 6.4, batch RS6b).
+  if (revocations.packages.includes(packageHash(whole))) {
+    return { reason: 'revoked', error: forbidden({ key: 'packages.errors.revokedHash' }, 'This package is revoked: its hash is on the revocation list') }
+  }
+  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
   const problems = packageProblems(file, options)
   // A package claiming trust is refused for that first, whoever signed or approved it.
   if ('error' in problems && problems.reason === 'invalid') return problems
   if (trust?.level !== 'trusted' || trust.by === 'development') {
+    // A key the revocation list names signs nothing here: left out for that, as a key taken out of the lists is.
+    const revoked = revokedSignerOf(whole, trusted, options.releaseKeys ?? [], revocations.keys)
+    if (revoked) return { reason: 'revoked', error: forbidden({ key: 'packages.errors.revokedKey', params: { key: revoked } }, `This package is revoked: its signing key "${revoked}" is on the revocation list`) }
     if (approvalId) return { reason: 'approval', error: forbidden(approvalLapsed(whole, approved, approvalId)) }
     return { reason: 'signature', error: signatureRefusal(whole, trusted) }
   }
   if ('error' in problems) return problems
   return { pkg: problems.pkg, trust, ...(problems.later ? { later: true as const } : {}) }
+}
+
+/** The name of the key that signed `file` when the revocation list revokes it, or null. */
+function revokedSignerOf(file: Record<string, unknown>, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[], revokedKeys: readonly string[]): string | null {
+  const signature = file.signature as { key?: unknown } | undefined
+  if (!signature || typeof signature.key !== 'string') return null
+  const key = [...trusted, ...releaseKeys.map(key => ({ name: key.id, publicKey: key.publicKey }))].find(candidate => candidate.name === signature.key)
+  return key && revokedKeys.includes(keyFingerprintFull(key.publicKey)) ? signature.key : null
 }
 
 /** Why an approved package no longer runs, in one sentence for the log and the Modules screen. */
@@ -386,15 +404,17 @@ export async function inspectModulePackage(ctx: ServiceContext, file: unknown): 
  */
 export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[]): Promise<ModulePackageSummary[]> {
   assertCan(ctx.actor, 'packages.manage')
-  const checked = checkedUpload(ctx, files)
+  const checked = await checkedUpload(ctx, files)
   const summaries: ModulePackageSummary[] = []
   for (const { pkg, signedBy, official, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }, official))
   return summaries
 }
 
 /** Each file of one upload checked (`checkPackage`), refusing two of one module. */
-function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[] {
-  const checked = files.map(file => checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? []))
+async function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): Promise<{ pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[]> {
+  // A revoked package is not installed, whatever signs it (decision 0019 point 6.4, batch RS6b).
+  const revocations = await currentRevocations(ctx)
+  const checked = files.map(file => checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? [], revocations))
   const twice = checked.map(({ pkg }) => pkg.name).filter((name, at, names) => names.indexOf(name) !== at)
   if (twice.length) throw validation({ key: 'packages.errors.packageTwice', params: { plugin: twice[0]! } }, `Two packages of ${twice[0]} in one upload: choose one`)
   return checked
@@ -430,7 +450,7 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
   assertCan(ctx.actor, 'packages.manage')
   const { packages } = parseInput(InstallModulePackagesInput, input)
   const accepted = packages.map(item => parseInput(PackageConsentInput, item.accepted ?? {}))
-  const checked = checkedUpload(ctx, packages.map(item => item.file))
+  const checked = await checkedUpload(ctx, packages.map(item => item.file))
   const alongside = checked.map(({ pkg }) => pkg)
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
@@ -666,14 +686,14 @@ export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
  * the API can say why, in its log and on the Modules screen (listModulePackages). An approved package whose approval no
  * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
  */
-export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[] } = {}): Promise<{ packages: ModulePackageFile[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
+export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): Promise<{ packages: ModulePackageFile[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
   const rows = await db(ctx).select().from(modulePackages).orderBy(modulePackages.name)
   const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db(ctx)), approvalsOn: options.approvalsOn ?? false }
   const packages: ModulePackageFile[] = []
   const skipped: ({ name: string } & ModulePackageLeftOut)[] = []
   const trust: Record<string, ModuleTrust> = {}
   for (const row of rows) {
-    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { releaseKeys: options.releaseKeys ?? [] })
+    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { releaseKeys: options.releaseKeys ?? [], revocations: options.revocations })
     if ('error' in checked) {
       skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
     } else {

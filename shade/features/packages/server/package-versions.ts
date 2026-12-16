@@ -32,6 +32,8 @@ export interface PackageTrustSettings {
   trustedKeys: readonly TrustedModuleKey[]
   /** The release keys of the image (decision 0019 point 6.1). */
   releaseKeys?: readonly ReleaseKey[]
+  /** The revocations in force (decision 0019 points 6.4 and 6.5, batch RS6b): revoked key fingerprints and package hashes. */
+  revocations?: { keys: readonly string[], packages: readonly string[] }
   approvalsOn: boolean
 }
 
@@ -119,7 +121,7 @@ type InstalledRow = typeof modulePackages.$inferSelect
  * (c) no data migration of the module ran since the installed version was: it reshaped no stored data.
  */
 async function keptProblem(db: Database, kept: PreviousRow, installed: InstalledRow, settings: PackageTrustSettings): Promise<string | null> {
-  const checked = checkedPackage(kept.package, settings.trustedKeys, { approvals: await approvalsForTrust(db), approvalsOn: settings.approvalsOn }, kept.approvalId, { releaseKeys: settings.releaseKeys ?? [] })
+  const checked = checkedPackage(kept.package, settings.trustedKeys, { approvals: await approvalsForTrust(db), approvalsOn: settings.approvalsOn }, kept.approvalId, { releaseKeys: settings.releaseKeys ?? [], revocations: settings.revocations })
   if ('error' in checked) return detailOf(checked.error)
   try {
     await requirementsOf(db, checked.pkg)

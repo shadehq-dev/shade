@@ -358,6 +358,13 @@
       "when": 1797421719328,
       "tag": "0050_fine_revanche",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797424842722,
+      "tag": "0051_overconfident_archangel",
+      "breakpoints": true
     }
   ]
 }

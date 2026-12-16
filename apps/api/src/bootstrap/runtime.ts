@@ -109,6 +109,8 @@ export interface Runtime {
   installedPackages(): readonly LoadedModulePackage[]
   /** The server packages this process left out at start: name → the version and why (decisions 0011, 0009). */
   leftOutPackages(): Readonly<Record<string, ModulePackageLeftOut>>
+  /** The revocations this process applied at start (decision 0019 points 6.4 and 6.5, batch RS6b): key fingerprints and package hashes. */
+  revocations(): Readonly<{ keys: string[], packages: string[] }>
   /**
    * The trusted modules this process loaded at start, in the loader's order, each with its folder and the file its
    * manifest is the default export of (`module.mjs` of an unpacked package, `module.ts` of a development folder): a
@@ -361,6 +363,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     leftOutPackages() {
       return atStart.leftOutPackages
+    },
+    revocations() {
+      return atStart.revocations
     },
     moduleEntries() {
       return atStart.moduleEntries

@@ -64,3 +64,4 @@ export { CREATE_WIDGETS_TABLE, widgetsEntity, widgetsTable } from '../test/testi
 // The release keys (decision 0019 point 6.1, batch RS6a): tests put a test list in through the setter, so a production
 // container has no way to add one. Never imported by a production entry point (the architecture test holds it).
 export { parseReleaseKeysFile, setReleaseKeysForTesting, type ReleaseKey } from '../kernel/modules/release-keys.ts'
+export { setImageRevocationsForTesting } from '../kernel/modules/catalogue-index.ts'

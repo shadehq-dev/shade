@@ -21,7 +21,7 @@ describe('parseReleaseKeysFile', () => {
   })
 
   it('reads each slot’s key, with its id and a 32-byte Ed25519 public key', () => {
-    expect(parseReleaseKeysFile({ main: { id: 'main', publicKey: keys.publicKey }, backup: null })).toEqual([{ id: 'main', publicKey: keys.publicKey }])
+    expect(parseReleaseKeysFile({ main: { id: 'main', publicKey: keys.publicKey }, backup: null })).toEqual([{ id: 'main', publicKey: keys.publicKey, slot: 'main' }])
     // Key ids may be `main-2` and so on.
     expect(parseReleaseKeysFile({ main: { id: 'main-2', publicKey: keys.publicKey }, backup: { id: 'backup', publicKey: keys.publicKey } })).toHaveLength(2)
   })
@@ -37,8 +37,8 @@ describe('loadReleaseKeys / setReleaseKeysForTesting', () => {
   it('the test-only setter puts a test list in and clears it again; the testing entry point exports it', () => {
     expect(setterFromTestingEntry).toBe(setReleaseKeysForTesting)
     expect(loadReleaseKeys()).toEqual([])
-    setReleaseKeysForTesting([{ id: 'main', publicKey: keys.publicKey }])
-    expect(loadReleaseKeys()).toEqual([{ id: 'main', publicKey: keys.publicKey }])
+    setReleaseKeysForTesting([{ id: 'main', publicKey: keys.publicKey, slot: 'main' }])
+    expect(loadReleaseKeys()).toEqual([{ id: 'main', publicKey: keys.publicKey, slot: 'main' }])
     setReleaseKeysForTesting(null)
     expect(loadReleaseKeys()).toEqual([])
   })
