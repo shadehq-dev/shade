@@ -69,5 +69,7 @@ import '../features/channels/server/manifest.ts'
 import '../business/tax/server/manifest.ts'
 // Fiscal records' privacy and retention (decision 0002 point 21.9).
 import '../business/fiscal-records/server/fiscal-records.ts'
+// The fiscal records as a record entity, with their generated read-only list (RS5i, gap G3).
+import '../business/fiscal-records/server/entity.ts'
 // Terms acceptances' privacy and retention (decision 0002 point 21.11).
 import '../business/terms/server/terms.ts'
