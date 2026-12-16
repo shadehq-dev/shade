@@ -1,18 +1,16 @@
-import { count, desc, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm'
+import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
-import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { notFound, parseInput } from '../../../kernel/errors.ts'
-import { assertCan } from '../../../kernel/permissions.ts'
-import { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
+import { parseInput } from '../../../kernel/errors.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { onAccountSignIn } from '../../../features/accounts/server/index.ts'
 import { setContactLanguages } from '../../../features/email/server/index.ts'
-import type { Contact } from '../shared/contacts.ts'
-import { ContactAddress, ContactListQuery, FindOrAddContactInput } from '../shared/contacts.ts'
+import { ContactAddress, FindOrAddContactInput } from '../shared/contacts.ts'
 import { contacts } from './contacts.sql.ts'
 import './kept-data.ts'
+import './entity.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
@@ -24,22 +22,11 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  * account only by signing in with that confirmed address (`confirmAccountContact`).
  */
 
-type ContactRow = typeof contacts.$inferSelect
-
 // What email writes to a contact in: the language they last used (decision 0002 point 24).
 setContactLanguages(own(async (db, emails) => new Map(emails.length
   ? (await db.select({ email: contacts.email, language: contacts.language }).from(contacts).where(inArray(contacts.email, [...emails])))
       .flatMap(row => (row.language ? [[row.email.toLowerCase(), row.language] as const] : []))
   : [])))
-
-const toContact = (row: ContactRow): Contact => ({
-  id: row.id,
-  email: row.email,
-  confirmedAt: toIsoOrNull(row.confirmedAt),
-  language: row.language,
-  accountId: row.accountId,
-  createdAt: toIso(row.createdAt)
-})
 
 /**
  * The id of the contact of this address, added when there is none; the language given becomes its language last
@@ -146,24 +133,5 @@ export async function confirmAccountContact(db: DbOrTx, account: { id: string, e
 
 onAccountSignIn(own(confirmAccountContact))
 
-/** Contacts, newest first; search by part of the address. Permission `private.read` (the People screen). */
-export async function listContacts(ctx: ServiceContext, query: z.input<typeof ContactListQuery>): Promise<Paginated<Contact>> {
-  assertCan(ctx.actor, 'private.read')
-  const parsed = parseInput(ContactListQuery, query)
-  const where = parsed.search ? ilike(contacts.email, likePattern(parsed.search)) : undefined
-  const { limit, offset } = pageOf(parsed)
-  const [rows, [total]] = await Promise.all([
-    db(ctx).select().from(contacts).where(where).orderBy(desc(contacts.createdAt), desc(contacts.id)).limit(limit).offset(offset),
-    db(ctx).select({ value: count() }).from(contacts).where(where)
-  ])
-  return { items: rows.map(toContact), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
-}
-
-/** One contact, for the People screen with each module's panel. Permission `private.read`. NOT_FOUND. */
-export async function getContact(ctx: ServiceContext, contactId: string): Promise<Contact> {
-  assertCan(ctx.actor, 'private.read')
-  const id = normalizeUuid(contactId)
-  const [row] = id ? await db(ctx).select().from(contacts).where(eq(contacts.id, id)) : []
-  if (!row) throw notFound({ key: 'contacts.errors.notFound' }, 'Contact not found')
-  return toContact(row)
-}
+// The list and the one contact of the People screen are the generated record service's (RS5i): the entity is declared
+// and registered in entity.ts, served at /api/contacts with `search` over the address.

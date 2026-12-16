@@ -98,7 +98,8 @@ describe('the generated record service, routes and permissions (RS5b)', () => {
   })
 
   it('serves every route of the entity: create, get, list, patch, delete to the trash', async () => {
-    expect(routes.map(route => `${route.method} ${route.path}`).sort()).toEqual([
+    // RS5i: core's own entities register too (contacts); this test serves the test entity's routes.
+    expect(routes.filter(route => route.path.startsWith('/test-entities')).map(route => `${route.method} ${route.path}`).sort()).toEqual([
       'DELETE /test-entities/widgets/:id',
       'GET /test-entities/widgets',
       'GET /test-entities/widgets/:id',

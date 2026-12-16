@@ -46,6 +46,8 @@ import '../features/accounts/server/account-table.ts'
 import '../features/accounts/server/entity-exports.ts'
 // The contacts a module's contact columns refer to, which the personal data feature part checks too (decision 0012).
 import '../features/contacts/server/kept-data.ts'
+// The contacts as a record entity, with their generated service on the People screen's path (RS5i).
+import '../features/contacts/server/entity.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0002 point 21.8).
 import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'

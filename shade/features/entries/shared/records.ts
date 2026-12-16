@@ -12,7 +12,8 @@ import { EntryFilter } from './entries.ts'
 /** One record's system state, as the generated service returns it. */
 export const RecordMeta = z.object({
   createdAt: z.coerce.date(),
-  updatedAt: z.coerce.date(),
+  /** Null when the entity's table carries no update time (RS5i's first hand-written entities). */
+  updatedAt: z.coerce.date().nullable(),
   createdBy: z.string().nullable(),
   updatedBy: z.string().nullable(),
   /** Set when the entity deletes to the trash (`trash`): the row is kept until it is removed for good. */
