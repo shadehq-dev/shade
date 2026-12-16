@@ -129,6 +129,9 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/auth/two-factor': { body: { code: '000000' } },
   'POST /api/collections/:slug': { body: { data: {} } },
   'PUT /api/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
+  // Patch (RS5b) takes the same input as the full replace: the sweep's body must pass the schema, so the answer is
+  // the actor's (401, 404, ...), not a 422 before anyone is asked.
+  'PATCH /api/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
   'POST /api/collections/:slug/:id/versions/:versionId/restore': { body: { baseVersionId: null } },
   'POST /api/email/test': { body: { to: 'nobody@example.test' } },
   'POST /api/email/suppressions': { body: { address: 'sweep-blocked@example.test' } },
@@ -224,6 +227,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'GET /api/v1/content/search': { query: { q: 'swept' } },
   'POST /api/v1/data/collections/:slug': { body: { data: {} } },
   'PUT /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
+  'PATCH /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
   'POST /api/v1/account/access-probe/hook': { body: { event: 'swept' } },
   'POST /api/v1/account/content-probe/posts': { body: { title: 'From the sweep' } },
   'POST /api/v1/account/errors': { body: { message: 'Swept', path: '/' } },

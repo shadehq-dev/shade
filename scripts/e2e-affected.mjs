@@ -43,7 +43,8 @@ export const FEATURE_SPECS = {
   'data': ['entries', 'lists'],
   'data-migrations': ['data-migrations'],
   'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
-  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
+  // The generated admin list and form of a record entity (RS5e) stand on entries' entity routes and service.
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits', 'entity-views'],
   'errors': ['errors', 'outside-services'],
   // The event bus is the kernel's (RS4a); its old paths still map here: webhooks deliver its events, errors resends their failed deliveries.
   'events': ['webhooks', 'errors'],
