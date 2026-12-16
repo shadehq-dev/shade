@@ -87,6 +87,13 @@ production, so no migration is needed. It changes the shape only: the stack, the
    7. The catalogue's signed files, and no source, are published in a public repository of their own and served from
       the project's own address in the EU by default, with GitHub as a fallback the owner can allow. Every plugin in
       a public flavour has a public source repository before that flavour ships.
+   8. *As built (16 December 2026, batch RS6h):* the release job is the workspace's `pnpm module-catalogue`
+      (`shade-workspace/scripts/module-catalogue`): it builds each official module with `shade-module build --release`
+      (a direct `fetch` in the module's own code is an error in a release build, a warning otherwise), signs the
+      packages, the flavours, the sample content and the revocation list with the release key asked for at run time
+      (never stored by the script), writes the index and the revocation list, and copies the signed files, and no
+      source, into a checkout of `shade-catalogue` for the maintainer to push; a dry run signs with a throwaway test
+      key. The website module's Google-Fonts import goes through the SDK's network capability (`moduleFetch`).*
 6. **Trust by who signed, never by where a package lives.**
    1. **Official**: the project signs its packages, the catalogue and the flavours with a release key when it
       releases them, on the maintainer's own machine: the main key never on a server, the backup kept offline
