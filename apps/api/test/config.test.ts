@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { loadConfig, readReleasePaths, REDIS_URL_MISSING, redisUrlProblem } from '../src/config.ts'
-import { refusal } from './testing/config.ts'
+import { groupProblems, isReleaseBuild, loadConfig, problemFamily, readConfig, readReleasePaths, REDIS_URL_MISSING, redisUrlProblem } from '../src/config.ts'
+import { refusal, refusalLog } from './testing/config.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32) }
 
@@ -321,5 +321,75 @@ describe('the API\'s address in production', () => {
 
   it('still starts on localhost in development and in tests', () => {
     for (const NODE_ENV of [undefined, 'development', 'test']) expect(loadConfig({ ...env, NODE_ENV }).apiUrl).toBe('http://localhost:3000')
+  })
+})
+
+describe('the refused start, grouped by family', () => {
+  const env = { DATABASE_URL: '', REDIS_URL: 'redis://localhost:6379', APP_SECRET: 'x'.repeat(32), SHADE_LIMIT_ENTRIES: 'ten', SHADE_HEALTH_PORT: 'not-a-port' }
+
+  it('prints a named, actionable list: one summary line, then each family with its variables', () => {
+    const log = refusalLog(env).join('\n')
+    expect(log.startsWith('[config] SHADE refuses to start: 4 problems in its configuration.\n')).toBe(true)
+    expect(log).toContain('[config] database:\n[config]   DATABASE_URL: DATABASE_URL is required')
+    expect(log).toContain('[config] redis:\n[config]   REDIS_URL: REDIS_URL needs the password')
+    expect(log).toContain('[config] limits:\n[config]   SHADE_LIMIT_ENTRIES: A limit is a whole number from 1, or empty for none')
+    expect(log).toContain('[config] other:\n[config]   SHADE_HEALTH_PORT: SHADE_HEALTH_PORT is a port number')
+    // The families appear once each, in the order they first appear; the problems keep their order.
+    expect(refusalLog(env).filter(line => /^\[config\] [a-z]+:$/.test(line))).toEqual(['[config] other:', '[config] database:', '[config] redis:', '[config] limits:'])
+  })
+
+  it('groups an oidc or backup refusal under its family too', () => {
+    const oidc = refusalLog({ ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_OIDC_DOMAINS: 'example.org' }).join('\n')
+    expect(oidc).toContain('[config] oidc:\n[config]   SHADE_OIDC_DOMAINS: SHADE_OIDC_DOMAINS is set without an identity provider')
+    const backup = refusalLog({ DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', REDIS_URL: 'redis://:secret@redis:6379', APP_SECRET: 'x'.repeat(32), SHADE_BACKUP_URL: 'https://example.org/bucket' }).join('\n')
+    expect(backup).toContain('[config] backup:\n[config]   SHADE_BACKUP_URL: SHADE_BACKUP_URL is s3://<bucket> or s3://<bucket>/<prefix>')
+  })
+
+  it('groups by the variable each problem names, with urls for the addresses', () => {
+    expect(problemFamily('DATABASE_URL: DATABASE_URL is required')).toBe('database')
+    expect(problemFamily('REDIS_URL: REDIS_URL is required: ...')).toBe('redis')
+    expect(problemFamily('SHADE_API_URL: not set. Set it to the address the API answers on')).toBe('urls')
+    expect(problemFamily('SHADE_ACCOUNT_COOKIE_DOMAIN (example.org) must be ...')).toBe('other')
+    expect(problemFamily('SHADE_BACKUP_URL: SHADE_BACKUP_URL is s3://<bucket>')).toBe('backup')
+    expect(problemFamily('SHADE_OIDC_DOMAINS: ...')).toBe('oidc')
+    expect(problemFamily('SHADE_LIMIT_STORAGE_MB: ...')).toBe('limits')
+    expect(groupProblems(['REDIS_URL: a', 'DATABASE_URL: b', 'REDIS_PREFIX: c']).map(group => [group.family, group.problems])).toEqual([
+      ['redis', ['REDIS_URL: a', 'REDIS_PREFIX: c']],
+      ['database', ['DATABASE_URL: b']]
+    ])
+  })
+})
+
+describe('the development-only variables in a release build', () => {
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.com' }
+
+  it('refuses SHADE_DEV_MODULES and SHADE_TEST_ENTITIES when the image marker says release build', () => {
+    for (const extra of [{ SHADE_DEV_MODULES: '../dev-module' }, { SHADE_TEST_ENTITIES: 'true' }, { SHADE_DEV_MODULES: '../dev-module', SHADE_TEST_ENTITIES: '1' }]) {
+      const read = readConfig({ ...env, ...extra }, { releaseBuild: true })
+      expect('problems' in read).toBe(true)
+      if ('problems' in read) {
+        expect(read.problems).toHaveLength(Object.keys(extra).length)
+        for (const name of Object.keys(extra)) expect(read.problems.join(' ')).toContain(`${name} is refused in a release build`)
+      }
+    }
+    // The refusal names what to do instead, and never loads the folders.
+    const read = readConfig({ ...env, SHADE_DEV_MODULES: '../dev-module' }, { releaseBuild: true })
+    if ('problems' in read) expect(read.problems[0]).toContain('pnpm dev')
+  })
+
+  it('keeps them working outside a release build (the repository, the tests), also in production NODE_ENV for test entities', () => {
+    expect('config' in readConfig({ ...env, SHADE_TEST_ENTITIES: 'true', NODE_ENV: 'production' })).toBe(true)
+    const read = readConfig({ ...env, SHADE_DEV_MODULES: '../dev-module' })
+    expect('config' in read).toBe(true)
+    if ('config' in read) expect(read.config.devModules).toHaveLength(1)
+  })
+
+  it('still refuses SHADE_DEV_MODULES in production outside a release build, as before', () => {
+    const read = readConfig({ ...env, SHADE_DEV_MODULES: '../dev-module', NODE_ENV: 'production' })
+    expect('problems' in read && read.problems[0]).toContain('SHADE_DEV_MODULES is for development only')
+  })
+
+  it('reads no marker when running from the repository', () => {
+    expect(isReleaseBuild()).toBe(false)
   })
 })

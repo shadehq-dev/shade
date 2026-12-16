@@ -1,7 +1,7 @@
 /**
  * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, which of its
  * secrets were generated and which set (decision 0004 point 17), the passwords in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, the backup key,
- * where the backup target and its keys come from (the backup secrets folder or the environment), core's migrations the database lacks and the last upgrade it recorded, and — when `SHADE_MODULE_CATALOGUE` names one — the module catalogue's signed index (batch RS6c). It reads only: nothing is written, sealed
+ * where the backup target and its keys come from (the backup secrets folder or the environment), the fresh-instance state (an owner exists, a worker's heartbeat answers in Redis, a backup target is set), whether `SHADE_TRUST_PROXY_IDS` matches a router in front of the instance, core's migrations the database lacks and the last upgrade it recorded, and — when `SHADE_MODULE_CATALOGUE` names one — the module catalogue's signed index (batch RS6c). It reads only: nothing is written, sealed
  * again, migrated or stored.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/doctor.mjs`), with the API's
@@ -19,7 +19,7 @@
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, runningRoleProblems, type Database } from '@shadestack/core/db'
-import { catalogueSourceOf, createVault, fetchCatalogueIndex, loadReleaseKeys, narrowViewProblems, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues, verifyCatalogueIndex, type CatalogueSource } from '@shadestack/core/services'
+import { catalogueSourceOf, createVault, fetchCatalogueIndex, lastWorkerHeartbeat, loadReleaseKeys, narrowViewProblems, openSealed, ownerSetupOpen, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues, verifyCatalogueIndex, type CatalogueSource } from '@shadestack/core/services'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -66,6 +66,10 @@ export interface DoctorDeps {
   backupTargetProblem?: string | null
   /** A browser's preflight (OPTIONS) at `url`: the status and whether `access-control-allow-methods` came back; throws with why when nothing answers. */
   askOutside?: (url: string) => Promise<{ status: number, allowsMethods: boolean }>
+  /** Whether the instance has an owner (any team member), from the database at `url`; throws with why, never with the password. */
+  hasOwner?: (url: string) => Promise<boolean>
+  /** The last worker heartbeat, from the Redis at `url`; throws with why when Redis does not answer, never with the password. */
+  heartbeat?: (url: string) => Promise<{ worker: string, at: number } | null>
   /** The catalogue's signed index, read from `source` (the catalogue check, batch RS6c); the real fetch when not given. */
   fetchCatalogueIndex?: (source: CatalogueSource) => Promise<unknown>
   /** What the proxy's checks reach it with (`--proxy`). */
@@ -114,7 +118,97 @@ export function secretsCheck(env: NodeJS.ProcessEnv, sources: readonly SecretSou
     generated.some(name => name === 'APP_SECRET' || name === 'SHADE_BACKUP_KEY') ? 'Keep a copy of APP_SECRET and SHADE_BACKUP_KEY apart from this server: a lost server takes the folder\'s copies with it, and a backup restored elsewhere opens neither its files without the key nor its sealed values without APP_SECRET (the kept-copy check says whether the owner confirmed one).' : ''
   ].filter(Boolean)
   if (missing.length) return check('secrets', 'warning', [`Not generated yet: ${missing.join(', ')}. The first start generates them (deploy/compose.yml runs generate-secrets before the database).`, ...parts].join(' '))
+  // Secrets the environment sets while SHADE_SECRETS_DIR holds the generated ones: the compose secrets (the volumes,
+  // or the server profile's files) keep a secret out of the container's environment, where `docker inspect` shows every
+  // variable. The connection passwords, the backup key and APP_SECRET are the ones to move; a provider's SMTP password
+  // is not an environment variable at all (it is sealed in the database), so it is not listed here.
+  if (set.length) {
+    return check('secrets', 'warning', [`${set.join(', ')} ${set.length === 1 ? 'comes' : 'come'} from the environment, not from SHADE_SECRETS_DIR's files: the compose secrets (or the server profile's files) keep a secret out of the container's environment, where docker inspect shows every variable. Move ${set.length === 1 ? 'it' : 'them'} there.`, ...parts].join(' '))
+  }
   return check('secrets', 'ok', parts.join(' '))
+}
+
+/**
+ * `SHADE_TRUST_PROXY_IDS` against where the API answers: a public https `SHADE_API_URL` means a router sits in front
+ * (the own-server profile's Caddy, Coolify's proxy), and with the trust off every request gets a new id, so a trace
+ * cannot run through the router. Warned there; off is fine without a router, on is fine behind one's own.
+ */
+export function trustProxyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
+  const name = 'trust-proxy'
+  const on = env.SHADE_TRUST_PROXY_IDS === 'true' || env.SHADE_TRUST_PROXY_IDS === '1'
+  if (on) return check(name, 'ok', 'SHADE_TRUST_PROXY_IDS is on: the proxy in front is the operator\'s own, so an incoming X-Request-Id is kept and a trace runs through the proxy (decision 0018 point 11.1).')
+  const address = (env.SHADE_API_URL ?? '').trim()
+  let behindRouter: boolean
+  try {
+    const url = new URL(address)
+    behindRouter = url.protocol === 'https:' && !isLocalHost(url.hostname)
+  } catch {
+    behindRouter = false
+  }
+  if (behindRouter) {
+    return check(name, 'warning', `SHADE_TRUST_PROXY_IDS is off while SHADE_API_URL is a public https address (${address}), so the instance sits behind a router: every request gets a new id and a trace cannot run through it. Set SHADE_TRUST_PROXY_IDS=true when the proxy in front is yours (decision 0018 point 11.1).`)
+  }
+  return check(name, 'ok', 'SHADE_TRUST_PROXY_IDS is off: no router in front, so every request gets its own id.')
+}
+
+/** How old a worker heartbeat may be before background work counts as not running (the admin's screens use two minutes). */
+const HEARTBEAT_STALE_MS = 2 * 60_000
+
+/**
+ * The fresh-instance check: whether the instance has its owner (any team member), whether a worker's heartbeat answers
+ * in Redis, and whether a backup target is set — the three things a new instance still needs. The module catalogue,
+ * when `SHADE_MODULE_CATALOGUE` names one, is the `catalogue` check beside this one. Reads only.
+ */
+export async function freshInstanceCheck(env: NodeJS.ProcessEnv, read: {
+  hasOwner?: () => Promise<boolean>
+  heartbeat?: () => Promise<{ worker: string, at: number } | null>
+  backupTargetSources?: readonly BackupTargetSource[]
+  now?: () => number
+}): Promise<DoctorCheck> {
+  const name = 'fresh-instance'
+  if (!read.hasOwner && !read.heartbeat) return check(name, 'ok', 'Not tried: this run has no database or Redis to ask.')
+  const parts: string[] = []
+  let status: DoctorStatus = 'ok'
+  const worse = (next: DoctorStatus) => {
+    if (next === 'failed' || (next === 'warning' && status === 'ok')) status = next
+  }
+  if (read.hasOwner) {
+    try {
+      if (await read.hasOwner()) parts.push('An owner exists.')
+      else {
+        const adminUrl = (env.SHADE_ADMIN_URL?.trim() || env.SHADE_API_URL?.trim() || '').replace(/\/+$/, '')
+        parts.push(`No owner yet: this instance is fresh. Create the owner at ${adminUrl ? `${adminUrl}/create-owner` : `the admin’s /create-owner`} (the admin container's log prints the one-time code).`)
+        worse('warning')
+      }
+    } catch (error) {
+      parts.push(`The owner could not be read: ${error instanceof Error ? error.message : String(error)}.`)
+      worse('warning')
+    }
+  }
+  if (read.heartbeat) {
+    try {
+      const last = await read.heartbeat()
+      const now = (read.now ?? Date.now)()
+      if (!last) {
+        parts.push('No worker heartbeat in Redis: background work is not running. Every instance has a worker (the small profile runs it in the same container); start it, or see its log.')
+        worse('failed')
+      } else if (now - last.at > HEARTBEAT_STALE_MS) {
+        parts.push(`The last worker heartbeat is ${Math.round((now - last.at) / 1000)} seconds old (from ${last.worker}): background work is not running. Start the worker container, or see its log.`)
+        worse('failed')
+      } else {
+        parts.push(`Worker heartbeat ${Math.round((now - last.at) / 1000)} seconds ago, from ${last.worker}.`)
+      }
+    } catch (error) {
+      parts.push(`The worker heartbeat could not be read: ${error instanceof Error ? error.message : String(error)}.`)
+      worse('warning')
+    }
+  }
+  const target = backupTargetOrigin(read.backupTargetSources?.length ? read.backupTargetSources : resolveBackupTarget({ ...env }, null))
+  if (!target) {
+    parts.push('No backup target is set, so no backups are taken: set one with node console/backup-target.mjs set in the admin container, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
+    worse('warning')
+  }
+  return check(name, status, parts.join(' '))
 }
 
 /**
@@ -358,14 +452,21 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
   }
   const { env } = deps
   const databaseUrl = env.DATABASE_URL ?? ''
+  const redisUrl = readRedisUrl(env)
   const checks = [
     envCheck(env),
     secretsCheck(env, deps.secretSources ?? []),
     urlPasswordsCheck(env),
+    trustProxyCheck(env),
     await redisCheck(env, deps.pingRedis),
     await sealedValuesCheck(env, () => databaseUrl ? deps.sampleSealed(databaseUrl) : Promise.reject(new Error('Not tried: DATABASE_URL is not set (see the env check).'))),
     backupKeyCheck(env),
     backupTargetCheck(env, deps.backupTargetSources, deps.backupTargetProblem ?? null),
+    await freshInstanceCheck(env, {
+      hasOwner: deps.hasOwner && databaseUrl ? () => deps.hasOwner!(databaseUrl) : undefined,
+      heartbeat: deps.heartbeat && redisUrl ? () => deps.heartbeat!(redisUrl) : undefined,
+      backupTargetSources: deps.backupTargetSources
+    }),
     ...await databaseChecks(databaseUrl ? () => deps.databaseState(databaseUrl) : null),
     await outsideRouteCheck(env, deps.askOutside ?? askOutside),
     await catalogueCheck(env, deps.fetchCatalogueIndex ?? fetchCatalogueIndex),
@@ -462,6 +563,24 @@ async function main(argv: string[]): Promise<number> {
         return await readDatabaseState(db, readReleasePaths(process.env).migrationsDir, keptSecretsFingerprint(process.env))
       } finally {
         await db.$client.end()
+      }
+    },
+    hasOwner: async (url) => {
+      const db = createDb(url, { max: 1 })
+      try {
+        await checkDatabase(db, url)
+        return !(await ownerSetupOpen({ db }))
+      } finally {
+        await db.$client.end()
+      }
+    },
+    heartbeat: async (url) => {
+      const redis = createRedisPorts(url, { name: 'shade-doctor', onError: () => {} })
+      try {
+        await checkRedis(redis, url, REDIS_TIMEOUT_MS)
+        return await lastWorkerHeartbeat(redis.ports.cache)
+      } finally {
+        await redis.close()
       }
     },
     out: line => console.log(line)

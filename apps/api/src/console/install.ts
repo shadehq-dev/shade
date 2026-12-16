@@ -7,7 +7,8 @@
  *           [--small] [--staging | --acme-server <url>] [--force] [--dir /etc/shade]
  *   install --refresh --image <ref> [--dir /etc/shade]
  *
- * Install writes, each readable only by the container that needs it:
+ * Install prints the settings and the environment files exactly as it writes them before writing anything (the password
+ * files are named, never printed), then writes, each readable only by the container that needs it:
  * - `.env`: the server's settings for Docker Compose (the image, the domains, the profile). No secret is in it.
  * - `shade.env`: SHADE's env file (env-file.ts's `envFileText`), with a new APP_SECRET and the passwords of the database
  *   role SHADE runs as and of Redis, for SHADE's user (uid 1000), mode 600.
@@ -46,7 +47,7 @@ const USAGE = [
 export const OWNERS = { shade: [1000, 1000], postgres: [70, 70], valkey: [999, 1000], caddy: [1001, 1001], root: [0, 0] } as const
 type Owner = keyof typeof OWNERS
 
-interface ServerFile {
+export interface ServerFile {
   /** Relative to the server's folder. */
   path: string
   text: string
@@ -223,7 +224,22 @@ export interface InstallOptions extends ServerSettings {
   flavour?: string
 }
 
-/** A new server's files. Refuses when one exists, unless `force`; never writes a secret over another. */
+/**
+ * What `install` writes, printed before anything is written: the settings and the environment files exactly as they go
+ * to disk (their values are generated for this server), and the password files by name only, never their value.
+ */
+export function writtenFilesText(generated: readonly ServerFile[], secrets: readonly ServerFile[]): string {
+  const lines = ['The server\'s settings and environment, written before anything starts:']
+  for (const file of generated.filter(file => file.path === '.env')) lines.push(`--- ${file.path} (mode ${file.mode.toString(8)}, ${file.owner}) ---`, file.text.trimEnd())
+  for (const file of secrets) {
+    if (file.path.endsWith('.env')) lines.push(`--- ${file.path} (mode ${file.mode.toString(8)}, ${file.owner}) ---`, file.text.trimEnd())
+    else lines.push(`${file.path}: a generated secret (mode ${file.mode.toString(8)}, ${file.owner}); its value is not printed.`)
+  }
+  for (const file of generated.filter(file => file.path !== '.env')) lines.push(`${file.path}: written from this image (mode ${file.mode.toString(8)}, ${file.owner}).`)
+  return lines.join('\n')
+}
+
+/** A new server's files. Refuses when one exists, unless `force`; never writes a secret over another. Prints the env it writes first. */
 export function install(options: InstallOptions, deps: InstallDeps): void {
   const { dir, force } = options
   const generated = generatedFiles(options, deps.deployDir)
@@ -233,6 +249,7 @@ export function install(options: InstallOptions, deps: InstallDeps): void {
     throw new Error(`${dir} has a SHADE server already (${existing.map(file => file.path).join(', ')}): nothing was written. `
       + 'To update it, run `shade update`; to write its compose file and Caddyfile again, `shade install --force` (it keeps every secret).')
   }
+  deps.out(writtenFilesText(generated, secrets))
   folders(dir, deps)
   for (const file of generated) put(dir, file, deps)
   const kept: string[] = []

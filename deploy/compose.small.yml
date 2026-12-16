@@ -17,11 +17,14 @@
 # and the secrets generated on the first start into the `secrets`, `secrets-owner`, `secrets-backup`,
 # `secrets-backup-role` and `secrets-database` volumes. Read compose.yml's notes on the secrets and on Postgres's init script and three roles: the
 # one container holds all three roles' addresses here, as it migrates, serves and takes the backups.
+#
+# The image is set with SHADE_IMAGE, as in compose.yml; set SHADE_IMAGE_DIGEST too (`sha256:…`, without the `@`) to pin
+# the exact image and run `image@sha256:…`.
 
 services:
   # The instance's secrets, generated on the first start, as in compose.yml.
   secrets:
-    image: ${SHADE_IMAGE}
+    image: ${SHADE_IMAGE}${SHADE_IMAGE_DIGEST:+@${SHADE_IMAGE_DIGEST}}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
@@ -129,7 +132,7 @@ services:
   # SHADE in one container: the admin, the visitor routes and the background work (`all`). It migrates, takes the
   # backups and runs every schedule; the admin never says background work is not running, since this process runs it.
   shade:
-    image: ${SHADE_IMAGE}
+    image: ${SHADE_IMAGE}${SHADE_IMAGE_DIGEST:+@${SHADE_IMAGE_DIGEST}}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile

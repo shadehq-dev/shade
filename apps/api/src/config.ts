@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FLAVOUR_IDS, type FlavourId, type LimitName } from '@shadestack/core/schema'
 import { fileURLToPath } from 'node:url'
@@ -44,6 +45,55 @@ export function redisUrlProblem(value: string): string | null {
   // Not repeated: a password with an unencoded `@` and `/` ends up here.
   if (database && !/^\d+$/.test(database)) return 'REDIS_URL\'s database is a number (redis://…:6379/0)'
   return null
+}
+
+/**
+ * Whether this process runs from a SHADE image: the image carries a `release-build.json` marker beside the server
+ * (apps/api/Dockerfile bakes it in), which no environment variable can add or remove. Running from the repository
+ * (`pnpm dev`, the tests) has no marker, and the development-only variables work there. Server only.
+ */
+export function isReleaseBuild(): boolean {
+  for (const url of [new URL('./release-build.json', import.meta.url), new URL('../release-build.json', import.meta.url)]) {
+    if (existsSync(fileURLToPath(url))) return true
+  }
+  return false
+}
+
+/** The families a refused start reports its problems under, so the list says where to look. */
+export type ProblemFamily = 'database' | 'redis' | 'urls' | 'backup' | 'oidc' | 'limits' | 'other'
+
+/** Which family a variable belongs to, by its name: the families of a refusal's grouped list. */
+const FAMILIES: readonly [pattern: RegExp, family: ProblemFamily][] = [
+  [/^DATABASE_/, 'database'],
+  [/^REDIS_/, 'redis'],
+  [/^SHADE_BACKUP_/, 'backup'],
+  [/^SHADE_OIDC_/, 'oidc'],
+  [/^SHADE_LIMIT_/, 'limits'],
+  [/_URLS?$/, 'urls']
+]
+
+/** The family a problem belongs to, by the variable its message names first. */
+export function problemFamily(problem: string): ProblemFamily {
+  const name = /^[A-Z][A-Z0-9_]*/.exec(problem)?.[0] ?? ''
+  return FAMILIES.find(([pattern]) => pattern.test(name))?.[1] ?? 'other'
+}
+
+/** One family of a refusal's problems, with its lines. */
+export interface ProblemGroup {
+  family: ProblemFamily
+  problems: string[]
+}
+
+/** The problems by family, in the order the families first appear: how `loadConfig` prints them. */
+export function groupProblems(problems: readonly string[]): ProblemGroup[] {
+  const groups: ProblemGroup[] = []
+  for (const problem of problems) {
+    const family = problemFamily(problem)
+    const group = groups.find(each => each.family === family)
+    if (group) group.problems.push(problem)
+    else groups.push({ family, problems: [problem] })
+  }
+  return groups
 }
 
 /**
@@ -747,18 +797,26 @@ function backupConfig(value: Env): BackupConfig {
   }
 }
 
-/** Parses the environment; prints every problem and exits on invalid configuration. */
+/** Parses the environment; prints every problem, grouped by family, and exits on invalid configuration. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const read = readConfig(env)
   if ('problems' in read) {
-    for (const problem of read.problems) console.error(`[config] ${problem}`)
+    const count = read.problems.length
+    console.error(`[config] SHADE refuses to start: ${count} problem${count === 1 ? '' : 's'} in its configuration.`)
+    for (const group of groupProblems(read.problems)) {
+      console.error(`[config] ${group.family}:`)
+      for (const problem of group.problems) console.error(`[config]   ${problem}`)
+    }
     process.exit(1)
   }
   return read.config
 }
 
-/** The environment parsed as `loadConfig` does, or every problem it would refuse to start for (`doctor`), never exiting. */
-export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: string[] } {
+/**
+ * The environment parsed as `loadConfig` does, or every problem it would refuse to start for (`doctor`), never
+ * exiting. `options.releaseBuild` says whether this runs from a SHADE image; the default reads the image's marker.
+ */
+export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { releaseBuild?: boolean } = {}): { config: Config } | { problems: string[] } {
   // The public role takes no backups and reads none of their settings, whatever its host gives it (Coolify gives every
   // container every variable): it neither needs SHADE_BACKUP_KEY nor holds the bucket's keys. Each role reads only the
   // database addresses it uses: the owner's the admin, the backup role's the worker, neither the public role.
@@ -771,6 +829,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
   const devModules = devModuleFolders(value.SHADE_DEV_MODULES, fileURLToPath(new URL('../../../', import.meta.url)))
+  // A SHADE image refuses the development-only variables whatever the environment says (the marker is baked in, not
+  // an env var an operator could change): unsigned module folders and test entities load only from the repository.
+  const release = options.releaseBuild ?? isReleaseBuild()
+  const devOnly = [...devModules.length ? ['SHADE_DEV_MODULES'] : [], ...value.SHADE_TEST_ENTITIES ? ['SHADE_TEST_ENTITIES'] : []]
+  if (release && devOnly.length) {
+    return { problems: devOnly.map(name => `${name} is refused in a release build: an image loads signed modules and no test entities (decision 0011). These work when SHADE runs from the repository (pnpm dev), not from an image.`) }
+  }
   const refusal = devModulesRefusal(env.NODE_ENV, devModules)
   if (refusal) return { problems: [refusal] }
   // The env file (env-file.ts) never where SHADE serves files from.
