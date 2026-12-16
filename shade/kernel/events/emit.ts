@@ -10,13 +10,19 @@ import { eventDeclaration, moduleHears } from './catalog.ts'
 import { EVENT_CHAIN_MAX, handledEvent, runInEvent } from './chain.ts'
 import { db } from './data.ts'
 import { events } from './events.sql.ts'
-import { isHeard, subscribersOf } from './subscriptions.ts'
+import { isHeard, subscribersOf, IN_TRANSACTION_SUBSCRIBERS } from './subscriptions.ts'
 
 /*
  * Emitting is writing, in the transaction (decision 0014 point 3): `emitEvent` writes the event in the transaction of
  * the change it is about, so it exists exactly when the change committed, and a change that rolls back leaves none.
  * Outside a transaction it is refused. The limits (point 8): at most 64 KB of data (larger things go by id), and a chain
  * of at most 8 events, each emitted by a subscriber of the one before (a loop between modules stops there).
+ *
+ * A third kind of delivery (decision 0019 point 9) runs inside that transaction: the in-transaction subscribers of an
+ * event run here, before it returns, in registration order, before the durable deliveries are written; a failure throws
+ * and the change rolls back. Only the kernel's list `IN_TRANSACTION_SUBSCRIBERS` may register one. A transaction-only
+ * record (the audit one) is not written to `events` at all and has no durable or immediate subscriber: its in-transaction
+ * subscribers run here, and with none registered the record is refused (it throws), never dropped.
  */
 
 /** The most an event's data may be, as JSON (decision 0014 point 8). */
@@ -35,9 +41,10 @@ export function principalOf(actor: Actor | null): EventPrincipal | null {
  * Writes the event `name` about `subject` with `data`, in the transaction `ctx` is on, and gives it back. Refused (an
  * error: these are mistakes in the code that emits) outside a transaction SHADE runs (`inTransaction`), for an event
  * nobody declares, for data that doesn't fit its declaration or is over 64 KB, and for a chain of more than 8 events.
- * With the event, in the same transaction, one delivery job per durable subscriber (decision 0014 point 4); once it
- * commits, the worker is woken and each immediate subscriber runs. Core's features emit their own events with it; a
- * module emits through `emit`, which names its own.
+ * With the event, in the same transaction, one delivery job per durable subscriber (decision 0014 point 4); its
+ * in-transaction subscribers run in the transaction before those are written, and once it commits, the worker is woken
+ * and each immediate subscriber runs. Core's features emit their own events with it; a module emits through `emit`,
+ * which names its own.
  */
 export async function emitEvent(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
   const [event] = await emitEvents(ctx, [{ name, subject, data }])
@@ -80,9 +87,22 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
     if (depth >= EVENT_CHAIN_MAX) throw new Error(`The event ${name} would be the ${depth + 1}th in a chain of events, more than ${EVENT_CHAIN_MAX}: do subscribers emit each other's events in a loop?`)
     // The id is made here, so each row written is found again by it whatever order the database answers in.
-    return { id: globalThis.crypto.randomUUID(), name, source: declaration.source, subject, json }
+    return { id: globalThis.crypto.randomUUID(), name, source: declaration.source, subject, json, declaration }
   })
-  const rows = await db(ctx).insert(events).values(checked.map(item => ({
+
+  // The in-transaction-only records run now, in registration order; they are not stored and have no other subscriber.
+  const heard = new Map<string, ShadeEvent>()
+  for (const item of checked.filter(each => each.declaration.transactionOnly)) {
+    const subscribers = subscribersOf(item.name).filter(subscriber => subscriber.delivery === 'transaction')
+    if (!subscribers.length) throw new Error(`The ${item.name} record has no in-transaction subscriber (IN_TRANSACTION_SUBSCRIBERS holds ${IN_TRANSACTION_SUBSCRIBERS.join(', ')}): load the module that subscribes, or the change is refused rather than recorded unseen`)
+    const record: ShadeEvent = { id: item.id, name: item.name, source: item.source, subject: item.subject, at: new Date().toISOString(), causedBy, requestId, data: JSON.parse(item.json) as unknown }
+    for (const subscriber of subscribers) await subscriber.handle(ctx, record)
+    heard.set(item.id, record)
+  }
+  const stored = checked.filter(each => !each.declaration.transactionOnly)
+  if (!stored.length) return checked.map(item => heard.get(item.id)!)
+
+  const rows = await db(ctx).insert(events).values(stored.map(item => ({
     id: item.id,
     name: item.name,
     source: item.source,
@@ -95,7 +115,17 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     data: JSON.parse(item.json) as object
   }))).returning({ id: events.id, at: events.at })
   const at = new Map(rows.map(row => [row.id, row.at]))
-  const emitted: ShadeEvent[] = checked.map(item => ({ id: item.id, name: item.name, source: item.source, subject: { type: item.subject.type, id: item.subject.id }, at: at.get(item.id)!.toISOString(), causedBy, requestId, data: JSON.parse(item.json) as unknown }))
+  const emitted: ShadeEvent[] = stored.map(item => ({ id: item.id, name: item.name, source: item.source, subject: { type: item.subject.type, id: item.subject.id }, at: at.get(item.id)!.toISOString(), causedBy, requestId, data: JSON.parse(item.json) as unknown }))
+  for (const event of emitted) heard.set(event.id, event)
+
+  // The in-transaction subscribers run before the durable deliveries are written: a failure throws, and the change
+  // with it rolls back.
+  for (const event of emitted) {
+    for (const subscriber of subscribersOf(event.name)) {
+      if (subscriber.delivery !== 'transaction') continue
+      await subscriber.handle(ctx, event)
+    }
+  }
 
   // Each durable subscriber's deliveries together, keyed by the event: one delivery waiting per event and subscriber,
   // however it is asked for again.
@@ -126,7 +156,7 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
       }
     }
   })
-  return emitted
+  return checked.map(item => heard.get(item.id)!)
 }
 
 /**

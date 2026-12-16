@@ -174,6 +174,7 @@ registerManifestPart({
           continue
         }
         if (value.delivery !== undefined && value.delivery !== 'durable' && value.delivery !== 'immediate') problems.push(`on: "${event}"'s delivery is durable or immediate`)
+        if (value.delivery === 'transaction') problems.push(`on: "${event}" is delivered in the transaction only, which no module may register: only the kernel's IN_TRANSACTION_SUBSCRIBERS (audit) may`)
         if (value.delivery === 'immediate' && (typeof value.repair !== 'string' || !value.repair.trim())) problems.push(`on: "${event}" is immediate, so it names its repair: what puts it right when it is lost`)
         const extra = Object.keys(value).filter(key => !['handler', 'delivery', 'repair'].includes(key))
         if (extra.length) problems.push(`on: "${event}" has keys SHADE does not know: ${extra.join(', ')}`)

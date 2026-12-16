@@ -3,9 +3,9 @@ import { inTransaction, type ServiceContext } from '../context.ts'
 import { announce } from '../coordination/follow.ts'
 import { advisoryLock, type DbOrTx } from '../db/index.ts'
 import { forbidden } from '../errors.ts'
+import { recordAudit } from '../events/audit.ts'
 import { log } from '../log.ts'
 import { isSwitchableModule, knownModules, setModuleSwitch, type ModuleProblem } from '../module-switch.ts'
-import type { AuditWrite } from '../ports.ts'
 import { moduleSwitches } from './module-switches.sql.ts'
 import { kernelData } from '../data/module-data.ts'
 
@@ -17,7 +17,8 @@ import { kernelData } from '../data/module-data.ts'
  *
  * Who pauses: only the kernel's fault boundary (`fault-boundary.ts`), as the system, on the one worker that holds the
  * schedule's lease. It calls `pauseModule`; an admin resumes. Nothing else pauses, and a paused module stays paused until
- * an admin resumes it (no flapping). A pause is audited through the audit part's writer (`setModuleSwitchAudit`).
+ * an admin resumes it (no flapping). A pause is audited through the kernel's `recordAudit`, which the audit module hears
+ * on the bus in the same transaction (decision 0019 point 9).
  */
 
 /** What the table holds for a module: the fault boundary reads it to count from the last resume and to know what is paused. */
@@ -98,33 +99,24 @@ export async function writeModuleSwitch(tx: DbOrTx, name: string, values: Module
     .onConflictDoUpdate({ target: moduleSwitches.name, set: { ...values, updatedAt: new Date() } })
 }
 
-/** The audit part's writer for a pause (`recordAudit`), set when it loads. */
-let auditWrite: AuditWrite | null = null
-
-/** Sets the writer a pause records its audit entry with (the audit part, when it loads); null removes it (tests). */
-export function setModuleSwitchAudit(write: AuditWrite | null): void {
-  auditWrite = write
-}
-
 /**
  * Pauses a switchable module that keeps failing (decision 0003, point 20.6): called by the fault boundary as the system,
  * never by a person or a module (FORBIDDEN for any other actor). `reason` is what it measured. Does nothing for a module
- * that is off, already paused or required. Audited (`modules.pause`, by the system) in the same transaction; then this
- * container reads the switch again and the others hear it (`modules`). Returns whether it paused it. Without the audit
- * part's writer it throws: a pause is never unaudited.
+ * that is off, already paused or required. Audited (`modules.pause`, by the system) in the same transaction, through the
+ * kernel's `recordAudit`, whose audit record the audit module hears on the bus in that transaction; without the audit
+ * module loaded the record is refused, so a pause is never unaudited. Then this container reads the switch again and
+ * the others hear it (`modules`). Returns whether it paused it.
  */
 export async function pauseModule(ctx: ServiceContext, name: string, reason: readonly ModuleProblem[]): Promise<boolean> {
   if (ctx.actor?.role !== 'system') throw forbidden({ key: 'common.errors.forbidden' }, 'Only core\'s own health check pauses a module')
   if (!isSwitchableModule(name)) return false
-  const write = auditWrite
-  if (!write) throw new Error('No audit writer is installed, so a module can\'t be paused on the record: load the audit part (shade/exports/core)')
   const paused = await inTransaction(ctx, async (inTx) => {
     const tx = kernelData.db(inTx)
     await lockModuleSwitch(tx)
     const row = await moduleSwitchRow(tx, name)
     if (row && (!row.enabled || row.pausedAt)) return false
     await writeModuleSwitch(tx, name, { enabled: true, pausedAt: new Date(), pausedReason: [...reason] })
-    await write({ db: tx }, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'modules.pause',
       targetType: 'module',
       targetId: name,

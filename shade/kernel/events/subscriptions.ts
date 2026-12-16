@@ -21,6 +21,11 @@ import type { DataContext } from '../data/module-data.ts'
  * - **immediate**: in the emitting process right after the commit, at most once, with the event as stored and no
  *   database (the transaction is over): cheap effects that a reconcile repairs and that must happen before the answer.
  *   It names its repair, or it is refused.
+ * - **transaction**: run by `emitEvent` inside the caller's transaction, before it returns, in registration order,
+ *   before the durable deliveries are written; a failure throws and the change rolls back. Only the kernel's own list
+ *   `IN_TRANSACTION_SUBSCRIBERS` may register one (decision 0019 point 9: it holds `audit`), so a module or a plugin
+ *   that tries is refused at start. A transaction-only record (`transactionOnly`) is never stored and has no durable
+ *   or immediate subscriber.
  * A subscriber with a `feature` is skipped while an admin has it off; its durable jobs wait meanwhile (the queue's rule).
  */
 
@@ -28,13 +33,23 @@ import type { DataContext } from '../data/module-data.ts'
 export type DurableHandler = (ctx: ServiceContext, event: ShadeEvent) => Promise<void>
 /** An immediate subscriber's handler: the event as stored, after the commit, without a database. */
 export type ImmediateHandler = (ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent) => void | Promise<void>
+/** An in-transaction subscriber's handler: inside the emitting transaction, with its database; throws and the change rolls back. */
+export type TransactionHandler = (ctx: ServiceContext, event: ShadeEvent) => Promise<void>
 
 /** Whether this process claims a durable subscriber's deliveries now (the queue's `claimsHere`). */
 type ClaimsHere = (ctx: ServiceContext) => Promise<boolean>
 
+/**
+ * The only subscribers that may register an in-transaction one (decision 0019 point 9): the kernel's own list, holding
+ * `audit`, whose module writes the audit log in the change's transaction. A module or a plugin registering one is
+ * refused at start (`subscribe` throws), and a later need goes to the project's owner.
+ */
+export const IN_TRANSACTION_SUBSCRIBERS: readonly string[] = ['audit']
+
 type SubscribeOptions
   = | { delivery?: 'durable', feature?: string, plugin?: ModuleSubscriber, view?: EventView, claimsHere?: ClaimsHere }
     | { delivery: 'immediate', feature?: string, repair: string, plugin?: ModuleSubscriber }
+    | { delivery: 'transaction' }
 
 /** A module's subscription (`module-subscriptions.ts`): which module, and which load registered it. */
 export interface ModuleSubscriber {
@@ -47,6 +62,7 @@ export interface ModuleSubscriber {
 export type Subscription
   = | { name: string, key: string, delivery: 'durable', feature?: string, plugin?: ModuleSubscriber, view?: EventView, match?: EventMatch, wants?: EventWanted, queue: QueueDefinition<DeliveryJob>, handle: DurableHandler }
     | { name: string, key: string, delivery: 'immediate', feature?: string, plugin?: ModuleSubscriber, repair: string, handle: ImmediateHandler }
+    | { name: string, key: string, delivery: 'transaction', handle: TransactionHandler }
 
 /** Which declared events a subscription to many hears (`subscribeAll`). */
 export type EventMatch = (declaration: EventDeclaration) => boolean
@@ -115,12 +131,22 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
  * Subscribes `handle` to the event `name` under `key` (at import, by the feature that cares). A key subscribes once
  * per event; the same key may hear several events (one queue), whose options come from its first subscription. A
  * durable one's `claimsHere` keeps its deliveries to the worker it answers true on. An immediate subscription names its
- * `repair`.
+ * `repair`. An in-transaction one (`delivery: 'transaction'`) is the kernel's alone: `key` must be on
+ * `IN_TRANSACTION_SUBSCRIBERS`, and a module or a plugin registering one is refused.
  */
 export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: ModuleSubscriber, view?: EventView, claimsHere?: ClaimsHere }): void
 export function subscribe(name: string, key: string, handle: ImmediateHandler, options: { delivery: 'immediate', feature?: string, repair: string, plugin?: ModuleSubscriber }): void
-export function subscribe(name: string, key: string, handle: DurableHandler | ImmediateHandler, options: SubscribeOptions = {}): void {
-  const { feature, plugin } = options
+export function subscribe(name: string, key: string, handle: TransactionHandler, options: { delivery: 'transaction' }): void
+export function subscribe(name: string, key: string, handle: DurableHandler | ImmediateHandler | TransactionHandler, options: SubscribeOptions = {}): void {
+  const { feature, plugin } = options as { feature?: string, plugin?: ModuleSubscriber }
+  if (options.delivery === 'transaction') {
+    if (plugin || feature) throw new Error(`The in-transaction subscription ${key} to ${name} is refused: a module or plugin may not register one, only the kernel's list IN_TRANSACTION_SUBSCRIBERS (${IN_TRANSACTION_SUBSCRIBERS.join(', ')})`)
+    if (!IN_TRANSACTION_SUBSCRIBERS.includes(key)) throw new Error(`The in-transaction subscription ${key} to ${name} is refused: only the kernel's list IN_TRANSACTION_SUBSCRIBERS (${IN_TRANSACTION_SUBSCRIBERS.join(', ')}) may register one; a later need goes to the project's owner`)
+    const declaration = eventDeclaration(name)
+    if (declaration && !declaration.transactionOnly) throw new Error(`The in-transaction subscription ${key} to ${name} is refused: ${name} is not a transaction-only record`)
+    subscriptions.register(`${name}#${key}`, { name, key, delivery: 'transaction', handle: handle as TransactionHandler })
+    return
+  }
   const extra = { ...(feature ? { feature } : {}), ...(plugin ? { plugin } : {}) }
   if (options.delivery === 'immediate') {
     if (!options.repair?.trim()) throw new Error(`The immediate subscription ${key} to ${name} must name its repair: what puts it right when it is lost`)
@@ -128,6 +154,7 @@ export function subscribe(name: string, key: string, handle: DurableHandler | Im
     return
   }
   if (eventDeclaration(name)?.immediateOnly) throw new Error(`${name} is heard immediately only: ${key} subscribes with { delivery: 'immediate', repair }`)
+  if (eventDeclaration(name)?.transactionOnly) throw new Error(`${name} is a transaction-only record: ${key} hears it only as the kernel's in-transaction subscriber, with { delivery: 'transaction' }`)
   const view = options.view
   subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name, options.claimsHere), handle: handle as DurableHandler, ...extra, ...(view ? { view } : {}) })
 }
@@ -144,7 +171,7 @@ export function unsubscribe(name: string, key: string): void {
  */
 export function forgetModuleSubscriptions(from: ModuleSubscriber['from']): void {
   for (const [id, subscription] of subscriptions.entries()) {
-    if (subscription.plugin?.from !== from) continue
+    if (subscription.delivery === 'transaction' || subscription.plugin?.from !== from) continue
     subscriptions.unregister(id)
     if (subscription.delivery === 'durable' && queues.delete(subscription.key)) unregisterQueue(subscription.queue.name)
   }
@@ -164,8 +191,8 @@ export function subscribeAll(key: string, match: EventMatch, handle: DurableHand
 export function subscribersOf(name: string): Subscription[] {
   const declaration = eventDeclaration(name)
   return subscriptions.values().filter(subscription => subscription.name === name
-    || (subscription.name === '*' && subscription.delivery === 'durable' && !!declaration && !declaration.immediateOnly && !!subscription.match?.(declaration)))
+    || (subscription.name === '*' && subscription.delivery === 'durable' && !!declaration && !declaration.immediateOnly && !declaration.transactionOnly && !!subscription.match?.(declaration)))
 }
 
 /** Whether a subscriber runs now: an immediate one is skipped while its feature is off (a durable one waits instead). */
-export const isHeard = (subscription: Subscription): boolean => !subscription.feature || isPartOn(subscription.feature)
+export const isHeard = (subscription: Subscription): boolean => subscription.delivery === 'transaction' || !subscription.feature || isPartOn(subscription.feature)

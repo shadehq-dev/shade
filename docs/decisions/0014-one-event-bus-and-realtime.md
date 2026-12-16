@@ -29,17 +29,22 @@ webhooks at all.
    refused. Several events of one change are written together, each still checked, delivered and heard on its own.
    Emitting takes the context, not the transaction alone: the event names who caused it, its request and its parent
    event, and a plugin may emit only its own events (named under the plugin).
-4. **Two kinds of delivery, chosen per subscription:**
+4. **Three kinds of delivery, chosen per subscription:**
    - **durable**: from the outbox, on the queue, at least once, retried with backoff, recorded per subscriber (outcome,
      tries, last error; resend for admins), each subscriber idempotent on the event's id. For whatever must not be
      lost: the search index, path moves, review withdrawal, plugin hooks, plugin events, webhooks, purges.
    - **immediate**: in the emitting process right after commit, at most once, for cheap effects whose loss a
      reconcile repairs and that must happen before the answer: cache tag clearing (its owed epoch already repairs it),
      team presence, realtime "ask again". An immediate subscription names its repair, or it is refused.
+   - **transaction** (built 3 December 2026, RS4b; [0019](0019-kernel-modules-and-flavours.md) point 9 amends this
+     point): run by `emitEvent` inside the caller's transaction, before it returns, in registration order, before the
+     durable deliveries are written; a failure throws and the change rolls back. Only the kernel's own list
+     `IN_TRANSACTION_SUBSCRIBERS` (holding `audit`) may register one; a module or a plugin that tries is refused at
+     start. It exists for the audit record, which no change may commit without.
 
-   No subscription runs inside the transaction; checks that must block a change stay save, publish and field checks.
-   A durable delivery is written with the event and is its own delivery record, kept after it ends; admins list the
-   ones that gave up and send one again from the error log. It gets the `full` view, as the system. An immediate
+   No other subscription runs inside the transaction; checks that must block a change stay save, publish and field
+   checks. A durable delivery is written with the event and is its own delivery record, kept after it ends; admins list
+   the ones that gave up and send one again from the error log. It gets the `full` view, as the system. An immediate
    subscriber gets the event as stored, without a database, so a change emits from a transaction SHADE runs; an
    event is kept until its deliveries are done. The rules as built: `shade/kernel/events/README.md` (the bus has been the kernel's since 3 December 2026, RS4a).
 5. **Subscriptions.** Core features subscribe in code: search, path moves and review withdrawal durably, cache tag
@@ -82,8 +87,11 @@ webhooks at all.
    - **Errors**: the reported error is an immediate event, never durable, so a failing subscriber cannot feed itself;
      the error forwarder is its one plugin subscriber.
 7. **What stays outside the bus.** announce/follow is infrastructure between containers ("re-read Postgres"), not a
-   domain event, and keeps its channels; maintenance changes follow it. The audit log is a record, not a bus. The
-   queue and `afterCommit` are the bus's transports, not buses.
+   domain event, and keeps its channels; maintenance changes follow it. The audit log hears the bus (amended 3
+   December 2026, RS4b, [0019](0019-kernel-modules-and-flavours.md) point 9: the audit entry is an in-transaction
+   record on the bus, written in the change's transaction before any other subscriber runs), but it is a record, not
+   a bus: no event is stored for it, no webhook or plugin hears it. The queue and `afterCommit` are the bus's
+   transports, not buses.
 8. **Limits.** At most 64 KB of data per event (larger things are referenced by id); a chain of events deeper than 8
    is refused (loops); per-plugin emit and subscription counts are capped and count toward the queued-jobs limit of
    0004 point 15. No ordering is promised; the time and the subject's version let a subscriber drop stale events.

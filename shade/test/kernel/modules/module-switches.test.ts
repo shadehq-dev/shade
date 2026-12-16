@@ -6,11 +6,12 @@ import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testin
 import * as tables from '../../../exports/tables-all.ts'
 import { isModuleOn, moduleState, offModules, pausedModules, setModuleSwitch } from '../../../kernel/module-switch.ts'
 import { measureModules } from '../../../kernel/modules/fault-boundary.ts'
-import { pauseModule, refreshModuleSwitch, setModuleSwitchAudit } from '../../../kernel/modules/module-switches.ts'
+import { pauseModule, refreshModuleSwitch } from '../../../kernel/modules/module-switches.ts'
+import { AUDIT_RECORD, subscribersOf, unsubscribe } from '../../../kernel/events/index.ts'
 import { configureLog } from '../../../kernel/log.ts'
 import { resetPermissions } from '../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../kernel/ports.ts'
-import { recordAudit } from '../../../features/audit/server/index.ts'
+import { subscribeAudit } from '../../../features/audit/server/audit.ts'
 // The errors part sets the fault boundary's ports when it loads.
 import '../../../features/errors/server/index.ts'
 import { listModules, listOffModules, setModule } from '../../../features/settings/server/module-switches.ts'
@@ -19,8 +20,9 @@ import { testActor, testContext } from '../../testing/context.ts'
 /*
  * The kernel's module switch (decision 0003, points 20.5 and 20.6; decision 0019 point 1.1): the `module_switches` rows,
  * read into the in-memory switch at start, on a message, every 60 seconds and after Redis comes back (so a pause survives
- * a Redis wipe), and pausing as the system, audited through the audit part's writer. An admin's switch and resume are
- * the settings part's (`shade/test/features/settings/server/module-switches.test.ts`).
+ * a Redis wipe), and pausing as the system, audited through the kernel's recordAudit, whose record the audit module hears
+ * on the bus in the same transaction (decision 0019 point 9). An admin's switch and resume are the settings part's
+ * (`shade/test/features/settings/server/module-switches.test.ts`).
  */
 describe('the module switch in the kernel', () => {
   let test: TestDatabase
@@ -32,7 +34,8 @@ describe('the module switch in the kernel', () => {
   })
   afterEach(async () => {
     setModuleSwitch([])
-    setModuleSwitchAudit(recordAudit)
+    // A test that unsubscribed the audit module's in-transaction subscriber puts it back.
+    if (!subscribersOf(AUDIT_RECORD).some(subscriber => subscriber.key === 'audit')) subscribeAudit()
     resetPermissions()
     await test.drop()
   })
@@ -123,10 +126,11 @@ describe('the module switch in the kernel', () => {
     expect(published.filter(([, message]) => message.kind === 'paused')).toHaveLength(1)
   })
 
-  it('never pauses unaudited: without the audit part\'s writer it refuses and stores nothing', async () => {
-    setModuleSwitchAudit(null)
-    await expect(pauseModule(system(), 'webhooks', reason)).rejects.toThrow('No audit writer is installed')
+  it('never pauses unaudited: without the audit module\'s subscriber the record is refused and nothing is stored', async () => {
+    unsubscribe(AUDIT_RECORD, 'audit')
+    await expect(pauseModule(system(), 'webhooks', reason)).rejects.toThrow('no in-transaction subscriber')
     expect(moduleState('webhooks')).toBe('on')
     expect(await test.owner.select().from(tables.moduleSwitches)).toEqual([])
+    expect(await test.owner.$count(tables.auditLog)).toBe(0)
   })
 })
