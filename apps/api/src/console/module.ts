@@ -21,7 +21,7 @@ import { folderProblems, loadDevModules, moduleProblems, type DevModule } from '
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 
-const USAGE = 'usage: plugin check [<folder>…] [--json]'
+const USAGE = 'usage: module check [<folder>…] [--json]'
 
 export interface CheckedModule {
   folder: string
@@ -37,8 +37,8 @@ export async function checkModuleFolder(folder: string, load: (folder: string) =
   } catch (error) {
     return { folder, name: null, problems: [(error as Error).message] }
   }
-  const { plugin, dir } = loaded
-  return { folder, name: plugin.name, problems: [...moduleProblems(plugin), ...folderProblems(plugin, dir)] }
+  const { plugin: module, dir } = loaded
+  return { folder, name: module.name, problems: [...moduleProblems(module), ...folderProblems(module, dir)] }
 }
 
 export interface ModuleDeps {
@@ -65,15 +65,15 @@ export async function runModule(argv: string[], deps: ModuleDeps): Promise<numbe
     return 1
   }
   const folders = given.length ? given.map(folder => resolve(folder)) : deps.linked()
-  const plugins: CheckedModule[] = []
-  for (const folder of folders) plugins.push(await deps.check(folder))
-  const ok = plugins.every(each => !each.problems.length)
+  const modules: CheckedModule[] = []
+  for (const folder of folders) modules.push(await deps.check(folder))
+  const ok = modules.every(each => !each.problems.length)
   if (values.json) {
-    deps.out(JSON.stringify({ ok, plugins }))
+    deps.out(JSON.stringify({ ok, modules }))
   } else if (!folders.length) {
-    deps.out('No plugin to check: give its folder, or set SHADE_DEV_MODULES.')
+    deps.out('No module to check: give its folder, or set SHADE_DEV_MODULES.')
   } else {
-    for (const each of plugins) {
+    for (const each of modules) {
       const label = each.name ?? each.folder
       if (!each.problems.length) deps.out(`ok       ${label}`)
       else for (const problem of each.problems) deps.out(`failed   ${label}: ${problem}`)
