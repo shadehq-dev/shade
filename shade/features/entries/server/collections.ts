@@ -37,8 +37,9 @@ import { populate } from './published.ts'
 import { trash } from './trash.ts'
 import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
 import { emitEntryEvent } from './events.ts'
-// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
-import './kept-data.ts'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5). The entry erasure
+// comes back through `registerEntryErasure`, so this import needs no cycle.
+import { registerEntryErasure } from './kept-data.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
@@ -224,6 +225,9 @@ export async function eraseEntryPersonalData(tx: DbOrTx, ctx: ServiceContext, sl
   await writeEntryPersonalData(tx, vault, slug, String(key), 'published', model.fields, snapshot)
   return true
 }
+
+// kept-data.ts's personal-data erase calls this (registered, not imported, to keep the imports acyclic).
+registerEntryErasure(eraseEntryPersonalData)
 
 /** Default data of a new entry (every field's default). */
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data

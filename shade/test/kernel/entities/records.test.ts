@@ -83,7 +83,7 @@ describe('the generated record service, routes and permissions (RS5b)', () => {
         { action: 'test-entities.widgets.update', fields: { amount: 'hidden' } }
       ] }
     ])
-    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, data: moduleData('test-entities') }))
+    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
     routes = entityRoutes()
   })
 

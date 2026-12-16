@@ -9,8 +9,8 @@ import { idColumn } from './entry-rows.ts'
 import type { Row } from './mapping.ts'
 import { loadData } from './mapping.ts'
 import { collectPersonalRows } from './personal.ts'
-import { eraseEntryPersonalData } from './collections.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
+import type { Vault } from '../../../kernel/vault.ts'
 import {
   eraseLocatedPersonalData,
   locatePersonalData,
@@ -20,6 +20,18 @@ import {
 } from '../../../kernel/personal-data/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+
+/** The erasure of one entry's personal values, as `collections.ts` writes it. */
+export type EntryErasure = (tx: DbOrTx, ctx: ServiceContext, slug: string, id: string, state: 'latest' | 'published', hashes: Set<string>, vault: Vault) => Promise<boolean>
+
+// Handed in by `collections.ts`, which imports this file for the registrations below: importing collections back
+// would be an import cycle.
+let eraseEntry: EntryErasure | undefined
+
+/** Sets the entry erasure the personal-data erase below calls. */
+export function registerEntryErasure(erase: EntryErasure): void {
+  eraseEntry = erase
+}
 
 /*
  * How long old versions are kept (decision 0017). Registered by entries itself (cleanup step 5), so retention
@@ -126,7 +138,7 @@ registerPersonalDataPart('entries', {
       // The collections' tables are read and written through entries' own handle, on the caller's transaction.
       const tx = contentDb(ctx)
       for (const row of group) {
-        if (await eraseEntryPersonalData(tx, ctx as ServiceContext, row.entity, row.id, row.state, hashes, vault)) erased++
+        if (eraseEntry && await eraseEntry(tx, ctx as ServiceContext, row.entity, row.id, row.state, hashes, vault)) erased++
       }
     }
     return erased
