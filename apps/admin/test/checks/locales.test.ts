@@ -16,7 +16,7 @@ function sourceDirs(): string[] {
   for (const module of readdirSync(join(root, MODULES_FOLDER))) {
     for (const part of readdirSync(join(root, MODULES_FOLDER, module))) dirs.push(join(root, MODULES_FOLDER, module, part, 'admin'))
   }
-  for (const field of readdirSync(join(root, 'shade/fields'))) dirs.push(join(root, 'shade/fields', field, 'admin'))
+  for (const field of readdirSync(join(root, 'shade/modules/content/fields'))) dirs.push(join(root, 'shade/modules/content/fields', field, 'admin'))
   return dirs.filter(dir => existsSync(dir))
 }
 

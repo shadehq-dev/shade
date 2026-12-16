@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { id, markSecret } from '../../../kernel/db/columns.ts'
-import { contacts } from '../../../features/contacts/server/index.ts'
+import { contacts } from '../../../modules/contacts/contacts/server/index.ts'
 
 /**
  * Who agreed to receive a module's list, and the proof (decision 0013 point 24): one row per module, list and contact

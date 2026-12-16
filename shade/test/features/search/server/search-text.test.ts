@@ -5,7 +5,7 @@ import { log } from '../../../../kernel/log.ts'
 import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { loadModules } from '../../../../exports/installed-all.ts'
-import type { JsonField } from '../../../../fields/index.ts'
+import type { JsonField } from '../../../../modules/content/fields/index.ts'
 import { hasSearchText, jsonTextIn } from '../../../../features/search/server/search-text.ts'
 
 /*

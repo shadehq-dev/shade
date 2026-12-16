@@ -162,7 +162,7 @@ const NONE = [
   /\.md$/,
   /^docs\//,
   /^(shade\/)?test\//, /^shade\/module-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|migration-add-only|installed-module-names|words|release-packages|release-gates|security-scan|deploy-smoke|deploy-update-check|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
+  /^scripts\/(architecture\/|load\/|decisions|dependency-audit|better-auth-advisories|import-extensions|migration-add-only|installed-module-names|words|release-packages|release-gates|security-scan|deploy-smoke|deploy-update-check|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
   // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
   // The native install's flake: `nix flake check` tests it; the e2e instance runs from the sources.
   /^flake\.(nix|lock)$/, /^nix\//,
@@ -177,13 +177,13 @@ const FULL = [
   [/^shade\/kernel\//, 'the kernel (permissions, context, database, migrations)'],
   [/^shade\/(exports|module-sdk|sdk)\//, 'core\'s entry points, the module SDK or the read client'],
   [/^shade\/(?:features\/accounts|modules\/team\/team)\//, 'signing in, which every spec does first (team, accounts)'],
-  [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$|^shade\/modules\/[^/]+\/[^/]+\/feature\.ts$/, 'a feature\'s declaration'],
+  [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$|^shade\/modules\/[^/]+\/[^/]+\/feature\.ts$|^shade\/fields\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
   [/^apps\/admin\//, 'the admin\'s shell'],
   [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
   [/^scripts\/(e2e-(build|lock|shard)|locked)\./, 'the harness\'s build, lock or shards'],
-  [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|^tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
+  [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|(^|\/)tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
   [/^deploy\/|^docker-compose\.yml$|Dockerfile$|^\.dockerignore$|^apps\/api\/scripts\/build\.mjs$|^\.env\.example$/, 'the images, the deploy files or the sample environment']
 ]
 
@@ -237,15 +237,16 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
       picked.add(spec)
       continue
     }
+    // The field kinds (RS9d: `shade/modules/content/fields/<kind>/`, was `shade/fields/<kind>/`): their editors stand on entries' and lists' screens.
+    if (/^shade\/(?:modules\/content\/)?fields\//.test(file)) {
+      ['entries', 'lists'].forEach(name => picked.add(name))
+      continue
+    }
     const feature = featureOfPath(file)
     if (feature) {
       const listed = Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : undefined
       if (listed === undefined) reasons.add(`${file}: the feature "${feature}" has no specs listed (FEATURE_SPECS)`)
       else listed.forEach(name => picked.add(name))
-      continue
-    }
-    if (/^shade\/fields\//.test(file)) {
-      ['entries', 'lists'].forEach(name => picked.add(name))
       continue
     }
     const controller = /^apps\/api\/src\/http\/controllers\/([^/]+)\.ts$/.exec(file)?.[1]

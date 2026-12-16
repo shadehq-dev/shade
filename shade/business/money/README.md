@@ -14,7 +14,7 @@ EB1). Browser-safe: the server, the admin, modules and frontends use the same co
   The VAT helpers (`rateTenths`, `vatInGross`, `netOfGross`, `vatOnNet`) are tax's (`business/tax`, batch EB4).
 - `shared/index.ts`: the front door for core and the module SDK, which import it by path (it is not a package export).
 - The module SDK re-exports it from `@shadestack/module-sdk/shared` (experimental); the money field
-  (`shade/fields/money/shared.ts`) formats with it.
+  (`shade/modules/content/fields/money/shared.ts`) formats with it.
 - No tables, no module switch (`feature.ts`: business parts are always on).
 - First user: commerce (decision 0002 point 25). Its amounts are `Money` in euro, made by its `eur(cents)` over integer
   `…Cents` columns, rounded half-up; shipping split over the VAT rates is `allocateMoney` (the leftover on the largest

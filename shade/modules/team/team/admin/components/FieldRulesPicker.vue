@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { titleFieldOf, type FieldAccess, type FieldRules } from '../../../../../features/entries/shared/index.ts'
+import { titleFieldOf, type FieldAccess, type FieldRules } from '../../../../content/entries/shared/index.ts'
 
 /**
  * A custom role's field rules (decision 0010 point 18): per collection, expanded, each top-level field as Edit, Read

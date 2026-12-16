@@ -4,6 +4,6 @@
  * names something outside core imports through this entry point. Collections generate through
  * `./collections/generate` as they always did (byte-identical), from the same `planEntity`.
  */
-export { contentEntity } from '../features/entries/shared/define.ts'
-export { planCollection, planEntity, type CollectionPlan, type EntityPlan } from '../features/entries/shared/plan.ts'
-export { renderEntityTables, type RenderEntityOptions } from '../features/entries/server/generate/render-entities.ts'
+export { contentEntity } from '../modules/content/entries/shared/define.ts'
+export { planCollection, planEntity, type CollectionPlan, type EntityPlan } from '../modules/content/entries/shared/plan.ts'
+export { renderEntityTables, type RenderEntityOptions } from '../modules/content/entries/server/generate/render-entities.ts'

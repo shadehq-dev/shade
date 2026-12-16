@@ -10,7 +10,7 @@
 //   (`emitEvent`) and together (`emitEvents`, where this checkout has it), with one durable subscriber.
 import { SYSTEM_ACTOR_ID } from '../../shade/modules/audit/audit/server/audit.ts'
 import * as events from '../../shade/kernel/events/index.ts'
-import { followPublicPaths } from '../../shade/features/paths/server/moves.ts'
+import { followPublicPaths } from '../../shade/modules/content/paths/server/moves.ts'
 import * as tables from '../../shade/exports/tables-all.ts'
 import { inTransaction, withDb, type ServiceContext } from '../../shade/kernel/context.ts'
 import { createTestDatabase } from '../../shade/kernel/db/testing.ts'

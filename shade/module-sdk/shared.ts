@@ -13,23 +13,23 @@ export { ConsentText, GivenConsent } from '../features/consent/shared/consent.ts
 // Spam checks for public routes (batch C7; experimental): the honeypot and fill-time fields, the check and the route's rate limit.
 export { isSpam, SPAM_CHECK_RATE_LIMIT, SpamCheckFields } from '../kernel/spam.ts'
 export type { DataItem, ItemField } from '../features/data/shared/sources.ts'
-export { defineCollection, type CollectionAction } from '../features/entries/shared/index.ts'
-export { ImageValue, RichTextValue } from '../fields/index.ts'
+export { defineCollection, type CollectionAction } from '../modules/content/entries/shared/index.ts'
+export { ImageValue, RichTextValue } from '../modules/content/fields/index.ts'
 // The content API's own shapes (decision 0012; a site's pages, header and footer are the website module's, typed in
 // `@shadestack/render` and the module), and preview links: a module that keeps a website adds to the site data.
 export { PublishedMedia, PublishedPageSummary, PublishedSiteData } from '../features/content-delivery/shared/index.ts'
 // A build hook's calls, from core's one delivery log of build hooks (decision 0016; experimental).
 export { BuildHookDelivery, BuildHookStatus, BuildReportStatus, ReportBuildHookInput } from '../features/content-delivery/shared/index.ts'
-export { PreviewLink, PreviewTokenPayload } from '../features/preview/shared/index.ts'
+export { PreviewLink, PreviewTokenPayload } from '../modules/content/preview/shared/index.ts'
 export { settingsIn, type SiteSettings } from '../modules/settings/settings/shared/settings.ts'
 export type { DataSourceInfo } from '../features/data/shared/sources.ts'
-export { RedirectPath, RedirectTarget } from '../features/paths/shared/index.ts'
-export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../features/entries/shared/index.ts'
+export { RedirectPath, RedirectTarget } from '../modules/content/paths/shared/index.ts'
+export { getCollection, LinkValue, toTranslation, type CollectionConfig } from '../modules/content/entries/shared/index.ts'
 // A module's settings' values, by kind (`getModuleSettings<InferSettings<typeof SETTINGS_FIELDS>>(ctx, name)`), and
 // what a field is (`const SETTINGS_FIELDS = [...] as const satisfies readonly FieldDescriptor[]`), and a json field's typed value
 // (`valueType: jsonValueType<Layout>('Layout', '../shared/layout')`).
-export type { InferSettings } from '../features/entries/shared/infer.ts'
-export { isTranslatable, jsonValueType, type FieldDescriptor, type JsonValueType } from '../fields/index.ts'
+export type { InferSettings } from '../modules/content/entries/shared/infer.ts'
+export { isTranslatable, jsonValueType, type FieldDescriptor, type JsonValueType } from '../modules/content/fields/index.ts'
 export { Slug, slugify } from '../kernel/common.ts'
 // Languages for what visitors read (batches ES3 and ES2, experimental): a tag's primary code (`en-GB` → `en`), which
 // available language fits the one asked for, and a time from start to end written in a language.

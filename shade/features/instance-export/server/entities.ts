@@ -1,6 +1,6 @@
 import { getTableColumns } from 'drizzle-orm'
 import * as z from 'zod'
-import { entityColumnsOf, entityDataOf } from '../../entries/server/index.ts'
+import { entityColumnsOf, entityDataOf } from '../../../modules/content/entries/server/index.ts'
 import type { EntityDeclaration, EntityExport, PersonalDataKind } from '../../../kernel/entities/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'

@@ -1,7 +1,7 @@
 import { forModule, type ServiceContext } from '../../../kernel/context.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { runThreadTask } from '../../../kernel/modules/thread-tasks.ts'
-import type { JsonField } from '../../../fields/index.ts'
+import type { JsonField } from '../../../modules/content/fields/index.ts'
 import { log } from '../../../kernel/log.ts'
 import type { JsonText } from './text.ts'
 

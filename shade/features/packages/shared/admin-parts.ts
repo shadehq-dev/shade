@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import type { FieldDescriptor } from '../../../fields/index.ts'
+import type { FieldDescriptor } from '../../../modules/content/fields/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
-import { NAV_SECTIONS, type NavSection } from '../../entries/shared/index.ts'
+import { NAV_SECTIONS, type NavSection } from '../../../modules/content/entries/shared/index.ts'
 import type { InstalledModuleAction } from '../../../kernel/modules/define.ts'
 
 /*

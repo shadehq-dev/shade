@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import type { FieldDescriptor } from '../../entries/shared/index.ts'
-import { RedirectTarget } from '../../paths/shared/index.ts'
+import type { FieldDescriptor } from '../../../modules/content/entries/shared/index.ts'
+import { RedirectTarget } from '../../../modules/content/paths/shared/index.ts'
 import type { ModuleTrustView } from './trust.ts'
 import type { UntrustedModuleInfo } from './untrusted.ts'
 

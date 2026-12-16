@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EntryLimit } from '../../../../../kernel/permissions.ts'
-import type { EntryLimits } from '../../../../../features/entries/shared/index.ts'
+import type { EntryLimits } from '../../../../content/entries/shared/index.ts'
 
 /**
  * A custom role's entry limits (decision 0010 point 19): per collection, whether its members edit, delete and publish

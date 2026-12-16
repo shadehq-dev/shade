@@ -20,7 +20,7 @@ import {
 } from '../../../../features/content-delivery/server/purge-targets.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import '../../../../features/content-delivery/server/entity.ts'
-import { descriptorEntityRecord, entityServiceOf, patchEntityRecord } from '../../../../features/entries/server/entities.ts'
+import { descriptorEntityRecord, entityServiceOf, patchEntityRecord } from '../../../../modules/content/entries/server/entities.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'

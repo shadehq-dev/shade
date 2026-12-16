@@ -21,7 +21,7 @@ instance default that admins set and a layout of each team member on top of it.
   at once take turns and the second replaces the first. Audited as `dashboard.update` and `dashboard.reset`, target type
   `dashboard`, target id the member's id or `default`.
 - Core's card "Edited lately" (`core:edited-lately`, decision 0012 point 22.1): `server/edited-lately.ts`,
-  `editedLately` (a team member's only), on the entries' `recentEntries` (`features/entries/server/recent.ts`: the ten
+  `editedLately` (a team member's only), on the entries' `recentEntries` (`modules/content/entries/server/recent.ts`: the ten
   entries changed last across the collections the viewer may read, never one in the trash, the title only), as
   `EditedEntry`; its component is `apps/admin/app/components/dashboard/DashboardEditedLately.vue`, registered in
   `useDashboardCards` (in the default layout).

@@ -18,7 +18,7 @@ import { setModuleEnabled, turnOffModule } from '../../../../features/packages/s
 import '../../../../features/packages/server/capabilities.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { testContext } from '../../../testing/context.ts'
-import { publicAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { publicAddresses, type PublishedAddress } from '../../../../modules/content/paths/server/addresses.ts'
 
 /*
  * The module switch as an event (decisions 0012 and 0014: `packages.module.switched`): the modules

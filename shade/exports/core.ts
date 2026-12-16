@@ -60,7 +60,7 @@ export {
 } from '../modules/team/team/server/auth-loader.ts'
 export { limitPasswordHashing } from '../kernel/passwords.ts'
 export { createRebuildTrigger, type RebuildTrigger } from '../features/content-delivery/server/rebuild-trigger.ts'
-export { followEveryAddress } from '../features/paths/server/index.ts'
+export { followEveryAddress } from '../modules/content/paths/server/index.ts'
 export { releaseRebuildLease } from '../kernel/rebuild-lease.ts'
 export {
   conflict,
@@ -93,7 +93,7 @@ export {
   startIdempotent
 } from '../kernel/protection/protection.ts'
 export { verifyWebhook, type WebhookScheme } from '../kernel/protection/webhooks.ts'
-export { createPreviewTokens } from '../features/preview/server/index.ts'
+export { createPreviewTokens } from '../modules/content/preview/server/index.ts'
 export type { ErrorReporter, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTasks } from '../kernel/ports.ts'
 // The module platform's ports and the supervisor's thread types (decisions 0007, 0013), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
@@ -186,7 +186,7 @@ export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 // The refusal recorder is the kernel's since RS4d (decision 0018 point 6): it emits `kernel.refusal.recorded` on the bus.
 export { recordRefusal, type RefusalContext, type RefusalRecord } from '../kernel/events/index.ts'
 
-export { publicCollectionSchemas } from '../features/entries/server/published.ts'
+export { publicCollectionSchemas } from '../modules/content/entries/server/published.ts'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
   createEntry,
@@ -205,7 +205,7 @@ export {
   restoreEntryVersion,
   saveEntry,
   unpublishEntry
-} from '../features/entries/server/collections.ts'
+} from '../modules/content/entries/server/collections.ts'
 // The generated record service (RS5b): one per registered record entity, served on its generated routes.
 export {
   createEntityRecord,
@@ -221,8 +221,8 @@ export {
   registeredEntities,
   registerEntityService,
   unregisterEntityServices
-} from '../features/entries/server/entities.ts'
-export { entityRoutes, type EntityRoute } from '../features/entries/server/entity-routes.ts'
+} from '../modules/content/entries/server/entities.ts'
+export { entityRoutes, type EntityRoute } from '../modules/content/entries/server/entity-routes.ts'
 // Who else has an entry open (decision 0014 point 11): the admin's editors, on team members' screens.
 export {
   entryPresence,
@@ -231,12 +231,12 @@ export {
   leaveEntry,
   presenceChannel,
   type PresentMember
-} from '../features/presence/server/index.ts'
+} from '../modules/content/presence/server/index.ts'
 // The trash (decision 0008 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
-export { purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
-export { emptyTrash, listTrash } from '../features/trash/server/index.ts'
+export { purgeEntry, restoreEntry } from '../modules/content/entries/server/trash.ts'
+export { emptyTrash, listTrash } from '../modules/content/trash/server/index.ts'
 // Entry groups (decision 0010 point 19): admins change an entry's groups in the entry editor.
-export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
+export { getEntryGroups, setEntryGroups } from '../modules/content/entries/server/entry-groups.ts'
 export {
   createFrontend,
   deleteFrontend,

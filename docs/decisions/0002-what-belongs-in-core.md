@@ -1,6 +1,6 @@
 # 0002 — What belongs in core: the platform, its primitives and the business layer
 
-**Status: Accepted** (points accepted from 15 November 2026; renumbered 26 November 2026). Built, except the threat-model row marked "to be built", file uploads on plugins' public routes (point 8), the manual check of the OAuth2 client against Google (point 9.9), and the bookkeeping connector with the switch that turns commerce's own invoices off while one is on (point 25). Point 8 holds for each part that still leaves core. How it is built: the business layer's eleven parts in `shade/business/`, each with its `README.md`, and contacts in `shade/features/contacts/`; `shade/kernel/upgrades/README.md`, `shade/kernel/protection/README.md`, `shade/features/consent/README.md`, `shade/features/notify/README.md`, `shade/features/realtime/README.md`, `shade/features/data-migrations/README.md`, `shade/features/packages/README.md`, `shade/kernel/providers/README.md`, the repository's `README.md`, and the commerce plugin's `README.md` for point 25. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026): points 1, 5, 7, 12, 19 and 24 (point 24 built, the others to be built); the body changes with the batch that builds each. Changes: [history](history/0002.md).
+**Status: Accepted** (points accepted from 15 November 2026; renumbered 26 November 2026). Built, except the threat-model row marked "to be built", file uploads on plugins' public routes (point 8), the manual check of the OAuth2 client against Google (point 9.9), and the bookkeeping connector with the switch that turns commerce's own invoices off while one is on (point 25). Point 8 holds for each part that still leaves core. How it is built: the business layer's eleven parts in `shade/business/`, each with its `README.md`, and contacts in `shade/modules/contacts/contacts/`; `shade/kernel/upgrades/README.md`, `shade/kernel/protection/README.md`, `shade/features/consent/README.md`, `shade/features/notify/README.md`, `shade/features/realtime/README.md`, `shade/features/data-migrations/README.md`, `shade/features/packages/README.md`, `shade/kernel/providers/README.md`, the repository's `README.md`, and the commerce plugin's `README.md` for point 25. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026): points 1, 5, 7, 12, 19 and 24 (point 24 built, the others to be built); the body changes with the batch that builds each. Changes: [history](history/0002.md).
 
 ## Context
 By 15 November 2026 core had grown to 36 features, about 73k lines and 80 tables in four weeks (a count of that day;
@@ -184,7 +184,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 20. **Each part is offered through the plugin SDK**, experimental until a second, different plugin uses it (0012
     point 6), and built with its first user (point 2). Experimental covers the SDK's shape only: what a part stores
     follows the release rules, and the second user is a different plugin, not a fixture.
-21. **The parts** (all built; see each part's `README.md` in `shade/business/`; contacts: `shade/features/contacts/`).
+21. **The parts** (all built; see each part's `README.md` in `shade/business/`; contacts: `shade/modules/contacts/contacts/`).
    1. **Contacts**: one contact per person, as point 24 decides: a part of the always-on `contacts` module since
       2 December 2026, not of `business`. Plugins' bulk mail lists are keyed to contacts as a business part of their own
       (point 21.12), since email may not use contacts.
@@ -235,7 +235,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
     bookings became holds (point 21.5), and slot length, notice, horizon, slot generation, the calendar settings and
     the booking-rule half of the editor moved into appointments, with the `calendars` capability and its switch.
 23. **Plugins depend on business parts, not on each other**: see [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 23.4.
-24. **One contact per person, kept by core** (built; how: `shade/features/contacts/README.md`). A contact is one row
+24. **One contact per person, kept by core** (built; how: `shade/modules/contacts/contacts/README.md`). A contact is one row
     per email address a plugin met, with or without an account. Contacts are always on, a
     module of its own, outside the business modules (0019 point 3.1).
    1. A contact holds the address (normalised), when it was confirmed, the language last used and the account it

@@ -21,7 +21,7 @@ import '../exports/register-modules.ts'
 import { setInstalledModuleSwitch } from '../kernel/modules/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { readLocales, setModuleMessages } from '../kernel/messages.ts'
-import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
+import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, type CollectionConfig } from '../modules/content/entries/shared/index.ts'
 import { moduleCapabilities as moduleCapabilitiesTable, modules as modulesTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
 import { withProcessConnections } from '../features/packages/server/connections.ts'
 import { refreshInstalledModuleSwitch as refreshSwitch } from '../exports/core.ts'
@@ -73,9 +73,9 @@ export { setTaxSeams as stubVies } from '../business/tax/server/vies.ts'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a module lets each role do; `resetPermissions` forgets them.
 export { resetPermissions } from '../kernel/permissions.ts'
-export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+export { registerCollectionActions } from '../modules/content/entries/shared/permissions.ts'
 export { setCustomRoles } from '../modules/team/team/shared/roles.ts'
-export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
+export { builtinCollections, clearCollections, registerCollections } from '../modules/content/entries/shared/index.ts'
 export { isInstalledModuleOn, setInstalledModuleSwitch, validateModule } from '../exports/installed-all.ts'
 
 /**
@@ -129,7 +129,7 @@ export {
 // What the read API's manifest part and the paths registry need in a module's tests (decision 0012): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
 export { createPreviewTokens, getPublicSite, readModuleModel, updateSettings, uploadMedia } from '../exports/core.ts'
-export { followPublicPaths } from '../features/paths/server/moves.ts'
+export { followPublicPaths } from '../modules/content/paths/server/moves.ts'
 export { moduleReader } from '../kernel/actor.ts'
 export { sendDueNotifications } from '../features/notify/server/index.ts'
 export { setChannelSeams } from '../features/channels/server/index.ts'

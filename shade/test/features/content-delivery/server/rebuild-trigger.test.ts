@@ -7,9 +7,9 @@ import { createRebuildTrigger } from '../../../../features/content-delivery/serv
 import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from '../../../../features/content-delivery/server/rebuild.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
-import { createEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
-import { followPublicPaths } from '../../../../features/paths/server/moves.ts'
-import { languagesOf, publicAddresses } from '../../../../features/paths/server/addresses.ts'
+import { createEntry, publishEntry } from '../../../../modules/content/entries/server/collections.ts'
+import { followPublicPaths } from '../../../../modules/content/paths/server/moves.ts'
+import { languagesOf, publicAddresses } from '../../../../modules/content/paths/server/addresses.ts'
 import { readSiteSettings } from '../../../../modules/settings/settings/server/index.ts'
 import { testContext } from '../../../testing/context.ts'
 

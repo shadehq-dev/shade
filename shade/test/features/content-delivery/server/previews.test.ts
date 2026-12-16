@@ -7,11 +7,11 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
-import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { createEntry, publishEntry, saveEntry } from '../../../../modules/content/entries/server/collections.ts'
 import { createTeamMember } from '../../../../modules/team/team/server/team.ts'
 import { createFrontend } from '../../../../features/content-delivery/server/frontends.ts'
 import { createEntryPreview, createSetPreview, listPreviewShares, listSetPreviewShares, previewFrontends, previewLinkFor, readContentPreview, revokePreviewShare } from '../../../../features/content-delivery/server/previews.ts'
-import { createPreviewTokens, readPreviewToken } from '../../../../features/preview/server/preview.ts'
+import { createPreviewTokens, readPreviewToken } from '../../../../modules/content/preview/server/preview.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /* Core previews of entries and version sets (C14; sets E4 point 4): links, share links, and the content API's read of them. */

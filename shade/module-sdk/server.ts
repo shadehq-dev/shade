@@ -30,12 +30,12 @@ import { messagesFrom, moduleCatalogue, textsIn as catalogueTextsIn, type Messag
 import '../exports/manifest-parts.ts'
 import type { ErrorLevel } from '../modules/errors/errors/shared/errors.ts'
 import { organisationsOfMember } from '../features/accounts/server/organisation-members.ts'
-import { trashedEntryIds as entriesInTrash } from '../features/entries/server/index.ts'
-import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../features/paths/server/index.ts'
+import { trashedEntryIds as entriesInTrash } from '../modules/content/entries/server/index.ts'
+import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../modules/content/paths/server/index.ts'
 import { readSiteSettings as siteSettings } from '../modules/settings/settings/server/settings.ts'
 import { recordAudit as auditEntry } from '../kernel/events/index.ts'
-import { versionsAwaitingPublish as awaitingPublish } from '../features/entries/server/waiting.ts'
-import { lockLatestVersion as latestVersionLocked } from '../features/entries/server/collections.ts'
+import { versionsAwaitingPublish as awaitingPublish } from '../modules/content/entries/server/waiting.ts'
+import { lockLatestVersion as latestVersionLocked } from '../modules/content/entries/server/collections.ts'
 import { languageGroups as emailLanguageGroups } from '../features/email/server/email.ts'
 import { handleFirst } from './handle-first.ts'
 
@@ -238,7 +238,7 @@ export function ownedBy(column: PgColumn, account: Pick<ModuleAccount, 'id'> | P
 }
 // Contacts (decision 0002 point 24), experimental until a second, different module's data refers to them: one contact per
 // email address, kept by core, which a module's rows refer to instead of keeping a bare address.
-export { confirmContact, findOrAddContact } from '../features/contacts/server/contacts.ts'
+export { confirmContact, findOrAddContact } from '../modules/contacts/contacts/server/contacts.ts'
 // Codes and signed links (decision 0002 point 21.8), experimental until a second, different module uses them: a secret for
 // one purpose, expiring, kept as a hash, redeemed atomically under a use limit; and the page a link opens.
 export { issueCode, issueLink, peekCode, redeemCode, releaseCode } from '../business/codes/server/index.ts'
@@ -290,9 +290,9 @@ export const contactReference = (name: string) => uuid(name).references(() => co
  * The address of the contact a `contactReference` column refers to, as an SQL expression to select or filter on
  * (`email: contactEmail(orders.contactId)`, `ilike(contactEmail(orders.contactId), pattern)`). Experimental.
  */
-export { contactEmail } from '../features/contacts/server/contacts.ts'
+export { contactEmail } from '../modules/contacts/contacts/server/contacts.ts'
 /** Whether the contact a `contactReference` column refers to confirmed its address, as an SQL expression. Experimental. */
-export { contactConfirmed } from '../features/contacts/server/contacts.ts'
+export { contactConfirmed } from '../modules/contacts/contacts/server/contacts.ts'
 /**
  * The where-clause for "only this account's rows" on a `contactReference` column (decision 0002 point 24): the rows of the
  * contacts linked to the account's account or of their address, which is confirmed (`request.account`). Without an account it
@@ -400,12 +400,12 @@ export {
   versionColumns,
   versionIntegerParent,
   versionUuidParent
-} from '../features/entries/server/collection-columns.sql.ts'
+} from '../modules/content/entries/server/collection-columns.sql.ts'
 
 // Content and publishing.
-export { listPublicEntries } from '../features/entries/server/collections.ts'
+export { listPublicEntries } from '../modules/content/entries/server/collections.ts'
 /** Experimental: published entries' id, slug, title, dates and named plain fields, in one query (RP2). */
-export { listPublishedSummaries } from '../features/entries/server/collections.ts'
+export { listPublishedSummaries } from '../modules/content/entries/server/collections.ts'
 /*
  * Content services (decision 0011): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes (their own rights, never
@@ -413,7 +413,7 @@ export { listPublishedSummaries } from '../features/entries/server/collections.t
  * hears (`on`), which may do what the manifest's `uses` lists
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `package:<name>`.
  */
-export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
+export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../modules/content/entries/server/index.ts'
 // The trash (decision 0008 point 14): deleting an entry moves it there. A module that reads its collections' tables itself
 // leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`. `notInTrash` reads the trash's
 // narrow view inside the module's own statement (`kernel/upgrades/narrow-views.ts`): rows for a module with collections.
@@ -421,12 +421,12 @@ export function notInTrash(collection: string, id: SQLWrapper): SQL {
   return sql`not exists (select 1 from ${entryTrashForModules} where ${entryTrashForModules.collection} = ${collection} and ${entryTrashForModules.entryId} = ${id}::text)`
 }
 export const trashedEntryIds = handleFirst(entriesInTrash)
-export type { Entry } from '../features/entries/shared/entries.ts'
+export type { Entry } from '../modules/content/entries/shared/entries.ts'
 // Importing entries from a file (decision 0008 point 15; the import module, batch E5): the dry run's check of one save
 // (`checkEntryWrite`), how a cell's text becomes a field's value, entries found by slug, one language's stored text, an
 // entry's title, the room the entries limit leaves and media by file name. Experimental until a second module uses them.
-export { checkEntryWrite } from '../features/entries/server/collections.ts'
-export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from '../features/entries/server/index.ts'
+export { checkEntryWrite } from '../modules/content/entries/server/collections.ts'
+export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from '../modules/content/entries/server/index.ts'
 export const mediaIdsByFilename = handleFirst(mediaIdsByName)
 // Work a team member starts in a trusted module's session route and the module finishes later on its own jobs as them,
 // with their role as it is at each step (decision 0010 point 11). Experimental until a second module uses them.
@@ -440,7 +440,7 @@ export { svgToPng } from '../features/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).
 export const findMediaTypes = handleFirst(mediaTypes)
 export type { Media } from '../features/media/shared/media.ts'
-export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks.ts'
+export type { PublishCheck, PublishPrecheck } from '../modules/content/entries/server/publish-checks.ts'
 export type { DataSource } from '../features/data/server/sources.ts'
 export const itemPathsOf = handleFirst(itemPaths)
 export const isSitePath = handleFirst(sitePath)
@@ -540,24 +540,24 @@ export type { OAuthAccount, ModuleOAuthProvider } from '../features/packages/sha
 // capability names, through the host, never by address; the answer is a `Response`.
 export { callProgram } from '../features/programs/server/calls.ts'
 export type { ProgramRequest } from '../features/programs/shared/programs.ts'
-export type { SaveCheck } from '../features/entries/server/save-checks.ts'
+export type { SaveCheck } from '../modules/content/entries/server/save-checks.ts'
 // A json field's check (decision 0008): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
-export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks.ts'
+export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../modules/content/entries/server/field-checks.ts'
 // The text of a json field in search (decision 0008 point 12): the manifest's `searchText`.
 export type { SearchText } from '../features/search/server/search-text.ts'
-export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff.ts'
+export type { ChangeText, ValueChange, ValueChanges } from '../modules/content/entries/shared/diff.ts'
 // Versions and the public reads of entries (decision 0012): a module's read models read its published versions.
-export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections.ts'
+export { getEntryVersion, getPublicEntry, listEntryVersions } from '../modules/content/entries/server/collections.ts'
 /** The versions of an entry something waits to publish (decision 0012): what belongs to the entry beside its versions stays while one of them has it. */
 export const versionsAwaitingPublish = handleFirst(awaitingPublish)
-export type { KeptVersions } from '../features/entries/server/waiting.ts'
+export type { KeptVersions } from '../modules/content/entries/server/waiting.ts'
 // E4 (experimental): publishing several entries at once, all or nothing, and keeping a version only while it is the
 // latest (decision 0008 point 18: read with the entry's row locked, in the transaction that keeps it).
-export { publishMany, type PublishManyItem, type PublishManyOptions } from '../features/entries/server/publish-many.ts'
+export { publishMany, type PublishManyItem, type PublishManyOptions } from '../modules/content/entries/server/publish-many.ts'
 export const lockLatestVersion = handleFirst(latestVersionLocked)
 // A team member's entry limit (decision 0010 point 19) for one entry a module acts on for them (E4: scheduling, reviews).
-export { assertMayChangeEntry } from '../features/entries/server/index.ts'
-export type { EntryVersion, PublishedEntry, PublishedSummary, PublishedSummaryPage } from '../features/entries/shared/entries.ts'
+export { assertMayChangeEntry } from '../modules/content/entries/server/index.ts'
+export type { EntryVersion, PublishedEntry, PublishedSummary, PublishedSummaryPage } from '../modules/content/entries/shared/entries.ts'
 
 /*
  * What a module needs to keep a website (decision 0012; the website module is the first): its part of the read API, the
@@ -571,7 +571,7 @@ export { purgeSiteCaches } from '../features/content-delivery/server/purge-targe
 // its builder's report through core's delivery log of every build hook.
 export { callBuildHook } from '../features/packages/server/build-hooks.ts'
 export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../features/content-delivery/server/build-hooks.ts'
-export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
+export { createPreviewToken, readPreviewToken } from '../modules/content/preview/server/index.ts'
 // Version-set previews (E4 point 4; experimental): the manifest's `previewSets`, a link of one of the module's sets,
 // its share links, and revoking one (its maker, or the module in its own context after its own manage check).
 export { createSetPreview, listSetPreviewShares, revokePreviewShare } from '../features/content-delivery/server/previews.ts'
@@ -579,7 +579,7 @@ export type { PreviewSet, PreviewSetItem, PreviewSets } from '../features/conten
 // A module's preview link at a frontend's preview route (C14), experimental until a second module uses it.
 export { previewLinkFor } from '../features/content-delivery/server/previews.ts'
 export type { PreviewTokenClaims } from '../kernel/ports.ts'
-export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server/index.ts'
+export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../modules/content/paths/server/index.ts'
 export type { ModuleMediaUse, ModuleMediaUsers } from '../features/media/server/manifest.ts'
 /**
  * A build hook an admin entered: as the admin shows it (masked), the mask sent back recognised, and what a failed build
@@ -606,7 +606,7 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   const plugin = requireModuleOfContext(ctx, 'reportError')
   await recordError(ctx, { source: `package:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error, level: options.level === 'warning' ? 'warning' : 'error' })
 }
-export { findEntryLinks, findMediaReferences } from '../fields/references.ts'
+export { findEntryLinks, findMediaReferences } from '../modules/content/fields/references.ts'
 export { isAvailable } from '../kernel/modules/switch.ts'
 
 // Capabilities with a provider in core's modules (decision 0013).
@@ -630,4 +630,4 @@ export { csvCell, CsvSyntaxError, parseCsv } from '../kernel/csv.ts'
 // Settling a delivery's try, only while the row is still in the claim the try made (experimental; state machines audit S2).
 export { settleDelivery, type DeliveryTable } from '../kernel/deliveries.ts'
 // Absolute addresses for emails, payment redirects and scripts: an account API route's, and a site page's in a language (experimental).
-export { siteUrl, accountApiUrl } from '../features/paths/server/index.ts'
+export { siteUrl, accountApiUrl } from '../modules/content/paths/server/index.ts'

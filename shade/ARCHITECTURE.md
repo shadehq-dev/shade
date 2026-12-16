@@ -10,11 +10,11 @@ decides, as built. The architecture test that holds the code to it is described 
   schemas, safe in the browser), `server/` (tables as `*.sql.ts`, the service), `admin/` (screens and components), and
   its feature manifest, `feature.ts`, at the root of the folder. The `site/` parts left core with the site.
 - **Modules**: a ported module has a folder of its own, `shade/modules/<module>/`, holding its parts as subfolders
-  (`shade/modules/team/team/…`, RS9a); the part-to-module map is read from that folder, and `shade/exports/modules.ts`
+  (`shade/modules/team/team/…`, RS9a; `contacts` and `content` since RS9c/d); the part-to-module map is read from that folder, and `shade/exports/modules.ts`
   keeps naming the parts for the architecture test.
 - **Business**: the business module's parts in `shade/business/`, laid out as a feature is.
-- **Fields**: one folder per field kind under `shade/fields/`, holding everything that kind needs; entries look kinds
-  up, never switch over them.
+- **Fields**: one folder per field kind under `shade/modules/content/fields/` (the content module's `fields` part,
+  RS9d), holding everything that kind needs; entries look kinds up, never switch over them.
 - **Kernel**: `shade/kernel/` (was `shade/platform/`): the service context, errors, permissions, the database client,
   the module loader, languages, the vault and the ports.
 - **Migrations**: one Drizzle config reads every `*.sql.ts`; the migrations are in `shade/kernel/db/migrations`

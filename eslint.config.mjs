@@ -86,7 +86,7 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
  */
 const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
 const UNTYPED_FILES = [
-  'shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/modules/*/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/fields/*/admin/**',
+  'shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/modules/*/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/modules/content/fields/*/admin/**',
   'shade/test/testing/fixtures/modules/*/site/**', 'shade/module-sdk/site.ts'
 ]
 const typeAware = [{
@@ -152,17 +152,17 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_ENGINE)
   },
   {
-    files: ['shade/features/**', 'shade/modules/**', 'shade/business/**', 'shade/fields/**'],
+    files: ['shade/features/**', 'shade/modules/**', 'shade/business/**', 'shade/modules/content/fields/**'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
   {
-    files: ['shade/features/*/shared/**', 'shade/modules/*/*/shared/**', 'shade/business/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/module-sdk/shared.ts'],
+    files: ['shade/features/*/shared/**', 'shade/modules/*/*/shared/**', 'shade/business/*/shared/**', 'shade/modules/content/fields/*/shared.ts', 'shade/modules/content/fields/shared.ts', 'shade/modules/content/fields/types.ts', 'shade/modules/content/fields/base.ts', 'shade/module-sdk/shared.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, SHARED_RULE)
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/module-sdk/site.ts'],
+    files: ['shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/module-sdk/site.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, BROWSER_RULE)
   },

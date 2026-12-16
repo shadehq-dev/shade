@@ -17,7 +17,6 @@ import { trustClaimProblems, TRUST_CLAIM_KEYS, type ModuleTrustLevel } from './t
 import { orderByRequirements, requiredModules, requirementProblems, requiresShapeProblems } from './requires.ts'
 import { isInstalledModuleOn, setModuleRequirements, setModuleCapabilityNeeds, switchEpoch } from './switch.ts'
 import { knownModules, knownParts } from '../module-switch.ts'
-import { ContentSources, mergeContentSources } from '../content-sources.ts'
 import { isPlainObject, abilityRef } from './account-roles.ts'
 import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
 import * as z from 'zod'
@@ -436,7 +435,7 @@ export function moduleProblems(plugin: ShadeModule, trust: ModuleTrustLevel = 't
   // An untrusted module's parts, by what their capabilities allow (decision 0011; batch B4a of decision 0002).
   if (trust === 'untrusted') problems.push(...untrustedPartProblems(plugin, partsOf(plugin).filter(key => !(TRUST_CLAIM_KEYS as readonly string[]).includes(key))))
 
-  problems.push(...tableAndSourceProblems(plugin))
+  problems.push(...tableProblems(plugin))
   const actions = ownActionsOf(plugin)
   problems.push(...actionProblems(plugin, actions))
   problems.push(...scheduleProblems(plugin))
@@ -489,16 +488,12 @@ function partKeyProblems(plugin: ShadeModule, knownParts: readonly string[], tru
   return problems
 }
 
-/** What is wrong with the module's table names and its `allowedSources`. */
-function tableAndSourceProblems(plugin: ShadeModule): string[] {
+/** What is wrong with the module's table names. The `allowedSources` check is the content module's manifest part (RS9d). */
+function tableProblems(plugin: ShadeModule): string[] {
   const problems: string[] = []
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const problem = namespaceProblem(plugin.name, 'table', getTableName(table), 'snake')
     if (problem) problems.push(problem)
-  }
-  for (const side of ['site', 'admin'] as const) {
-    const sources = plugin.allowedSources?.[side]
-    if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font), and a script source one host, without *.`)
   }
   return problems
 }
@@ -966,12 +961,4 @@ export function matchPath(pattern: string, path: string): Record<string, string>
 /** The installed modules that are on, by name: the site renders their site parts' `head` (decision 0012). */
 export function modulesOn(): string[] {
   return installedModules().filter(plugin => isInstalledModuleOn(plugin.name)).map(plugin => plugin.name)
-}
-
-/**
- * The outside hosts modules add to a Content-Security-Policy: for the site, those of the modules that are on; for the
- * admin, those of every installed module (the admin is one app, loaded before a module is switched on).
- */
-export function moduleContentSources(side: 'site' | 'admin'): ContentSources {
-  return mergeContentSources(installedModules().filter(plugin => side === 'admin' || isInstalledModuleOn(plugin.name)).map(plugin => plugin.allowedSources?.[side]))
 }

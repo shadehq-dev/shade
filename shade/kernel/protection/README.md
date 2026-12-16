@@ -37,7 +37,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   the idempotency keys only.
 - **Tables** (`shade/kernel/protection/protection.sql.ts`): `idempotency_keys` (key, route, request_hash, status
   `processing`/`done`, response_status, response_body, created_at; primary key key + route), listed as a core table
-  in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).
+  in `shade/modules/content/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).
 - **HTTP**: `apps/api/src/http/middleware/protection.ts`: `applyRateLimit` / `rateLimit` (middleware),
   `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/account.ts` (signed links, errors),
   `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the module dispatcher `controllers/modules.ts`. It counts on
@@ -131,7 +131,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   `unsafe-hashes`, only on a page that has some) and no `unsafe-inline` styles; the site's policy goes right after
   `<meta charset>`, once; the preview's header policy with `frame-ancestors`; modules' outside
   hosts added, on the site read only from the head.
-- `shade/test/kernel/content-sources.test.ts` and `shade/test/kernel/modules/loader.test.ts`: only `https://` host names
+- `shade/test/modules/content/entries/shared/content-sources.test.ts` and `shade/test/kernel/modules/loader.test.ts`: only `https://` host names
   are accepted; the site gets the hosts of modules that are on, the admin those of every module.
 - `apps/api/test/routes/user.test.ts` (Valkey): visitor sign-ins limited per IP across two containers, the burst
   audited once without the address; a visitor's own data only with a session.
@@ -299,7 +299,7 @@ Facts the guide used to give, kept here for developers.
   into constructed style sheets (`document.adoptedStyleSheets`), which `style-src` doesn't restrict. The admin allows them by design: Nuxt UI writes theme
   colors at runtime; CSS cannot run script, and escaping and the HTML sanitizer prevent injected CSS. Modules' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
   `frame`, `connect`, `script`, `style`, `font`), `https://` host names only (optionally a port, or `*.` for
-  subdomains; the loader refuses anything else, `shade/kernel/content-sources.ts`); the admin adds every catalog
+  subdomains; the loader refuses anything else, `shade/modules/content/entries/shared/content-sources.ts`); the admin adds every catalog
   module's `admin` hosts (the admin is one app); the site adds the `site` hosts of modules that are on, written by the
   layout into `<meta name="shade-content-sources">` in `<head>` and read only from there, so content in the page body
   can never widen it.

@@ -1,5 +1,5 @@
 import type { ActionClass } from '../../../kernel/actions.ts'
-import type { NavSection } from '../../entries/shared/index.ts'
+import type { NavSection } from '../../../modules/content/entries/shared/index.ts'
 import type { ModuleAdminPartsView } from './admin-parts.ts'
 
 /*

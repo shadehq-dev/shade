@@ -2,7 +2,7 @@ import type * as z from 'zod'
 import { inReadOnlyTransaction, moduleReaderContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
-import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
+import { PUBLISHED_ONLY } from '../../../modules/content/preview/server/index.ts'
 
 /*
  * The read API's manifest part for modules (decision 0012): a module adds read models under its own prefix,

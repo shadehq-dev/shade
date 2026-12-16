@@ -109,7 +109,7 @@ trigger, errors) come in part 4.
   (`shade/modules/errors/errors/server/deliveries.ts`), reading the kernel's records through its front door, as the queue's
   report is.
 - The entries' events (`entries.entry.saved`, `.published`, `.unpublished`, `.deleted`) are declared and emitted by
-  entries (`shade/features/entries/server/events.ts`).
+  entries (`shade/modules/content/entries/server/events.ts`).
 
 ## Tests
 
@@ -128,7 +128,7 @@ trigger, errors) come in part 4.
   events, no capability, odd entries, no repair, too many, `hooks`); delivered once; nothing heard while `subscribe`
   is refused, tried again when the check itself fails.
 - `shade/test/kernel/events/sdk-types.test.ts`: the data an `on` handler gets, typed per event (types only).
-- `shade/test/features/entries/server/events.test.ts`: the entries' events.
+- `shade/test/modules/content/entries/server/events.test.ts`: the entries' events.
 - `shade/test/kernel/events/adapters.test.ts`: realtime topics from events; `errors.error.reported` immediate
   only and outside chains; a failing forwarder never reports itself; privacy finding and erasing events.
 - `shade/test/kernel/events/in-transaction.test.ts` (RS4b, decision 0019 point 9): an audited change and its entry

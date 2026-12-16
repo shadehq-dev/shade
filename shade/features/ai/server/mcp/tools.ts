@@ -1,6 +1,6 @@
 import type { Action } from '../../../../kernel/actions.ts'
 import { CEILINGS, isRegistered, mayHold } from '../../../../kernel/permissions.ts'
-import { collectionVerbClasses } from '../../../entries/shared/index.ts'
+import { collectionVerbClasses } from '../../../../modules/content/entries/shared/index.ts'
 import { listDataSources } from '../../../data/server/index.ts'
 import { listMedia, updateMedia } from '../../../media/server/index.ts'
 import type { Media } from '../../../media/shared/index.ts'

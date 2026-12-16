@@ -33,7 +33,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
 
 ### Team members' screens
 
-- Its first user is the entry editor's "who else has this open" (`features/entries/README.md`, "Who else has an entry
+- Its first user is the entry editor's "who else has this open" (`modules/content/entries/README.md`, "Who else has an entry
   open"): the same kind of server-sent stream for the admin's session, on a team topic (`team:<topic>`, a
   `ShadeChannel`), under this feature's switch.
 

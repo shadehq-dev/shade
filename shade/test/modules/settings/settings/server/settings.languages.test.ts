@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
-import { createEntry } from '../../../../../features/entries/server/collections.ts'
+import { createEntry } from '../../../../../modules/content/entries/server/collections.ts'
 import { checkedLocale, getLanguages, getSettings, updateSettings } from '../../../../../modules/settings/settings/server/settings.ts'
 import { entryProbePostsVersions } from '../../../../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
 import { loadEntryProbe, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'

@@ -38,7 +38,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   which reads published products as the system actor and hands pages a ready price (lowest variant, "vanaf" / "from"
   when variants differ), the first image and the SKU of single-variant products. See [Writing a
   module](https://docs.shadehq.dev/developers/modules).
-- Item pages: `shade/features/paths/server/addresses.ts` (`itemPathsOf`) and the website module's `server/read.ts` (`getPublicPage`,
+- Item pages: `shade/modules/content/paths/server/addresses.ts` (`itemPathsOf`) and the website module's `server/read.ts` (`getPublicPage`,
   `listPublicPages`). Details in [Collections and
   entries](https://docs.shadehq.dev/guide/content/collections).
 - No tables of its own; no hooks or events.

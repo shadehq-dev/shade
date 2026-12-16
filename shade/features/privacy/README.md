@@ -36,7 +36,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   accounts, `registerContactDirectory`, the contacts part's), for tables with a `contactReference`. A table referring
   to accounts or contacts (`registerAccountTable`, `registerContactTable`) must be in the `tables` of a source that
   erases, or the module does not load (`server/manifest.ts`). The contacts are erased after every other source and
-  before the accounts (`contacts: true`; `shade/features/contacts/README.md`).
+  before the accounts (`contacts: true`; `shade/modules/contacts/contacts/README.md`).
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
   (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (shade-frontend's `packages/render/src/account.ts`, `downloadData`).
@@ -48,9 +48,9 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
 - Fields marked `personal` in a collection's or a record entity's declaration (RS5a): the personal-data index (RS5g,
   the kernel's `shade/kernel/personal-data/`, the `personal_data_index` table) holds one keyed hash of each normalised
   value — HMAC with the instance secret through the vault, never the value in clear — with its kind, entity, id, copy
-  and field path, written in the write's own transaction (`features/entries/server/personal.ts`,
+  and field path, written in the write's own transaction (`modules/content/entries/server/personal.ts`,
   `writeEntryPersonalData` from `writeEntry` and the publish, and the generated record service). Privacy's look-up and
-  erasure, and take-my-data, read the index instead of a scan: the `entries` source (`features/entries/server/kept-data.ts`)
+  erasure, and take-my-data, read the index instead of a scan: the `entries` source (`modules/content/entries/server/kept-data.ts`)
   asks `locatePersonalData` for the address's hash and erases the located values (`eraseLocatedPersonalData`, scrubbed in
   the located copies, the index rewritten in the same transaction). The `core:personal-data-index` data migration
   fills the table once and rebuilds it when `rotate-secrets` queues it again under the rotated secret

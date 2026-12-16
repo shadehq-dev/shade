@@ -1,5 +1,5 @@
 import type { DataResult } from '../features/data/shared/index.ts'
-import type { EntryFilter, PublishedEntry } from '../features/entries/shared/index.ts'
+import type { EntryFilter, PublishedEntry } from '../modules/content/entries/shared/index.ts'
 import type { ContentPreview, PublishedMedia, PublishedSiteData } from '../features/content-delivery/shared/index.ts'
 import type { SearchResult } from '../features/search/shared/index.ts'
 import type { ApiErrorBody, ApiErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'

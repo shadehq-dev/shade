@@ -5,7 +5,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
-import { createEntry } from '../../../../features/entries/server/collections.ts'
+import { createEntry } from '../../../../modules/content/entries/server/collections.ts'
 import { indexEntry, REBUILD_PAGE } from '../../../../features/search/server/index.ts'
 import { rebuildSearchIndex, searchRebuildStatus } from '../../../../features/search/server/rebuild.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'

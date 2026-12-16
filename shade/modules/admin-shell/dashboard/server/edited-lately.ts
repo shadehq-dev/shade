@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { recentEntries } from '../../../../features/entries/server/index.ts'
+import { recentEntries } from '../../../content/entries/server/index.ts'
 import { EDITED_LATELY_COUNT, type EditedEntry } from '../shared/dashboard.ts'
 import { memberOf } from './member.ts'
 

@@ -4,43 +4,18 @@
  * `money(1250, 'EUR')`, `{ amount: 1250, currency: 'EUR' }`.
  * Browser-safe: plain integers, BigInt for the exact products and `Intl` for the currency's digits and its writing.
  *
+ * The type and its formatting (`Money`, `money`, `isMoney`, `currencyDigits`, `formatMoney`, `Rounding`) are the runtime
+ * library's (`kernel/money.ts`, RS9d), so every module may use them; this part re-exports them behind its front door and
+ * keeps the rules of how a business works with money:
+ *
  * - Arithmetic refuses to mix currencies and refuses a money amount that is not a safe integer.
  * - Rounding (`Rounding`, every function's `rounding`) is **half-up** (half away from zero, so a refund rounds like its charge), which is what Dutch VAT practice
  *   and `Math.round` on positive amounts give; `half-even` (banker's rounding) is there for a rule that says so.
  * - VAT rates have at most one decimal (21, 9, 5.5, 25.5), worked as tenths of a percent so no float is multiplied.
  */
+import { currencyDigits, formatMoney, isMoney, money, type Money, type Rounding } from '../../../kernel/money.ts'
 
-/** A money amount: minor units (cents) and the ISO 4217 currency code. A plain object, so it travels as JSON. */
-export interface Money {
-  /** Minor units: a safe integer, negative for a credit or a refund. */
-  readonly amount: number
-  /** Upper-case ISO 4217 code: `EUR`. */
-  readonly currency: string
-}
-
-export type Rounding = 'half-up' | 'half-even'
-
-const digitsCache = new Map<string, number>()
-
-/** How many decimals a currency has: 2 for EUR, 0 for JPY, 3 for BHD (from `Intl`, which follows ISO 4217). */
-export function currencyDigits(currency: string): number {
-  const known = digitsCache.get(currency)
-  if (known !== undefined) return known
-  if (!/^[A-Z]{3}$/.test(currency)) throw new RangeError(`Not an ISO 4217 currency code: ${JSON.stringify(currency)}`)
-  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-  digitsCache.set(currency, digits)
-  return digits
-}
-
-/** An amount of minor units in a currency. Throws for a fraction, a non-finite or unsafe number, or a bad code. */
-export function money(amount: number, currency: string): Money {
-  if (!Number.isSafeInteger(amount)) throw new RangeError(`An amount is a whole number of minor units, not ${amount}`)
-  currencyDigits(currency)
-  return { amount: amount === 0 ? 0 : amount, currency }
-}
-
-export const isMoney = (value: unknown): value is Money =>
-  typeof value === 'object' && value !== null && Number.isSafeInteger((value as Money).amount) && typeof (value as Money).currency === 'string' && /^[A-Z]{3}$/.test((value as Money).currency)
+export { currencyDigits, formatMoney, isMoney, money, type Money, type Rounding }
 
 function same(a: Money, b: Money): void {
   if (a.currency !== b.currency) throw new RangeError(`Cannot mix ${a.currency} and ${b.currency}`)
@@ -139,16 +114,6 @@ export function allocateMoney(total: Money, weights: readonly number[], options:
     })
   }
   return parts.map(p => fromBig(p, total.currency))
-}
-
-/** An amount in the locale's way: `1250` EUR is `€ 12,50` in `nl-NL` and `€12.50` in `en-GB`. */
-export function formatMoney(value: Money, locale: string): string {
-  const digits = currencyDigits(value.currency)
-  const format = new Intl.NumberFormat(locale, { style: 'currency', currency: value.currency })
-  // Whole minor units to a decimal string, exactly, so a big amount never goes through a float division.
-  const text = String(Math.abs(value.amount)).padStart(digits + 1, '0')
-  const decimal = digits ? `${text.slice(0, -digits)}.${text.slice(-digits)}` : text
-  return format.format(`${value.amount < 0 ? '-' : ''}${decimal}` as `${number}`)
 }
 
 /**
