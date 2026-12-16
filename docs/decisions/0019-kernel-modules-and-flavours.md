@@ -68,7 +68,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
       ([0011](0011-trusted-and-untrusted-plugins.md) point 3 holds). A change to the SDK lands in them in the same step.
    3. Each package names the SHADE versions it works with, and installing refuses a mismatch, as today.
 5. **Flavours are signed data in the official catalogue.**
-1. A flavour is a manifest: the official packages it installs, with version ranges, the default language, default
+   1. A flavour is a manifest: the official packages it installs, with version ranges, the default language, default
       settings (point 3's switches among them) and optional sample content: a few neutral pages, products or a service,
       marked as samples and removable in one action. First: website, shop, bookings; "bare" installs nothing.
    2. The official catalogue is a static index of the official packages, with their hashes, and of the flavours,
