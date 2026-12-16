@@ -1,11 +1,14 @@
 import type { ColumnPlan, ColumnType, FieldDescriptor, IndexPlan, TablePlan } from '../../../fields/index.ts'
+import type { EntityBehaviour, EntityDeclaration, EntityIndex } from '../../../kernel/entities/index.ts'
 import type { CollectionConfig } from './define.ts'
+import { contentEntity } from './define.ts'
 import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming.ts'
 import { fieldType, isTranslatable } from '../../../fields/index.ts'
 
 /*
  * The generator works in two steps, both pure functions:
- *   1. planCollection(config)  → CollectionPlan  (what tables/columns must exist — testable data)
+ *   1. planEntity(declaration) → EntityPlan  (what tables/columns must exist — testable data; a collection plans
+ *      through it as a content entity, planCollection is the collection-shaped view of it)
  *   2. renderDrizzleSchema()   → TypeScript source for shade/features/entries/server/collections.generated.sql.ts
  * drizzle-kit then diffs that schema against the database and writes the SQL migration.
  */
@@ -19,6 +22,22 @@ export interface CollectionPlan {
   singleton: boolean
   main: TablePlan
   /** Present when `drafts` is not false: same data columns, plus version metadata, plus mirrored child tables. */
+  versions: TablePlan | null
+}
+
+/**
+ * An entity's table plan (RS5a): `planEntity` generalises `planCollection`. A content entity plans exactly the
+ * tables a collection plans today; a record entity plans one table (plus child tables for repeaters).
+ */
+export interface EntityPlan {
+  /** The declaration's name (a collection's slug). */
+  name: string
+  /** The module that owns the entity and its tables. */
+  module: string
+  behaviour: EntityBehaviour
+  singleton: boolean
+  main: TablePlan
+  /** Only a content entity with drafts has versions. */
   versions: TablePlan | null
 }
 
@@ -73,7 +92,28 @@ interface PlanContext {
  *   Postgres's 63-byte limit on nested tables (it would silently truncate them and drift on every migration).
  * Throws for names longer than MAX_IDENTIFIER_LENGTH.
  */
+/** The collection-shaped view of a content entity's plan, for the collections' renderer (render.ts). */
+export function collectionPlanOf(plan: EntityPlan): CollectionPlan {
+  return { slug: plan.name, singleton: plan.singleton, main: plan.main, versions: plan.versions }
+}
+
 export function planCollection(collection: CollectionConfig): CollectionPlan {
+  return collectionPlanOf(planEntity(contentEntity(collection, 'content')))
+}
+
+/**
+ * Turns an entity declaration into its table plan. A `content` entity is a collection: it plans exactly today's
+ * tables (main, versions, child and locales tables). A `record` entity plans one table — `id`, the field columns,
+ * child tables for repeaters, and created/updated with who made it — with no versions and no publishing.
+ */
+export function planEntity(entity: EntityDeclaration): EntityPlan {
+  if (entity.behaviour === 'content') return planContentEntity(entity as EntityDeclaration & CollectionConfig)
+  return planRecordEntity(entity)
+}
+
+/** A content entity's plan: the collection's tables, exactly as `planCollection` has always planned them. */
+function planContentEntity(entity: EntityDeclaration & CollectionConfig): EntityPlan {
+  const collection = entity
   const drafts = collection.drafts !== false
   const singleton = collection.singleton === true
   const mainName = tableName(collection.slug)
@@ -102,7 +142,7 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
   )
 
   // Config-level composite indexes, then the list screen's system indexes.
-  main.indexes.push(...configIndexes(collection, main, true))
+  main.indexes.push(...configIndexes(collection.indexes as readonly EntityIndex[] | undefined, main, true))
   if (!singleton) {
     if (drafts) main.indexes.push({ name: `${mainName}_status_idx`, columns: ['status'], unique: false })
     main.indexes.push({ name: `${mainName}_updated_at_idx`, columns: ['updated_at'], unique: false })
@@ -126,21 +166,46 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
         references: { table: mainName, column: 'id', onDelete: 'cascade' }
       }
     )
-    versions.indexes.push(...configIndexes(collection, versions, false))
+    versions.indexes.push(...configIndexes(collection.indexes as readonly EntityIndex[] | undefined, versions, false))
     versions.indexes.push({ name: indexName(`${name}_parent_idx`), columns: ['parent_id', 'version_created_at'], unique: false })
   }
 
   addLocaleTables(main, singleton)
   if (versions) addLocaleTables(versions, false)
 
-  const plan: CollectionPlan = { slug: collection.slug, singleton, main, versions }
+  const plan: EntityPlan = { name: entity.name, module: entity.module, behaviour: 'content', singleton, main, versions }
   assertIdentifierLengths(plan)
   return plan
 }
 
-/** A collection's config `indexes` on `table`; on the versions table never unique (history repeats values). */
-function configIndexes(collection: CollectionConfig, table: TablePlan, onMain: boolean): IndexPlan[] {
-  return (collection.indexes ?? []).map((definition) => {
+/**
+ * A record entity's plan: one table (plus child tables for repeaters). The row carries `id`, the field columns,
+ * `created_at`/`updated_at` and who made it (`created_by`/`updated_by`, the team's table), like a collection's main
+ * table without publishing: no versions, no status, and no locales table (a record is one row, not per-language
+ * content). Required fields are not-null (there are no drafts to let an incomplete row through).
+ */
+function planRecordEntity(entity: EntityDeclaration): EntityPlan {
+  const mainName = tableName(entity.name)
+  const main = buildTable(mainName, 'main', [], entity.fields as readonly FieldDescriptor[], { side: 'main', drafts: false, singleton: false })
+  main.columns.unshift({ name: 'id', fieldPath: [], type: { kind: 'uuid' }, notNull: true, default: 'gen_random_uuid()' })
+  const teamRef = { table: TEAM_TABLE, column: 'id', onDelete: 'set null' } as const
+  main.columns.push(
+    { name: 'created_at', fieldPath: [], type: { kind: 'timestamptz' }, notNull: true, default: 'now()' },
+    { name: 'updated_at', fieldPath: [], type: { kind: 'timestamptz' }, notNull: true, default: 'now()' },
+    { name: 'created_by', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: teamRef },
+    { name: 'updated_by', fieldPath: [], type: { kind: 'uuid' }, notNull: false, references: teamRef }
+  )
+  main.indexes.push(...configIndexes(entity.indexes as readonly EntityIndex[] | undefined, main, true))
+  main.indexes.push({ name: indexName(`${mainName}_updated_at_idx`), columns: ['updated_at'], unique: false })
+
+  const plan: EntityPlan = { name: entity.name, module: entity.module, behaviour: 'record', singleton: false, main, versions: null }
+  assertIdentifierLengths(plan)
+  return plan
+}
+
+/** An entity's or collection's config `indexes` on `table`; on the versions table never unique (history repeats values). */
+function configIndexes(indexes: readonly EntityIndex[] | undefined, table: TablePlan, onMain: boolean): IndexPlan[] {
+  return (indexes ?? []).map((definition) => {
     const unique = onMain && !!definition.unique
     const columns = definition.fields.map(field => columnOf(table, field))
     const where = Object.entries(definition.where ?? {}).map(([field, value]) => ({ column: columnOf(table, field), value: value as string | number | boolean }))
@@ -209,6 +274,17 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
     // their own: their members and join tables decide).
     if (!type.nested && !type.joins?.(field) && isTranslatable(field)) {
       for (const column of table.columns.slice(before)) column.translatable = true
+    }
+    // An entity-level reference (RS5a): a `<name>_id` column with a foreign key to the referred entity's table
+    // (a relation field plans its own in `to`; `refersTo` is for the other kinds).
+    if (field.refersTo) {
+      table.columns.push({
+        name: `${name}_id`,
+        fieldPath,
+        type: { kind: 'uuid' },
+        notNull,
+        references: { table: tableName(field.refersTo), column: 'id', onDelete: restrict }
+      })
     }
   }
 }
@@ -293,7 +369,7 @@ export function indexName(name: string): string {
 }
 
 /** Every table, column and constraint name must fit Postgres's identifier limit (63 bytes). */
-function assertIdentifierLengths(plan: CollectionPlan): void {
+function assertIdentifierLengths(plan: { name: string, main: TablePlan, versions: TablePlan | null }): void {
   const tooLong: string[] = []
   const check = (name: string) => {
     if (Buffer.byteLength(name) > MAX_IDENTIFIER_LENGTH) tooLong.push(name)
@@ -316,6 +392,6 @@ function assertIdentifierLengths(plan: CollectionPlan): void {
   visit(plan.main)
   if (plan.versions) visit(plan.versions)
   if (tooLong.length) {
-    throw new Error(`Collection "${plan.slug}": identifiers longer than ${MAX_IDENTIFIER_LENGTH} bytes: ${tooLong.join(', ')}. Use shorter slugs or field names.`)
+    throw new Error(`Entity "${plan.name}": identifiers longer than ${MAX_IDENTIFIER_LENGTH} bytes: ${tooLong.join(', ')}. Use shorter names or field names.`)
   }
 }

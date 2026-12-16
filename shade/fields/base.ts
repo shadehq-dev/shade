@@ -1,3 +1,5 @@
+import type { PersonalDataKind } from '../kernel/entities/define.ts'
+
 /** What every field descriptor has, whatever its kind. */
 export interface BaseField<Name extends string = string> {
   /** Prop/field key, camelCase. In collections it also names the column (snake_case). */
@@ -33,6 +35,17 @@ export interface BaseField<Name extends string = string> {
    * not at all. Only fields that hold text take a weight; `false` on a group or a repeater leaves everything inside it out.
    */
   search?: SearchWeight | false
+  /**
+   * Entities (RS5a): the entity this field refers to. Its table plan adds a `<name>_id` column with a foreign key
+   * to that entity's main table; `refersTo` names an entity of the same module, or a kernel/core table
+   * (`accounts`, `team_members`). A `relation` field names its target in `to` instead.
+   */
+  refersTo?: string
+  /**
+   * Entities (RS5a): the kind of personal data this field holds (RS5g's personal-data index keys on it, as a
+   * keyed hash, never in clear): address, name, phone or free text.
+   */
+  personal?: PersonalDataKind
 }
 
 /** How much a match in a field counts in search ranking: `A` the most. */
