@@ -475,6 +475,9 @@ export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/serv
 export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../features/packages/server/catalogue.ts'
 // The flavours, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
 export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../features/packages/server/flavour.ts'
+// RS6f: a flavour's sample content, imported from the catalogue's signed file and removed in one action.
+export { importSampleContent, ImportSampleInput, type SampleImportReport } from '../features/packages/server/sample.ts'
+export { removeSampleContent, sampleContentState, type SampleContentState, type SampleRemoval } from '../features/instance-export/server/sample.ts'
 export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../features/packages/server/catalogue-fetch.ts'
 export { checkFlavourList, verifyFlavourList, type FlavourList, type FlavourListModule, type FlavourManifestLike, type FlavourPlan } from '../kernel/modules/flavour-list.ts'
 export { instanceTrust } from '../features/packages/server/trust-info.ts'
