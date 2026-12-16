@@ -55,7 +55,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     only counted; server errors quoted scrubbed in 120 characters). The others: `failed-sign-ins`, `new-token`, `admins`
     (accounts created as admins, role and custom role changes, admins made active again, `roles.create` and
     `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `modules/team/team/server/alerts.ts`; `account-roles` in
-    `features/accounts/server/alerts.ts`; `plugins`, `package-health` (raised) and `package-refusals` (one module acting as
+    `modules/accounts/accounts/server/alerts.ts`; `plugins`, `package-health` (raised) and `package-refusals` (one module acting as
     itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0011) in
     `features/packages/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `module-health`
     (raised through the fault boundary's `ModuleAlert` port) in `modules/errors/errors/server/module-health.ts`; `backups` (raised) in `modules/backups/backups/server/alerts.ts`;
@@ -106,8 +106,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `apps/api/src/http/errors.ts` — `onError` records every 500 and every `UNAVAILABLE` (503) `ShadeError`
     (`source: 'api'`, request id, method, path; a report without a request takes the id of the request or queued job that is running, `kernel/log-context.ts`, a browser's report none) and counts a refusal for `c.var.ctx.actor`, or for the module when a
     module acting as itself was refused, neither waited for. The accounts' sign-in throws errors that are not Better
-    Auth's own refusals on to it (`refusalOf`, `shade/features/accounts/server/auth.ts`).
-  - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
+    Auth's own refusals on to it (`refusalOf`, `shade/modules/accounts/accounts/server/auth.ts`).
+  - `shade/modules/ai/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
     not a `ShadeError` is recorded (`source: 'api'`, `scope: 'mcp:<tool>'`), neither waited for.
   - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
     module), `sandboxCrashes` (`sandbox`) and `onUnhandledRejection` (records, waiting at most
@@ -230,7 +230,7 @@ What runs where, kept here so the decision can stay short.
   `apps/api/test/error-reporting/sentry.test.ts` — the envelope, URL and auth header; `apps/api/test/config.test.ts` — the DSN's refusals.
 - `shade/test/modules/team/team/server/team.test.ts` — failed sign-ins audited with the lowercase address and the hashed IP,
   never the IP itself.
-- `shade/test/features/ai/server/mcp/tools.test.ts` — over HTTP, a refused tool call counted for the ai user and not
+- `shade/test/modules/ai/ai/server/mcp/tools.test.ts` — over HTTP, a refused tool call counted for the ai user and not
   logged as an error; a tool that throws recorded as `scope: 'mcp:<tool>'`, the model told only "Internal error".
 - `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app) — a failed password hash during an
   editor's or a visitor's sign-in recorded as a 500; a full line of visitors' hashes as a 503 `UNAVAILABLE`.

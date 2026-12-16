@@ -51,7 +51,7 @@ export { moduleConnections, withProcessConnections, type ModuleConnections } fro
 export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CacheGroup, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../../kernel/ports.ts'
 // Circuit breakers for outside services (decision 0018 point 13).
 // The modules' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
-export { clearEveryModuleCache, settleContentClears } from '../../features/cache/server/index.ts'
+export { clearEveryModuleCache, settleContentClears } from '../../modules/cache/cache/server/index.ts'
 export { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, OUTBOUND_LIMIT_WINDOW_MS, OUTBOUND_THROTTLED_WINDOW_MS, useOutboundCounters, type OutboundUse } from '../../kernel/outbound-limit.ts'
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, listBreakers, resetBreaker, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0007 point 3): leases on a store, and the checks.
@@ -113,9 +113,9 @@ export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSec
 export { listOutsideServices, retryOutsideService } from '../../modules/operations/health/server/outside-services.ts'
 export type { HealthProblem, InstalledModuleHealth } from '../../features/packages/shared/health.ts'
 export type { ModuleHealth } from '../../modules/operations/health/shared/health.ts'
-export * from '../../features/ai/server/ai-changes.ts'
+export * from '../../modules/ai/ai/server/ai-changes.ts'
 // An MCP tool call with every check, which the MCP server runs for each call (decision 0010 point 15).
-export { runMcpTool } from '../../features/ai/server/mcp/server.ts'
+export { runMcpTool } from '../../modules/ai/ai/server/mcp/server.ts'
 export { recordAudit, recordAuditAlone } from '../../kernel/events/audit.ts'
 export * from '../../modules/audit/audit/server/audit.ts'
 export * from '../../modules/audit/audit/server/refusals.ts'
@@ -218,10 +218,10 @@ export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTem
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../../modules/email/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../../business/mailing-lists/server/lists.ts'
 export * from '../../business/time-rules/server/time-rules.ts'
-export * from '../../features/accounts/server/accounts.ts'
-export * from '../../features/accounts/server/auth-loader.ts'
-export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../../features/accounts/server/organisations.ts'
-export { assignAccountRoleAs, changeOrganisationRole, organisationRoles, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../../features/accounts/server/roles.ts'
+export * from '../../modules/accounts/accounts/server/accounts.ts'
+export * from '../../modules/accounts/accounts/server/auth-loader.ts'
+export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../../modules/accounts/accounts/server/organisations.ts'
+export { assignAccountRoleAs, changeOrganisationRole, organisationRoles, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../../modules/accounts/accounts/server/roles.ts'
 export { confirmContact, findOrAddContact } from '../../modules/contacts/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.

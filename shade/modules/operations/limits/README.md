@@ -38,7 +38,7 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
 - Where it is asked: `modules/media/media/server/media.ts` (uploads, replacements and crops: storage and
   `assertTeamRoom`), `features/files/server/files.ts` (`put`: storage), `modules/content/entries/server/collections.ts`
   (`create`: entries and `assertTeamRoom`), `modules/team/team/server/team.ts` (created or made active again: team members
-  and `assertTeamRoom`), `features/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
+  and `assertTeamRoom`), `modules/accounts/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
   `LIMIT_USERS`; its transaction ends before the insert, so `account.create.before` counts again with the new user in
   it, under the lock, and deletes and refuses a sign-up past the limit before its email goes),
   `modules/email/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT`, core's own sources `alerts`,
@@ -62,7 +62,7 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
   card's levels and its permission; alerts once a day per level, also when the use moves between 80% and 100%.
 - `shade/test/modules/media/media/server/media.test.ts`: an upload past the storage limit refused, deleting makes room.
 - `shade/test/modules/email/email/server/email.test.ts`: mail over the day's limit logged `limited`, SHADE's own sent.
-- `shade/test/features/accounts/server/accounts.test.ts`: a sign-up past the accounts limit gets 409 with the key; of two
+- `shade/test/modules/accounts/accounts/server/accounts.test.ts`: a sign-up past the accounts limit gets 409 with the key; of two
   sign-ups at once for the last room, one stays and only it gets an email.
 - `apps/api/test/config.test.ts`: the variables, and a limit that is not a whole number from 1 refused at start.
 - `apps/api/test/sweep/access-table.ts`: `GET /api/settings/usage`; `shade/test/contract/service-access.ts`.

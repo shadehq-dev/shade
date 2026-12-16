@@ -6,9 +6,9 @@
  */
 // Which core modules exist and which can be switched off (decision 0003 point 20, decision 0019 point 3).
 import './register-modules.ts'
-import '../features/ai/server/mcp/manifest.ts'
+import '../modules/ai/ai/server/mcp/manifest.ts'
 // The cache capability (decision 0007 point 3): the modules' cache registers the capability it gives.
-import '../features/cache/server/manifest.ts'
+import '../modules/cache/cache/server/manifest.ts'
 import '../features/consent/server/manifest.ts'
 import '../features/data/server/manifest.ts'
 // The email capability (decision 0011): email registers the capability it gives.
@@ -45,9 +45,9 @@ import '../features/retention/server/manifest.ts'
 // The programs capability (decision 0006 point 2): the client's programs a trusted module calls through the host.
 import '../features/programs/server/manifest.ts'
 // The accounts a module's user columns refer to, which the personal data feature part checks (decision 0009).
-import '../features/accounts/server/account-table.ts'
+import '../modules/accounts/accounts/server/account-table.ts'
 // The accounts' own entities, registered for the instance's export from their declarations (RS5d): the export never imports this module.
-import '../features/accounts/server/entity-exports.ts'
+import '../modules/accounts/accounts/server/entity-exports.ts'
 // The contacts a module's contact columns refer to, which the personal data feature part checks too (decision 0012).
 import '../modules/contacts/contacts/server/kept-data.ts'
 // The contacts as a record entity, with their generated service on the People screen's path (RS5i).
@@ -65,7 +65,7 @@ import '../business/time-rules/server/time-rules.ts'
 // The mailing lists' personal data and retention, and what email asks of them (decisions 0013 point 24, 0002 point 21.1).
 import '../business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0009).
-import '../features/accounts/server/manifest.ts'
+import '../modules/accounts/accounts/server/manifest.ts'
 import '../features/webhooks/server/manifest.ts'
 // The channels capability (decision 0013): the kinds of message a module sends to the team's chats.
 import '../features/channels/server/manifest.ts'

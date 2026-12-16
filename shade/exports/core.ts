@@ -5,7 +5,7 @@ import './manifest-parts.ts'
 import '../modules/team/team/server/alerts.ts'
 // Work a member starts in a trusted module (decision 0010 point 11): its uninstall forgets the module's runs.
 import '../modules/team/team/server/member-runs.ts'
-import '../features/accounts/server/alerts.ts'
+import '../modules/accounts/accounts/server/alerts.ts'
 
 /*
  * `@shadestack/core/services`: exactly the names something outside core imports through this entry point (step 4 of the
@@ -120,7 +120,7 @@ export type {
   WorkQueue
 } from '../kernel/ports.ts'
 // The modules' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
-export { clearEveryModuleCache, settleContentClears } from '../features/cache/server/index.ts'
+export { clearEveryModuleCache, settleContentClears } from '../modules/cache/cache/server/index.ts'
 export { useOutboundCounters } from '../kernel/outbound-limit.ts'
 // Circuit breakers for outside services (decision 0018 point 13).
 export {
@@ -180,7 +180,7 @@ export {
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../modules/operations/health/server/outside-services.ts'
 
-export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
+export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../modules/ai/ai/server/index.ts'
 export { listAudit, listAuditActions } from '../modules/audit/audit/server/index.ts'
 export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 // The refusal recorder is the kernel's since RS4d (decision 0018 point 6): it emits `kernel.refusal.recorded` on the bus.
@@ -581,7 +581,7 @@ export {
   signOutAccount,
   updateAccount,
   updateAccountSettings
-} from '../features/accounts/server/accounts.ts'
+} from '../modules/accounts/accounts/server/accounts.ts'
 export {
   confirmAccountAddress,
   createAccountAuth,
@@ -595,8 +595,8 @@ export {
   signOutAccountSession,
   signUpAccount,
   type AccountAuth
-} from '../features/accounts/server/auth-loader.ts'
-export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../features/accounts/server/organisations.ts'
+} from '../modules/accounts/accounts/server/auth-loader.ts'
+export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../modules/accounts/accounts/server/organisations.ts'
 export {
   changeOrganisationRole,
   organisationRoles,
@@ -605,7 +605,7 @@ export {
   listAccountRoleGrants,
   takeAccountRole,
   accountRolesFor
-} from '../features/accounts/server/roles.ts'
+} from '../modules/accounts/accounts/server/roles.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'

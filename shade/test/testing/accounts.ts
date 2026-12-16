@@ -1,6 +1,6 @@
 import type { DbOrTx } from '../../kernel/db/index.ts'
 import { MAIN_TENANT, scopedDb } from '../../kernel/data/scoped.ts'
-import { accountLogins, accounts } from '../../features/accounts/server/accounts.sql.ts'
+import { accountLogins, accounts } from '../../modules/accounts/accounts/server/accounts.sql.ts'
 
 /** An account a test makes straight in the database. */
 export interface TestAccount {

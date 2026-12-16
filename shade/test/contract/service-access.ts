@@ -1,4 +1,4 @@
-import { listDataSourcesTool } from '../../features/ai/server/mcp/tools.ts'
+import { listDataSourcesTool } from '../../modules/ai/ai/server/mcp/tools.ts'
 
 /**
  * Who may call each service that `@shadestack/core/services` and the module SDK's server entry export (decision 0018,

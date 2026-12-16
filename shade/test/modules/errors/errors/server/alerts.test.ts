@@ -2,7 +2,7 @@
 import '../../../../../modules/team/team/server/kept-data.ts'
 // The rules of the team, accounts, modules, programs and health, registered by their parts as the API loads them (the
 // team's and the module manager's through their thresholds, imported below).
-import '../../../../../features/accounts/server/alerts.ts'
+import '../../../../../modules/accounts/accounts/server/alerts.ts'
 import '../../../../../features/programs/server/alerts.ts'
 import '../../../../../modules/errors/errors/server/module-health.ts'
 import { eq, sql } from 'drizzle-orm'

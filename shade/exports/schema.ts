@@ -95,9 +95,9 @@ export { BlockEmailAddressInput, EmailLogQuery, EmailSuppressionQuery, SendTestE
 export { ResetEmailTemplateInput, SendEmailTemplateTestInput, UpdateEmailTemplateInput } from '../modules/email/email/shared/templates.ts'
 export { BulkSubscribersQuery } from '../business/mailing-lists/shared/mailing-lists.ts'
 // Accounts, organisations, links and webhooks.
-export { AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSettings, AccountSignInInput, AccountSignUpInput, ConfirmAccountAddressInput, UpdateAccountInput } from '../features/accounts/shared/accounts.ts'
-export { type AccountRoleGrant, GiveAccountRoleInput } from '../features/accounts/shared/roles.ts'
-export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, OrganisationViewQuery, RenameOrganisationInput, TeamCreateOrganisationInput } from '../features/accounts/shared/organisations.ts'
+export { AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSettings, AccountSignInInput, AccountSignUpInput, ConfirmAccountAddressInput, UpdateAccountInput } from '../modules/accounts/accounts/shared/accounts.ts'
+export { type AccountRoleGrant, GiveAccountRoleInput } from '../modules/accounts/accounts/shared/roles.ts'
+export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, OrganisationViewQuery, RenameOrganisationInput, TeamCreateOrganisationInput } from '../modules/accounts/accounts/shared/organisations.ts'
 export { LinkInput, LinkView, RedeemLinkInput } from '../business/codes/shared/codes.ts'
 export { UpdateWebhookEndpointInput, WebhookEndpointInput } from '../features/webhooks/shared/webhooks.ts'
 // Channels, events, programs, retention, dashboard, consent and privacy.

@@ -31,7 +31,7 @@ points 9 and 14.
 - Uninstalling a trusted module backs its keys up with its data, then deletes them; removing an untrusted one deletes
   them (its export saves them first).
 - Redis holds nothing of kv; it may only speed up counters and expiring keys later, rebuilt from `module_kv`. What a
-  module can rebuild belongs in its cache (`features/cache/README.md`).
+  module can rebuild belongs in its cache (`modules/cache/cache/README.md`).
 
 ## Tests
 

@@ -5,8 +5,8 @@
  * beside the modules' (`apps/admin/app/plugins/module-permissions.ts`), as `@shadestack/core/module-permissions`.
  * Browser-safe: no server code.
  */
-import { accountsPermissions } from '../features/accounts/shared/permissions.ts'
-import { aiPermissions } from '../features/ai/shared/permissions.ts'
+import { accountsPermissions } from '../modules/accounts/accounts/shared/permissions.ts'
+import { aiPermissions } from '../modules/ai/ai/shared/permissions.ts'
 import { auditPermissions } from '../modules/audit/audit/shared/permissions.ts'
 import { backupsPermissions } from '../modules/backups/backups/shared/permissions.ts'
 import { deliveryPermissions } from '../modules/delivery/content-delivery/shared/permissions.ts'

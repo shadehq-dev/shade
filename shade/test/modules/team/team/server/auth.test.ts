@@ -5,7 +5,7 @@ import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../../../../../kernel/db/index.ts'
 import { teamBetterAuth } from '../../../../../modules/team/team/server/auth.ts'
-import { accountBetterAuth } from '../../../../../features/accounts/server/auth.ts'
+import { accountBetterAuth } from '../../../../../modules/accounts/accounts/server/auth.ts'
 
 /*
  * Better Auth kept within bounds (decision 0009). Better Auth signs editors and visitors in; it never decides what
@@ -32,7 +32,7 @@ const CHECKS = 'shade/modules/team/team/README.md'
 
 /** The modules the editors' instance loads (shade/modules/team/team/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'generic-oauth', 'shade-sign-in']
-/** The modules the visitors' instance loads (shade/features/accounts/server/auth.ts): none, only Better Auth's core. */
+/** The modules the visitors' instance loads (shade/modules/accounts/accounts/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
  * Never loaded (decision 0009): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
@@ -81,7 +81,7 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
   'shade/test/modules/team/team/server/secrets-rotation.test.ts': {
     'better-auth/crypto': ['symmetricDecrypt', 'symmetricEncrypt']
   },
-  'shade/features/accounts/server/auth.ts': {
+  'shade/modules/accounts/accounts/server/auth.ts': {
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware', 'isAPIError'],
@@ -100,7 +100,7 @@ const NEVER_NAMES = ['oidcProvider', 'mcp', 'deviceAuthorization']
 /** Better Auth's tables, the team's and the team members' (its copy of each account among them). */
 const BETTER_AUTH_TABLES = ['teamCredentials', 'teamPasskeys', 'teamSessions', 'teamTwoFactors', 'teamLogins', 'teamVerifications', 'userAccounts', 'userLogins', 'userSessions', 'userVerifications']
 /** The files that use them: Better Auth itself (auth.ts) and SHADE's reads and writes of them (auth-store.ts), per part. */
-const AUTH_MODULES = ['shade/modules/team/team/server/auth.ts', 'shade/modules/team/team/server/auth-store.ts', 'shade/features/accounts/server/auth.ts', 'shade/features/accounts/server/auth-store.ts']
+const AUTH_MODULES = ['shade/modules/team/team/server/auth.ts', 'shade/modules/team/team/server/auth-store.ts', 'shade/modules/accounts/accounts/server/auth.ts', 'shade/modules/accounts/accounts/server/auth-store.ts']
 
 /** Folders that hold SHADE's code: core, the apps, the framework packages, the browser tests and these scripts. */
 const CODE_FOLDERS = ['shade', 'apps', 'packages', 'e2e', 'scripts']

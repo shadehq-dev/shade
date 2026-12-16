@@ -61,7 +61,7 @@ Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it 
   source.
 - `shade-plugin-commerce` `test/server/service.test.ts`: the products source sorted by price, with formatted prices and
   SKUs, also beyond the first hundred products.
-- `shade/test/features/ai/server/mcp/tools.test.ts`: `list_data_sources`.
+- `shade/test/modules/ai/ai/server/mcp/tools.test.ts`: `list_data_sources`.
 - The website module's `e2e/editor-data.spec.ts`: a Repeat for each over a collection with formulas reading its items, and
   a template page showing the posts' fields; its site tests (`e2e/site/website.spec.ts`) the items on the built
   site.

@@ -440,7 +440,7 @@ Facts the guide used to give, kept here for developers.
   caused it. Per rebuild: the other frontends' webhooks, then each module's rebuild (the website module's calls the
   site's webhook and logs it), reasons deduplicated. Modules ask for a rebuild with `requestRebuild`, which needs
   `rebuild.request` in the module's `uses` (its own actor). Over MCP `rebuild.read`, `rebuild.trigger`, `build.report`
-  and `rebuild.request` are on the never-exposed list (`shade/features/ai/server/mcp/tools.ts`). Reporting a build
+  and `rebuild.request` are on the never-exposed list (`shade/modules/ai/ai/server/mcp/tools.ts`). Reporting a build
   needs the build token (the site runner).
 - Previews: preview tokens are given to a module's code for a person with `content.read`, signed with `APP_SECRET`
   (HMAC-SHA256, at least 32 characters), name one page version

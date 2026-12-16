@@ -1,5 +1,5 @@
 // Contacts and accounts register where people's data is found, as the API loads them.
-import '../../../../features/accounts/server/kept-data.ts'
+import '../../../../modules/accounts/accounts/server/kept-data.ts'
 import '../../../../modules/contacts/contacts/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { findOrAddContact } from '../../../../modules/contacts/contacts/server/contacts.ts'

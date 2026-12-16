@@ -9,7 +9,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/
 import { can, mayHold } from '../../../../../kernel/permissions.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../../kernel/tar.ts'
 import { createVault } from '../../../../../kernel/vault.ts'
-import { isMcpForbidden } from '../../../../../features/ai/server/mcp/tools.ts'
+import { isMcpForbidden } from '../../../../../modules/ai/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit.ts'
 import { runBackup } from '../../../../../modules/backups/backups/server/backup.ts'
 import { backupDataProducer, listDownloadableBackups } from '../../../../../modules/backups/backups/server/download.ts'

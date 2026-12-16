@@ -651,12 +651,12 @@ describe('the architecture checks', () => {
       './schema': './exports/schema.ts',
       './permissions': './kernel/permissions.ts',
       './sdk': './sdk/index.ts',
-      './door': './features/ai/server/index.ts',
-      './mcp': './features/ai/server/mcp/index.ts',
+      './door': './modules/ai/ai/server/index.ts',
+      './mcp': './modules/ai/ai/server/mcp/index.ts',
       './nested': { types: './features/entries/server/generate/index.ts' },
       './unknown': './nowhere/index.ts'
     })).toEqual([
-      './mcp -> ./features/ai/server/mcp/index.ts',
+      './mcp -> ./modules/ai/ai/server/mcp/index.ts',
       './nested -> ./features/entries/server/generate/index.ts',
       './unknown -> ./nowhere/index.ts'
     ])
@@ -756,7 +756,7 @@ describe('the architecture checks', () => {
 
   // Decision 0019 points 2 and 3: canaries for the module list and the always-on modules' needs.
   describe('the module list', () => {
-    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: featurePart(PARTS.audit!), team: featurePart(PARTS.team!), media: featurePart(PARTS.media!), cache: PARTS.cache!, search: featurePart(PARTS.search!), money: PARTS.money! }
+    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: featurePart(PARTS.audit!), team: featurePart(PARTS.team!), media: featurePart(PARTS.media!), cache: featurePart(PARTS.cache!), search: featurePart(PARTS.search!), money: PARTS.money! }
     const feature = (needs: string[]) => `export default defineFeature({ needs: [${needs.map(need => `'${need}'`).join(', ')}], tables: [] })`
     const world = (modules: string, needs: Record<string, string[]> = {}) => {
       const sources: Record<string, string> = { [MODULE_LIST]: `export const MODULES: readonly ModuleManifest[] = [${modules}]` }
@@ -904,28 +904,28 @@ describe('the architecture checks', () => {
 
   it('finds an import across the wall, and a feature manifest that needs the other side', () => {
     expect(crossedSides(graph([
-      ['features/accounts/server/auth.ts', 'modules/team/team/server/index.ts'],
-      ['modules/team/team/server/team.ts', 'features/accounts/server/index.ts'],
+      ['modules/accounts/accounts/server/auth.ts', 'modules/team/team/server/index.ts'],
+      ['modules/team/team/server/team.ts', 'modules/accounts/accounts/server/index.ts'],
       ['modules/team/team/server/team.ts', 'modules/audit/audit/server/index.ts']
     ]))).toEqual([
-      'features/accounts/server/auth.ts -> modules/team/team/server/index.ts',
-      'modules/team/team/server/team.ts -> features/accounts/server/index.ts'
+      'modules/accounts/accounts/server/auth.ts -> modules/team/team/server/index.ts',
+      'modules/team/team/server/team.ts -> modules/accounts/accounts/server/index.ts'
     ])
     expect(crossedSides(graph([]), [['team', 'accounts']], part => part === 'team' ? ['audit', 'accounts'] : [])).toEqual(['feature.ts: team needs accounts'])
   })
 
   it('finds a website part in core and every import of one (decision 0012)', () => {
     expect(movedParts(graph([
-      ['features/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
+      ['modules/ai/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
       ['modules/delivery/content-delivery/server/public.ts', 'features/layout/server/index.ts', true],
       ['features/packages/server/modules.ts', 'features/redirects/server/index.ts'],
       ['features/entries/server/collections.ts', 'features/data/server/index.ts']
     ]))).toEqual([
-      'features/ai/server/mcp/tools.ts -> features/pages/server/index.ts',
       'features/layout/server/index.ts',
       'features/packages/server/modules.ts -> features/redirects/server/index.ts',
       'features/pages/server/index.ts',
       'features/redirects/server/index.ts',
+      'modules/ai/ai/server/mcp/tools.ts -> features/pages/server/index.ts',
       'modules/delivery/content-delivery/server/public.ts -> features/layout/server/index.ts'
     ])
   })

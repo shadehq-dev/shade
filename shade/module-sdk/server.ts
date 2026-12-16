@@ -8,7 +8,7 @@ import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
 import { accountsForModules, entryTrashForModules, organisationMembersForModules } from '../kernel/upgrades/narrow-views.ts'
 import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../modules/media/media/server/index.ts'
-import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
+import { accountsHoldingRole, assignAccountRoleAs } from '../modules/accounts/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } from '../exports/tables-all.ts'
 import { asModule, moduleOfContext, principalActorOf, requireModuleOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
@@ -18,8 +18,8 @@ import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
 import type { Paginated } from '../kernel/common.ts'
 import type * as z from 'zod'
-import type { McpToolSpec } from '../features/ai/server/mcp/spec.ts'
-import type { ModuleMcpTool } from '../features/ai/server/mcp/manifest.ts'
+import type { McpToolSpec } from '../modules/ai/ai/server/mcp/spec.ts'
+import type { ModuleMcpTool } from '../modules/ai/ai/server/mcp/manifest.ts'
 
 import { recordError } from '../modules/errors/errors/server/index.ts'
 import type { PublishedMedia } from '../modules/media/media/shared/media.ts'
@@ -29,7 +29,7 @@ import { messagesFrom, moduleCatalogue, textsIn as catalogueTextsIn, type Messag
 // Every part of the manifest (each feature declares its own part, decision 0003).
 import '../exports/manifest-parts.ts'
 import type { ErrorLevel } from '../modules/errors/errors/shared/errors.ts'
-import { organisationsOfMember } from '../features/accounts/server/organisation-members.ts'
+import { organisationsOfMember } from '../modules/accounts/accounts/server/organisation-members.ts'
 import { trashedEntryIds as entriesInTrash } from '../modules/content/entries/server/index.ts'
 import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../modules/content/paths/server/index.ts'
 import { readSiteSettings as siteSettings } from '../modules/settings/settings/server/settings.ts'
@@ -59,8 +59,8 @@ export {
 export type { ModuleAccountProfile, ModuleAccountRoleDefinition, ModuleAccountRoles, ModuleAccounts, AccountsRolesGiveGrant } from '../kernel/modules/account-roles.ts'
 // Module roles: the team roles `permissions.roles` declares.
 export type { ModuleTeamRole, TeamRolesGiveGrant } from '../kernel/modules/team-roles.ts'
-export type { ModuleMcpTool } from '../features/ai/server/mcp/manifest.ts'
-export type { McpToolSpec as ModuleMcpToolSpec } from '../features/ai/server/mcp/spec.ts'
+export type { ModuleMcpTool } from '../modules/ai/ai/server/mcp/manifest.ts'
+export type { McpToolSpec as ModuleMcpToolSpec } from '../modules/ai/ai/server/mcp/spec.ts'
 /**
  * An MCP tool for the manifest's `mcp.tools` (experimental): `safe-for-ai` unless `exposure` says `admin-only`. Core
  * parses the input with `spec.input` before it calls the handler, which TypeScript cannot relate to the one handler type
@@ -491,7 +491,7 @@ export { hasCapability } from '../features/packages/server/capabilities.ts'
 export { moduleKv } from '../features/kv/server/kv.ts'
 // The module's own cache (decision 0007 point 3): `moduleCache(ctx)` in Redis, its values tagged with what they depend on,
 // content tags cleared by SHADE when that content changes.
-export { moduleCache, type CacheOptions, type CacheTag, type CacheValue, type ModuleCache } from '../features/cache/server/index.ts'
+export { moduleCache, type CacheOptions, type CacheTag, type CacheValue, type ModuleCache } from '../modules/cache/cache/server/index.ts'
 // The module's own private files (decision 0013 point 17): `moduleFiles(ctx)`, in Postgres, never served by SHADE.
 export { moduleFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0013 point 20): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.

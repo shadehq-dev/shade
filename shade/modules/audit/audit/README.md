@@ -97,7 +97,7 @@ Postgres integration tests, and one Playwright test:
   `package:<name>` and `actorModule`.
 - `shade/test/modules/team/team/server/team.test.ts` — no account can be named `package:…`, and an actor merely named so is
   recorded with `actorModule` null.
-- `shade/test/features/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
+- `shade/test/modules/ai/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
   `via: 'mcp'`.
 - `shade/test/features/packages/server/modules.test.ts` — `packages.enable` / `packages.disable` entries in order.
 - `shade-plugin-appointments` `test/server/turn-off.test.ts` — `packages.export`, `packages.uninstall`,

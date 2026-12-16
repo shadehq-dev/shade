@@ -17,7 +17,7 @@ import { emailQueue, getEmailSettings, isEmailConfigured, languageGroups, listEm
 // Contacts tell email the language each contact last used (registered at load, as in the API).
 import '../../../../../modules/contacts/contacts/server/contacts.ts'
 import { runQueuedJobs } from '../../../../../kernel/queue/queue.ts'
-import { updateAccountSettings } from '../../../../../features/accounts/server/accounts.ts'
+import { updateAccountSettings } from '../../../../../modules/accounts/accounts/server/accounts.ts'
 import { attachmentContent } from '../../../../../modules/email/email/shared/email.ts'
 import { limitUsage } from '../../../../../modules/operations/limits/server/limit-usage.sql.ts'
 import { setLimits } from '../../../../../modules/operations/limits/server/limits.ts'

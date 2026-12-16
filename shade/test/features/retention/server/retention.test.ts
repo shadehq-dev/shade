@@ -3,7 +3,7 @@ import { pgTable, text } from 'drizzle-orm/pg-core'
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../modules/email/email/server/kept-data.ts'
 import '../../../../modules/team/team/server/kept-data.ts'
-import '../../../../features/accounts/server/kept-data.ts'
+import '../../../../modules/accounts/accounts/server/kept-data.ts'
 import '../../../../features/packages/server/kept-data.ts'
 import '../../../../modules/content/entries/server/kept-data.ts'
 import { captureLog } from '../../../testing/log.ts'

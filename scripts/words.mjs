@@ -21,7 +21,7 @@ export const TEAM_SIDE = [
   /^apps\/api\/src\/http\/controllers\/(auth|team|tokens)\.ts$/
 ]
 /** Where the accounts' side lives. */
-export const ACCOUNT_SIDE = [/^shade\/features\/accounts\//, /^shade\/test\/features\/accounts\//]
+export const ACCOUNT_SIDE = [/^shade\/modules\/accounts\//, /^shade\/test\/modules\/accounts\//]
 /** The admin texts people read, in English. */
 export const ENGLISH_TEXTS = [/\/locales\/en\.json$/, /^apps\/admin\/i18n\/locales\/en\.json$/]
 

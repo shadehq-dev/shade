@@ -11,7 +11,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../modules/audit/audit/server/audit.ts'
 import '../../../../modules/email/email/server/email.ts'
-import { getAccountSettings, updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
+import { getAccountSettings, updateAccountSettings } from '../../../../modules/accounts/accounts/server/accounts.ts'
 import { createEntry, getEntry, getSingleton, publishEntry, saveEntry } from '../../../../modules/content/entries/server/index.ts'
 import { createLocalFiles } from '../../../../modules/media/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../modules/media/media/server/media.ts'
@@ -24,7 +24,7 @@ import { importContent, type ContentImportSource } from '../../../../features/in
 import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 // RS5d: the accounts' entities register themselves (personal, so a content export leaves them out); the test entity is not personal.
-import '../../../../features/accounts/server/entity-exports.ts'
+import '../../../../modules/accounts/accounts/server/entity-exports.ts'
 import { registerEntityExport } from '../../../../kernel/entities/index.ts'
 import { widgetsEntity, widgetsTable, widgetsExportAccess, CREATE_WIDGETS_TABLE } from '../../../testing/fixtures/entities.ts'
 

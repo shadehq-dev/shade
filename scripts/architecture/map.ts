@@ -83,8 +83,8 @@ export const PARTS: Record<string, Part> = {
   // A provider behind the `kv` capability (decisions 0007 point 4, 0013): modules' key-value storage, in Postgres.
   'kv': feature('the key-value storage of plugins, with atomic counters (kv)'),
   // The modules' cache in Redis (decision 0007 point 3): cleared by the content events of entries, media and settings.
-  'cache': feature('the cache of plugins, in Redis, cleared when content changes (cache)'),
-  'accounts': feature('accounts: accounts on the frontends and their user roles'),
+  'cache': modulePart('the cache of plugins, in Redis, cleared when content changes (cache)'),
+  'accounts': modulePart('accounts: accounts on the frontends and their user roles'),
   'contacts': modulePart('contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)'),
 
   // The business parts (decision 0002): facts several product modules must agree on, in `business/<name>/`.
@@ -123,7 +123,7 @@ export const PARTS: Record<string, Part> = {
 
   'content-delivery': modulePart('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
 
-  'ai': feature('MCP tools and AI changes'),
+  'ai': modulePart('MCP tools and AI changes'),
   'packages': feature('installing and switching plugins'),
   // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks module widgets' settings.
   'dashboard': modulePart('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),

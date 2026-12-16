@@ -201,11 +201,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/previews/frontends', previews.frontends)
     .get('/collections/:slug/:id/preview-shares', previews.entryShares)
 
-  // AI changes.
-  api.get('/ai-changes', ai.changes)
-    .get('/ai-changes/count', ai.count)
-    .get('/ai-changes/inbox', ai.inbox)
-    .post('/ai-changes/:versionId/revert', ai.revert)
+  // AI changes: 404 while the ai module is switched off (RS9h).
+  api.group({ prefix: '/ai-changes', middleware: [moduleOn('ai')] }, group => group
+    .get('', ai.changes)
+    .get('/count', ai.count)
+    .get('/inbox', ai.inbox)
+    .post('/:versionId/revert', ai.revert))
 
   api.group({ prefix: '/media' }, group => group
     .get('', media.index)
@@ -435,7 +436,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.put('/email/templates/:id/:language', email.updateTemplate)
     .delete('/email/templates/:id/:language', email.resetTemplate)
 
-  personal.group({ prefix: '/accounts' }, group => group
+  // Accounts' own admin routes: 404 while the accounts module is switched off (RS9h).
+  personal.group({ prefix: '/accounts', middleware: [moduleOn('accounts')] }, group => group
     .get('/settings', accounts.settings)
     .put('/settings', accounts.updateSettings)
     .get('', accounts.index)
@@ -451,7 +453,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id', accounts.destroy))
 
   // Organisations (decision 0009 point 28): session only, as the accounts are.
-  personal.group({ prefix: '/organisations' }, group => group
+  personal.group({ prefix: '/organisations', middleware: [moduleOn('accounts')] }, group => group
     .get('', organisations.index)
     .post('', organisations.create)
     .get('/:id', organisations.show)

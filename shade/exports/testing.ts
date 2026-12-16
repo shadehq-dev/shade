@@ -51,7 +51,7 @@ export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 // Passwords, tokens and sign-in mail.
 export { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, passwordHashing, PASSWORD_HASH_LINE } from '../kernel/passwords.ts'
 export { hashToken } from '../modules/team/team/server/crypto.ts'
-export type { AccountMail } from '../features/accounts/server/auth-common.ts'
+export type { AccountMail } from '../modules/accounts/accounts/server/auth-common.ts'
 export type { TokenCall } from '../modules/team/team/server/token-requests.ts'
 export { checkAlerts } from '../modules/errors/errors/server/alerts.ts'
 

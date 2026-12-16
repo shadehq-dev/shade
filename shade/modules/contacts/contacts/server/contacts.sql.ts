@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../../kernel/db/columns.ts'
-import { accounts } from '../../../../features/accounts/server/index.ts'
+import { accounts } from '../../../../modules/accounts/accounts/server/index.ts'
 
 /*
  * Contacts (decision 0002 point 24): one row per email address a module met, with or without an account. A contact

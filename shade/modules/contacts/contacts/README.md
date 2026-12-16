@@ -47,7 +47,7 @@ this module (`linkSignedInAccount`), so the always-on module needs no switched o
   a typed address links no account, a confirmation link confirms without linking, signing in confirms and links; the
   list and a contact are for admins only; privacy finds and erases by contact, keeping a contact that kept rows refer
   to; the contacts linked to an account are found by the account's address.
-- `shade/test/features/accounts/server/accounts.test.ts`: signing in confirms the contact and links it.
+- `shade/test/modules/accounts/accounts/server/accounts.test.ts`: signing in confirms the contact and links it.
 - `shade/test/kernel/modules/loader.test.ts`: a table referring to contacts needs an erasing source.
 - `shade/test/features/packages/server/admin-parts.test.ts`: `contactPanels` are checked and listed as places.
 - The first accounts' tests: commerce's and appointments' `test/server/service.test.ts` (orders and bookings by contact,

@@ -15,7 +15,7 @@ itself is only what a module may do (`kernel/modules/capabilities/`); the regist
   its `name`, whether it is `configured` and `enabled`, the providers it `dependsOn`, and `importSettings`, its own
   update service for a content export's import, decision 0007 point 11.12): `email`
   (`modules/email/email/server/email.ts`) and `accounts`, which
-  depends on email (`features/accounts/server/accounts.ts`).
+  depends on email (`modules/accounts/accounts/server/accounts.ts`).
 - **What others ask**: `providerStatus` (configured, on, ready; an unknown name is none of these), `readyProviders` (the
   module manager's check of a module's required capabilities, `features/packages/server/modules.ts`),
   `missingDependencies` (before a provider is switched on) and `neededBy` (before one stops working: providers that
@@ -48,5 +48,5 @@ itself is only what a module may do (`kernel/modules/capabilities/`); the regist
   a blank secret and one without a vault refused, two saves at once keeping each other's secret, core's rows read
   through their schema.
 - The settings store through its accounts: `shade/test/modules/email/email/server/email.test.ts`,
-  `shade/test/features/accounts/server/accounts.test.ts`,
+  `shade/test/modules/accounts/accounts/server/accounts.test.ts`,
   `shade/test/features/retention/server/retention.test.ts`.

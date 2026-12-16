@@ -26,4 +26,4 @@ export { type DevModule, devModuleFolders, devModulesRefusal, loadDevModules, wi
 export { assertModuleOn, moduleState, isModuleOn, moduleOfPart, knownModules, knownParts } from '../kernel/module-switch.ts'
 export { isMaintenanceForced, isMaintenanceOn, isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S, maintenanceRefusal, onMaintenanceChange, setMaintenanceForced } from '../kernel/maintenance.ts'
 export { readTarHeader, TAR_BLOCK } from '../kernel/tar.ts'
-export { activeMcpTools } from '../features/ai/server/index.ts'
+export { activeMcpTools } from '../modules/ai/ai/server/index.ts'

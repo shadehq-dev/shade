@@ -11,7 +11,7 @@ import { defineModule, loadModules, setUntrustedModules } from '../../../../kern
 import { createVault } from '../../../../kernel/vault.ts'
 import { capabilityActive, capabilityStates, hasCapability, setOptionalCapability } from '../../../../features/packages/server/capabilities.ts'
 import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
-import { updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
+import { updateAccountSettings } from '../../../../modules/accounts/accounts/server/accounts.ts'
 import { refreshInstalledModuleSwitch } from '../../../../features/packages/server/modules.ts'
 import { setModuleEnabled } from '../../../../features/packages/server/turn-off.ts'
 import { checkSandboxPackage, installSandboxPackage, listUntrustedModuleRows, sandboxCall, untrustedModuleOf, updateUntrustedModuleSettings } from '../../../../features/packages/server/untrusted.ts'
