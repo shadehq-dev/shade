@@ -139,6 +139,7 @@
       "delivery",
       "email",
       "errors",
+      "export",
       "files",
       "kernel",
       "kv",
@@ -726,6 +727,20 @@
       "errors"
     ]
   },
+  "sample_items": {
+    "select": [
+      "export"
+    ],
+    "insert": [
+      "export"
+    ],
+    "update": [
+      "export"
+    ],
+    "delete": [
+      "export"
+    ]
+  },
   "module_files": {
     "select": [
       "files"
@@ -1147,6 +1162,20 @@
     ]
   },
   "module_process_status": {
+    "select": [
+      "packages"
+    ],
+    "insert": [
+      "packages"
+    ],
+    "update": [
+      "packages"
+    ],
+    "delete": [
+      "packages"
+    ]
+  },
+  "module_revocations": {
     "select": [
       "packages"
     ],

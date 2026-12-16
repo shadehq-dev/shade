@@ -44,6 +44,7 @@ const CORE_WORK = 'core\'s own work outside a request (a job or the server), wit
 
 export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // Permission checks first.
+  applyConfiguredFlavour: checks({ catalogue: null }, {}),
   approvalPasskeyOptions: checks({ approvalsOn: true }, {}),
   approvalReview: checks({ approvalsOn: true }, {}, 'x'),
   approveModulePackage: checks({ approvalsOn: true }, {}, 'x', {}),
@@ -84,6 +85,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   checkAlerts: checks(),
   capabilityStates: checks('weather'),
   checkSandboxPackage: checks(),
+  chooseFirstRun: checks({}, { catalogue: null }, {}),
   compareEntryVersions: checks(PROBE_COLLECTION, ID, ID),
   createApiToken: checks(),
   createCustomRole: checks(),
@@ -170,11 +172,13 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   getUntrustedModuleSettings: checks(),
   getAccountSettings: checks(),
   giveAccountRole: checks(),
+  firstRunOverview: checks({ catalogue: null }),
   finishModuleSetup: checks({ skipped: true }),
   inspectModulePackage: checks(),
   inspectModulePackages: checks([]),
   installSandboxPackage: checks(),
   installModulePackage: checks(),
+  installModulePackageFromFile: checks(),
   installModulePackages: checks({ acceptTrusted: true, packages: [] }),
   keptPackageSwitch: checks('x', { trustedKeys: [], approvalsOn: false }),
   moduleSetupCatalogue: checks({ catalogue: null, approvalsOn: false }),
@@ -628,6 +632,13 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   usageForMetrics: internal('the metrics endpoint reads the usage per limit (decision 0004 point 15.8); it sits behind its own token and port, not an actor'),
   refreshInstalledModuleSwitch: internal(PLUGIN_LOADER),
   queueBacklog: internal('the metrics endpoint reads the backlog of the outbox per queue (decision 0018 point 11.4); it sits behind its own token and port, not an actor'),
+  // RS6b/RS6e: the revocation list and the first-run step's reads, all behind callers that checked already.
+  applyFetchedRevocationList: internal('the daily revocation fetch (a schedule on the worker) applies the list it fetched; a refused list changes nothing'),
+  applyRevocationListToDb: internal('stores a verified revocation list, adds only; called at start and by the fetch, which verify first'),
+  currentRevocations: internal('the stored revocations as the trust check reads them, inside install and consent, which checked packages.manage'),
+  revocationsAtStart: internal(`${CORE_WORK}: the stored revocations plus the image's list, applied at start`),
+  storedRevocationState: internal(`${SERVER_START}: the stored revocations, read at start and by install; every caller checked first`),
+  moduleSetupOpen: internal('whether the first-run step is still to come, read by the first-run services after their packages.manage check'),
   indexEntry: open(`${CORE_WORK}: the search's job writes an entry's rows from its current state (decision 0008 point 12.4)`),
   rebuildPage: open(`${CORE_WORK}: the search's job indexes a page of a collection's entries (decision 0008 point 12.4)`),
   queueRebuilds: open(`${CORE_WORK}: the search's schedule queues the build of a collection's index (decision 0008 point 12.4)`),

@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { verifyCatalogueIndex } from '../../../kernel/modules/catalogue-index.ts'
@@ -66,8 +67,8 @@ export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'releaseKeys
   }
 }
 
-/** Whether the first-run step is still to come: not gone through, and no module installed (by hand, say). Exported for the first run on the owner link (batch RS6d, `first-run.ts`). */
-export async function moduleSetupOpen(ctx: ServiceContext): Promise<boolean> {
+/** Whether the first-run step is still to come: not gone through, and no module installed (by hand, say). No permission check: the first-run services read it after their own `packages.manage` check (batch RS6d, `first-run.ts`). */
+export async function moduleSetupOpen(ctx: DataContext): Promise<boolean> {
   const [finished] = await db(ctx).select({ id: moduleSetup.id }).from(moduleSetup).limit(1)
   if (finished) return false
   const [trusted] = await db(ctx).select({ name: modulePackages.name }).from(modulePackages).limit(1)

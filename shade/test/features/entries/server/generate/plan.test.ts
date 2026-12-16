@@ -337,10 +337,11 @@ describe('planEntity — record entities', () => {
     })
     const plan = planEntity(invoice)
     expect(column(plan.main, 'holder_id').references).toEqual({ table: 'contacts', column: 'id', onDelete: 'restrict' })
-    // A declaration names only its own module's tables: contacts is an entity of module billing, or a kernel/core table.
+    // A declaration names only its own module's tables: contacts is an entity of module billing, or a kernel/core table
+    // (contacts itself is a core table since RS5i, so the negative case names one that is neither).
     validateEntities([invoice, defineEntity({ name: 'contacts', module: 'billing', label: { singular: 'Contact', plural: 'Contacts' }, behaviour: 'record', fields: [] })])
-    expect(() => validateEntities([invoice, defineEntity({ name: 'contacts', module: 'other', label: { singular: 'C', plural: 'C' }, behaviour: 'record', fields: [] })]))
-      .toThrow(/refersTo "contacts" is not an entity of module "billing"/)
+    const stray = defineEntity({ ...invoice, fields: [{ kind: 'text', name: 'holder', label: 'Holder', refersTo: 'not-an-entity' }] })
+    expect(() => validateEntities([stray])).toThrow(/refersTo "not-an-entity" is not an entity of module "billing"/)
   })
 
   it('plans a content entity exactly like planCollection (the golden files hold)', () => {
