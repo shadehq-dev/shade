@@ -45,7 +45,7 @@ const ListModule = z.object({
   version: z.string().regex(VERSION, 'A version, 1.2.3').optional(),
   sha256: Sha256.optional(),
   requires: z.array(Name).max(100).optional()
-}).strict().refine(entry => (entry.version === undefined) === (entry.sha256 === undefined), { message: 'A package module names its version and hash together; a built-in one neither' })
+}).strict().refine(entry => (entry.version === undefined) === (entry.sha256 === undefined), { message: 'A package module names its version and hash together; a built-in one neither', params: { key: 'packages.errors.flavourEntry' } })
 
 /** The signed flavour list, verified. */
 export interface FlavourList {

@@ -105,6 +105,7 @@ export async function chooseFirstRun(ctx: ServiceContext, input: unknown, config
  * the choice was made, else null.
  */
 export async function applyConfiguredFlavour(ctx: ServiceContext, config: FirstRunConfig, options: { seams?: OutboundSeams } = {}): Promise<FirstRunResult | null> {
+  assertCan(ctx.actor, 'packages.manage')
   if (!config.flavour) return null
   if (!await moduleSetupOpen(ctx)) return null
   try {

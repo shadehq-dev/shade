@@ -509,7 +509,19 @@
       "keptNotFound": "No kept version of this module",
       "keptRefused": "\"{plugin}\" can't switch to {version}: {problem}",
       "keptChanged": "The module changed meanwhile: look at it again",
-      "catalogueNotFound": "The module catalogue has no such package"
+      "catalogueNotFound": "The module catalogue has no such package",
+      "firstRunClosed": "The first run is already done",
+      "noFlavour": "The catalogue's index lists no valid \"{flavour}\" flavour",
+      "flavourList": "The \"{flavour}\" flavour's list is refused: {problem}",
+      "flavourPackage": "The flavour's {plugin}{'@'}{version} failed its check: {problem}",
+      "revokedHash": "This package is revoked: its hash is on the revocation list",
+      "revokedKey": "This package is revoked: its signing key \"{key}\" is on the revocation list",
+      "noSample": "The \"{flavour}\" flavour offers no sample content",
+      "sampleFlavour": "The sample file is for the flavour \"{id}\", not \"{flavour}\"",
+      "flavourEntry": "A package module names its version and hash together; a built-in one neither"
+    },
+    "setup": {
+      "catalogueFailed": "The module catalogue could not be fetched"
     },
     "secretsRotation": {
       "title": "APP_SECRET is being changed: the previous one is still set",

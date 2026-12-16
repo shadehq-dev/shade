@@ -114,7 +114,7 @@ test('a release-signed package installs as official, and the screens label its s
   const consent = page.getByTestId('plugin-install')
   await expect(page.getByRole('dialog')).toContainText('Install official-probe?')
   // Who vouches for it: the release key of the image, labelled Official — not the operator's keys, not an approval.
-  await expect(consent.getByTestId('plugin-install-signature')).toContainText("Official: signed by SHADE's release key (main)")
+  await expect(consent.getByTestId('plugin-install-signature')).toContainText('Official: signed by SHADE\'s release key (main)')
   await expect(consent).toContainText('This module will be trusted')
   await page.getByTestId('plugin-install-name').fill('official-probe')
   await page.getByTestId('plugin-install-confirm').click()
@@ -122,7 +122,7 @@ test('a release-signed package installs as official, and the screens label its s
   // Installed as trusted, waiting for a restart, and the packages list shows the signer it was installed under.
   await expect(panel.getByTestId('plugin-package-official-probe')).toContainText('0.0.1')
   await expect(panel.getByTestId('plugin-package-official-probe')).toContainText('After a restart')
-  await expect(panel.getByTestId('plugin-package-official-probe').getByTestId('plugin-package-signer')).toHaveText("Official: signed by SHADE's release key (main)")
+  await expect(panel.getByTestId('plugin-package-official-probe').getByTestId('plugin-package-signer')).toHaveText('Official: signed by SHADE\'s release key (main)')
 
   // Removed again, so no restart is left pending for the other specs on this server.
   await panel.getByRole('button', { name: 'Remove official-probe' }).click()
