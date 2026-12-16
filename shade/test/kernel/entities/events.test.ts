@@ -56,8 +56,8 @@ describe('the generated events of a record entity and their audit line (RS5c)', 
     registerActions('test-entities', entityActionsOf([widgetsEntity, gadgetsEntity]) as never, {
       editor: ['test-entities.widgets.read', 'test-entities.gadgets.read']
     } as never)
-    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, data: moduleData('test-entities') }))
-    registerEntityService(gadgetsEntity, recordService(gadgetsEntity, { table: gadgetsTable, data: moduleData('test-entities') }))
+    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
+    registerEntityService(gadgetsEntity, recordService(gadgetsEntity, { table: gadgetsTable, handle: moduleData('test-entities').db }))
     // The audit module's in-transaction subscriber, which writes the audit line's entry.
     if (!subscribersOf(AUDIT_RECORD).some(subscriber => subscriber.key === 'audit')) subscribeAudit()
   })

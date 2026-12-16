@@ -134,7 +134,7 @@ describe('every service checks who calls it (decision 0018)', () => {
     registerCollectionTables(collectionTables)
     registerActions('test-entities', entityActionsOf([widgetsEntity]) as never)
     // The test record entity (RS5b), so the generated service's dispatchers get as far as their permission check.
-    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, data: moduleData('test-entities') }))
+    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
   })
   afterAll(() => {
     unregisterEntityServices()
@@ -286,7 +286,7 @@ describe('every service against every principal and token kind, by the one permi
     registerCollectionTables(collectionTables)
     registerActions('test-entities', entityActionsOf([widgetsEntity]) as never)
     // The test record entity (RS5b), so the generated service's dispatchers get as far as their permission check.
-    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, data: moduleData('test-entities') }))
+    registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
   })
   afterAll(() => {
     unregisterEntityServices()

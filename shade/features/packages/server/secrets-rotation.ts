@@ -138,7 +138,7 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
   // data migration: its row goes and the queueing below runs `core:personal-data-index` again from the beginning
   // (its first batch clears the index and refills it with the new key's hashes).
   await inTransaction(ctx, async (inTx) => {
-    await forgetDataMigration(inTx.db, dataMigrationId(null, 'personal-data-index'))
+    await forgetDataMigration(db(inTx), dataMigrationId(null, 'personal-data-index'))
   })
   await queueDataMigrations(ctx)
   return { keyId: vault.keyId, stores, plugins, complete }

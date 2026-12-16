@@ -106,7 +106,7 @@ describe('the personal-data index (RS5g)', () => {
     await test.owner.execute(sql.raw(CREATE_PEOPLE_TABLE))
     validateEntities([peopleEntity])
     registerActions('test-entities', entityActionsOf([peopleEntity]) as never, { editor: ['test-entities.people.read'] } as never)
-    people = recordService(peopleEntity, { table: peopleTable, data: moduleData('test-entities') })
+    people = recordService(peopleEntity, { table: peopleTable, handle: moduleData('test-entities').db })
     registerEntityService(peopleEntity, people)
   })
   afterEach(async () => {

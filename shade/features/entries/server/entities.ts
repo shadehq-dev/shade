@@ -44,8 +44,8 @@ import { collectPersonalRows, scrubPersonalValues } from './personal.ts'
 export interface RecordServiceOptions {
   /** The entity's main table, with `id`, `createdAt`, `updatedAt`, `createdBy`, `updatedBy` and, with `trash`, `deletedAt`. */
   table: PgTable
-  /** The module's own handle (`moduleData(<module>)` from its `server/data.ts`): every query runs as the module. */
-  data: ModuleData
+  /** The module's own handle accessor (`db` from its `server/data.ts`, a `ModuleData`'s `db`): every query runs as the module. */
+  handle: ModuleData['db']
 }
 
 /** The generated service of one record entity. */
@@ -518,7 +518,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
   if (entity.behaviour !== 'record') throw new Error(`Entity "${entity.module}.${entity.name}": the generated record service serves record entities (behaviour "record")`)
   const table = options.table
   const columns = recordColumns(table, entity.trash === true)
-  const handle = options.data
+  const handle = options.handle
   const names = entityActionNames(entity)
   const schema = (mode: 'publish' | 'patch') => buildEntrySchema({ fields: entity.fields as never }, mode)
   // The personal-data index (RS5g): a record entity's personal values are keyed under `<module>.<name>`.
@@ -557,7 +557,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
   const findRow = async (ctx: ServiceContext, id: string, action: string): Promise<Row> => {
     const key = normalizeUuid(id)
     if (!key) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
-    const rows = await handle.db(ctx).select().from(table).where(and(eq(columns.id, key), ...baseConditions(entity, columns, table, ctx.actor, action, 'no'))) as Row[]
+    const rows = await handle(ctx).select().from(table).where(and(eq(columns.id, key), ...baseConditions(entity, columns, table, ctx.actor, action, 'no'))) as Row[]
     if (!rows[0]) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
     return rows[0]
   }
@@ -574,7 +574,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         afterSql(sort, columns, parsed.after),
         ...baseConditions(entity, columns, table, ctx.actor, action, parsed.trashed)
       ]
-      const rows = await handle.db(ctx).select().from(table).where(and(...conditions)).orderBy(...sort.order).limit(parsed.limit + 1) as Row[]
+      const rows = await handle(ctx).select().from(table).where(and(...conditions)).orderBy(...sort.order).limit(parsed.limit + 1) as Row[]
       const page = rows.slice(0, parsed.limit)
       const last = page[page.length - 1]
       return {
@@ -596,7 +596,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
       refuseLockedFields(rules, raw, null)
       const data = parseData('publish', raw)
       return inTransaction(ctx, async (inTx) => {
-        const tx = handle.db(inTx)
+        const tx = handle(inTx)
         const actorId = ctx.actor?.id ?? null
         const values: Row = { ...toRecordColumns(entity, data) }
         if (columns.createdBy) values.createdBy = actorId
@@ -618,7 +618,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
       if (!key) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
       const rules = fieldRulesOf(ctx.actor, action)
       return inTransaction(ctx, async (inTx) => {
-        const tx = handle.db(inTx)
+        const tx = handle(inTx)
         const rows = await tx.select().from(table).where(and(eq(columns.id, key), ...baseConditions(entity, columns, table, ctx.actor, action, 'no'))) as Row[]
         const stored = rows[0]
         if (!stored) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
@@ -644,7 +644,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
       const key = normalizeUuid(id)
       if (!key) throw notFound({ key: 'entries.errors.notFound', params: { item: entity.label.singular } }, `${entity.label.singular} not found`)
       await inTransaction(ctx, async (inTx) => {
-        const tx = handle.db(inTx)
+        const tx = handle(inTx)
         const conditions = and(eq(columns.id, key), ...baseConditions(entity, columns, table, ctx.actor, action, 'all'))
         const rows = await tx.select().from(table).where(conditions) as Row[]
         const stored = rows[0]
@@ -671,7 +671,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         if (!mine.length) return []
         const hashes = new Set(mine.map(row => row.hash))
         const records: { entity: string, id: string, fieldPath: string, kind: string, value: string }[] = []
-        const asModule = handle.db(ctx)
+        const asModule = handle(ctx)
         for (const row of mine) {
           const found = await asModule.select().from(table).where(eq(columns.id, row.id as never)) as Row[]
           if (!found[0]) continue
@@ -687,7 +687,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
         const mine = rows.filter(row => row.entity === entityKey)
         if (!mine.length) return 0
         const hashes = new Set(mine.map(row => row.hash))
-        const asModule = handle.db(ctx)
+        const asModule = handle(ctx)
         let erased = 0
         for (const row of mine) {
           const found = await asModule.select().from(table).where(eq(columns.id, row.id as never)) as Row[]
@@ -697,7 +697,7 @@ export function recordService(entity: EntityDeclaration, options: RecordServiceO
           if (!scrubbed) continue
           await asModule.update(table).set({ ...toRecordColumns(entity, data), updatedAt: new Date() } as never).where(eq(columns.id, row.id as never))
           // The index is rewritten in the same transaction, so the scrubbed values leave no stale row.
-          await writePersonalData(ctx.db, vault, { entity: entityKey, id: row.id }, 'latest', personalRowsOf(data))
+          await writePersonalData(asModule, vault, { entity: entityKey, id: row.id }, 'latest', personalRowsOf(data))
           erased++
         }
         return erased
