@@ -167,7 +167,7 @@ export { listInstalledModuleHealth, installedModuleHealthSchedule } from '../fea
 // The modules' health (the kernel's fault boundary) and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { recordScheduleRun } from '../kernel/modules/measures.ts'
 export { moduleHealthSchedule } from '../kernel/modules/fault-boundary.ts'
-export { listModuleHealth } from '../features/health/server/module-health.ts'
+export { listModuleHealth } from '../modules/operations/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
 export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/packages/server/oauth.ts'
 export {
@@ -178,7 +178,7 @@ export {
   type RotateSecretsResult
 } from '../features/packages/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
-export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
+export { listOutsideServices, retryOutsideService } from '../modules/operations/health/server/outside-services.ts'
 
 export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
 export { listAudit, listAuditActions } from '../modules/audit/audit/server/index.ts'
@@ -297,7 +297,7 @@ export {
   refreshMaintenance,
   setMaintenanceMode,
   switchMaintenanceAsSystem
-} from '../modules/settings/settings/server/maintenance.ts'
+} from '../modules/operations/status/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../modules/settings/settings/server/about.ts'
 export {
   allowPasskeyAddition,
@@ -507,11 +507,11 @@ export {
   setOptionalCapability
 } from '../features/packages/server/capabilities.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
-export { countRequest, getUsage, setLimits, usageForMetrics } from '../features/limits/server/index.ts'
+export { countRequest, getUsage, setLimits, usageForMetrics } from '../modules/operations/limits/server/index.ts'
 // The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.
-export { getSystemStatus } from '../features/status/server/index.ts'
+export { getSystemStatus } from '../modules/operations/status/server/index.ts'
 // Scheduled, encrypted backups (decision 0007 point 9): the schedules the worker adds where there is a target, and the status.
-export { backupDataProducer, listDownloadableBackups } from '../features/backups/server/index.ts'
+export { backupDataProducer, listDownloadableBackups } from '../modules/backups/backups/server/index.ts'
 // Exporting an instance (decision 0007 point 11): one readable .tar, after signing in again.
 export {
   importContent,
@@ -523,7 +523,7 @@ export {
   type InstanceExport
 } from '../features/instance-export/server/index.ts'
 // Updates (decision 0004 point 6): the release file, the preview of an update, the update history and the update notice (decision 0001 point 10).
-export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../features/upgrades/server/index.ts'
+export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../modules/operations/upgrades/server/index.ts'
 export {
   backupSchedules,
   checkBackup,
@@ -551,7 +551,7 @@ export {
   type RehearsalOptions,
   type RestoredChecks,
   type RestoreSource
-} from '../features/backups/server/index.ts'
+} from '../modules/backups/backups/server/index.ts'
 export { dataSourceShape, resolveDataSource } from '../features/data/server/sources.ts'
 export {
   getEmailSettings,
@@ -622,10 +622,10 @@ export { dataMigrationRecords, queueDataMigrations } from '../kernel/upgrades/da
 export { applyRowSecurity, assertRowSecurity, registeredCoreTables, rowSecurityProblems } from '../kernel/upgrades/row-security.ts'
 export { narrowViewProblems } from '../kernel/upgrades/narrow-views.ts'
 export { guardedTableNames } from '../kernel/modules/loader.ts'
-export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
+export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../modules/operations/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../kernel/queue/queue.ts'
 export { moduleOfJobQueue } from '../kernel/queue/module-jobs.ts'
-export { cancelQueuedJob, type QueueReport, readQueueReport } from '../features/queue/server/index.ts'
+export { cancelQueuedJob, type QueueReport, readQueueReport } from '../modules/operations/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../modules/errors/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.

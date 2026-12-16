@@ -20,7 +20,7 @@ import { randomBytes } from 'node:crypto'
 import { confirmedAmong } from './bulk-lists.ts'
 import { objectedAmong } from './objections.ts'
 import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
-import { hasRoom } from '../../../../features/limits/server/index.ts'
+import { hasRoom } from '../../../../modules/operations/limits/server/index.ts'
 // What counts toward the emails-per-day limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'

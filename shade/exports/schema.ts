@@ -31,7 +31,7 @@ export { PurgeTargetInput, type PurgeTargetList, ReportFrontendBuildInput, ROUTE
 // Settings, features and maintenance.
 export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettingsInput } from '../modules/settings/settings/shared/settings.ts'
 export { SetModuleInput } from '../modules/settings/settings/shared/module-switches.ts'
-export { type MaintenanceInfo, SetMaintenanceInput } from '../modules/settings/settings/shared/maintenance.ts'
+export { type MaintenanceInfo, SetMaintenanceInput } from '../modules/operations/status/shared/maintenance.ts'
 export { type ThirdPartyLicence } from '../modules/settings/settings/shared/about.ts'
 // Modules: packages, the admin host and the trust approval.
 export {
@@ -87,7 +87,7 @@ export {
 // The flavours and the first run (batches RS6c and RS6d): the flavour ids and the first run's input and views.
 export { BARE_FLAVOUR, FLAVOUR_IDS, REVOCATIONS_PATH, type FlavourId, type FlavourManifest, type FlavourInstallReport, type FlavourPackage } from '../features/packages/shared/flavour.ts'
 export { FirstRunChoice, FIRST_RUN_LANGUAGES, type FirstRunFlavour, type FirstRunOverview, type FirstRunResult } from '../features/packages/shared/first-run.ts'
-export { RetryOutsideServiceInput } from '../features/health/shared/health.ts'
+export { RetryOutsideServiceInput } from '../modules/operations/health/shared/health.ts'
 // Data, paths, email, mailing lists and contacts.
 export { DataItem, type DataResult, type ItemField } from '../features/data/shared/sources.ts'
 export { PublishedPageSummary } from '../modules/content/paths/shared/paths.ts'
@@ -112,8 +112,8 @@ export { PublishedConsentCategory } from '../modules/delivery/content-delivery/s
 export { PersonQuery } from '../features/privacy/shared/privacy.ts'
 // Errors, backups, limits, tax and ids.
 export { type AdminPartKind, type BackgroundWorkStatus, ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../modules/errors/errors/shared/errors.ts'
-export { BackupManifest, UpdateBackupSettingsInput } from '../features/backups/shared/backups.ts'
-export { type LimitName } from '../features/limits/shared/limits.ts'
+export { BackupManifest, UpdateBackupSettingsInput } from '../modules/backups/backups/shared/backups.ts'
+export { type LimitName } from '../modules/operations/limits/shared/limits.ts'
 export { VatNumberCheckInput, VatRateChange } from '../business/tax/shared/settings.ts'
 export { type AccountId, toAccountId } from '../kernel/identity/ids.ts'
 // Fields, search, locations and releases.
@@ -122,4 +122,4 @@ export { type FieldDescriptor, type FieldKind } from '../modules/content/fields/
 export { LinkValue } from '../modules/content/fields/values.ts'
 export { type SearchHighlight, type SearchHit, SearchQuery, type SearchResult } from '../modules/search/search/shared/search.ts'
 export { LocationInput, UpdateLocationInput } from '../business/locations/shared/locations.ts'
-export { PreviewUpdateInput, ReleaseFile, type UpdatePreview } from '../features/upgrades/shared/release.ts'
+export { PreviewUpdateInput, ReleaseFile, type UpdatePreview } from '../modules/operations/upgrades/shared/release.ts'

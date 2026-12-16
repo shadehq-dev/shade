@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { registerCounterKind } from '../../../kernel/counters/index.ts'
-import { registerUsageCount } from '../../limits/server/index.ts'
+import { registerUsageCount } from '../../../modules/operations/limits/server/index.ts'
 import { moduleFileData } from './files.sql.ts'
 import { own } from './data.ts'
 

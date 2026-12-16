@@ -59,21 +59,21 @@ export const PARTS: Record<string, Part> = {
   'references': modulePart('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
   // Usage limits per instance (decision 0004 point 15): the counters it checks are the kernel's since RS5h
   // (kernel/counters); this part keeps the operator's limits, the snapshot counts and the check before a write, and its screens.
-  'limits': feature('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
+  'limits': modulePart('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
   // Modules ask consent with their texts, and the public site data carries the categories.
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, modules and sites report to it; alerts email admins.
   'errors': modulePart('the error log and security alerts'),
   // Core's queues (decision 0013 point 15) are the kernel's (`kernel/queue/`); this part reports on them for an admin.
-  'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
+  'queue': modulePart('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
   // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
-  'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
+  'data-migrations': modulePart('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
   // Channels (decision 0013): the team's chats modules' messages go to, drawn for each chat, on the queue.
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from modules, the delivery log, on the queue.
   'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
   // The modules' health on the Modules page (the round itself is the kernel's fault boundary, `kernel/modules/`, decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10).
-  'health': feature('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
+  'health': modulePart('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
   // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a module tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
   'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
   // Notifications of modules (decision 0013 point 20): at once or at a set time, by email so far.
@@ -131,13 +131,13 @@ export const PARTS: Record<string, Part> = {
   'programs': feature('the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data'),
 
   // Scheduled, encrypted backups (decision 0007 point 9); raises the `backups` alert.
-  'backups': feature('backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health'),
+  'backups': modulePart('backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health'),
   // The System status page's collector (decision 0018 point 11.8): reads the last backup from backups.
-  'status': feature('the System status page: queues, failed jobs, the worker, database and storage size, the last backup and the emails of the day, from the parts that own them'),
+  'status': modulePart('the System status page: queues, failed jobs, the worker, database and storage size, the last backup and the emails of the day, from the parts that own them'),
   // Exporting an instance (decision 0007 point 11): what modules hold by default comes from the module manager.
   'instance-export': feature('exporting an instance: its content as one readable .tar, beside the encrypted backup'),
   // Updates (decision 0004 point 6): the preview from a release file and the history; the installed packages from the module manager.
-  'upgrades': feature('updates: the release file, the preview of an update before it and the update history'),
+  'upgrades': modulePart('updates: the release file, the preview of an update before it and the update history'),
 
   'exports': root('the package\'s entry points'),
   'module-sdk': root('the plugin SDK'),
@@ -224,9 +224,6 @@ export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
  * new one is a change in review.
  */
 export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  backups: {
-    files: 'backups check the plugins\' private files against their hashes before and after a restore (sampleFileHashes, readFileHashes)'
-  },
   packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
     files: 'the files capability\'s parameters',

@@ -35,7 +35,7 @@ pinned reference in `SHADE_IMAGE` in `/etc/shade/.env` instead (`ghcr.io/shadehq
   `worker` and `all`); their connection addresses carry no password: the API adds the generated one.
   `SHADE_BACKUP_REHEARSAL_DATABASE_URL` keeps the template's address unless set.
 - The owner confirms a kept copy of `APP_SECRET` and `SHADE_BACKUP_KEY` (`POST /api/backups/kept-copy`, admins in person,
-  audited; `shade/features/backups/server/kept-secrets.ts`). The doctor's `kept-copy` check warns until then.
+  audited; `shade/modules/backups/backups/server/kept-secrets.ts`). The doctor's `kept-copy` check warns until then.
 - Where backups go and the bucket's keys are in `secrets-backup` too, in `backup-target.json`, once an operator runs
   `node console/backup-target.mjs set` in the admin container (`apps/api/src/backup-target.ts`): so the admin mounts
   that volume writable, and every other container reads it. The public role reads no `SHADE_BACKUP_*` at all, so on

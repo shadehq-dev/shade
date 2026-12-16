@@ -19,8 +19,8 @@ import '../../../../../modules/contacts/contacts/server/contacts.ts'
 import { runQueuedJobs } from '../../../../../kernel/queue/queue.ts'
 import { updateAccountSettings } from '../../../../../features/accounts/server/accounts.ts'
 import { attachmentContent } from '../../../../../modules/email/email/shared/email.ts'
-import { limitUsage } from '../../../../../features/limits/server/limit-usage.sql.ts'
-import { setLimits } from '../../../../../features/limits/server/limits.ts'
+import { limitUsage } from '../../../../../modules/operations/limits/server/limit-usage.sql.ts'
+import { setLimits } from '../../../../../modules/operations/limits/server/limits.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
 
 describe('Brevo driver', () => {

@@ -21,7 +21,7 @@ import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../../m
 import { updateSettings } from '../../../../../modules/settings/settings/server/settings.ts'
 import { createTeamMember } from '../../../../../modules/team/team/server/team.ts'
 import { log } from '../../../../../kernel/log.ts'
-import { setLimits } from '../../../../../features/limits/server/limits.ts'
+import { setLimits } from '../../../../../modules/operations/limits/server/limits.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).

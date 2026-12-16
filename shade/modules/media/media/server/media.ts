@@ -19,7 +19,7 @@ import { readLanguages } from '../../../settings/settings/server/index.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
 import { deleteOrRemember, findRow, unusedMediaOf, usageOf, type MediaRow } from './rows.ts'
-import { assertRoom, assertTeamRoom } from '../../../../features/limits/server/index.ts'
+import { assertRoom, assertTeamRoom } from '../../../../modules/operations/limits/server/index.ts'
 import { bumpCounter, USAGE_OWNER } from '../../../../kernel/counters/index.ts'
 // What media count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'

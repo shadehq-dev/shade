@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OutsideService } from '../../../health/shared'
+import type { OutsideService } from '../../../../modules/operations/health/shared'
 import type { HealthProblem, InstalledModuleHealth } from '../../shared/health'
 
 /**

@@ -37,9 +37,9 @@ import '../modules/delivery/content-delivery/server/manifest.ts'
 // The purge targets as a record entity, with their generated form to edit one (RS5i, gap G10).
 import '../modules/delivery/content-delivery/server/entity.ts'
 // Modules' jobs and the queue capability (decision 0007 point 8).
-import '../features/queue/server/manifest.ts'
+import '../modules/operations/queue/server/manifest.ts'
 // Modules' background data migrations (decision 0004 point 6.1).
-import '../features/data-migrations/server/manifest.ts'
+import '../modules/operations/data-migrations/server/manifest.ts'
 import '../features/privacy/server/manifest.ts'
 import '../features/retention/server/manifest.ts'
 // The programs capability (decision 0006 point 2): the client's programs a trusted module calls through the host.

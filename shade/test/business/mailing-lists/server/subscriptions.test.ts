@@ -16,7 +16,7 @@ import { sendEmail, updateEmailSettings } from '../../../../modules/email/email/
 import { BULK_PER_DAY, CONFIRM_COOLDOWN_MS, CONFIRMS_PER_HOUR, CONFIRM_TTL_MS, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
 import { recordSuppression } from '../../../../modules/email/email/server/suppressions.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
-import { setLimits } from '../../../../features/limits/server/limits.ts'
+import { setLimits } from '../../../../modules/operations/limits/server/limits.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { testContext } from '../../../testing/context.ts'
 

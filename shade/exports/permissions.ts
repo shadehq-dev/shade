@@ -8,7 +8,7 @@
 import { accountsPermissions } from '../features/accounts/shared/permissions.ts'
 import { aiPermissions } from '../features/ai/shared/permissions.ts'
 import { auditPermissions } from '../modules/audit/audit/shared/permissions.ts'
-import { backupsPermissions } from '../features/backups/shared/permissions.ts'
+import { backupsPermissions } from '../modules/backups/backups/shared/permissions.ts'
 import { deliveryPermissions } from '../modules/delivery/content-delivery/shared/permissions.ts'
 import { emailPermissions } from '../modules/email/email/shared/permissions.ts'
 import { contentPermissions } from '../modules/content/entries/shared/permissions.ts'
@@ -20,7 +20,7 @@ import { privacyPermissions } from '../features/privacy/shared/permissions.ts'
 import { programsPermissions } from '../features/programs/shared/permissions.ts'
 import { settingsPermissions } from '../modules/settings/settings/shared/permissions.ts'
 import { teamPermissions } from '../modules/team/team/shared/permissions.ts'
-import { operationsPermissions } from '../features/upgrades/shared/permissions.ts'
+import { operationsPermissions } from '../modules/operations/upgrades/shared/permissions.ts'
 
 /** In the order they register: the order the Roles screen lists their actions in. */
 export const MODULE_PERMISSIONS = [

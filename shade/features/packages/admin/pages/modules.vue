@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ModuleHealth, OutsideService } from '../../../health/shared'
+import type { ModuleHealth, OutsideService } from '../../../../modules/operations/health/shared'
 import type { InstalledModuleHealth } from '../../shared/health'
 import type { OutboundCalls } from '../../shared/outbound'
 import type { ModuleBackupSummary, InstalledModuleInfo } from '../../shared/modules'

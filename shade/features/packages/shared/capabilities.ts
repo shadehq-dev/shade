@@ -80,7 +80,7 @@ export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.recor
 export { ChannelsParamsSchema } from '../../channels/shared/index.ts'
 export { FilesParamsSchema } from '../../files/shared/index.ts'
 export { NotifyParamsSchema } from '../../notify/shared/index.ts'
-export { QueueParamsSchema } from '../../queue/shared/index.ts'
+export { QueueParamsSchema } from '../../../modules/operations/queue/shared/index.ts'
 export { WebhooksParamsSchema } from '../../webhooks/shared/index.ts'
 
 /**

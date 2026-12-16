@@ -153,7 +153,6 @@ describe('SHADE’s architecture', () => {
   it('lists the pairs of an always-on module needing a switched one that are allowed today, and no other', () => {
     const pairs = Object.entries(ALWAYS_NEEDS_SWITCHED).flatMap(([from, targets]) => Object.keys(targets).map(to => `${from} -> ${to}`)).sort()
     expect(pairs).toEqual([
-      'backups -> files',
       'packages -> channels',
       'packages -> files',
       'packages -> kv',

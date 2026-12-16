@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { registerUsageCount } from '../../../../features/limits/server/index.ts'
+import { registerUsageCount } from '../../../../modules/operations/limits/server/index.ts'
 import { media } from './media.sql.ts'
 import { own } from './data.ts'
 

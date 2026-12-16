@@ -3,7 +3,7 @@ import { serviceUnavailable, type ShadeError } from './errors.ts'
 /*
  * Maintenance mode (decision 0004 point 14): whether this container is closed to everyone but admins. Browser-safe (no imports of
  * other parts), like the module switch (`kernel/module-switch.ts`). Two ways in:
- * - the switch, stored in Postgres by `settings` (`modules/settings/settings/server/maintenance.ts`), which every container
+ * - the switch, stored in Postgres by `settings` (`modules/operations/status/server/maintenance.ts`), which every container
  *   follows on the `maintenance` channel and re-reads every 5 seconds (`setMaintenance`);
  * - `SHADE_MAINTENANCE=true` in the container's environment (`setMaintenanceForced`, from apps/api's config), which wins
  *   whatever the row says, until the container restarts without it.

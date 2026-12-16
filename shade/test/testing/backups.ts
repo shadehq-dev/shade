@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
-import type { BackupTarget } from '../../features/backups/server/backup.ts'
-import type { BackupManifest } from '../../features/backups/shared/backups.ts'
+import type { BackupTarget } from '../../modules/backups/backups/server/backup.ts'
+import type { BackupManifest } from '../../modules/backups/backups/shared/backups.ts'
 import type { Database, DbOrTx } from '../../kernel/db/index.ts'
 import { runMigrations } from '../../kernel/db/migrate.ts'
 

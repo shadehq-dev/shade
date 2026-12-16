@@ -7,7 +7,7 @@ import { notFound, parseInput, serviceUnavailable, unauthorized } from '../../..
 import { hashPassword } from '../../../../kernel/passwords.ts'
 import type { Cache } from '../../../../kernel/ports.ts'
 import { isUniqueViolation } from '../../../../kernel/service-helpers.ts'
-import { assertRoom } from '../../../../features/limits/server/index.ts'
+import { assertRoom } from '../../../../modules/operations/limits/server/index.ts'
 import { bumpCounter, USAGE_OWNER } from '../../../../kernel/counters/index.ts'
 import { OwnerSetupInput } from '../shared/auth.ts'
 import { storePasswordHash } from './auth-store.ts'

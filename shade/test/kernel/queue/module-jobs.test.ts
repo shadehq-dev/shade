@@ -10,7 +10,7 @@ import { moduleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { setInstalledModuleSwitch } from '../../../kernel/modules/switch.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { cancelModuleJob, enqueueJob, failedJobsOf, setRoomCheck } from '../../../kernel/queue/module-jobs.ts'
-import { assertRoom } from '../../../features/limits/server/index.ts'
+import { assertRoom } from '../../../modules/operations/limits/server/index.ts'
 import { runQueuedJobs } from '../../../kernel/queue/queue.ts'
 
 /*

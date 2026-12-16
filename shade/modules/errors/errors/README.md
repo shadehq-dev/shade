@@ -58,7 +58,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `features/accounts/server/alerts.ts`; `plugins`, `package-health` (raised) and `package-refusals` (one module acting as
     itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0011) in
     `features/packages/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `module-health`
-    (raised through the fault boundary's `ModuleAlert` port) in `modules/errors/errors/server/module-health.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
+    (raised through the fault boundary's `ModuleAlert` port) in `modules/errors/errors/server/module-health.ts`; `backups` (raised) in `modules/backups/backups/server/alerts.ts`;
     `rate-limited` (`RATE_LIMITED_REPEAT`) in `apps/api/src/http/middleware/protection.ts`, where the refusals are
     recorded. A part that raises a rule imports its registration. Also
     `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the mark of the last check
@@ -174,7 +174,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 | An untrusted module's calls and outgoing requests | 600 a minute per module, across every container | `CALL_LIMIT` (`apps/api/src/sandbox/bridge.ts`) |
 | A rate-limited request while Redis does not answer | 503 with `Retry-After: 5`, in the log at most every 5 seconds | `RATE_LIMIT_UNAVAILABLE` (`protection.ts`), `UNAVAILABLE_REPORT_INTERVAL_MS` (`http/errors.ts`) |
 | An error sent outside | 5 seconds, a warning at most once a minute | `ERROR_SEND_TIMEOUT_MS` (`forwarding.ts`) |
-- The `limits` alert rule (decision 0004 point 15.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
+- The `limits` alert rule (decision 0004 point 15.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/modules/operations/limits/server/limits.test.ts`.
 
 ## Security checks and release gates (decision 0018 point 9)
 

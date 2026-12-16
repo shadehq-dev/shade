@@ -14,7 +14,7 @@ import '../../../../modules/contacts/contacts/server/contacts.ts'
 import { accountPage, confirmationLink, resetLink, type AccountMail } from '../../../../features/accounts/server/auth-loader.ts'
 import { confirmAccountAddress, signUpAccount, accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
 import { deleteAccount, getAccountSettings, isAccountsOn, linkLanguage, listAccounts, resendAccountConfirmation, sendAccountMail, sendAccountPasswordLink, signOutAccount, updateAccount, updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
-import { setLimits } from '../../../../features/limits/server/limits.ts'
+import { setLimits } from '../../../../modules/operations/limits/server/limits.ts'
 import { registerAccountData } from '../../../../features/privacy/server/privacy.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

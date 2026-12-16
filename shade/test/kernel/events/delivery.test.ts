@@ -10,7 +10,7 @@ import { SYSTEM_ACTOR_ID } from '../../../modules/audit/audit/server/audit.ts'
 import { defineEvent, deliveriesUnfinished, DELIVERY_RETRIES, emitEvent, subscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
 import { listFailedEventDeliveries, resendFailedEventDelivery } from '../../../modules/errors/errors/server/index.ts'
 import { runQueuedJobs } from '../../../kernel/queue/queue.ts'
-import { setLimits } from '../../../features/limits/server/index.ts'
+import { setLimits } from '../../../modules/operations/limits/server/index.ts'
 import { purgeExpired } from '../../../features/retention/server/retention.ts'
 
 // The parts these tests tag are the parts of switchable modules of the same name.

@@ -9,7 +9,7 @@ import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 import { createVault } from '../../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit.ts'
-import { backupDataProducer } from '../../../../../features/backups/server/download.ts'
+import { backupDataProducer } from '../../../../../modules/backups/backups/server/download.ts'
 import { instanceDataProducer } from '../../../../../features/instance-export/server/export.ts'
 import { auditDataProducer } from '../../../../../modules/team/team/server/audit-export.ts'
 import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
@@ -26,7 +26,7 @@ import { cookiesOf, totp } from '../../../../testing/team-auth.ts'
  * gives a ticket bound to the admin, the session, the kind and what to take, used once; the producer's action decides who
  * may; email must be set up; one of each kind at a time and five a day; audited as `data.taken` and emailed in the
  * producer's wording before the first byte; what the producer holds is given back. Each kind's own file is tested beside
- * it (the backup: `test/features/backups/server/download.test.ts`). Real team sign-in and codes.
+ * it (the backup: `test/modules/backups/backups/server/download.test.ts`). Real team sign-in and codes.
  */
 
 const PASSWORD = 'a long enough password'

@@ -1,5 +1,5 @@
 import { count } from 'drizzle-orm'
-import { registerUsageCount } from '../../limits/server/index.ts'
+import { registerUsageCount } from '../../../modules/operations/limits/server/index.ts'
 import { accounts } from './accounts.sql.ts'
 import { own } from './data.ts'
 

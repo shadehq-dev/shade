@@ -1,5 +1,5 @@
 import { and, count, eq, gte, inArray } from 'drizzle-orm'
-import { registerUsageCount } from '../../../../features/limits/server/index.ts'
+import { registerUsageCount } from '../../../../modules/operations/limits/server/index.ts'
 import { emailLog } from './email.sql.ts'
 import { SENT_STATUSES, startOfSiteDay } from './today.ts'
 import { own } from './data.ts'

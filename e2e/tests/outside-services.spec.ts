@@ -5,7 +5,7 @@ import { expect, test } from '../test.ts'
  * The outside services SHADE stopped calling (decision 0018 point 13.10), on the Modules page: the test instance calls no
  * real outside service, so the list is given in the browser; "Try now" is checked to send the breaker's key. The breakers
  * themselves are tested in `shade/test/kernel/breaker.test.ts` and the service in
- * `shade/test/features/health/server/outside-services.test.ts`.
+ * `shade/test/modules/operations/health/server/outside-services.test.ts`.
  */
 
 const since = new Date(Date.now() - 12 * 60_000).toISOString()

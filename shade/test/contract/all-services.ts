@@ -105,14 +105,14 @@ export {
 // The modules' health, the kernel's fault boundary, and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../kernel/modules/measures.ts'
 export { moduleHealthSchedule, runModuleHealth, type ModuleHealthHost } from '../../kernel/modules/fault-boundary.ts'
-export { listModuleHealth } from '../../features/health/server/module-health.ts'
+export { listModuleHealth } from '../../modules/operations/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
 export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../../features/packages/server/oauth.ts'
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../../features/packages/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
-export { listOutsideServices, retryOutsideService } from '../../features/health/server/outside-services.ts'
+export { listOutsideServices, retryOutsideService } from '../../modules/operations/health/server/outside-services.ts'
 export type { HealthProblem, InstalledModuleHealth } from '../../features/packages/shared/health.ts'
-export type { ModuleHealth } from '../../features/health/shared/health.ts'
+export type { ModuleHealth } from '../../modules/operations/health/shared/health.ts'
 export * from '../../features/ai/server/ai-changes.ts'
 // An MCP tool call with every check, which the MCP server runs for each call (decision 0010 point 15).
 export { runMcpTool } from '../../features/ai/server/mcp/server.ts'
@@ -162,7 +162,7 @@ export * from '../../modules/content/paths/server/index.ts'
 export * from '../../modules/settings/settings/server/settings.ts'
 export { listModules, listOffModules, resumeModule, setModule } from '../../modules/settings/settings/server/module-switches.ts'
 export { refreshModuleSwitch } from '../../kernel/modules/module-switches.ts'
-export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../../modules/settings/settings/server/maintenance.ts'
+export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../../modules/operations/status/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../../modules/settings/settings/server/about.ts'
 export * from '../../modules/team/team/server/team.ts'
 export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenRequestLog } from '../../modules/team/team/server/token-requests.ts'
@@ -197,16 +197,16 @@ export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability
 // Every module's kv (decision 0013 point 14), and its purge on the worker container role.
 export { KV_PURGE_SCHEDULE, moduleKv } from '../../features/kv/server/index.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
-export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../../features/limits/server/index.ts'
+export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../../modules/operations/limits/server/index.ts'
 // The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.
-export { getSystemStatus, type SystemStatusOptions } from '../../features/status/server/index.ts'
+export { getSystemStatus, type SystemStatusOptions } from '../../modules/operations/status/server/index.ts'
 // Scheduled, encrypted backups (decision 0007 point 9): the schedules the worker adds where there is a target, and the status.
-export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../../features/backups/server/index.ts'
+export { backupDataProducer, downloadReadme, listDownloadableBackups } from '../../modules/backups/backups/server/index.ts'
 // Exporting an instance (decision 0007 point 11): one readable .tar, after signing in again.
 export { importContent, instanceDataProducer, startContentExport, type ContentExportParts, type ContentImportResult, type ContentImportSource, type InstanceExport, type InstanceExportParts } from '../../features/instance-export/server/index.ts'
 // Updates (decision 0004 point 6): the release file, the preview of an update, the update history and the update notice (decision 0001 point 10).
-export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../../features/upgrades/server/index.ts'
-export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, recordBackupTargetChange, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../../features/backups/server/index.ts'
+export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../../modules/operations/upgrades/server/index.ts'
+export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, recordBackupTargetChange, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../../modules/backups/backups/server/index.ts'
 // Every trusted module's private files (decision 0013 point 17), and their purge on the worker container role.
 export { moduleFiles } from '../../features/files/server/index.ts'
 // Notifications (decision 0013 point 20): at once or at a set time; the worker sends what is due.
@@ -236,7 +236,7 @@ export { fingerprintOf, indexEntry, queueRebuilds, rebuildPage, rebuildQueue, RE
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
 export { dataMigrationRecords, queueDataMigrations } from '../../kernel/upgrades/data-migration-runner.ts'
-export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../../features/data-migrations/server/index.ts'
+export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../../modules/operations/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../../kernel/queue/queue.ts'
 export { moduleOfJobQueue } from '../../kernel/queue/module-jobs.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).

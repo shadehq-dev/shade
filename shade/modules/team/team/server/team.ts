@@ -1,5 +1,5 @@
 import { actorOf } from './actor.ts'
-import { assertRoom, assertTeamRoom } from '../../../../features/limits/server/index.ts'
+import { assertRoom, assertTeamRoom } from '../../../../modules/operations/limits/server/index.ts'
 // What counts toward the team members limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { programActor } from '../../../../kernel/actor.ts'

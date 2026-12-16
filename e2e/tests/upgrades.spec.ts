@@ -5,7 +5,7 @@ import { expectAccessible } from '../a11y.ts'
  * Settings, Updates (decision 0004 point 6, batch UP1): the update notice while it is off (batch UP3), the update
  * history the instance recorded when it started and migrated, and the preview of an update from a release file an admin chooses. The file here is one this test writes:
  * a later SHADE with one more migration and a step. What the preview finds in the database (modules left out, data
- * migrations open) is proven on Postgres (`shade/test/features/upgrades/server/preview.test.ts`).
+ * migrations open) is proven on Postgres (`shade/test/modules/operations/upgrades/server/preview.test.ts`).
  */
 test('shows the update history and previews an update from a release file', async ({ page }) => {
   await page.goto('/settings#updates')

@@ -13,7 +13,7 @@ One fixture per capability:
 | `schedule` | `content-probe` | `apps/api/test/http/controllers/modules.actor.test.ts` |
 | `kv` | `process-probe` | `apps/api/test/threads/process-thread.test.ts` |
 | `cache` | `cache-probe` | `shade/test/features/cache/server/cache-probe.test.ts` |
-| `queue` | `queue-probe` | `shade/test/features/queue/server/queue-probe.test.ts` |
+| `queue` | `queue-probe` | `shade/test/modules/operations/queue/server/queue-probe.test.ts` |
 | `process` | `process-probe` | `apps/api/test/bootstrap/processes.test.ts` |
 | `network` | `oauth-probe` | `apps/api/test/http/controllers/module-oauth.test.ts` |
 | `files` | `files-probe` | `shade/test/features/files/server/files-probe.test.ts` |

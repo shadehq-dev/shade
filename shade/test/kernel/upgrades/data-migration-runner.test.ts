@@ -6,7 +6,7 @@ import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testin
 import { SYSTEM_ACTOR_ID } from '../../../modules/audit/audit/server/audit.ts'
 import { DATA_MIGRATION_HAND_BACK_MS, DATA_MIGRATION_RETRIES, queueDataMigrations, runDataMigrationBatch } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { dataMigrationIds, registerDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
-import { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../../../features/data-migrations/server/index.ts'
+import { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../../../modules/operations/data-migrations/server/index.ts'
 import { consumedQueues, failedJobsOfParts, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import { QueueConsumer } from '../../../kernel/queue/consumer.ts'

@@ -15,7 +15,7 @@ import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { linkSignedInAccount } from '../../../modules/contacts/contacts/server/index.ts'
 import { ConfirmAccountAddressInput, type AccountNewPasswordInput, type AccountPasswordInput, type AccountPasswordResetInput, type AccountSignInInput, type AccountSignUpInput } from '../shared/accounts.ts'
-import { hasRoom } from '../../limits/server/index.ts'
+import { hasRoom } from '../../../modules/operations/limits/server/index.ts'
 import { bumpCounter, USAGE_OWNER } from '../../../kernel/counters/index.ts'
 // What counts toward the accounts limit (decision 0004 point 15).
 import './limit-counts.ts'

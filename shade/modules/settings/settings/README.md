@@ -186,7 +186,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 
 ### Tests
 
-- `shade/test/kernel/maintenance.test.ts`, `shade/test/modules/settings/settings/server/maintenance.test.ts`
+- `shade/test/kernel/maintenance.test.ts`, `shade/test/modules/operations/status/server/maintenance.test.ts`
 - `shade/test/kernel/schedules/scheduler.test.ts`, `shade/test/kernel/queue/consumer.test.ts`,
   `shade/test/modules/delivery/content-delivery/server/rebuild-trigger.test.ts`
 - `apps/api/test/http/middleware/maintenance.test.ts`, `apps/api/test/bootstrap/readiness.test.ts`,
