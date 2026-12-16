@@ -342,6 +342,8 @@ POST /api/packages/approvals/reauthenticate                         401       40
 POST /api/packages/approvals/reauthenticate/options                 401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/packages/catalog/:name/turn-off                           401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/packages/catalog/:name/uninstall                          401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/packages/first-run                                      401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/packages/first-run                                    401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/packages/flavours/install                             401       401  403    403    401  401   401  401       401         401 401       401        422
 GET /api/packages/flavours/sample                                401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/packages/flavours/sample                               401       401  403    403    401  401   401  401       401         401 401       401        422
