@@ -47,6 +47,8 @@ const status = (runtime: Runtime, role: 'admin' | 'editor', clock: ManualClock) 
 describe('startBackground', () => {
   beforeEach(() => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
+    // These tests' containers run on stub databases: core's own data-migration task is not queued here (its own probe is).
+    unregisterDataMigration('core:references-index')
   })
   afterEach(() => {
     vi.restoreAllMocks()

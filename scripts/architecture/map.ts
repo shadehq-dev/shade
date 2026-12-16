@@ -52,8 +52,9 @@ export const PARTS: Record<string, Part> = {
   'media': feature('the media library'),
   'privacy': feature('the registry of personal data'),
   'retention': feature('the registry of what is deleted after a period'),
-  // Who uses what, answered by the parts that know (decision 0003): uses nothing but the kernel.
-  'references': feature('who uses what: media users, whether there is content'),
+  // Who uses what, answered by the parts that know (decision 0003): the registry and the references index are the kernel's
+  // since RS5f (kernel/references); this part names the place in the map and owns nothing.
+  'references': feature('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
   // Usage limits per instance (decision 0004 point 15): uses nothing but the kernel; the parts that count register with it.
   'limits': feature('usage limits per instance: the operator\'s limits, the counts and the check before a write'),
   // Modules ask consent with their texts, and the public site data carries the categories.

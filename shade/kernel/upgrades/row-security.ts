@@ -13,6 +13,7 @@ import { NARROW_VIEWS, narrowViewSql, type ViewReader } from './narrow-views.ts'
 import { upgradeHistory } from './history.sql.ts'
 import { rowSecurityApplied } from './row-security.sql.ts'
 import { events } from '../events/events.sql.ts'
+import { references } from '../references/references.sql.ts'
 
 /*
  * Row-level security (decision 0019 point 8.2): every table of the schema is its owner's alone, and Postgres refuses a
@@ -44,7 +45,7 @@ export interface RowTable {
 }
 
 /** The kernel's own tables: written and read as the kernel only (its functions rescope to it). */
-export const KERNEL_TABLES: readonly RowTable[] = [moduleSwitches, idempotencyKeys, providerSettings, queueOutbox, dataMigrationsTable, upgradeHistory, rowSecurityApplied, events]
+export const KERNEL_TABLES: readonly RowTable[] = [moduleSwitches, idempotencyKeys, providerSettings, queueOutbox, dataMigrationsTable, upgradeHistory, rowSecurityApplied, events, references]
   .map(table => ({ table: getTableName(table), owner: KERNEL_OWNER, opened: [] }))
 
 let coreTables: readonly RowTable[] | undefined

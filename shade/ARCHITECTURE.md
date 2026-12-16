@@ -77,10 +77,11 @@ it from `team.ts` closed an import cycle through the front door.
 
 ## Inverting a dependency (decision 0003 point 7)
 
-- **Registries**: the `references` registry (`features/references`, `usage` from 6 to 15 November 2026) holds the "who
-  uses this?" questions (`findMediaUsers`, `hasContent`); entries registers the answers for every collection, modules'
-  included. A module that keeps media ids outside its collections' fields answers through its manifest's `mediaUsers`
-  part (`shade/features/media/server/manifest.ts`). The paths registry, save and publish checks, the provider registry
+- **Registries**: the `references` registry (in the kernel since RS5f, `kernel/references`; `features/references` from 15
+  November 2026, `usage` from 6 to 15 November 2026) holds the "who uses this?" questions (`findMediaUsers`, `hasContent`)
+  beside the references index it reads; entries registers the answers for every collection, modules' included. A module
+  that keeps media ids outside its collections' fields answers through its manifest's `mediaUsers` part
+  (`shade/features/media/server/manifest.ts`). The paths registry, save and publish checks, the provider registry
   and the manifest's feature parts follow the same pattern.
 - **Ports** on the service context, each implemented by a driver: `rebuild` (was `deploy`), `files` (was `storage`),
   `mail` and `threadTasks`.

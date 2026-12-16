@@ -1,6 +1,6 @@
 # 0008 — Content: collections, fields, languages, media, drafts and versions
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except the website plugin's text view of a page's translations (point 7), live data sources (point 10), and in search the job written in the entry's transaction, a manifest part `search` and the website plugin's `searchText` (point 12). How it is built: `shade/fields/README.md`, `shade/features/entries/README.md`, `shade/features/media/README.md`, `shade/features/references/README.md`, `shade/features/data/README.md`, `shade/features/search/README.md` and `shade/features/trash/README.md`; the import plugin's `README.md` (point 15) and the editorial plugin's (point 7.1). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1 and 9; the body changes with the batch that builds each. Changes: [history](history/0008.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except the website plugin's text view of a page's translations (point 7), live data sources (point 10), and in search the job written in the entry's transaction, a manifest part `search` and the website plugin's `searchText` (point 12). How it is built: `shade/fields/README.md`, `shade/features/entries/README.md`, `shade/features/media/README.md`, `shade/features/references/README.md`, `shade/features/data/README.md`, `shade/features/search/README.md` and `shade/features/trash/README.md`; the import plugin's `README.md` (point 15) and the editorial plugin's (point 7.1). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1 and 9; and by RS5f (16 December 2026, built with this batch): point 9 again — the references hold data, not only questions. The body changes with the batch that builds each. Changes: [history](history/0008.md).
 
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
@@ -115,12 +115,18 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
      with more, S3 is required ([0004](0004-an-instance.md), scaling). A provider's quirks are configuration, not code.
    - A plugin's private files are not media: kept in Postgres and never served
      ([0013](0013-capabilities-shade-gives-plugins.md) point 17).
-9. **"Who uses this?" is answered by the parts that know.** The references registry holds questions, not data: who
-   uses a media item, and whether there is content. A part that can answer registers when it loads; the asking part
+9. **"Who uses this?" is answered by the parts that know, and the references hold data.** Amended by RS5f (16 December
+   2026): the references registry holds questions as it did — who uses a media item, and whether there is content —
+   and the references index holds the data: one row per reference a stored value holds (from entity, from id, field
+   path, to entity, to id), in the kernel's `references` table, written in the write's own transaction from the fields
+   that refer (relation, link, image and file, rich text, a json field's entry links and media), for content and record
+   entities alike, filled once by a data migration. Asking who refers to something is a lookup on the index instead of
+   a scan of every collection; the registry stays for what only a part knows at runtime (a plugin's media ids
+   elsewhere, the settings' social image). A part that can answer a question registers when it loads; the asking part
    reads every answer without knowing who gave it. Lower parts ask, higher parts register, so what was a compile error
    between parts is a missing registration, which a test checks.
-   - Entries answers for every collection, plugins' included; a plugin keeping media ids elsewhere answers through a
-     manifest part.
+   - Entries answers for every collection, plugins' included, from the index; a plugin keeping media ids elsewhere
+     answers through a manifest part.
    - A data token's collections are those with collection actions, asked of the permission registry. Data tokens never
      reach collections whose entries have an address of their own.
 10. **Data sources.** Plugins and core register named sources; pages loop over them instead of calling APIs. A source

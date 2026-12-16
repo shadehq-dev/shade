@@ -18,7 +18,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
-import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
+import { deleteOrRemember, findRow, unusedMediaOf, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What media count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
@@ -687,6 +687,16 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
   assertCan(ctx.actor, 'media.read')
   const row = await findRow(db(ctx), id)
   return usageOf(db(ctx), row.id)
+}
+
+/**
+ * The media library's items nothing uses (RS5f): no entry (working copy or published version), no settings' social
+ * image and no module's own use refers to them — the references index says so in one query. Permission: `media.read`.
+ * The screen is after 0.1.0; this is the query.
+ */
+export async function listUnusedMedia(ctx: ServiceContext): Promise<Media[]> {
+  assertCan(ctx.actor, 'media.read')
+  return withTranslations(db(ctx), ctx.files, await unusedMediaOf(db(ctx)))
 }
 
 /**

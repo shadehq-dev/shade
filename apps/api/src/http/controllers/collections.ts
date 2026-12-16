@@ -4,6 +4,7 @@ import {
   deleteEntry,
   getEntry,
   getEntryGroups,
+  getEntryReferrers,
   getEntryVersion,
   getSingleton,
   listEntries,
@@ -35,6 +36,8 @@ export const index = async (c: Ctx) => c.json(await listEntries(c.var.ctx, param
 export const store = async (c: Ctx) => c.json(await createEntry(c.var.ctx, param(c, 'slug'), await body(c, CreateEntryInput)), 201)
 export const singleton = async (c: Ctx) => c.json(await getSingleton(c.var.ctx, param(c, 'slug'), query(c, Locale)))
 export const show = async (c: Ctx) => c.json(await getEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), query(c, Read)))
+/** What refers to this entry (RS5f): the entries of every collection that use it, from the references index. */
+export const referrers = async (c: Ctx) => c.json(await getEntryReferrers(c.var.ctx, param(c, 'slug'), param(c, 'id')))
 
 /** Saves the working copy and a snapshot (with `locale`: that language's text). 409 when `baseVersionId` is stale. */
 export const update = async (c: Ctx) => c.json(await saveEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, SaveEntryInput)))

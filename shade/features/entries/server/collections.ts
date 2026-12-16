@@ -21,7 +21,8 @@ import { fieldGuardOf, fillLocked, keepLocked, keptAs, keptTranslations, shown, 
 import { searchCondition } from './search-registry.ts'
 import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
-import { collectReferences, missingReferenceIssues } from './refs.ts'
+import { collectReferences, findReferrers, missingReferenceIssues, writeEntryReferences } from './refs.ts'
+import { deleteReferences } from '../../../kernel/references/index.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { accountIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
@@ -162,6 +163,8 @@ async function writeEntry(
   }
   const ids: ItemIds = await writeLists(tx, model.main, model.fields, key, data)
   if (translations) await writeTranslations(tx, model.main, model.fields, key, translations, ids)
+  // The references index (RS5f): the working copy's references, in this transaction, from the fields that refer.
+  await writeEntryReferences(tx, model.slug, String(key), 'latest', model.fields, data)
   if (!model.versions) return { key, versionId: null }
   const current = hasTranslatable(model.fields)
     ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
@@ -250,6 +253,19 @@ async function readOne(ctx: ServiceContext, model: Model, id: string, options: {
   const entry = shown(guard, (await markLimited(ctx, db(ctx), model, [found]))[0]!)
   await populate(ctx, visibleModel(guard, model).fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
+}
+
+/**
+ * What refers to this entry ("who uses this entry", RS5f, decision 0008 point 9 as amended): the entries — in their
+ * working copies or published versions — of every collection that refer to it, read from the references index in one
+ * query. Permission: read. NOT_FOUND. Entries in the trash are named "(in the trash)".
+ */
+export async function getEntryReferrers(ctx: ServiceContext, slug: string, id: string): Promise<{ referrers: string[] }> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  const key = keyOf(model, id)
+  if (!(await readEntry(db(ctx), model, key))) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  return { referrers: await findReferrers(db(ctx), slug, String(key)) }
 }
 
 /**
@@ -662,6 +678,8 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     await tx.update(model.main.table)
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)
       .where(eq(idColumn(model), key))
+    // The references index (RS5f): the published version's references, in this transaction.
+    await writeEntryReferences(tx, slug, String(key), 'published', model.fields, data)
     // Audited by the `entries.entry.published` event's audit line (events.ts): `collections.<slug>.publish`.
     const published = (await readEntry(tx, model, key))!
     await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId, undefined, note)
@@ -692,6 +710,8 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: accountIdOf(ctx) } as never)
         .where(eq(idColumn(model), key))
+      // The references index (RS5f): nothing is published now.
+      await deleteReferences(tx, model.slug, String(key), 'published')
       changed = true
     }
     const current = (await readEntry(tx, model, key))!

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
-import { findMediaUsers, hasContent, referenceSources, registerContentCheck, registerMediaUsers, type MediaUser } from '../../../../features/references/server/references.ts'
+import { findMediaUsers, hasContent, referenceSources, registerContentCheck, registerMediaUsers, type MediaUser } from '../../../../kernel/references/index.ts'
 
 const db = {} as DbOrTx
 const user = (collection: string, id: string): MediaUser => ({ collection, id, title: id, in: ['latest'], locations: ['image'] })

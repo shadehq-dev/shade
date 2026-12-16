@@ -244,6 +244,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('', collections.store)
     .get('/singleton', collections.singleton)
     .get('/:id', collections.show)
+    .get('/:id/referrers', collections.referrers)
     .put('/:id', collections.update)
     // Patch (RS5b): only the fields sent change, beside the full replace above.
     .patch('/:id', collections.patch)

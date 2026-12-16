@@ -3,7 +3,8 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound } from '../../../kernel/errors.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
-import { findMediaUsers } from '../../references/server/index.ts'
+import { findMediaUsers, unreferencedOf } from '../../../kernel/references/index.ts'
+import { MEDIA_TARGET } from '../../../fields/server/index.ts'
 import type { MediaUsage } from '../shared/media.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
 import { moduleMediaUsers } from './manifest.ts'
@@ -63,4 +64,20 @@ export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boole
     }
   }
   return usage
+}
+
+/**
+ * The library's items nothing refers to (RS5f): no row of the references index points at them, and no registered
+ * answer (the settings' social image, a module's own use) finds one. The screen is after 0.1.0; this is the query.
+ */
+export async function unusedMediaOf(handle: DbOrTx): Promise<MediaRow[]> {
+  const rows = await handle.select().from(mediaTable).where(isNull(mediaTable.deletedAt))
+  const unreferenced = await unreferencedOf(handle, MEDIA_TARGET, rows.map(row => row.id))
+  const unused: MediaRow[] = []
+  for (const row of rows) {
+    if (!unreferenced.has(row.id)) continue
+    if ((await findMediaUsers({ db: handle }, row.id)).length) continue
+    unused.push(row)
+  }
+  return unused
 }

@@ -9,7 +9,7 @@ import { setUntrustedModules, validateModule } from '../../../../kernel/modules/
 import { moduleOwnedData } from '../../../../kernel/modules/owned-data.ts'
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { queueDataMigrations } from '../../../../kernel/upgrades/data-migration-runner.ts'
-import { dataMigrationIds } from '../../../../kernel/upgrades/data-migrations.ts'
+import { dataMigrationIds, unregisterDataMigration } from '../../../../kernel/upgrades/data-migrations.ts'
 import '../../../../features/data-migrations/server/manifest.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-migrations.ts'
@@ -63,6 +63,8 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
     await createProbeRows(test.owner, 15)
     await loadModules([shop], { db: test.db, migrate: false, modulesDir: '.' })
     setInstalledModuleSwitch(['shop'], ['shop'])
+    // This test is of a module's own task: core's `references-index` (registered at import) is not queued here.
+    unregisterDataMigration('core:references-index')
   })
   afterAll(async () => {
     await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
