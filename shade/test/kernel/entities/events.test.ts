@@ -11,6 +11,7 @@ import { AUDIT_RECORD, eventCatalog, eventDeclaration, eventInView, subscribersO
 import { subscribeAudit } from '../../../features/audit/server/audit.ts'
 import { entityServiceOf, recordService, registerEntityService, unregisterEntityServices } from '../../../features/entries/server/entities.ts'
 import { testActor, testContext } from '../../testing/context.ts'
+import { createVault } from '../../../kernel/vault.ts'
 import { CREATE_GADGETS_TABLE, CREATE_WIDGETS_TABLE, gadgetsEntity, gadgetsTable, widgetsEntity, widgetsTable } from '../../testing/fixtures/entities.ts'
 import type { Actor } from '../../../kernel/actor.ts'
 
@@ -28,7 +29,8 @@ const admin = (): Actor => testActor('admin', 'Admin')
 describe('the generated events of a record entity and their audit line (RS5c)', () => {
   let test: TestDatabase
 
-  const ctx = (actor: Actor | null): ServiceContext => forModule(testContext(test.db, { actor }), 'test-entities')
+  // The vault keys the personal-data index's hashes (RS5g): the writes under test run with this test secret.
+  const ctx = (actor: Actor | null): ServiceContext => forModule(testContext(test.db, { actor, vault: createVault('a-test-secret-that-is-long-enough-to-use') }), 'test-entities')
   const widgets = () => entityServiceOf('test-entities', 'widgets')!
   const gadgets = () => entityServiceOf('test-entities', 'gadgets')!
   const eventRows = () => test.owner.select().from(tables.events)
