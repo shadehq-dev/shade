@@ -40,9 +40,9 @@ where Shade Desk belongs.
         ([0011](0011-trusted-and-untrusted-plugins.md)): its image, its limits, its ports, the hosts it calls, the
         SHADE actions it uses and the personal data it keeps.
       - An admin registers it and approves it on the Programs screen (Dutch: Programma's) after signing in again with the
-        password and two-factor or a passkey and typing its name, as a plugin's approval asks
-        ([0011](0011-trusted-and-untrusted-plugins.md) point 6). An admin may revoke it. Both actions stay with admins;
-        each step is audited, and approving and revoking raise the `programs` security alert.
+        password and two-factor or a passkey and typing its name — its own ceremony, no longer borrowed from a plugin's
+        approval ([0011](0011-trusted-and-untrusted-plugins.md) point 6). An admin may revoke it. Both actions stay with
+        admins; each step is audited, and approving and revoking raise the `programs` security alert.
       - SHADE reaches the host through a port of its own, set when the host's address and token are (both or neither),
         not through the orchestrator setting; its adapter lives in the API app, so core names no host. Without a
         host, programs are approved but never run or called.
@@ -73,12 +73,12 @@ where Shade Desk belongs.
         answer, each call in the program's log. Core calls it, and so do trusted plugins through the plugin SDK, only
         for the programs their `programs` capability names ([0011](0011-trusted-and-untrusted-plugins.md)). The SDK's
         testing entry has a fake host for their tests.
-    - **2.6 Trust and isolation.** Programs follow plugins' split ([0011](0011-trusted-and-untrusted-plugins.md)). An
-      approved program is trusted, for exactly the digest approved, and SHADE registers every program it approves with
-      the host as trusted. The host also runs untrusted programs under gVisor, a stronger boundary between their code
-      and the host, and refuses to start one where Docker lacks it; nothing in SHADE registers one today. Every program
-      runs in a container with every capability dropped, no new privileges, a read-only root, its limits, no mount, no
-      published port and a network of its own, never privileged and never with the Docker socket.
+    - **2.6 Trust and isolation.** Programs are their own case, not a trust level ([0019](0019-kernel-modules-and-flavours.md)
+      point 7): no program is called trusted, and SHADE registers every approved program's declaration with the host as
+      it is. *As built (16 December 2026):* the `trusted` flag and the gVisor path are gone from the registration and the
+      host's records; every program runs in a plain container as a non-root user, with every capability dropped, no new
+      privileges, a read-only root, its limits, no mount, no published port and a network of its own, never privileged and
+      never with the Docker socket.
     - **2.7 Oversight.**
       - Outgoing calls go through the host's egress with the same rules as `pluginFetch`: declared hosts only, over
         port 443, every resolved address public, the tunnel pinned to the address checked, redirects checked hop by

@@ -328,7 +328,7 @@ export async function fakeProgramHost(db: Database, answers: Readonly<Record<str
     // As the programs module approves one: the row is its own under row-level security.
     await scopedDb(db, { owner: 'programs', tenant: MAIN_TENANT }).insert(programsTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
       .onConflictDoUpdate({ target: programsTable.name, set: { declaration, status: 'approved' } })
-    await memory.programHost.register(declaration, true)
+    await memory.programHost.register(declaration)
     await memory.programHost.start(name, 'shd_a-stand-in-token-for-tests')
   }
   memory.answer = (name, call) => {

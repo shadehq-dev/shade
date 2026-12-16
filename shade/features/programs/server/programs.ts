@@ -182,7 +182,7 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
 
 /**
  * Approves a pending program (decision 0006 point 2.4): the admin types its name and signs in again with the password
- * and a two-factor code or a passkey, never the password alone (as approving a module, decision 0011 point 6).
+ * and a two-factor code or a passkey, never the password alone (its own ceremony, not borrowed from 0011 point 6).
  * Permission: `programs.manage`, a signed-in team member.
  * - VALIDATION when `confirm` isn't the program's name.
  * - NOT_FOUND for no such program; CONFLICT unless it is pending.

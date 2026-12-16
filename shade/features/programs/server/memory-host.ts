@@ -9,8 +9,8 @@ import { ProgramHostError, type HostedProgram, type PersonalDataSubject, type Pr
 
 export interface MemoryProgramHost {
   programHost: ProgramHost
-  /** The programs it holds, by name, with whether each was registered as trusted. */
-  programs: Map<string, HostedProgram & { trusted: boolean, declaration: unknown }>
+  /** The programs it holds, by name, with their declarations. */
+  programs: Map<string, HostedProgram & { declaration: unknown }>
   /** The token on SHADE's API the last start of each program brought (step H6), by name. */
   tokens: Map<string, string>
   /** Each program's log lines and samples, by name: what `logs` and `metrics` answer. */
@@ -42,7 +42,7 @@ export function memoryProgramHost(): MemoryProgramHost {
     failure = undefined
     if (error) throw error
   }
-  const view = ({ trusted: _trusted, declaration: _declaration, ...program }: HostedProgram & { trusted: boolean, declaration: unknown }): HostedProgram => program
+  const view = ({ declaration: _declaration, ...program }: HostedProgram & { declaration: unknown }): HostedProgram => program
   const found = (name: string) => {
     const program = programs.get(name)
     if (!program) throw new ProgramHostError('NOT_FOUND', `No program is registered as ${name}`)
@@ -62,12 +62,12 @@ export function memoryProgramHost(): MemoryProgramHost {
       check()
       return [...programs.values()].map(view)
     },
-    register: async (declaration, trusted) => {
+    register: async (declaration) => {
       check()
       const name = (declaration as { name: string }).name
       const existing = programs.get(name)
       if (existing && existing.status === 'running') throw new ProgramHostError('CONFLICT', `${name} is running: stop it before registering it again`)
-      const program = { name, status: 'stopped' as const, desired: 'stopped' as const, isolation: trusted ? 'container' as const : 'gvisor' as const, restarts: 0, trusted, declaration }
+      const program = { name, status: 'stopped' as const, desired: 'stopped' as const, restarts: 0, declaration }
       programs.set(name, program)
       return view(program)
     },

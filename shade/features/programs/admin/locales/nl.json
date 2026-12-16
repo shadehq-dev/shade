@@ -46,10 +46,6 @@
         "stopped": "Gestopt"
       },
       "restarts": "Keer achter elkaar opnieuw gestart: {count}",
-      "isolation": {
-        "gvisor": "onder gVisor",
-        "container": "in een eigen container"
-      },
       "stillOnHost": "Ingetrokken, maar nog op de host: trek hem nog een keer in om hem eraf te halen.",
       "start": "Starten",
       "stop": "Stoppen",

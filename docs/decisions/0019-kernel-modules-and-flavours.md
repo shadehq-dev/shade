@@ -87,6 +87,13 @@ production, so no migration is needed. It changes the shape only: the stack, the
    7. The catalogue's signed files, and no source, are published in a public repository of their own and served from
       the project's own address in the EU by default, with GitHub as a fallback the owner can allow. Every plugin in
       a public flavour has a public source repository before that flavour ships.
+   8. *As built (16 December 2026, batch RS6h):* the release job is the workspace's `pnpm module-catalogue`
+      (`shade-workspace/scripts/module-catalogue`): it builds each official module with `shade-module build --release`
+      (a direct `fetch` in the module's own code is an error in a release build, a warning otherwise), signs the
+      packages, the flavours, the sample content and the revocation list with the release key asked for at run time
+      (never stored by the script), writes the index and the revocation list, and copies the signed files, and no
+      source, into a checkout of `shade-catalogue` for the maintainer to push; a dry run signs with a throwaway test
+      key. The website module's Google-Fonts import goes through the SDK's network capability (`moduleFetch`).*
 6. **Trust by who signed, never by where a package lives.**
    1. **Official**: the project signs its packages, the catalogue and the flavours with a release key when it
       releases them, on the maintainer's own machine: the main key never on a server, the backup kept offline
@@ -120,6 +127,10 @@ production, so no migration is needed. It changes the shape only: the stack, the
    2. A program runs in a plain container with its limits and confinement; gVisor goes, since a program may be in
       any language and the admin who approves it knows what is added. No program is called trusted, and the host's
       records change with it, as does the programs row of [0004](0004-an-instance.md)'s threat model.
+   - *As built (16 December 2026):* the `trusted` flag and `isolation` are gone from SHADE's `programHost` registrations
+     (`kernel/ports.ts`, `features/programs/server/host.ts` and `memory-host.ts`, the API's adapter and the tests); a
+     registration is `{ declaration }` only, and shade-programs runs every program in a plain container as a non-root
+     user (shade-programs#34, plus the non-root run flag).*
 8. **Security at the data boundary.**
    1. No module gets the raw database client; the architecture test makes the import impossible. Every request and
       job gets a scoped data handle carrying the actor, their capabilities and a tenant (point 12).

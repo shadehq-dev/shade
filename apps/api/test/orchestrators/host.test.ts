@@ -22,7 +22,7 @@ function fakeHost(answer: (url: URL, init: RequestInit) => Response | Promise<Re
 }
 
 const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
-const program = { name: 'model', status: 'running', desired: 'running', isolation: 'container', restarts: 0 }
+const program = { name: 'model', status: 'running', desired: 'running', restarts: 0 }
 
 describe('the host adapter (decision 0006 point 2)', () => {
   it('speaks shade-programs\' API with the token on every request', async () => {
@@ -36,7 +36,7 @@ describe('the host adapter (decision 0006 point 2)', () => {
       return json(200, { program })
     })
     expect(await host.list()).toEqual([program])
-    expect(await host.register({ name: 'model' }, true)).toEqual(program)
+    expect(await host.register({ name: 'model' })).toEqual(program)
     expect(await host.start('model', PROGRAM_TOKEN)).toEqual(program)
     expect(await host.stop('model')).toEqual(program)
     await host.remove('model')
@@ -60,7 +60,7 @@ describe('the host adapter (decision 0006 point 2)', () => {
     expect(asked[9]!.url.searchParams.get('since')).toBe('2026-11-04T09:00:00.000Z')
     expect(asked[10]!.url.search).toBe('')
     for (const { init } of asked) expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${TOKEN}`)
-    expect(asked[1]!.body).toEqual({ declaration: { name: 'model' }, trusted: true })
+    expect(asked[1]!.body).toEqual({ declaration: { name: 'model' } })
     expect(asked[5]!.body).toEqual({ method: 'POST', path: '/items', headers: { 'content-type': 'text/plain' }, body: Buffer.from('hi').toString('base64'), timeoutMs: 5000 })
   })
 

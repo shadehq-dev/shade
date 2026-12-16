@@ -99,9 +99,9 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
   it('starts and stops an approved program on the host, registering it there first if it must, audited; admins only', async () => {
     await approved()
     expect(await programHostState(asAnn())).toEqual({ configured: true, reachable: true, programs: {} })
-    // Not on the host yet (approved while it was down): starting registers it, as trusted.
-    expect(await startProgram(asAnn(), 'model')).toMatchObject({ name: 'model', status: 'running', isolation: 'container' })
-    expect(memory.programs.get('model')).toMatchObject({ trusted: true, declaration: { name: 'model', ports: [8080] } })
+    // Not on the host yet (approved while it was down): starting registers it first.
+    expect(await startProgram(asAnn(), 'model')).toMatchObject({ name: 'model', status: 'running' })
+    expect(memory.programs.get('model')).toMatchObject({ declaration: { name: 'model', ports: [8080] } })
     expect(await programHostState(asAnn())).toMatchObject({ reachable: true, programs: { model: { status: 'running' } } })
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.hostRefused', params: { name: 'model', message: 'model is already running' } })
     expect(await stopProgram(asAnn(), 'model')).toMatchObject({ status: 'stopped' })

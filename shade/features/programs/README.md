@@ -78,8 +78,9 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   on it: each named program approved in the test database and running, answering what the test's function returns.
 - What shade-programs (the host, its own repository) does for these, as decided in 0006 point 2:
   - A declaration pins its image by digest, `<image>@sha256:…`; the host pulls that digest, checks Docker holds exactly
-    it, scans it with Trivy and runs it. SHADE registers every approved program with `trusted: true`; the host's
-    `trusted: false` programs run under gVisor and are refused where Docker lacks it.
+    it, scans it with Trivy and runs it. SHADE registers every approved program's declaration with the host; every
+    program runs in a plain container as a non-root user, with its limits and confinement, never under gVisor
+    (decision 0019 point 7).
   - SHADE's sanctioned call is the host's `POST /v1/programs/:name/call` (`callProgram` above), only to a running
     program, a declared port and a path only.
   - The host keeps the token a start brought in its state file (mode 0600, in a folder of mode 0700) and passes it to

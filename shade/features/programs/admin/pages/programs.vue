@@ -190,7 +190,6 @@ const columns = computed<TableColumn<ProgramView>[]>(() => [
       if (!hosted) return h('span', { 'class': 'text-sm text-muted', 'data-testid': `program-host-${program.name}` }, t('programs.host.notOnHost'))
       return h('div', { 'class': 'flex flex-col items-start gap-1', 'data-testid': `program-host-${program.name}` }, [
         h(UBadge, { color: hostColor[hosted.status], variant: 'subtle' }, () => t(`programs.host.status.${hosted.status}`)),
-        h('span', { class: 'text-xs text-muted' }, t(`programs.host.isolation.${hosted.isolation}`)),
         hosted.restarts ? h('span', { class: 'text-xs text-muted' }, t('programs.host.restarts', { count: hosted.restarts })) : null,
         hosted.error ? h('span', { class: 'text-xs text-error break-words' }, hosted.error) : null,
         program.status === 'revoked' ? h('span', { class: 'text-xs text-warning' }, t('programs.host.stillOnHost')) : null

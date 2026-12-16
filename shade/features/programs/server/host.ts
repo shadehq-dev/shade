@@ -75,11 +75,12 @@ export async function programHostState(ctx: ServiceContext): Promise<ProgramHost
 }
 
 /**
- * Registers an approved program's declaration with the host: every program an admin approved is trusted (decision 0006 point 2
- * point 6: approved for exactly that digest), so it runs in a plain container, never under gVisor.
+ * Registers an approved program's declaration with the host: the approval keeps its own ceremony (decision 0006 point 2.4:
+ * approved for exactly that digest), and every program runs in a plain container with its limits and confinement, never
+ * under gVisor (decision 0019 point 7).
  */
 export function registerOnHost(host: ProgramHost, declaration: unknown): Promise<HostedProgram> {
-  return host.register(declaration, true)
+  return host.register(declaration)
 }
 
 /**

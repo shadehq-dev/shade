@@ -351,7 +351,7 @@ running_summary() {
 }
 
 # What the server needs that Docker doesn't check: ports 80 and 443 (443 over UDP too, for HTTP/3), Docker at boot, a
-# firewall, gVisor for programs.
+# firewall.
 host_checks() {
   programs=$1
   for socket in tcp/80 tcp/443 udp/443; do
@@ -385,8 +385,6 @@ host_checks() {
     warn 'No firewall is active: allow SSH only (ufw allow OpenSSH && ufw enable). Docker publishes 80 and 443 (TCP, and UDP for HTTP/3) itself, past ufw, and SHADE publishes nothing else. A firewall at your provider must allow all three.'
   fi
   if [ "$programs" = 1 ]; then
-    if docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q runsc; then say "ok       gVisor (runsc) is installed for untrusted client programs"
-    else warn "gVisor's runsc is not installed: untrusted client programs will not start (runsc install, then restart Docker)."; fi
     network="shade-check-$$"
     if docker network create --internal "$network" >/dev/null 2>&1; then
       docker network rm "$network" >/dev/null 2>&1 || true
