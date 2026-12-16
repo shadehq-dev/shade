@@ -8,6 +8,7 @@ import {
   getSingleton,
   listEntries,
   listEntryVersions,
+  patchEntry,
   publishEntry,
   restoreEntryVersion,
   saveEntry,
@@ -37,6 +38,9 @@ export const show = async (c: Ctx) => c.json(await getEntry(c.var.ctx, param(c, 
 
 /** Saves the working copy and a snapshot (with `locale`: that language's text). 409 when `baseVersionId` is stale. */
 export const update = async (c: Ctx) => c.json(await saveEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, SaveEntryInput)))
+
+/** Patches the working copy (RS5b): only the fields sent change, beside the full replace above. */
+export const patch = async (c: Ctx) => c.json(await patchEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, SaveEntryInput)))
 
 export async function destroy(c: Ctx) {
   await deleteEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'))

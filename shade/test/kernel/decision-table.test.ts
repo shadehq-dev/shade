@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { moduleActor, moduleReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
 import { classesOf, decide, listActions, listSteps, registerActions, resetPermissions, setModuleGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
+import { defineEntity, entityActionsOf } from '../../kernel/entities/index.ts'
 import { setCustomRoles } from '../../features/team/shared/roles.ts'
 import { setInstalledModuleSwitch } from '../../kernel/modules/switch.ts'
 
@@ -60,8 +61,16 @@ function register(): void {
     'probe.items.read': [],
     'probe.items.manage': ['never-ai'],
     'probe.settings.manage': ['admin'],
-    'probe.secret.read': ['never-package', 'in-person']
-  } as never, { editor: ['probe.items.read', 'probe.items.manage'], ai: ['probe.items.read'] } as never)
+    'probe.secret.read': ['never-package', 'in-person'],
+    // A record entity's generated names (RS5b): `probe.records.*` from the declaration, gathered as the module's own.
+    ...entityActionsOf([defineEntity({
+      name: 'records',
+      module: 'probe',
+      label: { singular: 'Record', plural: 'Records' },
+      behaviour: 'record',
+      fields: [{ kind: 'text', name: 'title', label: 'Title', required: true }]
+    })])
+  } as never, { editor: ['probe.items.read', 'probe.items.manage', 'probe.records.read'], ai: ['probe.items.read'] } as never)
   setModuleGrants('probe', ['probe.items.read', 'probe.items.manage', 'content.read', 'media.upload', 'collections.notes.read', 'collections.probe-things.create'])
   setCustomRoles([
     { key: 'writer', actions: ['content.read', 'media.read', 'media.update', 'collections.notes.read', 'collections.notes.update', 'collections.notes.publish', 'collections.faq.delete', 'settings.read', 'team.read', 'rebuild.trigger', 'build.report', 'probe.items.read'], entryLimits: { notes: 'own' } },

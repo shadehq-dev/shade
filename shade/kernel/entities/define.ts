@@ -8,6 +8,8 @@
  * The kernel names no module, so this file imports nothing outside the kernel: the fields are SHADE's field kinds
  * (`shade/fields/<kind>/`, typed where they are declared); `EntityField` is the shape every field kind has.
  */
+import type { ServiceContext } from '../context.ts'
+import type { DbOrTx } from '../db/index.ts'
 
 /** The kind of personal data a field holds (RS5g's personal-data index keys on it). */
 export type PersonalDataKind = 'address' | 'name' | 'phone' | 'free text'
@@ -35,6 +37,9 @@ export interface EntityField {
 /** How the entity behaves: `content` (today's collection) or `record` (a plain row). */
 export type EntityBehaviour = 'record' | 'content'
 
+/** The verbs a generated entity's actions come in (RS5b): `<module>.<entity>.<verb>`. */
+export type EntityVerb = 'read' | 'create' | 'update' | 'delete'
+
 /** A composite index beyond per-field `index`/`unique` (the collection's `indexes`, generalised). */
 export interface EntityIndex {
   fields: readonly string[]
@@ -59,7 +64,27 @@ export interface EntityDeclaration<F extends readonly EntityField[] = readonly E
   indexes?: readonly EntityIndex[]
   /** Row conditions (RS2b's `conditionOf`) the generated service applies to every query it makes. */
   conditions?: readonly string[]
+  /**
+   * RS5b: the permission names, renamed or merged from the generated `<module>.<entity>.<verb>`: each verb maps to the
+   * action name to use, so two verbs may share one (`{ read: 'test.things.read', create: 'test.things.write', … }`).
+   */
+  permissions?: Partial<Record<EntityVerb, string>>
+  /**
+   * RS5b, the escape hatch: the module's own save checks, run in the write's transaction after the fields' schemas
+   * passed. Throw (VALIDATION) to refuse the write.
+   */
+  checks?: readonly EntityCheck[]
+  /** RS5b: delete to the trash (sets `deleted_at`) instead of removing the row; the list leaves trashed rows out. */
+  trash?: boolean
+  /** RS5b: the routes the entity is served on; default `/api/<module>/<entity>`. A module names another path so an existing entity keeps its own. */
+  routes?: { path?: string }
 }
+
+/**
+ * RS5b: one of the module's own save checks on a record entity (`checks`), run in the write's transaction:
+ * `id` is null on create. Throw to refuse the write.
+ */
+export type EntityCheck = (ctx: ServiceContext, db: DbOrTx, entity: string, id: string | null, data: Record<string, unknown>) => Promise<void>
 
 /** Identity helper: a declaration is plain data, kept as it is written (literal names stay literal). */
 export function defineEntity<const D extends EntityDeclaration>(declaration: D): D {

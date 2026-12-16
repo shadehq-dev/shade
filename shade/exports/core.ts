@@ -197,11 +197,26 @@ export {
   listEntries,
   listEntryVersions,
   listPublicEntries,
+  patchEntry,
   publishEntry,
   restoreEntryVersion,
   saveEntry,
   unpublishEntry
 } from '../features/entries/server/collections.ts'
+// The generated record service (RS5b): one per registered record entity, served on its generated routes.
+export {
+  createEntityRecord,
+  deleteEntityRecord,
+  entityServiceOf,
+  getEntityRecord,
+  listEntityRecords,
+  patchEntityRecord,
+  recordService,
+  registeredEntities,
+  registerEntityService,
+  unregisterEntityServices
+} from '../features/entries/server/entities.ts'
+export { entityRoutes, type EntityRoute } from '../features/entries/server/entity-routes.ts'
 // Who else has an entry open (decision 0014 point 11): the admin's editors, on team members' screens.
 export {
   entryPresence,

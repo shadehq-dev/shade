@@ -19,6 +19,7 @@ export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slu
 export { ContentSource, ContentSources, withContentSources } from '../kernel/content-sources.ts'
 // Entries, trash, media and the content the site reads.
 export { CreateEntryInput, EntryGroupsInput, EntryListQuery, type PublishedEntry, PublishedEntryListQuery, PublishEntryInput, SaveEntryInput } from '../features/entries/shared/entries.ts'
+export { RecordListQuery, type RecordPage, type RecordRow } from '../features/entries/shared/records.ts'
 export { TrashQuery } from '../features/trash/shared/trash.ts'
 export { CropMediaInput, MAX_PLAYABLE_UPLOAD_BYTES, MAX_UPLOAD_BYTES, MediaListQuery, PublishedMedia, SVG_CSP, UpdateMediaInput } from '../features/media/shared/media.ts'
 export { PublishedSiteData, PublishedSiteWords } from '../features/content-delivery/shared/public.ts'
