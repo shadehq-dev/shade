@@ -367,13 +367,8 @@ const RESERVED_WORDS: readonly string[] = [
   // connections (decision 0002 point 9.9); `setup`, the first-run module step (decision 0011 point 10).
   'catalog', 'setup', 'packages', 'server', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   // Core tables' first words.
-<<<<<<< HEAD
-  'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module', 'personal',
-=======
-  'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'counters', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
->>>>>>> e3eef1e68 (RS5h: counters kept on write)
-  'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time',
-  'untrusted', 'upgrade', 'vat', 'webhook'
+  'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'counters', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold',
+  'holds', 'idempotency', 'instance', 'limit', 'links', 'locations', 'mailing', 'media', 'module', 'notification', 'notifications', 'notify', 'number', 'permission', 'personal', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time', 'untrusted', 'upgrade', 'vat', 'webhook',
 ]
 
 /**
