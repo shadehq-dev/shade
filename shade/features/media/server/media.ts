@@ -15,7 +15,6 @@ import { assertCan, can } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
-import { clearContentTags } from '../../cache/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
@@ -63,6 +62,8 @@ declare module '../../../kernel/events/shared' {
   interface EventPayloads {
     /** Its name and type, and the media item as it is when heard (null once deleted). */
     'media.file.uploaded': { filename: string, mime: string, media: Media | null }
+    /** What changed about an existing media item: its alt text or name (`updated`), its file (`replaced`), or its place in the trash (`trashed`, `restored`). */
+    'media.file.changed': { filename: string, change: 'updated' | 'replaced' | 'trashed' | 'restored' }
   }
 }
 
@@ -77,6 +78,15 @@ defineEvent({
     return { ...(event.data as object), media: row ? toMedia(ctx.files, row) : null }
   },
   external: z.object({ filename: z.string(), mime: z.string() })
+})
+
+// An existing media item changed (decision 0014): what changed, and its name then. The modules' cache hears it and
+// clears its `media` tag (decision 0007 point 3); no external view.
+defineEvent({
+  name: 'media.file.changed',
+  source: 'media',
+  description: 'A media library item changed: its alt text or name, its file, or its place in the trash',
+  data: z.strictObject({ filename: z.string(), change: z.enum(['updated', 'replaced', 'trashed', 'restored']) })
 })
 
 function toMedia(storage: FilesDriver, row: MediaRow, translations: Translations = {}): Media {
@@ -304,7 +314,6 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
     throw error
   }
   const media = toMedia(ctx.files, row)
-  await clearContentTags(ctx, ['media'])
   return media
 }
 
@@ -414,7 +423,6 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
   }
 
   const media = toMedia(storage, row)
-  await clearContentTags(ctx, ['media'])
   return media
 }
 
@@ -517,11 +525,11 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
         ...(translated.length ? { translations: Object.fromEntries(translated.map(([code, { alt }]) => [code, { altBefore: current[code]?.alt ?? '', altAfter: alt }])) } : {})
       }
     })
+    await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: before.id }, { filename: after!.filename, change: 'updated' })
     changedLive = set.alt !== undefined || set.focal !== undefined || translated.length > 0
     return after!
   })
 
-  await clearContentTags(ctx, ['media'])
   if (changedLive && (await usageOf(db(ctx), row.id)).some(use => use.in.includes('published'))) {
     ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
@@ -648,6 +656,7 @@ async function swapFile(
       if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
       await recordAudit(withDb(ctx, tx), ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
+      await emitEvent(withDb(ctx, tx), 'media.file.changed', { type: 'media', id: row.id }, { filename: after!.filename, change: 'replaced' })
       return after!
     })
   } catch (error) {
@@ -656,7 +665,6 @@ async function swapFile(
   }
   // The old files go once the new ones are in use.
   await deleteOrRemember(ctx, [row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)])
-  await clearContentTags(ctx, ['media'])
   if ((await usageOf(db(ctx), row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
   const [media] = await withTranslations(db(ctx), storage, [updated])
   return media!

@@ -8,6 +8,7 @@ import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { fingerprintOf, indexEntry, queueRebuilds, searchEntries, searchPublished } from '../../../../features/search/server/index.ts'
+import type { SearchText } from '../../../../features/search/server/search-text.ts'
 import { queryOf, RANKED_MATCHES } from '../../../../features/search/server/query.ts'
 import { REBUILD_PAGE, rebuildPage } from '../../../../features/search/server/indexer.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
@@ -221,6 +222,40 @@ describe('search (decision 0008 point 12)', () => {
     await Promise.all([first, second])
     expect((await searchPublished(reader(), { q: 'geheim' })).items).toEqual([])
     expect((await documents()).map(row => row.kind)).toEqual(['working'])
+  })
+
+  it('holds the entry\'s lock only for the writes: a slow plugin searchText runs before the transaction (evaluation P44)', async () => {
+    // The plugin's searchText for the page's json field waits on a gate the test holds (the SDK's type is sync; the
+    // thread task awaits what the function gives, so a promise works at runtime).
+    let started!: () => void
+    const began = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const content = (async () => {
+      started()
+      await gate
+      return 'plugin tekst'
+    }) as unknown as SearchText
+    await loadEntryProbe(test, { extend: { searchText: { content } } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Langzaam', slug: 'langzaam', content: { version: 2, nodes: [] } } })
+    await publishEntry(admin(), PAGES, page.id, {})
+
+    const running = indexEntry(admin(), PAGES, page.id)
+    await began
+    // While the plugin's searchText is still running, the entry's advisory lock is free and nothing is written yet.
+    const lockKey = `shade:search.entry:${PAGES}:${page.id}`
+    const [taken] = await test.owner.execute<{ taken: boolean }>(sql`select pg_try_advisory_lock(hashtext(${lockKey})) as taken`)
+    expect(taken!.taken).toBe(true)
+    await test.owner.execute(sql`select pg_advisory_unlock(hashtext(${lockKey}))`)
+    expect(await documents()).toHaveLength(0)
+    release()
+    await running
+    expect(await documents()).not.toHaveLength(0)
+    expect((await searchPublished(reader(), { q: 'plugin' })).items.map(item => item.title)).toEqual(['Langzaam'])
   })
 
   it('never indexes a field the public API hides, for the site', async () => {

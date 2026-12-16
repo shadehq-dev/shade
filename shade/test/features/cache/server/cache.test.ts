@@ -14,6 +14,8 @@ import type { Cache } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { clearContentTags, clearEveryModuleCache, moduleCache, settleContentClears } from '../../../../features/cache/server/cache.ts'
+// The cache's subscriptions on the bus, which clear the content tags when content changes (entries, media, settings).
+import '../../../../features/cache/server/events.ts'
 import { createEntry, deleteEntry, publishEntry, restoreEntryVersion, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'

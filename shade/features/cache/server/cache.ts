@@ -15,7 +15,8 @@ import { isTracing, span } from '../../../kernel/trace.ts'
  * - Every value has an expiry: an hour by default, a day at most. Values are JSON, at most `maxValueBytes`; at most
  *   `maxKeys` of them per module (a cache group: past it, the oldest written goes).
  * - Tags say what a value depends on. Core's content tags (`collection:<slug>`, `entry:<slug>:<id>`, `media`, `site`)
- *   are cleared by core when that content changes (`clearContentTags`); a module clears its own tags (`clearTag`).
+ *   are cleared when that content changes, on the bus (`events.ts` hears the content events and calls
+ *   `clearContentTags`); a module clears its own tags (`clearTag`).
  * - A tag is a version: clearing it sets a new random version (one Redis write, seen by every container at once).
  *   A value keeps the versions of its tags as they were when it was read; it is a miss once one differs. A version
  *   lives as long as the longest-lived value (a day), so a tag that expired never makes an older value valid again.
@@ -283,8 +284,9 @@ export type ContentTag = `collection:${string}` | `entry:${string}:${string}` | 
 export const entryTags = (collection: string, id: string): ContentTag[] => [`collection:${collection}`, `entry:${collection}:${id}`]
 
 /**
- * Clears content tags for every module, after the change committed (entries, media, the site settings): one Redis write
- * per tag, seen by every container. Never throws into the change: a failure is logged and owed (`settleContentClears`).
+ * Clears content tags for every module, after the change committed (the cache's immediate subscriptions in
+ * `events.ts`, for entries, media and the site settings): one Redis write per tag, seen by every container. Never
+ * throws into the change: a failure is logged and owed (`settleContentClears`).
  */
 export async function clearContentTags(ctx: Pick<ServiceContext, 'cache'>, tags: readonly ContentTag[]): Promise<void> {
   const port = ctx.cache

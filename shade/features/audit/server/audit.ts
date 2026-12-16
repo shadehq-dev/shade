@@ -1,6 +1,7 @@
-import { AuditQuery, type AuditEntry } from '../shared/audit.ts'
+import { AUDIT_TOTAL_CAP, AuditAction, AuditQuery, type AuditEntry } from '../shared/audit.ts'
 import type { Paginated } from '../../../kernel/common.ts'
-import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ilike, lt, sql, type SQL } from 'drizzle-orm'
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { parseInput } from '../../../kernel/errors.ts'
@@ -57,7 +58,8 @@ export { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
  * - Permission: `audit.read`.
  * - Validated with `AuditQuery`; filters by actorId, action, targetType/targetId, via, and days (`from`/`to`, UTC);
  *   `search` matches `summary` (ILIKE, wildcards escaped).
- * - Paginated; `total` comes from a count query with the same filters.
+ * - Paginated; `total` comes from a capped count with the same filters: exact up to `AUDIT_TOTAL_CAP`, the cap beyond
+ *   (the screen reads it as "1,000+"; the export counts exactly), so no page pays a full count of a large log.
  */
 export async function listAudit(ctx: ServiceContext, query: z.input<typeof AuditQuery>): Promise<Paginated<AuditEntry>> {
   assertCan(ctx.actor, 'audit.read')
@@ -67,11 +69,13 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   const direction = parsed.order === 'asc' ? asc : desc
   const { limit, offset } = pageOf(parsed)
 
-  const [rows, [total]] = await Promise.all([
+  // The count stops at the cap plus one row, so a large log is not counted whole on every page.
+  const capped = db(ctx).select({ one: sql`1` }).from(log).where(where).limit(AUDIT_TOTAL_CAP + 1).as('capped')
+  const [rows, [counted]] = await Promise.all([
     db(ctx).select().from(log).where(where).orderBy(direction(log.createdAt), direction(log.id)).limit(limit).offset(offset),
-    db(ctx).select({ value: count() }).from(log).where(where)
+    db(ctx).select({ value: count() }).from(capped)
   ])
-  return { items: rows.map(toAuditEntry), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  return { items: rows.map(toAuditEntry), total: Math.min(counted?.value ?? 0, AUDIT_TOTAL_CAP), page: parsed.page, perPage: parsed.perPage }
 }
 
 /** The audit screen's filters (decision 0018 point 12.2: an export takes the same ones). */
@@ -109,9 +113,21 @@ export function toAuditEntry(row: typeof auditLog.$inferSelect): AuditEntry {
   }
 }
 
-/** The actions recorded so far, A–Z: what the audit screen's action filter offers. Permission: `audit.read`. */
+/**
+ * The actions recorded so far, A–Z: what the audit screen's action filter offers. Permission: `audit.read`.
+ * A skip-scan over the action index (a recursive CTE, one index step per distinct action): the log is never scanned
+ * whole, whatever its size.
+ */
 export async function listAuditActions(ctx: ServiceContext): Promise<string[]> {
   assertCan(ctx.actor, 'audit.read')
-  const rows = await db(ctx).selectDistinct({ action: auditLog.action }).from(auditLog).orderBy(asc(auditLog.action))
+  const rows = await db(ctx).execute(sql`
+    WITH RECURSIVE scan AS (
+      (SELECT ${auditLog.action} AS action FROM ${auditLog} ORDER BY ${auditLog.action} LIMIT 1)
+      UNION ALL
+      SELECT (SELECT ${auditLog.action} FROM ${auditLog} WHERE ${auditLog.action} > scan.action ORDER BY ${auditLog.action} LIMIT 1)
+      FROM scan WHERE scan.action IS NOT NULL
+    )
+    SELECT DISTINCT action FROM scan WHERE action IS NOT NULL ORDER BY action
+  `) as unknown as { action: string }[]
   return rows.map(row => row.action)
 }

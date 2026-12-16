@@ -226,8 +226,7 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
     accounts: 'a contact holds a foreign key to its account and is linked when the account signs in (onAccountSignIn)'
   },
   content: {
-    business: 'the money field kind uses the money type and its formatting (fields/money)',
-    cache: 'saving an entry clears the plugins\' cache by its content tags (clearContentTags)'
+    business: 'the money field kind uses the money type and its formatting (fields/money)'
   },
   delivery: {
     business: 'frontends register the page a signed link opens (registerLinkLanding, codes)',
@@ -237,9 +236,6 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
   export: {
     accounts: 'the instance export writes the accounts (exportedAccounts)'
   },
-  media: {
-    cache: 'changing or trashing media clears the plugins\' cache by its content tags (clearContentTags)'
-  },
   packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
     files: 'the files capability\'s parameters',
@@ -247,9 +243,6 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
     notify: 'the notify capability for sandbox packages, and cancelling a removed plugin\'s notifications',
     realtime: 'the realtime capability for sandbox packages (sendRealtimeUpdate)',
     webhooks: 'the webhooks capability\'s parameters, a plugin\'s failed deliveries in its health, and resealing secrets when the instance key rotates'
-  },
-  settings: {
-    cache: 'saving the settings clears the plugins\' cache by its content tags (clearContentTags)'
   }
 }
 

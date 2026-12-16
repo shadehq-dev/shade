@@ -45,6 +45,12 @@ export { AuditAction } from '../../../kernel/events/shared/audit.ts'
 /** The most days one export covers (decision 0018 point 12.8). */
 export const AUDIT_EXPORT_MAX_DAYS = 366
 
+/**
+ * The audit list's `total` is exact up to this many entries and the cap beyond, read as "1,000+": counting exactly
+ * costs a full count of the filter on every page, and the export gives exact counts (RS4e, 3 December 2026).
+ */
+export const AUDIT_TOTAL_CAP = 1000
+
 /** An export's formats (decision 0018 point 12.3): CSV for people and spreadsheets, NDJSON for tools. */
 export const AuditExportFormat = z.enum(['csv', 'ndjson'])
 export type AuditExportFormat = z.infer<typeof AuditExportFormat>
