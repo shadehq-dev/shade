@@ -3,7 +3,7 @@ import { moduleOwnedData } from '../../kernel/modules/owned-data.ts'
 import '../../exports/core.ts'
 // The files module's server entry registers its owned data; the runtime loader imports it by folder, and this test's
 // static graph needs the import spelled out (the media move took the old transitive edge with it).
-import '../../features/files/server/files.ts'
+import '../../modules/files/files/server/files.ts'
 
 describe('what core keeps for a plugin (review foundation 1)', () => {
   it('is registered by the features that keep it, for uninstall to back up and forget', () => {

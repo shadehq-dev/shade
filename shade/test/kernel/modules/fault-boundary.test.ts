@@ -15,7 +15,7 @@ import { listAlerts } from '../../../modules/errors/errors/server/alerts.ts'
 import { recordError } from '../../../modules/errors/errors/server/errors.ts'
 // The errors part: the error counts and the alert, through the ports it sets when it loads.
 import { setModuleFaults } from '../../../modules/errors/errors/server/module-health.ts'
-import '../../../features/webhooks/server/webhooks.ts'
+import '../../../modules/webhooks/webhooks/server/webhooks.ts'
 import { measureModules, moduleHealthSchedule, runModuleHealth, setModuleFaultPorts, type ModuleHealthHost } from '../../../kernel/modules/fault-boundary.ts'
 import { PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../../kernel/modules/measures.ts'
 import { resumeModule, setModule } from '../../../modules/settings/settings/server/module-switches.ts'

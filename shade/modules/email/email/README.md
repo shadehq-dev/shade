@@ -228,7 +228,7 @@ Facts the guide used to give, kept here for developers.
 - Admin: `admin/components/EmailSuppressions.vue` (Blocked addresses), the webhook on the Brevo card and the new
   statuses in `admin/pages/email.vue`.
 - Tests: `shade/test/modules/email/email/server/suppressions.test.ts`, `events.test.ts`, `shade/test/modules/email/email/server/drivers/smtp.test.ts`;
-  `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
+  `shade/test/modules/notify/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
   `shade/test/modules/errors/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.
 
 ## Bulk mail (decision 0013 point 24; experimental)

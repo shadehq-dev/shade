@@ -69,19 +69,19 @@ export const PARTS: Record<string, Part> = {
   // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
   'data-migrations': modulePart('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
   // Channels (decision 0013): the team's chats modules' messages go to, drawn for each chat, on the queue.
-  'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
+  'channels': modulePart('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from modules, the delivery log, on the queue.
-  'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
+  'webhooks': modulePart('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
   // The modules' health on the Modules page (the round itself is the kernel's fault boundary, `kernel/modules/`, decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10).
   'health': modulePart('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
   // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a module tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
-  'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
+  'realtime': modulePart('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
   // Notifications of modules (decision 0013 point 20): at once or at a set time, by email so far.
-  'notify': feature('notifications plugins send to people, at once or at a set time, through notification methods (notify)'),
+  'notify': modulePart('notifications plugins send to people, at once or at a set time, through notification methods (notify)'),
   // Private files of modules (decision 0013 point 17): in Postgres, never served.
-  'files': feature('the private files of plugins, in Postgres, never served (files)'),
+  'files': modulePart('the private files of plugins, in Postgres, never served (files)'),
   // A provider behind the `kv` capability (decisions 0007 point 4, 0013): modules' key-value storage, in Postgres.
-  'kv': feature('the key-value storage of plugins, with atomic counters (kv)'),
+  'kv': modulePart('the key-value storage of plugins, with atomic counters (kv)'),
   // The modules' cache in Redis (decision 0007 point 3): cleared by the content events of entries, media and settings.
   'cache': modulePart('the cache of plugins, in Redis, cleared when content changes (cache)'),
   'accounts': modulePart('accounts: accounts on the frontends and their user roles'),

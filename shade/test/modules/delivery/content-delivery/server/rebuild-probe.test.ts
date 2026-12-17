@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // Every feature's manifest part, as the API loads them (the rebuild target among them).
 import '../../../../../exports/manifest-parts.ts'
 import { createRebuildTrigger } from '../../../../../modules/delivery/content-delivery/server/rebuild-trigger.ts'
-import { moduleKv } from '../../../../../features/kv/server/index.ts'
+import { moduleKv } from '../../../../../modules/kv/kv/server/index.ts'
 import { testInstance, type TestInstance } from '../../../../../module-sdk/testing.ts'
 import probe, { menuChanged } from '../../../../testing/fixtures/modules/rebuild-probe/module.ts'
 

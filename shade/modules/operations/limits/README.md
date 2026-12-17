@@ -36,7 +36,7 @@ Why, and the rules: decision [0004 point 15](../../../../docs/decisions/0004-an-
     `limits` alert rule (`modules/errors/errors/server/alerts.ts`): each level once a day, and 80% not after 100% that day;
   - `assertTeamRoom` takes the team's roles from `TeamRole` (`kernel/actor.ts`).
 - Where it is asked: `modules/media/media/server/media.ts` (uploads, replacements and crops: storage and
-  `assertTeamRoom`), `features/files/server/files.ts` (`put`: storage), `modules/content/entries/server/collections.ts`
+  `assertTeamRoom`), `modules/files/files/server/files.ts` (`put`: storage), `modules/content/entries/server/collections.ts`
   (`create`: entries and `assertTeamRoom`), `modules/team/team/server/team.ts` (created or made active again: team members
   and `assertTeamRoom`), `modules/accounts/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
   `LIMIT_USERS`; its transaction ends before the insert, so `account.create.before` counts again with the new user in

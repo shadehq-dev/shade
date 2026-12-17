@@ -26,7 +26,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
   whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, accounts' `account-account`)
   after every other one, so a module's rows that refer to an account are erased by its own source, not by the
-  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`), its summary saying no personal data was deleted when the first source failed. The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`: a module's keys for an account, `forAccount`, `personal: 'account'`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
+  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`), its summary saying no personal data was deleted when the first source failed. The sources today are kv's `plugin-kv` (`shade/modules/kv/kv/server/manifest.ts`: a module's keys for an account, `forAccount`, `personal: 'account'`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
 - Modules: the manifest's `personalData` field (`shade/kernel/modules/define.ts`):
   `[{ key, label, tables?, find(ctx, email, accountIds, contactIds), erase?(ctx, email, accountIds, contactIds), keepReason? }]`
   (erase, keepReason or both: with both, what `find` still returns after the erase is counted as kept). The loader
@@ -67,7 +67,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   a changed or deleted value leaves no stale row; the table holds no value in clear; the data migration fills it and
   the rotation rebuilds it under the new secret; every declared personal field is covered; privacy's look-up finds
   what is kept and its erase scrubs it, leaving no stale row.
-- `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
+- `shade/test/modules/kv/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
   `shade/test/modules/accounts/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps
   the account when that erase fails; `privacy.test.ts`: a module's erase still finds the account, and a failing source

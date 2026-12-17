@@ -42,7 +42,7 @@ What [Data retention](https://docs.shadehq.dev/guide/people-and-security/retenti
   upcoming ones; orders after seven years with their lines; orders
 never paid after 90 days, never a paid or pending one).
 - `shade/test/kernel/modules/loader.test.ts`: core jobs run while a switched-off module's schedules wait.
-- `shade/test/features/kv/server/kv.test.ts`: "purges by the declared retention kind", following the admin's period.
+- `shade/test/modules/kv/kv/server/kv.test.ts`: "purges by the declared retention kind", following the admin's period.
 - `e2e/tests/retention.spec.ts`: the card shows the kinds (fixed ones disabled, module kinds listed), saves a
   period, and the API refuses one below the minimum; *Check what goes* and *Clean up now*.
 

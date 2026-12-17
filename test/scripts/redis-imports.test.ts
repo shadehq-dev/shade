@@ -33,7 +33,7 @@ describe('the Redis client\'s place (decision 0007)', () => {
 
   it.each([
     'shade/kernel/coordination/redis.ts',
-    'shade/features/kv/server/kv.ts',
+    'shade/modules/kv/kv/server/kv.ts',
     'shade/module-sdk/server.ts',
     'shade/test/testing/fixtures/modules/package-probe/server/redis.ts',
     'apps/api/src/bootstrap/runtime.ts',

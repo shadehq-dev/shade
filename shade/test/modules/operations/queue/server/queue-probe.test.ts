@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { moduleKv } from '../../../../../features/kv/server/index.ts'
+import { moduleKv } from '../../../../../modules/kv/kv/server/index.ts'
 import { runQueuedJobs, testInstance, type TestInstance } from '../../../../../module-sdk/testing.ts'
 import probe, { orderPlaced } from '../../../../testing/fixtures/modules/queue-probe/module.ts'
 

@@ -101,8 +101,8 @@ export type { ErrorLevel } from '../modules/errors/errors/shared/errors.ts'
 export type { Logger as ModuleLogger } from '../kernel/log.ts'
 // Spans on a module's context, `ctx.trace` (decision 0018 point 11.3).
 export type { SpanAttributes as ModuleSpanAttributes, TraceFn as ModuleTrace } from '../kernel/trace.ts'
-export type { KvValue, ModuleKv } from '../features/kv/server/kv.ts'
-export type { ModuleFile, ModuleFileInfo, ModuleFiles } from '../features/files/server/files.ts'
+export type { KvValue, ModuleKv } from '../modules/kv/kv/server/kv.ts'
+export type { ModuleFile, ModuleFileInfo, ModuleFiles } from '../modules/files/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0012).
 export type { ModuleAdmin, ModuleAdminPage, ModuleListAction, ModulePanel, ModuleSettingsSection, ModuleSidebarEntry, ModuleSidebarGroup, ModuleWidget, ModuleWidgetSize } from '../modules/packages/packages/shared/index.ts'
 // The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
@@ -488,21 +488,21 @@ export { getModuleSettings } from '../modules/packages/packages/server/modules.t
 // Whether the module has a capability now (decision 0011), to branch on an optional one an admin may leave off.
 export { hasCapability } from '../modules/packages/packages/server/capabilities.ts'
 // The module's own kv (decision 0013 point 14): `moduleKv(ctx)`, with `forAccount(id)` for an account's keys.
-export { moduleKv } from '../features/kv/server/kv.ts'
+export { moduleKv } from '../modules/kv/kv/server/kv.ts'
 // The module's own cache (decision 0007 point 3): `moduleCache(ctx)` in Redis, its values tagged with what they depend on,
 // content tags cleared by SHADE when that content changes.
 export { moduleCache, type CacheOptions, type CacheTag, type CacheValue, type ModuleCache } from '../modules/cache/cache/server/index.ts'
 // The module's own private files (decision 0013 point 17): `moduleFiles(ctx)`, in Postgres, never served by SHADE.
-export { moduleFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
+export { moduleFiles, PLUGIN_FILE_MAX_BYTES } from '../modules/files/files/server/files.ts'
 // Notifications (decision 0013 point 20): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
-export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
+export { cancelNotification, notify, type NotificationMessage } from '../modules/notify/notify/server/notify.ts'
 // Notify's notification methods (decision 0002 point 9.6, batch C3), experimental until a second, different module uses them: the
 // notification methods a module offers the signed-in account of its account route, and that account's own choice among them (their opt-in).
-export { chooseNotificationMethods, notifyChoices, type NotificationMethodChoice } from '../features/notify/server/preferences.ts'
+export { chooseNotificationMethods, notifyChoices, type NotificationMethodChoice } from '../modules/notify/notify/server/preferences.ts'
 // Channels (decision 0013, batch FO6a), experimental until a second, different module uses them: a message to the team's
 // chats (Slack, Discord, Matrix, a webhook) that an admin ticked this kind for, sent with the caller's change.
-export { sendChannelMessage } from '../features/channels/server/channels.ts'
-export type { ChannelMessage } from '../features/channels/shared/channels.ts'
+export { sendChannelMessage } from '../modules/channels/channels/server/channels.ts'
+export type { ChannelMessage } from '../modules/channels/channels/shared/channels.ts'
 // The module's jobs (decision 0007 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the module (manifest part `jobs`, capability `queue`); `cancelModuleJob(ctx, name, key)` takes one back.
 export { cancelModuleJob, enqueueJob, type ModuleJob } from '../kernel/queue/module-jobs.ts'
@@ -523,10 +523,10 @@ export type { ModuleEventDeclaration } from '../kernel/events/manifest.ts'
 export type { ModuleEventHandlers, ModuleEventListener, ModuleSubscription } from '../kernel/events/module-subscriptions.ts'
 // Realtime (decision 0002 point 9.1), its updates channel (decision 0014 point 11): `sendRealtimeUpdate(ctx,
 // 'order:<id>')` in the change's transaction (it goes once that commits) or after it, for routes with `realtime`.
-export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
+export { sendRealtimeUpdate } from '../modules/realtime/realtime/server/updates.ts'
 // Its sockets channel, two-way connections with visitors (decision 0014 point 15): the manifest part `realtime: { sockets }`
 // and `sendRealtimeMessage(ctx, topic, type, data)`.
-export { findVisitorSocket, sendRealtimeMessage, type ModuleRealtime, type ModuleSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
+export { findVisitorSocket, sendRealtimeMessage, type ModuleRealtime, type ModuleSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../modules/realtime/realtime/server/sockets.ts'
 // The module's outgoing requests (decision 0011 point 13): `moduleFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a module should call out.
 export { moduleFetch, providerUrl, type ModuleFetchInit } from '../modules/packages/packages/server/network.ts'

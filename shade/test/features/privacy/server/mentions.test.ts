@@ -1,6 +1,6 @@
 import '../../../../kernel/events/kept-data.ts'
-import '../../../../features/webhooks/server/kept-data.ts'
-import '../../../../features/channels/server/kept-data.ts'
+import '../../../../modules/webhooks/webhooks/server/kept-data.ts'
+import '../../../../modules/channels/channels/server/kept-data.ts'
 import '../../../../modules/packages/packages/server/kept-data.ts'
 import { sql, type SQL } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
