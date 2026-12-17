@@ -135,8 +135,13 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - `shade/modules/accounts/accounts/server/auth.ts`: `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` and
      `better-auth/crypto` (to read a confirmation link's token);
    - `shade/modules/team/team/admin/composables/usePasskeys.ts`: `better-auth/client` and `@better-auth/passkey/client`;
+   - `shade/modules/team/team/admin/utils/auth-storage.ts`: `better-auth/client`'s `kBroadcastChannel` only, to replace
+     Better Auth's cross-tab channel with one whose `post` writes nothing, so no session data lands in localStorage
+     ([0010](0010-permissions.md) point 14: session only, never a token);
    - `shade/test/modules/team/team/server/secrets-rotation.test.ts`: `better-auth/crypto`, writing values as Better Auth
-     did before versioned secrets.
+     did before versioned secrets;
+   - `shade/test/modules/team/team/admin/utils/auth-storage.test.ts`: `better-auth/client`, driving the real broadcast
+     channel to prove the replacement swallows the write.
 
    The test holds each import by module and name, fails on any other anywhere in SHADE's code, and checks that this
    record names every file and module. Everything else asks those files through an opaque handle per part; no Better
