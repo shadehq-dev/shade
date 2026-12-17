@@ -1,4 +1,4 @@
 {
-  "main": null,
-  "backup": null
+  "main": { "id": "main", "publicKey": "XpHRZIdWFYqYm/2GrZZcxlx0bFMwBgp5aYFiC7MerTY=", "slot": "main" },
+  "backup": { "id": "backup", "publicKey": "uNAjPAmOEPTCBQE42c2BsRvZPtkRCkgev2TkOh9djL4=", "slot": "backup" }
 }
