@@ -1,2 +1,0 @@
--- `fiscal_records.country`: the country whose rules made the document ("NL" while country-nl is on, "EU" under the default rules), so the right retention and invoice rules apply to it later (decision 0019 point 2.5, batch RS10b, 17 December 2026).
-ALTER TABLE "fiscal_records" ADD COLUMN "country" text NOT NULL DEFAULT 'EU';

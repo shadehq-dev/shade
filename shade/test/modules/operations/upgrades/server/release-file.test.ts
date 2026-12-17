@@ -26,7 +26,7 @@ describe('the release file', () => {
     expect(file.shade).toBe(SHADE_VERSION)
     const journal = await readJournal(MIGRATIONS)
     expect(file.migrations.map(migration => migration.tag)).toEqual(journal.map(entry => entry.tag))
-    expect(file.migrations.find(migration => migration.tag === '0034_upgrades_backup_id')?.note).toContain('upgrade_history.backup_id')
+    expect(file.migrations.find(migration => migration.tag === '0000_baseline')?.note).toContain('Every table of core')
     expect(file.migrations.every(migration => migration.note.length > 0)).toBe(true)
     // What it writes reads back.
     expect(readReleaseFile(JSON.stringify(file))).toEqual(file)
