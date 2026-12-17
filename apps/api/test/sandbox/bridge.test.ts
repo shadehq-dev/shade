@@ -134,7 +134,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     for (const target of ['https://evil.example.test/', 'http://api.example.test/ok', 'https://api.example.test:8443/ok']) {
       expect((await egress(target)).status, target).toBe(403)
     }
-    expect(await message(await egress('https://evil.example.test/steal'))).toBe('The counter plugin does not have the network capability for https://evil.example.test (not a declared host)')
+    expect(await message(await egress('https://evil.example.test/steal'))).toBe('The counter module does not have the network capability for https://evil.example.test (not a declared host)')
     expect(sent).toEqual([])
     expect(await refusals()).toBe(4)
   })
@@ -144,7 +144,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
       resolveTo = () => inside
       const answer = await egress('https://api.example.test/ok')
       expect(answer.status, inside.join()).toBe(403)
-      expect(await message(answer)).toBe('The counter plugin does not have the network capability for https://api.example.test (it points into the server\'s own network)')
+      expect(await message(answer)).toBe('The counter module does not have the network capability for https://api.example.test (it points into the server\'s own network)')
     }
     expect(sent).toEqual([])
     expect(await refusals()).toBe(8)

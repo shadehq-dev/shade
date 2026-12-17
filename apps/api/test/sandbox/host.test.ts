@@ -180,7 +180,7 @@ describe('the sandbox', () => {
     await host.schedule('counter', 'tick', signal)
     const ticks = (await test.owner.select().from(tables.moduleKvData)).find(row => row.key === 'ticks')
     expect(ticks?.counter).toBe(1)
-    await expect(host.schedule('counter', 'fail', signal)).rejects.toThrow('the counter plugin answered 500 to its schedule fail')
+    await expect(host.schedule('counter', 'fail', signal)).rejects.toThrow('the counter module answered 500 to its schedule fail')
     // A schedule it doesn't answer for is no success either.
     await expect(host.schedule('counter', 'unknown', signal)).rejects.toThrow('answered 404')
     // Called off (the module switched off, the worker stopping): the call ends at once, with the worker's reason.
@@ -189,7 +189,7 @@ describe('the sandbox', () => {
     const reason = new Error('called off')
     stop.abort(reason)
     await expect(hanging).rejects.toBe(reason)
-    await expect(host.schedule('nobody', 'tick', signal)).rejects.toThrow('the nobody plugin is not running in the sandbox')
+    await expect(host.schedule('nobody', 'tick', signal)).rejects.toThrow('the nobody module is not running in the sandbox')
   })
 
   it('stops reading a health answer at 4 KB, however long the module streams', async () => {
