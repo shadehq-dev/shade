@@ -262,7 +262,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each module
   sees, `inScope`, the alert, personal data, uninstalling, another module's hook in an account's request),
   `apps/api/test/http/controllers/modules.account-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
-  session, giving through a route, shared roles), `shade/test/features/packages/server/packages.test.ts` (the consent asks again),
+  session, giving through a route, shared roles), `shade/test/modules/packages/packages/server/packages.test.ts` (the consent asks again),
   `shade/module-sdk/test/tools/package.test.ts` (`shade-module build` refuses shipped code that imports the testing entry),
   `apps/api/test/installed/package-imports.test.ts` (a server package's `import()` of it fails), `shade/test/modules/errors/errors/server/alerts.test.ts`, and the browser
   test `e2e/tests/visitor-account-roles.spec.ts` (the Roles dialog, the route following at once).

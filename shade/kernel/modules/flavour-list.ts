@@ -13,7 +13,7 @@ import { verifiedSigner, type TrustedModuleKey } from './signing.ts'
  * a release key as a `kind: 'flavour'` file. The instance checks the list's signature, and checks it again at install:
  * the closure against the manifest, the versions and hashes against the index; it fetches nothing the list doesn't
  * name. Pure formats and checks here; the fetch and the pipeline are the module manager's
- * (`features/packages/server/flavour.ts`). Server only (node:crypto through `signing.ts`).
+ * (`modules/packages/packages/server/flavour.ts`). Server only (node:crypto through `signing.ts`).
  */
 
 const KEY_ID = /^[a-z0-9][a-z0-9-]{0,39}$/

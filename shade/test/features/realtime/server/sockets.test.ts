@@ -4,7 +4,7 @@ import { derivedCapabilities } from '../../../../kernel/modules/capabilities/ind
 import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
 import { setUntrustedModules, validateModule } from '../../../../exports/installed-all.ts'
-import { SandboxPackageFile } from '../../../../features/packages/shared/untrusted.ts'
+import { SandboxPackageFile } from '../../../../modules/packages/packages/shared/untrusted.ts'
 import { matchSocket, socketEnvelope, SOCKET_LIMITS, type ModuleSocket } from '../../../../features/realtime/server/sockets.ts'
 
 const socket = (over: Partial<ModuleSocket> = {}): ModuleSocket => ({

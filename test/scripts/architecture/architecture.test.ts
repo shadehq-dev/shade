@@ -152,14 +152,8 @@ describe('SHADE’s architecture', () => {
   // added pair, a swapped one or one taken out, changes this snapshot too, in review.
   it('lists the pairs of an always-on module needing a switched one that are allowed today, and no other', () => {
     const pairs = Object.entries(ALWAYS_NEEDS_SWITCHED).flatMap(([from, targets]) => Object.keys(targets).map(to => `${from} -> ${to}`)).sort()
-    expect(pairs).toEqual([
-      'packages -> channels',
-      'packages -> files',
-      'packages -> kv',
-      'packages -> notify',
-      'packages -> realtime',
-      'packages -> webhooks'
-    ])
+    // Empty since RS9g: the packages module's six pairs are inverted (its capability-bridges registry).
+    expect(pairs).toEqual([])
   })
 
   // Source files only: not the folders tests and builds write (`.data` holds the API's built module modules).
@@ -195,10 +189,9 @@ describe('SHADE’s architecture', () => {
 
   it('lists the modules checking another\'s action they do not need that are allowed today, and no other', () => {
     const pairs = Object.entries(MODULE_CHECKS_OTHERS_ACTION).flatMap(([module, actions]) => Object.keys(actions).map(action => `${module} -> ${action}`)).sort()
+    // channels and webhooks left since RS9g (they need the packages module for their bridges).
     expect(pairs).toEqual([
-      'channels -> packages.manage',
-      'operations -> packages.read',
-      'webhooks -> packages.manage'
+      'operations -> packages.read'
     ])
   })
 
@@ -630,9 +623,9 @@ describe('the architecture checks', () => {
   })
 
   it('holds the admin\'s auto-imports to the needs, not to the front doors', () => {
-    const files = ['modules/settings/settings/admin/components/A.vue', 'features/packages/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
+    const files = ['modules/settings/settings/admin/components/A.vue', 'modules/packages/packages/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
     const imports = [
-      { from: 'modules/settings/settings/admin/components/A.vue', to: 'features/packages/admin/composables/useB.ts', typeOnly: false, auto: true as const },
+      { from: 'modules/settings/settings/admin/components/A.vue', to: 'modules/packages/packages/admin/composables/useB.ts', typeOnly: false, auto: true as const },
       { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true as const }
     ]
     expect(check({ files, imports }).door).toEqual([])
@@ -642,7 +635,7 @@ describe('the architecture checks', () => {
     }
     const parts = { settings: PARTS.settings!, packages: PARTS['packages']!, presence: PARTS.presence!, entries: PARTS.entries! }
     expect(featureFindings({ files: [...files, ...Object.keys(sources)], imports }, file => sources[file] ?? '', parts)).toContain(
-      'modules/settings/settings/admin/components/A.vue -> features/packages/admin/composables/useB.ts: modules/settings/settings/feature.ts does not list "packages" in needs'
+      'modules/settings/settings/admin/components/A.vue -> modules/packages/packages/admin/composables/useB.ts: modules/settings/settings/feature.ts does not list "packages" in needs'
     )
   })
 
@@ -918,15 +911,15 @@ describe('the architecture checks', () => {
     expect(movedParts(graph([
       ['modules/ai/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
       ['modules/delivery/content-delivery/server/public.ts', 'features/layout/server/index.ts', true],
-      ['features/packages/server/modules.ts', 'features/redirects/server/index.ts'],
+      ['modules/packages/packages/server/modules.ts', 'features/redirects/server/index.ts'],
       ['features/entries/server/collections.ts', 'features/data/server/index.ts']
     ]))).toEqual([
       'features/layout/server/index.ts',
-      'features/packages/server/modules.ts -> features/redirects/server/index.ts',
       'features/pages/server/index.ts',
       'features/redirects/server/index.ts',
       'modules/ai/ai/server/mcp/tools.ts -> features/pages/server/index.ts',
-      'modules/delivery/content-delivery/server/public.ts -> features/layout/server/index.ts'
+      'modules/delivery/content-delivery/server/public.ts -> features/layout/server/index.ts',
+      'modules/packages/packages/server/modules.ts -> features/redirects/server/index.ts'
     ])
   })
 

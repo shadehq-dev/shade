@@ -10,7 +10,7 @@ import { moduleSwitchRows, pauseModule } from './module-switches.ts'
 
 /*
  * The kernel's fault boundary (decision 0003, point 20.6; decision 0019 point 1.1): each module's health, measured as a
- * module's is (`features/packages/server/health.ts`, decision 0013 point 19, with the same `measures.ts`), from
+ * module's is (`modules/packages/packages/server/health.ts`, decision 0013 point 19, with the same `measures.ts`), from
  * what SHADE already records about its parts (a schedule, a queue and an error name the part they came from; the part
  * belongs to one module, `moduleOfPart`):
  * - its schedules (`BackgroundSchedule.feature`): a failed last run (kept in Redis by the worker's scheduler);

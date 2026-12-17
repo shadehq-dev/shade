@@ -5,7 +5,7 @@ import { expect, test } from '../test.ts'
  * language, then a flavour, and installs through RS6c's pipeline. The test instance is already set up (its admin exists
  * and a module is installed), so the step is closed: the API answers null and the screen leads home. The fresh-instance
  * flow — the website flavour from a local mirror, then the site's home answering — is covered by the service tests
- * (`shade/test/features/packages/server/first-run.test.ts`), which drive the same API against a mirror.
+ * (`shade/test/modules/packages/packages/server/first-run.test.ts`), which drive the same API against a mirror.
  */
 
 test('on an instance already set up, the first run answers done and leads home', async ({ page }) => {

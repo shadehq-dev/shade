@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { generateModuleKeys } from '../../features/packages/server/signatures.ts'
+import { generateModuleKeys } from '../../modules/packages/packages/server/signatures.ts'
 import { generateModuleCollections } from './collections.ts'
 import { generateModuleEntities } from './entities.ts'
 import { buildModulePackage, loadModuleManifest, neededDeclaration, packageFileName, signModulePackage, type ModulePackage } from './package.ts'

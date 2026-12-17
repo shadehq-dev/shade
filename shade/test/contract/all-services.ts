@@ -33,7 +33,7 @@ export * from '../../kernel/read-capped.ts'
 export { isOwnNetwork } from '../../kernel/internal-networks.ts'
 export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundPolicy, type OutboundSeams, type OutboundVerdict } from '../../kernel/outbound.ts'
 export { networkRefusal, type NetworkRefusalReason } from '../../kernel/modules/capabilities/index.ts'
-export { isDeclaredHost, moduleFetch, type ModuleFetchInit } from '../../features/packages/server/network.ts'
+export { isDeclaredHost, moduleFetch, type ModuleFetchInit } from '../../modules/packages/packages/server/network.ts'
 export * from '../../modules/media/media/server/images.ts'
 export * from '../../kernel/permissions.ts'
 export * from '../../kernel/protection/protection.ts'
@@ -47,7 +47,7 @@ export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, T
 // here must refuse before it does anything (service-access.test.ts).
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, Connections, ConnectionState, ConnectionStatus } from '../../kernel/ports.ts'
 export { CONNECTION_MAX_PER_PLUGIN, freeConnectionSlot, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../../kernel/connections.ts'
-export { moduleConnections, withProcessConnections, type ModuleConnections } from '../../features/packages/server/connections.ts'
+export { moduleConnections, withProcessConnections, type ModuleConnections } from '../../modules/packages/packages/server/connections.ts'
 export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CacheGroup, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../../kernel/ports.ts'
 // Circuit breakers for outside services (decision 0018 point 13).
 // The modules' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
@@ -94,24 +94,24 @@ export {
   requestProcessRestart,
   touchProcessStatus,
   type ProcessStatusView
-} from '../../features/packages/server/process-status.ts'
+} from '../../modules/packages/packages/server/process-status.ts'
 export {
   HEALTH_CHECK_TIMEOUT_MS,
   listInstalledModuleHealth,
   installedModuleHealthSchedule,
   runHealthChecks,
   type HealthCheckHost
-} from '../../features/packages/server/health.ts'
+} from '../../modules/packages/packages/server/health.ts'
 // The modules' health, the kernel's fault boundary, and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../kernel/modules/measures.ts'
 export { moduleHealthSchedule, runModuleHealth, type ModuleHealthHost } from '../../kernel/modules/fault-boundary.ts'
 export { listModuleHealth } from '../../modules/operations/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
-export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../../features/packages/server/oauth.ts'
-export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../../features/packages/server/secrets-rotation.ts'
+export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../../modules/packages/packages/server/oauth.ts'
+export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../../modules/packages/packages/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../../modules/operations/health/server/outside-services.ts'
-export type { HealthProblem, InstalledModuleHealth } from '../../features/packages/shared/health.ts'
+export type { HealthProblem, InstalledModuleHealth } from '../../modules/packages/packages/shared/health.ts'
 export type { ModuleHealth } from '../../modules/operations/health/shared/health.ts'
 export * from '../../modules/ai/ai/server/ai-changes.ts'
 // An MCP tool call with every check, which the MCP server runs for each call (decision 0010 point 15).
@@ -174,26 +174,26 @@ export * from '../../modules/team/team/server/password-links.ts'
 export { confirmTakeData, dataProducerOf, startTakeData, takeDataFactors, takeDataPasskeyOptions, takeDataResult, TAKE_DATA_PER_DAY, TAKE_DATA_TICKET_TTL_MS, type DataProducer, type PreparedData, type TakeDataIdentity, type TakenData } from '../../modules/team/team/server/take-data.ts'
 export { auditDataProducer, AUDIT_EXPORTS_PER_DAY } from '../../modules/team/team/server/audit-export.ts'
 export * from '../../modules/media/media/server/files/index.ts'
-export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../features/packages/server/outbound-limits.ts'
-export * from '../../features/packages/server/modules.ts'
+export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../../modules/packages/packages/server/outbound-limits.ts'
+export * from '../../modules/packages/packages/server/modules.ts'
 export * from '../../kernel/vault.ts'
-export * from '../../features/packages/server/turn-off.ts'
-export * from '../../features/packages/server/untrusted.ts'
-export * from '../../features/packages/server/signatures.ts'
-export * from '../../features/packages/server/packages.ts'
-export { keptPackageSwitch, listModulePackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../../features/packages/server/package-versions.ts'
-export * from '../../features/packages/server/module-pages.ts'
-export * from '../../features/packages/server/admin-parts.ts'
-export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../../features/packages/server/catalogue.ts'
-export { installFlavour, type FlavourConfig } from '../../features/packages/server/flavour.ts'
-export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../../features/packages/server/catalogue-fetch.ts'
-export { instanceTrust, moduleTrustView, type InstanceTrustConfig } from '../../features/packages/server/trust-info.ts'
+export * from '../../modules/packages/packages/server/turn-off.ts'
+export * from '../../modules/packages/packages/server/untrusted.ts'
+export * from '../../modules/packages/packages/server/signatures.ts'
+export * from '../../modules/packages/packages/server/packages.ts'
+export { keptPackageSwitch, listModulePackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../../modules/packages/packages/server/package-versions.ts'
+export * from '../../modules/packages/packages/server/module-pages.ts'
+export * from '../../modules/packages/packages/server/admin-parts.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../../modules/packages/packages/server/catalogue.ts'
+export { installFlavour, type FlavourConfig } from '../../modules/packages/packages/server/flavour.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../../modules/packages/packages/server/catalogue-fetch.ts'
+export { instanceTrust, moduleTrustView, type InstanceTrustConfig } from '../../modules/packages/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
-export { approvalPasskeyOptions, approvalReview, approveModulePackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokeModuleApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../../features/packages/server/approvals.ts'
-export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../../features/packages/server/approval-checks.ts'
-export { SHIPPED_ADVISORIES } from '../../features/packages/server/advisories.ts'
+export { approvalPasskeyOptions, approvalReview, approveModulePackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokeModuleApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../../modules/packages/packages/server/approvals.ts'
+export { approvalChecks, RISKY_NODE_MODULES, unscopedRules } from '../../modules/packages/packages/server/approval-checks.ts'
+export { SHIPPED_ADVISORIES } from '../../modules/packages/packages/server/advisories.ts'
 // Each module's capabilities on this instance (decision 0011): their states, the optional switch, and the refusals.
-export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../../features/packages/server/capabilities.ts'
+export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../../modules/packages/packages/server/capabilities.ts'
 // Every module's kv (decision 0013 point 14), and its purge on the worker container role.
 export { KV_PURGE_SCHEDULE, moduleKv } from '../../features/kv/server/index.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { generateModuleKeys, signModuleFile } from '../../../features/packages/server/signatures.ts'
+import { generateModuleKeys, signModuleFile } from '../../../modules/packages/packages/server/signatures.ts'
 import { checkIndexedPackage, verifyCatalogueIndex, type CatalogueIndex } from '../../../kernel/modules/catalogue-index.ts'
 import { checkFlavourList, verifyFlavourList } from '../../../kernel/modules/flavour-list.ts'
 import { packageHash } from '../../../kernel/modules/signing.ts'

@@ -10,7 +10,7 @@ import { setUntrustedModules, validateModule } from '../../../kernel/modules/loa
 import { setInstalledModuleSwitch } from '../../../kernel/modules/switch.ts'
 import { createEntry, deleteEntry, publishEntry } from '../../../modules/content/entries/server/collections.ts'
 import { emit, PLUGIN_SUBSCRIPTION_MAX, subscribersOf } from '../../../kernel/events/index.ts'
-import { activeCapabilityParams } from '../../../features/packages/server/capabilities.ts'
+import { activeCapabilityParams } from '../../../modules/packages/packages/server/capabilities.ts'
 import { runQueuedJobs } from '../../../kernel/queue/queue.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testActor, testContext } from '../../testing/context.ts'

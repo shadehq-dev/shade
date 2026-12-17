@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { afterCommit, asModule, inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -22,7 +22,6 @@ import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
 // What the delivery log keeps about people, and for how long (privacy and retention, decision 0017).
 import './kept-data.ts'
 import { db, own } from './data.ts'
-import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Outgoing signed webhooks (decision 0013 point 16): modules send events, admins choose where
@@ -339,8 +338,5 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   }
 })
 
-/** How many of a module's events did not get through after all their tries, waiting to be sent again (its health). */
-export async function failedWebhooksOf(ctx: DataContext, plugin: string): Promise<number> {
-  const [row] = await db(ctx).select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.module, plugin), eq(webhookDeliveries.status, 'failed')))
-  return row?.value ?? 0
-}
+// The health count lives in deliveries.ts, so the packages module's bridge reads it without this file's load-time subscription.
+export { failedWebhooksOf } from './deliveries.ts'

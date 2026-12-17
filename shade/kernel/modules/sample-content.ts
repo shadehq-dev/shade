@@ -12,7 +12,7 @@ import { verifiedSigner, type TrustedModuleKey } from './signing.ts'
  * a media original as base64 — so one signature covers all of it and the instance imports the bundle through the
  * instance import's path (`features/instance-export/server/import.ts`), recording every imported row in
  * `sample_items`. The release job (RS6h) writes the file and checks it holds nothing but the flavour's neutral
- * sample data. Pure format and checks here; the fetch is the module manager's (`features/packages/server`), the
+ * sample data. Pure format and checks here; the fetch is the module manager's (`modules/packages/packages/server`), the
  * import and the removal the export module's. Server only (node:crypto through `signing.ts`).
  */
 

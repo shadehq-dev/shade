@@ -7,7 +7,7 @@ The modules' health for an admin (decision 0003 point 20.6), and the outside ser
 (decision 0018 point 13.10): a part of the `operations` module. The round that measures each module and pauses one that
 keeps failing is the kernel's fault boundary (`kernel/modules/fault-boundary.ts`, decision 0019 point 1.1), with the
 thresholds it shares with the modules' health (`kernel/modules/measures.ts`); this part lists what it measures and shows
-it. It has no tables. Each module's health stays in the module manager (`features/packages/server/health.ts`,
+it. It has no tables. Each module's health stays in the module manager (`modules/packages/packages/server/health.ts`,
 decision 0013 point 19). The Settings screen's switch and resume are the settings part's
 (`modules/settings/settings/server/module-switches.ts`).
 

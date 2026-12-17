@@ -49,7 +49,7 @@ this module (`linkSignedInAccount`), so the always-on module needs no switched o
   to; the contacts linked to an account are found by the account's address.
 - `shade/test/modules/accounts/accounts/server/accounts.test.ts`: signing in confirms the contact and links it.
 - `shade/test/kernel/modules/loader.test.ts`: a table referring to contacts needs an erasing source.
-- `shade/test/features/packages/server/admin-parts.test.ts`: `contactPanels` are checked and listed as places.
+- `shade/test/modules/packages/packages/server/admin-parts.test.ts`: `contactPanels` are checked and listed as places.
 - The first accounts' tests: commerce's and appointments' `test/server/service.test.ts` (orders and bookings by contact,
   the panels' routes, privacy).
 - No browser test of the People screen yet.

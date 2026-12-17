@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { linesWith, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import './bridge.ts'
 import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
 import { forgetEventTopics, subscribeEventTopics } from './event-topics.ts'
 import { realtimeProblems, socketLines } from './sockets.ts'

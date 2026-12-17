@@ -10,12 +10,12 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
 - `shade/features/files/server/files.sql.ts`: `module_files` (module, key, content type, size, `bytea` body, created
   and updated).
 - `shade/features/files/server/files.ts` (the `files` module): `moduleFiles(ctx)` (`put`, `get`, `delete`, `list` by prefix
-  with a cursor), `fileRowsOf` and `forgetFiles` (uninstalling, `features/packages/server/turn-off.ts`),
+  with a cursor), `fileRowsOf` and `forgetFiles` (uninstalling, `modules/packages/packages/server/turn-off.ts`),
   `purgeFiles`.
 - `shade/features/files/server/purge.ts`: registers the files' purge with retention (`registerCapabilityPurge`): by the
   declared retention kind, by when a file was written. A module's files are found through its own personal data part,
   a source named `files`.
-- The capability (`shared/capability.ts`, checked by `features/packages`): `files: { maxBytes, data }`, `maxBytes`
+- The capability (`shared/capability.ts`, checked by `modules/packages/packages`): `files: { maxBytes, data }`, `maxBytes`
   at most `PLUGIN_FILES_TOTAL_MAX_BYTES` (1 GB: small files such as invoices, labels, UBL and signatures; decision 0013
   point 17), trusted modules only, may be optional.
 - Email attachments (`modules/email/email/shared/email.ts`): `EmailMessage.attachments`, at most 5 and 10 MB together,

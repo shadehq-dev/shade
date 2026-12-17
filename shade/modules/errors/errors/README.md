@@ -57,7 +57,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `modules/team/team/server/alerts.ts`; `account-roles` in
     `modules/accounts/accounts/server/alerts.ts`; `plugins`, `package-health` (raised) and `package-refusals` (one module acting as
     itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0011) in
-    `features/packages/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `module-health`
+    `modules/packages/packages/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `module-health`
     (raised through the fault boundary's `ModuleAlert` port) in `modules/errors/errors/server/module-health.ts`; `backups` (raised) in `modules/backups/backups/server/alerts.ts`;
     `rate-limited` (`RATE_LIMITED_REPEAT`) in `apps/api/src/http/middleware/protection.ts`, where the refusals are
     recorded. A part that raises a rule imports its registration. Also
@@ -132,7 +132,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `POST /api/errors/module-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a module's dashboard
     widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
-    `reportModulePartError` with `moduleHasAdminPart` (`shade/features/packages/server/admin-parts.ts`): any
+    `reportModulePartError` with `moduleHasAdminPart` (`shade/modules/packages/packages/server/admin-parts.ts`): any
     signed-in editor, for a part a trusted module has while it is on (NOT_FOUND otherwise),
     stored as `package:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the admin's path
     without query string, never who reported it; its fingerprint includes the part, so it never lands in a group the

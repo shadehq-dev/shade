@@ -6,7 +6,7 @@ import type { Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/testing'
 import { loadDevModules, loadModules, type ShadeModule } from '@shadestack/core/installed'
 import type { ModulePackageFile } from '@shadestack/core/schema'
-import { generateModuleKeys } from '../shade/features/packages/server/signatures.ts'
+import { generateModuleKeys } from '../shade/modules/packages/packages/server/signatures.ts'
 import { buildModulePackage, signModulePackage } from '../shade/module-sdk/tools/package.ts'
 
 /*

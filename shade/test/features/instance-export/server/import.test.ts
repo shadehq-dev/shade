@@ -15,7 +15,7 @@ import { getAccountSettings, updateAccountSettings } from '../../../../modules/a
 import { createEntry, getEntry, getSingleton, publishEntry, saveEntry } from '../../../../modules/content/entries/server/index.ts'
 import { createLocalFiles } from '../../../../modules/media/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../modules/media/media/server/media.ts'
-import { updateModuleSettings } from '../../../../features/packages/server/modules.ts'
+import { updateModuleSettings } from '../../../../modules/packages/packages/server/modules.ts'
 import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import { updateEmailTemplate } from '../../../../modules/email/email/server/templates.ts'
 import { readSiteSettings, updateSettings } from '../../../../modules/settings/settings/server/index.ts'

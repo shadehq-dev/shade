@@ -8,7 +8,7 @@ import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { CODE_ALPHABET } from '../../../../business/codes/shared/codes.ts'
 import { issueCode, issueToken, peekCode, peekToken, redeemCode, redeemToken, releaseCode } from '../../../../business/codes/server/codes.ts'
 import { findOrAddContact } from '../../../../modules/contacts/contacts/server/contacts.ts'
-import { rotateSecrets } from '../../../../features/packages/server/secrets-rotation.ts'
+import { rotateSecrets } from '../../../../modules/packages/packages/server/secrets-rotation.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

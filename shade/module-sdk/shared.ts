@@ -3,9 +3,9 @@
  * `admin/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
  */
 // What a module's entry panels and settings sections get (decision 0012).
-export type { ModuleContactPanelProps, ModuleOrganisationPanelProps, ModulePanelProps, ModuleSettingsProps } from '../features/packages/shared/index.ts'
+export type { ModuleContactPanelProps, ModuleOrganisationPanelProps, ModulePanelProps, ModuleSettingsProps } from '../modules/packages/packages/shared/index.ts'
 // What an entry action or chip gets (E4 point 3; experimental).
-export type { ModuleEntrySlotProps } from '../features/packages/shared/index.ts'
+export type { ModuleEntrySlotProps } from '../modules/packages/packages/shared/index.ts'
 // Whether a module is trusted or untrusted (decision 0011); a module asks about what it may do through `hasCapability`.
 export type { ModuleTrustLevel } from '../kernel/modules/trust.ts'
 export { Id, ListQuery, Timestamp, type Paginated } from '../kernel/common.ts'

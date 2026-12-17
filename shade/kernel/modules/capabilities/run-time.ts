@@ -25,7 +25,7 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
  * Refuses (FORBIDDEN) a module's context the capability it does not have (decision 0011): every provider behind a
  * capability starts with it (email, payments, kv). Resolves to the parameters the module declared for it, which a
  * provider with quotas reads them from (kv's `maxKeys`), or null for core's own contexts. Deny by default: without the
- * module manager's check (`setCapabilityCheck`, at import of `features/packages/server/capabilities`), a module's
+ * module manager's check (`setCapabilityCheck`, at import of `modules/packages/packages/server/capabilities`), a module's
  * context is refused, never let through; core's own contexts pass (scripts).
  */
 export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {

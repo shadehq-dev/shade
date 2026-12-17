@@ -1,5 +1,6 @@
 import type * as z from 'zod'
 import { linesWith, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import './bridge.ts'
 import { ChannelsParamsSchema } from '../shared/capability.ts'
 
 // The channels capability (decision 0013): channels registers the capability it gives. Each kind of message is a line

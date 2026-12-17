@@ -13,7 +13,7 @@ import { collectionSchemaOf, entryIdsPage, importEntryContent, importEntryShell,
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { exportedMedia, importMedia } from '../../../modules/media/media/server/index.ts'
 import { followPublicPaths } from '../../../modules/content/paths/server/index.ts'
-import { exportedModules, updateModuleSettings } from '../../packages/server/index.ts'
+import { exportedModules, updateModuleSettings } from '../../../modules/packages/packages/server/index.ts'
 import { listProviders } from '../../../kernel/providers/index.ts'
 import { updateSettings } from '../../../modules/settings/settings/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
@@ -166,7 +166,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
  * Imports a flavour's sample content (batch RS6f): the same checks and the same path as a content export, and every
  * imported row — each entry, media item and entity row — is also listed in `sample_items`, so "Remove sample content"
  * deletes exactly those. The permission is the caller's: the module manager checks `packages.manage`
- * (`features/packages/server/sample.ts`) before it calls this.
+ * (`modules/packages/packages/server/sample.ts`) before it calls this.
  */
 export async function importSampleBundle(ctx: ServiceContext, source: ContentImportSource, flavour: string): Promise<ContentImportResult> {
   return loadBundle(ctx, source, { flavour })

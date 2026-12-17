@@ -17,7 +17,7 @@ itself is only what a module may do (`kernel/modules/capabilities/`); the regist
   (`modules/email/email/server/email.ts`) and `accounts`, which
   depends on email (`modules/accounts/accounts/server/accounts.ts`).
 - **What others ask**: `providerStatus` (configured, on, ready; an unknown name is none of these), `readyProviders` (the
-  module manager's check of a module's required capabilities, `features/packages/server/modules.ts`),
+  module manager's check of a module's required capabilities, `modules/packages/packages/server/modules.ts`),
   `missingDependencies` (before a provider is switched on) and `neededBy` (before one stops working: providers that
   depend on it and are on, and whether a module that is on needs it: `isCapabilityNeeded` in `kernel/modules/switch.ts`,
   over the modules that are on as Postgres says, read through what the module manager registers with

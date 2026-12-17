@@ -103,7 +103,7 @@ describe('the experimental gate', () => {
 
 describe('the advisory list gate', () => {
   it('reads the shipped list\'s date', () => {
-    expect(advisoryListDate(read('shade/features/packages/server/advisories.ts'))).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(advisoryListDate(read('shade/modules/packages/packages/server/advisories.ts'))).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(advisoryListDate('export const SHIPPED_ADVISORIES = { advisories: [] }')).toBeNull()
   })
 

@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { generateModuleKeys } from '../../shade/features/packages/server/signatures.ts'
-import { ModulePackageFile } from '../../shade/features/packages/shared/packages.ts'
+import { generateModuleKeys } from '../../shade/modules/packages/packages/server/signatures.ts'
+import { ModulePackageFile } from '../../shade/modules/packages/packages/shared/packages.ts'
 import { signModulePackage } from '../../shade/module-sdk/tools/package.ts'
 
 /*

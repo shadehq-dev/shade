@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { signatureOf } from '../../../features/packages/server/signatures.ts'
+import { signatureOf } from '../../../modules/packages/packages/server/signatures.ts'
 import { run } from '../../tools/cli.ts'
 
 const probe = fileURLToPath(new URL('../../../test/testing/fixtures/modules/package-probe', import.meta.url))

@@ -43,7 +43,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `content-delivery.build-hooks.sweep` fails a call still `pending` a minute later (`sweepBuildHookDeliveries`, on the
     kernel's `sweepDeliveries`: SHADE stopped during it). A builder's report goes on its owner's calls made before the
     build started (`settleBuildReport`). The retention kind `build-hook-deliveries` (90 days, at least 7) keeps each
-    owner's newest call. For modules (SDK, server entry): `callBuildHook` (`shade/features/packages/server/build-hooks.ts`,
+    owner's newest call. For modules (SDK, server entry): `callBuildHook` (`shade/modules/packages/packages/server/build-hooks.ts`,
     through `moduleFetch`, with the site runner's `/rebuild` exception), `listBuildHooks` (the module's own calls) and
     `reportBuildHooks` (`build.report`, audited). The site's builds screen, Rebuild now and the site runner's report
     route are the website module's (`server/builds.ts`).

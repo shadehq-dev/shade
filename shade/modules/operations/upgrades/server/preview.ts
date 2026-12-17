@@ -5,7 +5,7 @@ import { compareVersions, satisfiesVersion } from '../../../../kernel/modules/co
 import { appliedStamps, CORE_MIGRATIONS_TABLE } from '../../../../kernel/upgrades/migrations.ts'
 import { upgradePlan, type UpgradeState } from '../../../../kernel/upgrades/plan.ts'
 import { dataMigrationRecords } from '../../../../kernel/upgrades/data-migration-runner.ts'
-import { installedPackagesForPlan, stagedPackagesForPlan } from '../../../../features/packages/server/index.ts'
+import { installedPackagesForPlan, stagedPackagesForPlan } from '../../../../modules/packages/packages/server/index.ts'
 import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
 import { readReleaseFile } from './release-file.ts'
 import { db } from './data.ts'

@@ -23,8 +23,9 @@ describe('plugin names core keeps (review kernel 2)', () => {
 
   it('reserves every module\'s name and part and every declared namespace, as the modules registered them', () => {
     const plugin = (name: string) => () => validateModule({ name, version: '1.0.0', description: 'Test only' })
-    // A module, a part, a module's namespace that is not its name, the kernel's own namespace.
-    for (const name of ['operations', 'delivery', 'retention', 'dashboard', 'tokens', 'rebuild', 'private', 'maintenance', 'upgrades', 'instance', 'collections', 'modules']) {
+    // A module, a part, a module's namespace that is not its name, the kernel's own namespace. `packages` since RS9g: the
+    // module manager's module is named packages, so no installed module may take it.
+    for (const name of ['operations', 'delivery', 'retention', 'dashboard', 'tokens', 'rebuild', 'private', 'maintenance', 'upgrades', 'instance', 'collections', 'modules', 'packages']) {
       expect(reservedNames().has(name), name).toBe(true)
       expect(plugin(name), name).toThrow(`name "${name}" is reserved by core`)
     }

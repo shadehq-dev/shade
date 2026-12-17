@@ -31,8 +31,8 @@ export { setInstalledModuleSwitch } from '../kernel/modules/switch.ts'
 export { setModuleSwitch } from '../kernel/module-switch.ts'
 export { setMaintenance } from '../kernel/maintenance.ts'
 export { writeTar } from '../kernel/tar.ts'
-export { stubModuleNetwork } from '../features/packages/server/network.ts'
-export { installedModuleHealth } from '../features/packages/server/health.ts'
+export { stubModuleNetwork } from '../modules/packages/packages/server/network.ts'
+export { installedModuleHealth } from '../modules/packages/packages/server/health.ts'
 export { followPublicPaths } from '../modules/content/paths/server/moves.ts'
 
 // Time, coordination, connections and tracing.
@@ -56,7 +56,7 @@ export type { TokenCall } from '../modules/team/team/server/token-requests.ts'
 export { checkAlerts } from '../modules/errors/errors/server/alerts.ts'
 
 // The admin's host components and imports for module screens.
-export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../features/packages/shared/index.ts'
+export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../modules/packages/packages/shared/index.ts'
 
 // The record entity of core's tests (RS5b): `test-entities.widgets`, for the browser tests' server to register too.
 export { CREATE_WIDGETS_TABLE, widgetsEntity, widgetsTable } from '../test/testing/fixtures/entities.ts'

@@ -4,7 +4,7 @@ import { useBreakers } from '../../../../kernel/breaker.ts'
 import '../../../../modules/team/team/server/kept-data.ts'
 // The capability check the API runs (a module without `webhooks` is refused), as the module manager registers it; put
 // back after a test swaps it.
-import { activeCapabilityParams } from '../../../../features/packages/server/capabilities.ts'
+import { activeCapabilityParams } from '../../../../modules/packages/packages/server/capabilities.ts'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'

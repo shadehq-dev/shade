@@ -9,7 +9,7 @@ One fixture per capability:
 
 | Capability | Fixture | Its test |
 | --- | --- | --- |
-| `http` | `package-probe` (and most others) | `shade/test/features/packages/server/packages.test.ts` |
+| `http` | `package-probe` (and most others) | `shade/test/modules/packages/packages/server/packages.test.ts` |
 | `schedule` | `content-probe` | `apps/api/test/http/controllers/modules.actor.test.ts` |
 | `kv` | `process-probe` | `apps/api/test/threads/process-thread.test.ts` |
 | `cache` | `cache-probe` | `shade/test/modules/cache/cache/server/cache-probe.test.ts` |
@@ -28,9 +28,9 @@ One fixture per capability:
 | `rebuild` | `rebuild-probe` | `shade/test/modules/delivery/content-delivery/server/rebuild-probe.test.ts` |
 | `allowedSources`, `consent` | `test-consent` | the site's browser tests (`e2e/site-server.ts`) |
 | `sharedCollections` | `entry-probe` | `shade/test/contract/service-access.test.ts` and the content tests |
-| `teamRoles`, `adminPlaces` | `slot-probe` | `shade/test/features/packages/server/admin-parts.test.ts` |
+| `teamRoles`, `adminPlaces` | `slot-probe` | `shade/test/modules/packages/packages/server/admin-parts.test.ts` |
 | `programs` | `program-probe` | `shade/test/features/programs/server/program-probe.test.ts` |
-| `adminPages` | `pages-probe` (a sandbox package: untrusted only) | `shade/test/features/packages/server/pages-probe.test.ts` |
+| `adminPages` | `pages-probe` (a sandbox package: untrusted only) | `shade/test/modules/packages/packages/server/pages-probe.test.ts` |
 
 The manifest parts without a capability have theirs too: thread tasks (`task-probe`), background data migrations
 (`backfill-probe`), OAuth2 connections (`oauth-probe`), `requires` (`content-probe`) and `shares` (`entry-probe`,

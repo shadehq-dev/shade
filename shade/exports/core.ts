@@ -105,7 +105,7 @@ export {
   type WebSocketConnector,
   type WebSocketPeer
 } from '../kernel/connections.ts'
-export { withProcessConnections } from '../features/packages/server/connections.ts'
+export { withProcessConnections } from '../modules/packages/packages/server/connections.ts'
 export type {
   Breakers,
   BreakerState,
@@ -162,21 +162,21 @@ export {
   recordProcessStatus,
   requestProcessRestart,
   touchProcessStatus
-} from '../features/packages/server/process-status.ts'
-export { listInstalledModuleHealth, installedModuleHealthSchedule } from '../features/packages/server/health.ts'
+} from '../modules/packages/packages/server/process-status.ts'
+export { listInstalledModuleHealth, installedModuleHealthSchedule } from '../modules/packages/packages/server/health.ts'
 // The modules' health (the kernel's fault boundary) and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { recordScheduleRun } from '../kernel/modules/measures.ts'
 export { moduleHealthSchedule } from '../kernel/modules/fault-boundary.ts'
 export { listModuleHealth } from '../modules/operations/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
-export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/packages/server/oauth.ts'
+export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../modules/packages/packages/server/oauth.ts'
 export {
   rotateSecrets,
   secretsRotationStatus,
   RESEAL_BATCH_SIZE,
   sampleSealedValues,
   type RotateSecretsResult
-} from '../features/packages/server/secrets-rotation.ts'
+} from '../modules/packages/packages/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../modules/operations/health/server/outside-services.ts'
 
@@ -364,14 +364,14 @@ export {
 } from '../modules/team/team/server/take-data.ts'
 export { auditDataProducer } from '../modules/team/team/server/audit-export.ts'
 export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../modules/media/media/server/files/index.ts'
-export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/packages/server/outbound-limits.ts'
+export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../modules/packages/packages/server/outbound-limits.ts'
 export {
   getSwitches,
   listInstalledModules,
   readModuleSettings,
   refreshInstalledModuleSwitch,
   updateModuleSettings
-} from '../features/packages/server/modules.ts'
+} from '../modules/packages/packages/server/modules.ts'
 export { createVault, openSealed, type Vault } from '../kernel/vault.ts'
 export {
   deleteModuleBackup,
@@ -382,7 +382,7 @@ export {
   setModuleEnabled,
   turnOffModule,
   uninstallModule
-} from '../features/packages/server/turn-off.ts'
+} from '../modules/packages/packages/server/turn-off.ts'
 export {
   allowedHostsOf,
   checkSandboxPackage,
@@ -400,13 +400,13 @@ export {
   type BridgeContext,
   type SandboxCaller,
   type SandboxRouteRequest
-} from '../features/packages/server/untrusted.ts'
+} from '../modules/packages/packages/server/untrusted.ts'
 export {
   generateModuleKeys,
   parseTrustedKeys,
   signModuleFile,
   type TrustedModuleKey
-} from '../features/packages/server/signatures.ts'
+} from '../modules/packages/packages/server/signatures.ts'
 // The release keys of the image (`release-keys.json`, read at start, never from the environment; decision 0019 point 6.1).
 export { loadReleaseKeys, type ReleaseKey } from '../kernel/modules/release-keys.ts'
 // The signed catalogue index and revocation list (decision 0019 points 5, 6.4 and 6.5, batch RS6b): formats, checks and the image's list.
@@ -439,7 +439,7 @@ export {
   currentRevocations,
   revocationsAtStart,
   storedRevocationState
-} from '../features/packages/server/revocations.ts'
+} from '../modules/packages/packages/server/revocations.ts'
 export {
   describeUnlisted,
   hasUnlistedCapabilities,
@@ -457,7 +457,7 @@ export {
   unlistedAdminPlaces,
   unlistedCapabilities,
   type LoadedModulePackage
-} from '../features/packages/server/packages.ts'
+} from '../modules/packages/packages/server/packages.ts'
 export {
   keptPackageSwitch,
   listModulePackages,
@@ -465,27 +465,27 @@ export {
   switchInStagedPackages,
   switchToKeptPackage,
   type PackageTrustSettings
-} from '../features/packages/server/package-versions.ts'
+} from '../modules/packages/packages/server/package-versions.ts'
 export {
   getUntrustedModulePage,
   listUntrustedModulePages,
   saveUntrustedModulePage
-} from '../features/packages/server/module-pages.ts'
-export { adminFrameOrigins, moduleHasAdminPart } from '../features/packages/server/admin-parts.ts'
-export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, moduleSetupOpen, readModuleCatalogue, type CatalogueConfig } from '../features/packages/server/catalogue.ts'
+} from '../modules/packages/packages/server/module-pages.ts'
+export { adminFrameOrigins, moduleHasAdminPart } from '../modules/packages/packages/server/admin-parts.ts'
+export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, moduleSetupOpen, readModuleCatalogue, type CatalogueConfig } from '../modules/packages/packages/server/catalogue.ts'
 // The first run on the owner link and `SHADE_FLAVOUR` (decision 0019 point 5.5, batch RS6d).
-export { applyConfiguredFlavour, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../features/packages/server/first-run.ts'
+export { applyConfiguredFlavour, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../modules/packages/packages/server/first-run.ts'
 // The flavours, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
-export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../features/packages/server/flavour.ts'
+export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../modules/packages/packages/server/flavour.ts'
 // RS6f: a flavour's sample content, imported from the catalogue's signed file and removed in one action.
-export { importSampleContent, ImportSampleInput, type SampleImportReport } from '../features/packages/server/sample.ts'
+export { importSampleContent, ImportSampleInput, type SampleImportReport } from '../modules/packages/packages/server/sample.ts'
 export { removeSampleContent, sampleContentState, type SampleContentState, type SampleRemoval } from '../features/instance-export/server/sample.ts'
-export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, fetchRevocationList, type CatalogueSource } from '../features/packages/server/catalogue-fetch.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, fetchRevocationList, type CatalogueSource } from '../modules/packages/packages/server/catalogue-fetch.ts'
 // Offline (batch RS6e): the mirror's daily revocation fetch, and `shade module install <file>` through the upload's path.
-export { revocationFetchSchedule, REVOCATION_FETCH_INTERVAL_MS, type RevocationFetchConfig } from '../features/packages/server/revocation-fetch.ts'
-export { installModulePackageFromFile } from '../features/packages/server/console-install.ts'
+export { revocationFetchSchedule, REVOCATION_FETCH_INTERVAL_MS, type RevocationFetchConfig } from '../modules/packages/packages/server/revocation-fetch.ts'
+export { installModulePackageFromFile } from '../modules/packages/packages/server/console-install.ts'
 export { checkFlavourList, verifyFlavourList, type FlavourList, type FlavourListModule, type FlavourManifestLike, type FlavourPlan } from '../kernel/modules/flavour-list.ts'
-export { instanceTrust } from '../features/packages/server/trust-info.ts'
+export { instanceTrust } from '../modules/packages/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export {
   approvalPasskeyOptions,
@@ -497,7 +497,7 @@ export {
   revokeModuleApproval,
   submitForApproval,
   teamIdentity
-} from '../features/packages/server/approvals.ts'
+} from '../modules/packages/packages/server/approvals.ts'
 
 // Each module's capabilities on this instance (decision 0011): their states, the optional switch, and the refusals.
 export {
@@ -505,7 +505,7 @@ export {
   capabilityStates,
   declaredCapabilities,
   setOptionalCapability
-} from '../features/packages/server/capabilities.ts'
+} from '../modules/packages/packages/server/capabilities.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
 export { countRequest, getUsage, setLimits, usageForMetrics } from '../modules/operations/limits/server/index.ts'
 // The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.

@@ -1,4 +1,4 @@
-import '../../../features/packages/server/capabilities.ts'
+import '../../../modules/packages/packages/server/capabilities.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { loadModules } from '../../../exports/installed-all.ts'
 import * as tables from '../../../exports/tables-all.ts'

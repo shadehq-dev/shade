@@ -19,7 +19,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   (`S256`), `oauthState`, `authorizationUrl` (SHADE's own parameters never replaced, `OAUTH_RESERVED_PARAMS`),
   `readTokenAnswer` and `OAuthTokenError` (`invalid_grant`, `refused`, `malformed`, `unavailable`; never a token in
   the message), `needsRefresh` (`OAUTH_REFRESH_MARGIN_MS`, a minute), `isLocalPath` (where the callback may lead),
-  `OAUTH_STATE_TTL_MS`. Pure; the client that keeps the tokens is the module manager's (`features/packages/server/oauth.ts`).
+  `OAUTH_STATE_TTL_MS`. Pure; the client that keeps the tokens is the module manager's (`modules/packages/packages/server/oauth.ts`).
 - **Counters** (decision 0007 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
   key, limit, windowMs)` counts on the counters port, in Redis, so every container of an instance shares each budget.
   A sliding window from two clock-aligned fixed windows: this window's counter is hit (`<key>:<window>`, kept two
