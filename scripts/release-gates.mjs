@@ -33,7 +33,7 @@ const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 export const DOCS_CHANGELOG = 'content/7.project/3.changelog.md'
 export const DOCS_EXPERIMENTAL = 'content/4.developers/3.modules/12.experimental-parts.md'
 /** The advisory list the approval's vulnerability check reads, shipped with each release (decision 0005 point 1). */
-export const SHIPPED_ADVISORIES = 'shade/features/packages/server/advisories.ts'
+export const SHIPPED_ADVISORIES = 'shade/modules/packages/packages/server/advisories.ts'
 /** How old the shipped advisory list may be on the day of a release. */
 export const ADVISORY_LIST_DAYS = 14
 /** The licences reviewed by a person, for a package whose licence is not on the allowed list. */

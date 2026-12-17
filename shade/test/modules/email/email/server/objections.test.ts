@@ -1,7 +1,7 @@
 import { eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a module without `email` is refused), as the module manager registers it.
-import '../../../../../features/packages/server/capabilities.ts'
+import '../../../../../modules/packages/packages/server/capabilities.ts'
 import { loadModules } from '../../../../../exports/installed-all.ts'
 import { asModule, type ServiceContext } from '../../../../../kernel/context.ts'
 import { setInstalledModuleSwitch } from '../../../../../kernel/modules/switch.ts'
@@ -14,7 +14,7 @@ import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription
 import { objectedAmong, OBJECTIONS_ROW } from '../../../../../modules/email/email/server/objections.ts'
 import { recordSuppression } from '../../../../../modules/email/email/server/suppressions.ts'
 import { erasePersonalData, findPersonalData } from '../../../../../features/privacy/server/privacy.ts'
-import { rotateSecrets } from '../../../../../features/packages/server/secrets-rotation.ts'
+import { rotateSecrets } from '../../../../../modules/packages/packages/server/secrets-rotation.ts'
 import { testContext } from '../../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions

@@ -1,6 +1,6 @@
 // What the team's own settings need, and the capability check the API runs, as the API registers them.
 import '../../../../modules/team/team/server/kept-data.ts'
-import { activeCapabilityParams } from '../../../../features/packages/server/capabilities.ts'
+import { activeCapabilityParams } from '../../../../modules/packages/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'

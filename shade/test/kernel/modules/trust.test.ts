@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { generateModuleKeys, signModuleFile } from '../../../features/packages/server/signatures.ts'
-import { SandboxPackageFile } from '../../../features/packages/shared/untrusted.ts'
+import { generateModuleKeys, signModuleFile } from '../../../modules/packages/packages/server/signatures.ts'
+import { SandboxPackageFile } from '../../../modules/packages/packages/shared/untrusted.ts'
 import { devModuleFolders, devModulesRefusal } from '../../../kernel/modules/dev.ts'
 import { validateModule } from '../../../kernel/modules/loader.ts'
 import { keyFingerprint, keyFingerprintFull, packageHash } from '../../../kernel/modules/signing.ts'

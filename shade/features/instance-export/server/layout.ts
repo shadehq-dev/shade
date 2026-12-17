@@ -4,7 +4,7 @@ import { exportedEmailTemplates } from '../../../modules/email/email/server/inde
 import { listCollections } from '../../../modules/content/entries/shared/index.ts'
 import { collectionSchemaOf, exportEntriesPage } from '../../../modules/content/entries/server/index.ts'
 import { exportedMedia } from '../../../modules/media/media/server/index.ts'
-import { moduleOwnedRows, moduleSettingsWithoutSecrets, moduleTables, type ExportedModule } from '../../packages/server/index.ts'
+import { moduleOwnedRows, moduleSettingsWithoutSecrets, moduleTables, type ExportedModule } from '../../../modules/packages/packages/server/index.ts'
 import { listProviders, readProviderSettings } from '../../../kernel/providers/index.ts'
 import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { exportedTeamMembers } from '../../../modules/team/team/server/index.ts'

@@ -23,7 +23,7 @@ import { createVault } from '../kernel/vault.ts'
 import { readLocales, setModuleMessages } from '../kernel/messages.ts'
 import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, type CollectionConfig } from '../modules/content/entries/shared/index.ts'
 import { moduleCapabilities as moduleCapabilitiesTable, modules as modulesTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
-import { withProcessConnections } from '../features/packages/server/connections.ts'
+import { withProcessConnections } from '../modules/packages/packages/server/connections.ts'
 import { refreshInstalledModuleSwitch as refreshSwitch } from '../exports/core.ts'
 import { handleFirst } from './handle-first.ts'
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
@@ -64,7 +64,7 @@ export function setModuleLocales(plugin: string, dir: string): void {
   setModuleMessages(plugin, readLocales(dir))
 }
 // Stand-ins for the network under `moduleFetch` (a resolver, the connection): module tests never call the internet.
-export { stubModuleNetwork } from '../features/packages/server/network.ts'
+export { stubModuleNetwork } from '../modules/packages/packages/server/network.ts'
 // The country of an IP address from a test's own data (decision 0002 point 21.3): `stubIpCountries(packIpCountries(csv, month))`,
 // and the shipped data again with null.
 export { packIpCountries, useIpCountryData as stubIpCountries, type IpCountryData } from '../business/locations/server/ip-countries.ts'

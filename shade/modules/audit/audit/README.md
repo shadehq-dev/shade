@@ -99,7 +99,7 @@ Postgres integration tests, and one Playwright test:
   recorded with `actorModule` null.
 - `shade/test/modules/ai/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
   `via: 'mcp'`.
-- `shade/test/features/packages/server/modules.test.ts` — `packages.enable` / `packages.disable` entries in order.
+- `shade/test/modules/packages/packages/server/modules.test.ts` — `packages.enable` / `packages.disable` entries in order.
 - `shade-plugin-appointments` `test/server/turn-off.test.ts` — `packages.export`, `packages.uninstall`,
   `packages.backup.download` and `packages.backup.delete` are recorded.
 

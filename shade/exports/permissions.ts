@@ -15,7 +15,7 @@ import { contentPermissions } from '../modules/content/entries/shared/permission
 import { errorsPermissions } from '../modules/errors/errors/shared/permissions.ts'
 import { exportPermissions } from '../features/instance-export/shared/permissions.ts'
 import { mediaPermissions } from '../modules/media/media/shared/permissions.ts'
-import { modulesPermissions } from '../features/packages/shared/permissions.ts'
+import { modulesPermissions } from '../modules/packages/packages/shared/permissions.ts'
 import { privacyPermissions } from '../features/privacy/shared/permissions.ts'
 import { programsPermissions } from '../features/programs/shared/permissions.ts'
 import { settingsPermissions } from '../modules/settings/settings/shared/permissions.ts'

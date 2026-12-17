@@ -1,5 +1,6 @@
 import type * as z from 'zod'
 import { linesWith, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import './bridge.ts'
 import { NotifyParamsSchema } from '../shared/capability.ts'
 
 // The notify capability (decision 0013 point 20): notify registers the capability it gives (review foundation 3).

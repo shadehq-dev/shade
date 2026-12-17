@@ -37,7 +37,7 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   registry (`registerDataMigration`, `registerModuleDataMigration`, `registeredDataMigration(s)`, `dataMigrationIds`) and version rule
   (`queuesAgain`, `batchVersion`); the runner is beside them (below). A module's `contractAfter`
   marks: `contractProblems(plugin, marks, records, firstInstall)` and `contractAfterShapeProblems`. Enforced when a
-  package is installed or approved (`assertContractMet`, `features/packages/server/packages.ts`) and at start
+  package is installed or approved (`assertContractMet`, `modules/packages/packages/server/packages.ts`) and at start
   (`unmetContracts`, `apps/api/src/bootstrap/module-loading.ts`, reason `contract`); `moduleHasMigrated` tells a
   first install.
 - **The data-migration runner** (`data-migration-runner.ts`, the table `data_migrations` in `data-migrations.sql.ts`):
@@ -88,7 +88,7 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   container hands the batch back on the queue consumer many times and a newer one finishes it, a new version that runs
   again and an older one that does not, a wrong answer.
 - `shade/test/kernel/upgrades/data-migrations.test.ts` (the version rule, `contractAfter`), `plan.test.ts` and
-  `order.test.ts`; `shade/test/features/packages/server/packages.test.ts` (an update refused until its data
+  `order.test.ts`; `shade/test/modules/packages/packages/server/packages.test.ts` (an update refused until its data
   migration is done), `apps/api/test/bootstrap/module-loading.test.ts` (left out at start) and
   `apps/api/test/installed/module-packages.test.ts` (marks other than the signed ones).
 - `shade/test/kernel/modules/loader.test.ts`: the backup port asked before a module's pending migrations, nothing

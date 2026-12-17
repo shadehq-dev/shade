@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { generateModuleKeys, signModuleFile } from '../../../features/packages/server/signatures.ts'
+import { generateModuleKeys, signModuleFile } from '../../../modules/packages/packages/server/signatures.ts'
 import { verifySampleContent } from '../../../kernel/modules/sample-content.ts'
 
 /*

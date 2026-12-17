@@ -8,7 +8,7 @@ import { Scanner } from '@tailwindcss/oxide'
 import { build, type Plugin } from 'esbuild'
 import * as Vue from 'vue'
 import { compileScript, compileStyle, compileTemplate, parse, rewriteDefault } from 'vue/compiler-sfc'
-import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPORTS, adminModulePath } from '../../features/packages/shared/admin-host.ts'
+import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPORTS, adminModulePath } from '../../modules/packages/packages/shared/admin-host.ts'
 import { scopeStylesheet } from './scope-css.ts'
 
 /*

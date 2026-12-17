@@ -1,5 +1,5 @@
 // The capability check the API runs, as the module manager registers it.
-import '../../../../features/packages/server/capabilities.ts'
+import '../../../../modules/packages/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'

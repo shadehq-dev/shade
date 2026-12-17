@@ -1,7 +1,7 @@
 import { eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a module without `email` is refused), as the module manager registers it.
-import '../../../../features/packages/server/capabilities.ts'
+import '../../../../modules/packages/packages/server/capabilities.ts'
 import { loadModules } from '../../../../exports/installed-all.ts'
 import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'

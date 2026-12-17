@@ -27,7 +27,7 @@ points 9 and 14.
 - `shade/features/kv/server/admin-values.ts`: `readAdminKvValue` and `writeAdminKvValue`, the values an untrusted
   module's admin page saves (`ADMIN_KV_PREFIX`, `admin:`).
 - Untrusted modules: `kv.get|set|delete|list|increment` on the sandbox bridge, through the `shade` module's `kv`,
-  answered by `moduleKv` as the module itself (`features/packages/README.md`, Untrusted modules).
+  answered by `moduleKv` as the module itself (`modules/packages/packages/README.md`, Untrusted modules).
 - Uninstalling a trusted module backs its keys up with its data, then deletes them; removing an untrusted one deletes
   them (its export saves them first).
 - Redis holds nothing of kv; it may only speed up counters and expiring keys later, rebuilt from `module_kv`. What a

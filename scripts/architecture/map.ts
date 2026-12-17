@@ -124,7 +124,7 @@ export const PARTS: Record<string, Part> = {
   'content-delivery': modulePart('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
 
   'ai': modulePart('MCP tools and AI changes'),
-  'packages': feature('installing and switching plugins'),
+  'packages': modulePart('installing and switching plugins (the module manager, ported to modules/packages in RS9g)'),
   // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks module widgets' settings.
   'dashboard': modulePart('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),
   // The client's programs (decision 0006 point 2): their declarations, an admin's approval and a token each.
@@ -196,14 +196,10 @@ export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record
  * pins the pairs, so a new one is a change in review.
  */
 export const MODULE_CHECKS_OTHERS_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  channels: {
-    'packages.manage': 'channels are set up for plugins on the Modules pages, by whoever manages plugins; it goes when channels declare an action of their own'
-  },
+  // channels and webhooks left since RS9g: they register their bridges with the packages module, so they need it and
+  // may check `packages.manage` as a needed module's action.
   operations: {
     'packages.read': 'the module health and outside services lists sit beside the plugins health and are read by whoever reads the plugins; it goes when operations declares a health action'
-  },
-  webhooks: {
-    'packages.manage': 'outgoing webhooks are set up on the Modules pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
   }
 }
 
@@ -224,14 +220,9 @@ export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
  * new one is a change in review.
  */
 export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  packages: {
-    channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
-    files: 'the files capability\'s parameters',
-    kv: 'the kv capability for sandbox packages and the plugin pages\' admin values',
-    notify: 'the notify capability for sandbox packages, and cancelling a removed plugin\'s notifications',
-    realtime: 'the realtime capability for sandbox packages (sendRealtimeUpdate)',
-    webhooks: 'the webhooks capability\'s parameters, a plugin\'s failed deliveries in its health, and resealing secrets when the instance key rotates'
-  }
+  // Empty since RS9g: the packages module's six pairs with the capability modules (kv, files, notify, realtime,
+  // channels, webhooks) are inverted — each capability part registers its bridge with packages at load
+  // (modules/packages/packages/server/capability-bridges.ts), so packages imports no switched module.
 }
 
 /**

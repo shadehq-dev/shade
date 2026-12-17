@@ -3,7 +3,7 @@ import type { ScheduleRun } from '../schedules/scheduler.ts'
 
 /*
  * What the modules' fault boundary (`fault-boundary.ts`) and the modules' health round
- * (`features/packages/server/health.ts`, decision 0013 point 19) measure alike: how often they run, when errors
+ * (`modules/packages/packages/server/health.ts`, decision 0013 point 19) measure alike: how often they run, when errors
  * and failed jobs count, how long a problem lasts before the alert, and how a schedule's last run is kept.
  */
 

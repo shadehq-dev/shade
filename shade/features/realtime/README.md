@@ -97,7 +97,7 @@ Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it 
 - `shade/test/features/realtime/server/sockets.test.ts`: the manifest part's checks, its consent lines, an untrusted module
   or package with sockets refused, the message envelope.
 - `apps/api/test/redis/driver.test.ts`: a socket topic's data crosses Redis.
-- `shade/test/kernel/modules/capabilities.test.ts`, `shade/test/features/packages/shared/packages.test.ts` and
+- `shade/test/kernel/modules/capabilities.test.ts`, `shade/test/modules/packages/packages/shared/packages.test.ts` and
   `untrusted.test.ts`: a declaration, a signed package and a sandbox package that name `live` are refused as unknown.
 
 - `apps/api/test/http/realtime.test.ts` (Postgres, Redis in memory): a topic's updates reach whoever may read the

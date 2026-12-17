@@ -1,6 +1,6 @@
 // The capability check the API runs (a module without `files` is refused), as the module manager registers it.
 import { FilesParamsSchema, PLUGIN_FILES_TOTAL_MAX_BYTES } from '../../../../features/files/shared/capability.ts'
-import '../../../../features/packages/server/capabilities.ts'
+import '../../../../modules/packages/packages/server/capabilities.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { loadModules } from '../../../../exports/installed-all.ts'

@@ -21,7 +21,7 @@ import type { EmailDriver } from '../../../../../modules/email/email/server/driv
 import { personalDataSources } from '../../../../../features/privacy/server/privacy.ts'
 import { ALERT_THROTTLE_MS, alertRuleNames, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, OUTSIDE_SERVICE_ALERT_MS, raiseAlert, updateAlertRules } from '../../../../../modules/errors/errors/server/alerts.ts'
 import { REFUSAL_SURGE } from '../../../../../modules/team/team/server/alerts.ts'
-import { PLUGIN_REFUSAL_SURGE } from '../../../../../features/packages/server/alerts.ts'
+import { PLUGIN_REFUSAL_SURGE } from '../../../../../modules/packages/packages/server/alerts.ts'
 import { recordSuppression } from '../../../../../modules/email/email/server/suppressions.ts'
 import { recordError, recordPermissionRefusal, reportModulePartError, reportSiteError } from '../../../../../modules/errors/errors/server/errors.ts'
 import { log } from '../../../../../kernel/log.ts'

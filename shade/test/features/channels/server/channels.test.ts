@@ -1,5 +1,5 @@
 // The capability check the API runs (a module without `channels` is refused), as the module manager registers it.
-import '../../../../features/packages/server/capabilities.ts'
+import '../../../../modules/packages/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'

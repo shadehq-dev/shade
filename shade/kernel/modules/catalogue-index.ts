@@ -22,7 +22,7 @@ import { keyFingerprintFull, packageHash, verifiedSigner, type TrustedModuleKey 
  *   revoke the backup. A new main key arrives only with a new image (`release-keys.json`).
  *
  * Pure formats and checks here; the stored list and its application at start are the module manager's
- * (`features/packages/server/revocations.ts`). Server only (node:crypto through `signing.ts`, and the image's file).
+ * (`modules/packages/packages/server/revocations.ts`). Server only (node:crypto through `signing.ts`, and the image's file).
  */
 
 /** The `kind` inside the signed bytes of every file the release job signs. */

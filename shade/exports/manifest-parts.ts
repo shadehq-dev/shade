@@ -32,7 +32,7 @@ import '../features/notify/server/manifest.ts'
 // The text of json fields in search (decision 0008 point 12).
 import '../modules/search/search/server/manifest.ts'
 import '../modules/content/paths/server/manifest.ts'
-import '../features/packages/server/manifest.ts'
+import '../modules/packages/packages/server/manifest.ts'
 import '../modules/delivery/content-delivery/server/manifest.ts'
 // The purge targets as a record entity, with their generated form to edit one (RS5i, gap G10).
 import '../modules/delivery/content-delivery/server/entity.ts'

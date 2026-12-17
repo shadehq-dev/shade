@@ -7,6 +7,11 @@ import {
   widerCapabilityData,
   type CapabilityDefinition
 } from '../../../kernel/modules/capabilities/index.ts'
+// Its bridge to the module manager (RS9g): the packages module imports no switched module, so kv registers here.
+import './bridge.ts'
+// Its purge schedule, registered here too since RS9g: it was loaded through the packages module's import of kv's
+// front door before, and every entry that loads modules loads this file (exports/manifest-parts.ts).
+import './purge.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { forgetKvOfAccounts, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfAccounts } from './kv.ts'
 import { own } from './data.ts'

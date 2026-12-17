@@ -54,7 +54,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   asks `locatePersonalData` for the address's hash and erases the located values (`eraseLocatedPersonalData`, scrubbed in
   the located copies, the index rewritten in the same transaction). The `core:personal-data-index` data migration
   fills the table once and rebuilds it when `rotate-secrets` queues it again under the rotated secret
-  (`features/packages/server/secrets-rotation.ts`).
+  (`modules/packages/packages/server/secrets-rotation.ts`).
 
 ## Tests
 

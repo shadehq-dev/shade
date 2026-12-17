@@ -1,7 +1,7 @@
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { generateModuleKeys } from '../../shade/features/packages/server/signatures.ts'
+import { generateModuleKeys } from '../../shade/modules/packages/packages/server/signatures.ts'
 import { buildModulePackage, signModulePackage } from '../../shade/module-sdk/tools/package.ts'
 
 /*

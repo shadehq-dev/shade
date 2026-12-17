@@ -83,7 +83,7 @@ export type { ModuleProcess } from '../kernel/processes/supervisor.ts'
 // Long-lived connections out of a process (decision 0014 point 13): `ctx.connections.open(url, options)`, under the `network` capability's `streams`.
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'
 // A standard WebSocket over them (decision 0014 point 13.6), experimental until a second module uses sockets: `moduleSocket(ctx, url, options)`.
-export { moduleSocket, type ModuleWebSocket, type ModuleWebSocketOptions } from '../features/packages/server/module-socket.ts'
+export { moduleSocket, type ModuleWebSocket, type ModuleWebSocketOptions } from '../modules/packages/packages/server/module-socket.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0013 point 21): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/modules/thread-tasks.ts'
 // Text taken clean of personal and secret data, as the logger and the error log do; `{ strict: true }` also hides IBANs, UUIDs and long numbers (decision 0018 point 11.6).
@@ -104,13 +104,13 @@ export type { SpanAttributes as ModuleSpanAttributes, TraceFn as ModuleTrace } f
 export type { KvValue, ModuleKv } from '../features/kv/server/kv.ts'
 export type { ModuleFile, ModuleFileInfo, ModuleFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0012).
-export type { ModuleAdmin, ModuleAdminPage, ModuleListAction, ModulePanel, ModuleSettingsSection, ModuleSidebarEntry, ModuleSidebarGroup, ModuleWidget, ModuleWidgetSize } from '../features/packages/shared/index.ts'
+export type { ModuleAdmin, ModuleAdminPage, ModuleListAction, ModulePanel, ModuleSettingsSection, ModuleSidebarEntry, ModuleSidebarGroup, ModuleWidget, ModuleWidgetSize } from '../modules/packages/packages/shared/index.ts'
 // The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
-export type { ModuleEntryColumn, ModuleEntryColumnValues, ModuleEntrySlot } from '../features/packages/shared/index.ts'
+export type { ModuleEntryColumn, ModuleEntryColumnValues, ModuleEntrySlot } from '../modules/packages/packages/shared/index.ts'
 // What waits for the editor in the module, in the Inbox (decision 0012 point 12).
-export type { ModuleInboxItem, ModuleInboxItems, ModuleInboxSource } from '../features/packages/shared/index.ts'
+export type { ModuleInboxItem, ModuleInboxItems, ModuleInboxSource } from '../modules/packages/packages/shared/index.ts'
 // What the admin's search finds in the module (decision 0012 point 12).
-export type { ModuleSearchItem, ModuleSearchItems, ModuleSearchSource } from '../features/packages/shared/index.ts'
+export type { ModuleSearchItem, ModuleSearchItems, ModuleSearchSource } from '../modules/packages/packages/shared/index.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'
@@ -484,9 +484,9 @@ export type { ContributionIssue, ModuleContribution } from '../kernel/modules/co
 export { callModule } from '../kernel/modules/loader.ts'
 export { defineModuleCalls, type ModuleCall, type ModuleCallHandler, type ModuleCaller, type ModuleProvides } from '../kernel/modules/calls.ts'
 export type { AnswerType } from '../kernel/modules/answers.ts'
-export { getModuleSettings } from '../features/packages/server/modules.ts'
+export { getModuleSettings } from '../modules/packages/packages/server/modules.ts'
 // Whether the module has a capability now (decision 0011), to branch on an optional one an admin may leave off.
-export { hasCapability } from '../features/packages/server/capabilities.ts'
+export { hasCapability } from '../modules/packages/packages/server/capabilities.ts'
 // The module's own kv (decision 0013 point 14): `moduleKv(ctx)`, with `forAccount(id)` for an account's keys.
 export { moduleKv } from '../features/kv/server/kv.ts'
 // The module's own cache (decision 0007 point 3): `moduleCache(ctx)` in Redis, its values tagged with what they depend on,
@@ -529,13 +529,13 @@ export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
 export { findVisitorSocket, sendRealtimeMessage, type ModuleRealtime, type ModuleSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
 // The module's outgoing requests (decision 0011 point 13): `moduleFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a module should call out.
-export { moduleFetch, providerUrl, type ModuleFetchInit } from '../features/packages/server/network.ts'
+export { moduleFetch, providerUrl, type ModuleFetchInit } from '../modules/packages/packages/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2; experimental): the manifest part `oauth` names the providers,
 // an admin connects accounts, and the module calls the provider's API with `oauthFetch(ctx, provider, url, init)`;
 // core keeps, refreshes, seals again and revokes the tokens.
-export { oauthAccessToken, oauthAccounts, oauthFetch } from '../features/packages/server/oauth.ts'
-export type { OAuthAccount, ModuleOAuthProvider } from '../features/packages/shared/index.ts'
+export { oauthAccessToken, oauthAccounts, oauthFetch } from '../modules/packages/packages/server/oauth.ts'
+export type { OAuthAccount, ModuleOAuthProvider } from '../modules/packages/packages/shared/index.ts'
 // The client's programs (decision 0006 point 2): `callProgram(ctx, name, request)`, only to the services the module's `programs`
 // capability names, through the host, never by address; the answer is a `Response`.
 export { callProgram } from '../features/programs/server/calls.ts'
@@ -569,7 +569,7 @@ export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../module
 export { purgeSiteCaches } from '../modules/delivery/content-delivery/server/purge-targets.ts'
 // The one build-hook path (decision 0016): a module that keeps a site calls its build hook, lists the calls and takes
 // its builder's report through core's delivery log of every build hook.
-export { callBuildHook } from '../features/packages/server/build-hooks.ts'
+export { callBuildHook } from '../modules/packages/packages/server/build-hooks.ts'
 export { listBuildHooks, reportBuildHooks, type BuildHookBurst, type BuildHookResult } from '../modules/delivery/content-delivery/server/build-hooks.ts'
 export { createPreviewToken, readPreviewToken } from '../modules/content/preview/server/index.ts'
 // Version-set previews (E4 point 4; experimental): the manifest's `previewSets`, a link of one of the module's sets,

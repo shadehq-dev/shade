@@ -1,5 +1,6 @@
 import type * as z from 'zod'
 import { linesWith, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import './bridge.ts'
 import { WebhooksParamsSchema } from '../shared/capability.ts'
 
 // The webhooks capability (decision 0013 point 16): webhooks registers the capability it gives.

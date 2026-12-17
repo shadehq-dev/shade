@@ -35,7 +35,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     try goes back to `queued`, the last (`WEBHOOK_RETRIES` 5 after the first, `WEBHOOK_BACKOFF_MS` a minute) to
     `failed`, in the error log (`package:<name>`, scope `webhooks.deliver`). An address switched off fails its waiting
     deliveries.
-  - `failedWebhooksOf(db, plugin)`: the module's health counts them (`features/packages/server/health.ts`).
+  - `failedWebhooksOf(db, plugin)`: the module's health counts them (`modules/packages/packages/server/health.ts`).
   - `setWebhookSeams` replaces the network (tests).
 - `shade/features/webhooks/server/signing.ts`: `generateWebhookSecret`, `signWebhook(secret, id, timestamp, body)`
   (`v1,` and the base64 HMAC-SHA256 of `<id>.<timestamp>.<body>`) and `webhookHeaders`, the Standard Webhooks spec.
@@ -45,7 +45,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   enabled, `send_drafts`, created_by, created_at, updated_at) and `webhook_deliveries` (endpoint → on delete cascade,
   module, event, `event_id`, payload, status, attempts, response_status, error, created_at, at); migrations
   `0023_webhooks` and `0070_webhooks_send_drafts_and_event_id`.
-- The capability (`features/packages`): `webhooks: {}` sends the events the module `emits` with an external view,
+- The capability (`modules/packages/packages`): `webhooks: {}` sends the events the module `emits` with an external view,
   each a line of the consent (given by the `emits` part); it takes no parameters.
 - The admin screen: `shade/features/webhooks/admin/pages/webhooks.vue`, texts under `webhooks.*`. Its delivery log, status cells, copying the secret, reloading the form and removing an address are the admin's `useDeliveryLog` (`apps/admin/app/composables/useDeliveryLog.ts`), shared with Channels.
 - API (`apps/api/src/http/controllers/webhooks.ts`, mounted at `/api/webhooks`):
@@ -81,7 +81,7 @@ Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it 
   again), signed so the receiver's
   check passes, logged as delivered; six tries, failed after the last, counted for the module's health, sent again;
   never into the server's own network; deliveries that name a person found and erased, and gone with their address.
-- `shade/test/features/packages/server/health.test.ts`, `shade/test/kernel/modules/capabilities.test.ts`: the health
+- `shade/test/modules/packages/packages/server/health.test.ts`, `shade/test/kernel/modules/capabilities.test.ts`: the health
   problem and the capability's parameters.
 - `e2e/tests/webhooks.spec.ts`: an address added for `event-probe.lead.received` (core's fixture module sends it for
   each lead it takes), its secret shown once, axe; a lead's event tried six times at a host that doesn't

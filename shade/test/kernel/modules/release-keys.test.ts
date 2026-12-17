@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { generateModuleKeys } from '../../../features/packages/server/signatures.ts'
+import { generateModuleKeys } from '../../../modules/packages/packages/server/signatures.ts'
 import { loadReleaseKeys, parseReleaseKeysFile, setReleaseKeysForTesting } from '../../../kernel/modules/release-keys.ts'
 import { setReleaseKeysForTesting as setterFromTestingEntry } from '../../../exports/testing.ts'
 

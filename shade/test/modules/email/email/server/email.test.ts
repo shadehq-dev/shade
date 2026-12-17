@@ -4,7 +4,7 @@ import '../../../../../modules/team/team/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a module without `email` is refused), as the module manager registers it.
-import '../../../../../features/packages/server/capabilities.ts'
+import '../../../../../modules/packages/packages/server/capabilities.ts'
 import { loadModules } from '../../../../../exports/installed-all.ts'
 import { afterCommit, asModule, inTransaction, systemContext, type ServiceContext } from '../../../../../kernel/context.ts'
 import { setInstalledModuleSwitch } from '../../../../../kernel/modules/switch.ts'

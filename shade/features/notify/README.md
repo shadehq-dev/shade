@@ -34,7 +34,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
   job of core's queue `notify.send` (decision 0007 point 8.3); the same key again moves it, or, with a time that has passed, sends it now and calls the planned one off.
 - Untrusted modules (decision 0011 point 21): `notify.admins { subject, text, at?, key? }` on the sandbox bridge (the
   `shade` module's `notify.toAdmins`), one notification per active admin, at most 50, under `<key>:<admin id>`, and
-  `notify.cancel { key }` (`features/packages/server/untrusted.ts`).
+  `notify.cancel { key }` (`modules/packages/packages/server/untrusted.ts`).
 - The module SDK's server entry exports `notify`, `cancelNotification` and the type `NotificationMessage`, and,
   experimental, `notifyChoices`, `chooseNotificationMethods` and `NotificationMethodChoice`; the testing entry
   `sendDueNotifications`.
