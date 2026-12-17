@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Better Auth's client, answering as it does when a ceremony fails: an English message.
 const addPasskey = vi.fn()
 const signInPasskey = vi.fn()
-vi.mock('better-auth/client', () => ({ createAuthClient: () => ({ passkey: { addPasskey }, signIn: { passkey: signInPasskey } }) }))
+vi.mock('better-auth/client', () => ({ createAuthClient: () => ({ passkey: { addPasskey }, signIn: { passkey: signInPasskey } }), kBroadcastChannel: Symbol.for('better-auth:broadcast-channel') }))
 vi.mock('@better-auth/passkey/client', () => ({ passkeyClient: () => ({}) }))
 
 beforeEach(() => {

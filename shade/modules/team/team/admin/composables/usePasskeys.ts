@@ -1,5 +1,6 @@
 import { passkeyClient } from '@better-auth/passkey/client'
 import { createAuthClient } from 'better-auth/client'
+import { keepSessionOutOfLocalStorage } from '../utils/auth-storage.ts'
 
 /** A registered passkey, as Better Auth lists it. */
 export interface Passkey {
@@ -21,6 +22,8 @@ const failureOf = (result: { error?: { message?: string } | null } | null | unde
 let client: ReturnType<typeof createPasskeyAuthClient> | undefined
 
 function createPasskeyAuthClient() {
+  // Before the client exists: Better Auth's broadcast channel would write session events to localStorage.
+  keepSessionOutOfLocalStorage()
   return createAuthClient({ baseURL: window.location.origin, basePath: '/api/auth', plugins: [passkeyClient()] })
 }
 

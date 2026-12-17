@@ -53,6 +53,14 @@ export default defineNuxtConfig({
     }]))
   },
 
+  // Pre-bundle the auth client packages at startup: discovered at runtime otherwise, and their pre-bundling used to
+  // trip a `Buffer is not defined` in the dev server (@simplewebauthn/browser's CommonJS build references it).
+  vite: {
+    optimizeDeps: {
+      include: ['better-auth/client', '@better-auth/passkey/client']
+    }
+  },
+
   typescript: {
     strict: true,
     tsConfig: {
