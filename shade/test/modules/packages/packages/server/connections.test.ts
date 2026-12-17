@@ -41,7 +41,7 @@ describe('the connections rules for one address (decision 0014 point 13.2)', () 
   })
 
   it('words a refusal as the capability refusal, with the scheme and host only', () => {
-    expect(connectionRefusal('feeds', 'wss://evil.example', 'host')).toBe('The feeds plugin does not have the network capability for a stream to wss://evil.example (not a declared host with that protocol)')
+    expect(connectionRefusal('feeds', 'wss://evil.example', 'host')).toBe('The feeds module does not have the network capability for a stream to wss://evil.example (not a declared host with that protocol)')
   })
 
   it('checks the declaration: wss:// or https:// with a public host name, nothing else', () => {
@@ -109,7 +109,7 @@ describe('ctx.connections (decision 0014 point 13)', () => {
 
   it('refuses an undeclared host, a host with the other protocol and an internal address, counted for the module', async () => {
     const connections = moduleConnections(own())
-    await expect(connections.open('https://evil.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The feeds plugin does not have the network capability for a stream to https://evil.example.test (not a declared host with that protocol)' })
+    await expect(connections.open('https://evil.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The feeds module does not have the network capability for a stream to https://evil.example.test (not a declared host with that protocol)' })
     await expect(connections.open('wss://events.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(connections.open('https://127.0.0.1/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await refusals()).toBe(3)

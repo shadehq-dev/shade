@@ -150,7 +150,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   })
 })
 
-describe('plugin packages with full access (decision 0011)', () => {
+describe('module packages with full access (decision 0011)', () => {
   let test: TestDatabase
   let pkg: ModulePackage
   const keys = generateModuleKeys()
@@ -441,7 +441,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     // In untrusted_modules, not yet in this process's catalog: a sandbox upload another container took.
     await test.owner.insert(tables.untrustedModules).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
     try {
-      await expect(inspectModulePackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'name', message: 'An untrusted dev-probe plugin is installed; remove it first' }] })
+      await expect(inspectModulePackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'name', message: 'An untrusted dev-probe module is installed; remove it first' }] })
       await expect(installModulePackage(ctx(), signed(), trusting())).rejects.toMatchObject({ code: 'VALIDATION' })
     } finally {
       await test.owner.delete(tables.untrustedModules)

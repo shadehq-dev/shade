@@ -76,7 +76,7 @@ describe('the module file', () => {
     expect(SandboxPackageFile.safeParse(file()).success).toBe(true)
   })
 
-  it('refuses what a sandboxed plugin may not have', () => {
+  it('refuses what a sandboxed module may not have', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
     expect(issues({ routes: [{ method: 'GET', path: '/x', auth: 'public' }] })).toContain('A public route needs a rate limit')
     // Its declaration is required, names only capabilities this SHADE knows, and lists its hosts itself.
@@ -359,7 +359,7 @@ describe('uploaded modules', () => {
     expect(row).toMatchObject({ version: '2.0.0' })
   })
 
-  it('refuses the name of a built-in plugin', async () => {
+  it('refuses the name of a built-in module', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await expect(checkSandboxPackage(as(), file({ name: 'billing' }))).rejects.toMatchObject({ code: 'VALIDATION' })
   })
@@ -496,7 +496,7 @@ describe('uploaded modules', () => {
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     const bridge = { db: test.db, vault } as never
-    await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather plugin is switched off' })
+    await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather module is switched off' })
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual([])
     const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'weather'))

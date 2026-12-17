@@ -69,12 +69,12 @@ describe('capability states (decision 0011)', () => {
     await reload()
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.entries', { collection: 'forms' })).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: 'The readme-cards plugin does not have the content capability (skipped: switched off by an admin)'
+      message: 'The readme-cards module does not have the content capability (skipped: switched off by an admin)'
     })
     // What it was never given is refused the same way.
     await expect(sandboxCall(bridge(), 'readme-cards', 'email.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: 'The readme-cards plugin does not have the email capability (not declared)'
+      message: 'The readme-cards module does not have the email capability (not declared)'
     })
     // Counted for the module (decision 0011 point 18), never for an account.
     const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'readme-cards'))
@@ -88,7 +88,7 @@ describe('capability states (decision 0011)', () => {
     await loadModules([mailer], { db: test.db, migrate: false, modulesDir: '.' })
     const moduleContext = forModule(as(), 'mailer')
     const refused = await requireCapability(moduleContext, 'email').catch((error: unknown) => error)
-    expect(refused).toMatchObject({ code: 'FORBIDDEN', message: 'The mailer plugin does not have the email capability (skipped: switched off by an admin)' })
+    expect(refused).toMatchObject({ code: 'FORBIDDEN', message: 'The mailer module does not have the email capability (skipped: switched off by an admin)' })
     // A refusal that names the module: the API's error handler and recordError count it for the module.
     expect(refusedModule(refused)).toBe('mailer')
     await expect(requireCapability(moduleContext, 'email')).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -127,7 +127,7 @@ describe('capability states (decision 0011)', () => {
     // Past the capability: a read model nobody serves is not there.
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.read', { path: '/nobody/cards' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     const [audited] = await test.owner.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'packages.capability'), eq(tables.auditLog.targetId, 'readme-cards')))
-    expect(audited).toMatchObject({ targetId: 'readme-cards', summary: 'Switched on the content capability of the readme-cards plugin', meta: { capability: 'content', on: true } })
+    expect(audited).toMatchObject({ targetId: 'readme-cards', summary: 'Switched on the content capability of the readme-cards module', meta: { capability: 'content', on: true } })
     // The same version again asks nothing, and keeps it on; an update that widens it asks again.
     expect(await checkSandboxPackage(as(), { ...file, version: '1.0.1' })).toMatchObject({ asksForMore: false, consent: { capabilities: expect.arrayContaining([expect.objectContaining({ name: 'content', on: true, asksAgain: false })]) } })
     await installSandboxPackage(as(), { file: { ...file, version: '1.0.1' }, confirm: 'readme-cards' })
@@ -148,7 +148,7 @@ describe('capability states (decision 0011)', () => {
     // Required: it cannot be switched on, with the reason, and what accounts gives is refused meanwhile.
     await expect(setModuleEnabled(as(), 'members', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT', message: 'members requires the accounts capability, which needs setting up first: switch accounts on' })
     expect((await capabilityStates(as(), 'members')).capabilities).toMatchObject([{ name: 'accounts', need: 'required', state: 'skipped', reason: 'unavailable', needsSetup: true }])
-    await expect(requireCapability(forModule(as(), 'members'), 'accounts')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The members plugin does not have the accounts capability (skipped: accounts are off)' })
+    await expect(requireCapability(forModule(as(), 'members'), 'accounts')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The members module does not have the accounts capability (skipped: accounts are off)' })
     // Optional: the module switches on and works, the capability inactive, and it cannot be switched on yet.
     expect(await setModuleEnabled(as(), 'guests', { enabled: true })).toMatchObject({ enabled: true })
     expect((await capabilityStates(as(), 'guests')).capabilities).toMatchObject([{ name: 'accounts', need: 'optional', state: 'skipped', needsSetup: true }])
@@ -179,7 +179,7 @@ describe('capability states (decision 0011)', () => {
     try {
       const running = forModule(as(), 'mailer')
       await expect(requireCapability(running, 'email')).resolves.not.toBeUndefined()
-      await expect(requireCapability(running, 'http')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The mailer plugin does not have the http capability (not declared)' })
+      await expect(requireCapability(running, 'http')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The mailer module does not have the http capability (not declared)' })
       // The Modules page and its switches show the version that was agreed to last: the one waiting.
       expect((await capabilityStates(as(), 'mailer')).capabilities.map(item => item.name)).toEqual(['http'])
     } finally {

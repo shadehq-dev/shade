@@ -223,14 +223,14 @@ describe('moduleKv (decision 0013)', () => {
     expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.module, 'counter'))).toBe(6)
   })
 
-  it('checks the kv capability on every call, for both kinds of plugin', async () => {
+  it('checks the kv capability on every call, for both kinds of module', async () => {
     const without = defineModule({ name: 'plain', version: '1.0.0', description: 'No kv', capabilities: {} })
     const maybe = defineModule({ name: 'maybe', version: '1.0.0', description: 'kv if allowed', capabilities: { kv: { need: 'optional', data: keepsNothing } } })
     await load(without, maybe)
-    await expect(own('plain').get('x')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The plain plugin does not have the kv capability (not declared)' })
+    await expect(own('plain').get('x')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The plain module does not have the kv capability (not declared)' })
     // Optional and left off: refused until an admin switches it on, and again once switched off.
     const kv = own('maybe')
-    await expect(kv.set('x', 1)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The maybe plugin does not have the kv capability (skipped: switched off by an admin)' })
+    await expect(kv.set('x', 1)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The maybe module does not have the kv capability (skipped: switched off by an admin)' })
     await setOptionalCapability(as(), 'maybe', 'kv', { on: true })
     await kv.set('x', 1)
     expect(await kv.get('x')).toBe(1)
@@ -242,7 +242,7 @@ describe('moduleKv (decision 0013)', () => {
     // An untrusted module without kv in its declaration (a new sandbox package may leave it out): refused, counted.
     await untrusted('quiet', { http: {} })
     for (const method of ['kv.get', 'kv.set', 'kv.list', 'kv.delete', 'kv.increment']) {
-      await expect(sandboxCall(bridge(), 'quiet', method, { key: 'x', value: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The quiet plugin does not have the kv capability (not declared)' })
+      await expect(sandboxCall(bridge(), 'quiet', method, { key: 'x', value: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The quiet module does not have the kv capability (not declared)' })
     }
     const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'quiet'))
     expect(counted).toMatchObject({ count: 5, lastAction: 'capability.kv' })

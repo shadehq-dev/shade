@@ -168,7 +168,7 @@ describe('json fields', () => {
     setInstalledModuleSwitch(['entry-probe', 'card-checker'], ['entry-probe'])
     runs.length = 0
     expect(await refused(createEntry(admin(), CARDS, { data: { title: 'Uit', card: { label: 'Uit' } } })))
-      .toEqual([{ path: 'data.card', message: 'The card-checker plugin checks this field and is switched off: switch it on to save', key: 'entries.errors.fieldCheckOff', params: { plugin: 'card-checker' } }])
+      .toEqual([{ path: 'data.card', message: 'The card-checker module checks this field and is switched off: switch it on to save', key: 'entries.errors.fieldCheckOff', params: { plugin: 'card-checker' } }])
     expect(runs).toEqual([])
   })
 

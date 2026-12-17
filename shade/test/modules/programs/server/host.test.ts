@@ -321,7 +321,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       })
       const shop = asModule(system(), 'shop')
       expect(await (await callProgram(shop, 'model', { path: '/ping' })).text()).toBe('GET /ping')
-      await expect(callProgram(shop, 'other', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The shop plugin does not have the programs capability for other' })
+      await expect(callProgram(shop, 'other', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The shop module does not have the programs capability for other' })
       await expect(callProgram(asModule(system(), 'blog'), 'model', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect(memory.calls.map(call => call.name)).toEqual(['model'])
     })

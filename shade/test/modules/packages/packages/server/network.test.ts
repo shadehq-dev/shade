@@ -68,8 +68,8 @@ describe('the network rules for one address (decision 0011 point 13)', () => {
   })
 
   it('words a refusal as the capability refusal, with the scheme and host only', () => {
-    expect(networkRefusal('website', 'https://evil.example', 'host')).toBe('The website plugin does not have the network capability for https://evil.example (not a declared host)')
-    expect(networkRefusal('website', 'https://10.0.0.5', 'internal')).toBe('The website plugin does not have the network capability for https://10.0.0.5 (it points into the server\'s own network)')
+    expect(networkRefusal('website', 'https://evil.example', 'host')).toBe('The website module does not have the network capability for https://evil.example (not a declared host)')
+    expect(networkRefusal('website', 'https://10.0.0.5', 'internal')).toBe('The website module does not have the network capability for https://10.0.0.5 (it points into the server\'s own network)')
   })
 })
 
@@ -153,8 +153,8 @@ describe('moduleFetch (decision 0011 point 13)', () => {
   })
 
   it('refuses an undeclared host, http and another port, counted for the module', async () => {
-    await expect(moduleFetch(own(), 'https://evil.example.test/steal')).rejects.toMatchObject(refused('The fetcher plugin does not have the network capability for https://evil.example.test (not a declared host)'))
-    await expect(moduleFetch(own(), 'http://api.example.test/')).rejects.toMatchObject(refused('The fetcher plugin does not have the network capability for http://api.example.test (https only)'))
+    await expect(moduleFetch(own(), 'https://evil.example.test/steal')).rejects.toMatchObject(refused('The fetcher module does not have the network capability for https://evil.example.test (not a declared host)'))
+    await expect(moduleFetch(own(), 'http://api.example.test/')).rejects.toMatchObject(refused('The fetcher module does not have the network capability for http://api.example.test (https only)'))
     await expect(moduleFetch(own(), 'https://api.example.test:8443/')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(seen).toEqual([])
     expect(await refusals()).toBe(3)
@@ -167,7 +167,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
       await expect(moduleFetch(own(), `${url}hook`), url).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/\(it points into the server's own network\)$/) })
     }
     answers = () => ['10.0.0.5']
-    await expect(moduleFetch(own(), 'https://api.example.test/')).rejects.toMatchObject(refused('The fetcher plugin does not have the network capability for https://api.example.test (it points into the server\'s own network)'))
+    await expect(moduleFetch(own(), 'https://api.example.test/')).rejects.toMatchObject(refused('The fetcher module does not have the network capability for https://api.example.test (it points into the server\'s own network)'))
     answers = () => [PUBLIC, '::ffff:a9fe:a9fe']
     await expect(moduleFetch(own(), 'https://api.example.test/')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(seen).toEqual([])
@@ -177,7 +177,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
   it('follows a redirect only to what it may call, checking every hop', async () => {
     const via = (to: string) => `https://api.example.test/redirect?to=${encodeURIComponent(to)}`
     expect(await (await moduleFetch(own(), via('https://img.cdn.example.test/ok'))).text()).toBe('fine')
-    await expect(moduleFetch(own(), via('https://evil.example.test/'))).rejects.toMatchObject(refused('The fetcher plugin does not have the network capability for https://evil.example.test (not a declared host)'))
+    await expect(moduleFetch(own(), via('https://evil.example.test/'))).rejects.toMatchObject(refused('The fetcher module does not have the network capability for https://evil.example.test (not a declared host)'))
     answers = host => (host === 'inside.cdn.example.test' ? ['192.168.1.10'] : [PUBLIC])
     await expect(moduleFetch(own(), via('https://inside.cdn.example.test/'))).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('own network') })
     await expect(moduleFetch(own(), via('http://169.254.169.254/latest/meta-data'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -194,7 +194,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     await expect(moduleFetch(own(), 'https://hooks.example.test/deploy')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('calls the operator\'s address for the module\'s own provider inside the network, never for another plugin, and never from an admin\'s setting (decision 0013 point 3)', async () => {
+  it('calls the operator\'s address for the module\'s own provider inside the network, never for another module, and never from an admin\'s setting (decision 0013 point 3)', async () => {
     answers = () => ['172.18.0.4']
     const withUrls = (urls: Record<string, string>): ServiceContext => Object.create(as(), { providerUrls: { value: urls } }) as ServiceContext
     const operator = (plugin: string) => asModule(withUrls({ 'fetcher.stand-in': 'https://stand-in.example.test/v2' }), plugin)
@@ -220,8 +220,8 @@ describe('moduleFetch (decision 0011 point 13)', () => {
   })
 
   it('refuses a module without the network capability, or with it switched off, counted; and any context core did not make for a module', async () => {
-    await expect(moduleFetch(own('quiet'), 'https://api.example.test/')).rejects.toMatchObject(refused('The quiet plugin does not have the network capability (not declared)'))
-    await expect(moduleFetch(own('maybe'), 'https://api.example.test/')).rejects.toMatchObject(refused('The maybe plugin does not have the network capability (skipped: switched off by an admin)'))
+    await expect(moduleFetch(own('quiet'), 'https://api.example.test/')).rejects.toMatchObject(refused('The quiet module does not have the network capability (not declared)'))
+    await expect(moduleFetch(own('maybe'), 'https://api.example.test/')).rejects.toMatchObject(refused('The maybe module does not have the network capability (skipped: switched off by an admin)'))
     expect(await refusals('quiet')).toBe(1)
     expect(await refusals('maybe')).toBe(1)
     await expect(moduleFetch({ ...own(), plugin: 'fetcher' } as ServiceContext, 'https://api.example.test/')).rejects.toMatchObject({ code: 'FORBIDDEN' })
