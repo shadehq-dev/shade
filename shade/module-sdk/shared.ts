@@ -37,30 +37,30 @@ export { formatDateRange, formattingLocale, pickLanguage, primaryLanguage, type 
 // A call's contract between modules (decision 0012 point 25, D8; experimental), for an offering module's browser-safe entry.
 export type { ModuleCallContract, ModuleCallSpec } from '../kernel/modules/calls.ts'
 // Time rules (decision 0002 point 21.4), browser-safe and experimental: the rules, and when they say open.
-export { appliesOn, closedRules, isOpen, MAX_INTERVAL_DAYS, OpeningPeriod, openIntervals, periodsOn, RECURRENCES, TimeException, TimeRules, withoutPast, type OpenInterval, type Recurrence, type TimeRulesInput } from '../business/time-rules/shared/index.ts'
+export { appliesOn, closedRules, isOpen, MAX_INTERVAL_DAYS, OpeningPeriod, openIntervals, periodsOn, RECURRENCES, TimeException, TimeRules, withoutPast, type OpenInterval, type Recurrence, type TimeRulesInput } from '../modules/business/time-rules/shared/index.ts'
 /** The permission names. A module adds its own: `declare module '@shadestack/module-sdk/shared' { interface ActionRegistry { 'my-module.read': true } }`. */export type { ActionRegistry } from '../kernel/actions.ts'
 // Money (decision 0002 point 25; experimental): minor units, an ISO 4217 currency, half-up rounding, allocation, writing and reading.
 export {
   addMoney, allocateMoney, compareMoney, currencyDigits, formatMoney, isMoney, isZeroMoney, money, multiplyMoney, negateMoney,
   parseMoney, scaleMoney, subtractMoney, sumMoney, type AllocateOptions, type Money, type Rounding
-} from '../business/money/shared/index.ts'
+} from '../modules/business/money/shared/index.ts'
 // Locations (decision 0002 point 21.3; experimental until a second, different module uses them): countries with their EU
 // membership, postal addresses with their postcode checks, and an address written its country's way.
 export {
   checkPostcode, COUNTRIES, countryName, EU_COUNTRIES, formatAddress, isCountry, isEuCountry, isPostcodeOf, Location, normalizePostcode,
   PostalAddress, type Country, type EuCountry, type FormattedAddressInput
-} from '../business/locations/shared/index.ts'
+} from '../modules/business/locations/shared/index.ts'
 // Where a customer of digital services is (decision 0002 points 21.3 and 21.6; experimental, its first account the first digital
 // sale): two pieces of evidence of different kinds that agree, such as the billing address and `countryOfIp`.
-export { customerCountry, EVIDENCE_KINDS, type EvidenceKind, type EvidenceVerdict, type LocationEvidence } from '../business/locations/shared/index.ts'
+export { customerCountry, EVIDENCE_KINDS, type EvidenceKind, type EvidenceVerdict, type LocationEvidence } from '../modules/business/locations/shared/index.ts'
 // Tax (decision 0002 point 21.6; experimental until a second, different module uses it): VAT categories and the dated rates of
 // the EU's 27, the VAT in an amount, VAT numbers, reverse charge, exports and the VAT per rate.
 export {
   chargedRate, EU_VAT_RATES, EU_VAT_RATES_AS_OF, formatVatRate, isExport, isReverseCharge, isVatNumberOf, netOfGross, normalizeVatNumber,
   rateTenths, toVatCategory, totalVat, VAT_CATEGORIES, VAT_KINDS, vatBreakdown, vatInGross, vatOnNet, type VatCategory, type VatKind,
   type VatLine, type VatRateTable
-} from '../business/tax/shared/index.ts'
-export { VAT_NUMBER_CHECKS, type VatNumberCheck, type VatNumberCheckedBy } from '../business/tax/shared/settings.ts'
+} from '../modules/business/tax/shared/index.ts'
+export { VAT_NUMBER_CHECKS, type VatNumberCheck, type VatNumberCheckedBy } from '../modules/business/tax/shared/settings.ts'
 // Terms acceptance (decision 0002 point 21.11; experimental): the accepted text checked against the offered ones, and the
 // EU's 14-day right of withdrawal with its exceptions.
-export { acceptedText, WITHDRAWAL_KINDS, withdrawalRight, withdrawalUntil, type OfferedTerms, type WithdrawalKind, type WithdrawalRight } from '../business/terms/shared/index.ts'
+export { acceptedText, WITHDRAWAL_KINDS, withdrawalRight, withdrawalUntil, type OfferedTerms, type WithdrawalKind, type WithdrawalRight } from '../modules/business/terms/shared/index.ts'

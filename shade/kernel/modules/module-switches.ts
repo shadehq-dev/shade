@@ -100,6 +100,49 @@ export async function writeModuleSwitch(tx: DbOrTx, name: string, values: Module
 }
 
 /**
+ * Why a built-in module's switch-off is refused right now (decision 0019 point 15.4): a refusal from one of its
+ * registered guards, as a translation key with its params. `business` refuses while it holds fiscal records within
+ * their retention period; it is the first built-in user of this generic hook — the switch itself knows no module.
+ */
+export interface SwitchOffRefusal {
+  key: string
+  params?: Record<string, string>
+}
+
+/** A module's switch-off guard: a refusal while it returns one, none while it returns null. */
+export type SwitchOffGuard = (ctx: ServiceContext) => Promise<SwitchOffRefusal | null>
+
+const switchOffGuards = new Map<string, SwitchOffGuard[]>()
+
+/** Registers a switch-off guard for a built-in module; called at import, like a part's other registrations. */
+export function registerSwitchOffGuard(module: string, guard: SwitchOffGuard): void {
+  switchOffGuards.set(module, [...(switchOffGuards.get(module) ?? []), guard])
+}
+
+/** Runs a module's switch-off guards; one that throws refuses the switch-off too (fail closed). */
+export async function switchOffGuardsOf(ctx: ServiceContext, name: string): Promise<SwitchOffRefusal[]> {
+  const out: SwitchOffRefusal[] = []
+  for (const guard of switchOffGuards.get(name) ?? []) {
+    try {
+      const refusal = await guard(ctx)
+      if (refusal) out.push(refusal)
+    } catch (error) {
+      log.error(`the ${name} module's switch-off guard failed`, { error })
+      out.push({ key: 'settings.errors.guardFailed', params: { module: name } })
+    }
+  }
+  return out
+}
+
+/**
+ * Switches a built-in module on in the caller's transaction (the install cascade, decision 0019 point 15.4: enabling
+ * also switches on what a module requires). Row only: the caller audits and, after the commit, refreshes the switch.
+ */
+export async function enableModuleSwitchInTransaction(tx: DbOrTx, name: string, updatedBy: string | null): Promise<void> {
+  await writeModuleSwitch(tx, name, { enabled: true, pausedAt: null, pausedReason: null, resumedAt: new Date(), updatedBy })
+}
+
+/**
  * Pauses a switchable module that keeps failing (decision 0003, point 20.6): called by the fault boundary as the system,
  * never by a person or a module (FORBIDDEN for any other actor). `reason` is what it measured. Does nothing for a module
  * that is off, already paused or required. Audited (`modules.pause`, by the system) in the same transaction, through the

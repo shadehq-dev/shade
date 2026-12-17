@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { defineLifecycle } from '../../../../business/lifecycle/server/lifecycle.ts'
+import { defineLifecycle } from '../../../../modules/business/lifecycle/server/lifecycle.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'

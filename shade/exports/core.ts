@@ -568,7 +568,7 @@ export {
   updateEmailTemplate
 } from '../modules/email/email/server/templates.ts'
 export { blockEmailAddress, listEmailSuppressions, unblockEmailAddress } from '../modules/email/email/server/suppressions.ts'
-export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
+export { listBulkLists, listBulkSubscribers } from '../modules/business/mailing-lists/server/lists.ts'
 
 export {
   deleteAccount,
@@ -606,13 +606,13 @@ export {
   takeAccountRole,
   accountRolesFor
 } from '../modules/accounts/accounts/server/roles.ts'
-export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
+export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../modules/business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
-export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'
+export { createLocation, deleteLocation, listLocations, updateLocation } from '../modules/business/locations/server/locations.ts'
 // Tax (decision 0002 point 21.6): the VAT rates screen's services, the VIES switch and the One-Stop-Shop report.
-export { listVatRates, setVatRate } from '../business/tax/server/rates.ts'
-export { setVatNumberCheck } from '../business/tax/server/vies.ts'
-export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
+export { listVatRates, setVatRate } from '../modules/business/tax/server/rates.ts'
+export { setVatNumberCheck } from '../modules/business/tax/server/vies.ts'
+export { ossCsv, ossReport } from '../modules/business/tax/server/oss.ts'
 // The search index and the content API's search (decision 0008 point 12).
 export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus } from '../modules/search/search/server/index.ts'
 

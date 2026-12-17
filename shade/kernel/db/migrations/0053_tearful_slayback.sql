@@ -1,0 +1,1 @@
+ALTER TABLE "fiscal_records" ADD COLUMN "country" text NOT NULL;

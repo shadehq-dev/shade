@@ -12,7 +12,7 @@ decides, as built. The architecture test that holds the code to it is described 
 - **Modules**: a ported module has a folder of its own, `shade/modules/<module>/`, holding its parts as subfolders
   (`shade/modules/team/team/…`, RS9a; `contacts` and `content` since RS9c/d); the part-to-module map is read from that folder, and `shade/exports/modules.ts`
   keeps naming the parts for the architecture test.
-- **Business**: the business module's parts in `shade/business/`, laid out as a feature is.
+- **Business**: the business module's parts in `shade/modules/business/` (RS10a), laid out as a module's parts are: codes, country, fiscal-records, holds, lifecycle, locations, mailing-lists, money, numbering, tax, terms and time-rules. The `country` part holds the country contract and registry (decision 0019 point 2.5, RS10b): the EU's defaults while no country module is on, and `shade/modules/country-nl/` (`country-nl`, switched) registers the Netherlands' rules when on. `business` is switched (`switch: true`): off is refused while it holds fiscal records within their retention period, and while an installed module that is on requires it.
 - **Fields**: one folder per field kind under `shade/modules/content/fields/` (the content module's `fields` part,
   RS9d), holding everything that kind needs; entries look kinds up, never switch over them.
 - **Kernel**: `shade/kernel/` (was `shade/platform/`): the service context, errors, permissions, the database client,

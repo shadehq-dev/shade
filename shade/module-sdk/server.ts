@@ -241,39 +241,39 @@ export function ownedBy(column: PgColumn, account: Pick<ModuleAccount, 'id'> | P
 export { confirmContact, findOrAddContact } from '../modules/contacts/contacts/server/contacts.ts'
 // Codes and signed links (decision 0002 point 21.8), experimental until a second, different module uses them: a secret for
 // one purpose, expiring, kept as a hash, redeemed atomically under a use limit; and the page a link opens.
-export { issueCode, issueLink, peekCode, redeemCode, releaseCode } from '../business/codes/server/index.ts'
-export type { LinkPurpose, ModuleLinks } from '../business/codes/server/index.ts'
-export type { IssueCodeInput, IssueTypedCodeInput, LinkChoice, LinkView, PeekedCode, RedeemCodeInput, RedeemedCode, ReleaseCodeInput } from '../business/codes/shared/index.ts'
+export { issueCode, issueLink, peekCode, redeemCode, releaseCode } from '../modules/business/codes/server/index.ts'
+export type { LinkPurpose, ModuleLinks } from '../modules/business/codes/server/index.ts'
+export type { IssueCodeInput, IssueTypedCodeInput, LinkChoice, LinkView, PeekedCode, RedeemCodeInput, RedeemedCode, ReleaseCodeInput } from '../modules/business/codes/shared/index.ts'
 // Numbering (decision 0002 point 21.7), experimental until a second, different module uses it: the next number of one of
 // the module's gap-free series per year (`2026-0001`), taken in the caller's transaction.
-export { nextNumber, type NextNumberOptions, type TakenNumber } from '../business/numbering/server/index.ts'
+export { nextNumber, type NextNumberOptions, type TakenNumber } from '../modules/business/numbering/server/index.ts'
 // Locations (decision 0002 point 21.3), experimental until a second, different module uses them: the business's main
 // location, its own address (the seller on an invoice).
-export { mainLocation } from '../business/locations/server/index.ts'
+export { mainLocation } from '../modules/business/locations/server/index.ts'
 // The country of an IP address (decision 0002 point 21.3), experimental until a second, different module uses it: looked up
 // on the instance in DB-IP's IP to Country Lite (CC BY 4.0), whose month to credit is `ipCountriesMonth()`.
-export { countryOfIp, ipCountriesMonth } from '../business/locations/server/index.ts'
+export { countryOfIp, ipCountriesMonth } from '../modules/business/locations/server/index.ts'
 // Visitors without knowing who they are (batch ES3), experimental until a second, different module uses them: a keyed
 // key for an IP address mixed with its purpose (and a day, when given), and whether a user agent is a bot.
 export { isBot, visitorKey, type VisitorKeyOptions } from '../kernel/visitors.ts'
 // Tax (decision 0002 point 21.6), experimental until a second, different module uses it: the business's VAT rates in force,
 // a VAT number checked (in VIES when the business switched it on), and what a module gives the One-Stop-Shop report
 // (the manifest part `taxSales`).
-export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '../business/tax/server/index.ts'
+export { checkVatNumber, vatRatesAt, type TaxSale, type TaxSalesSource } from '../modules/business/tax/server/index.ts'
 // Fiscal records (decision 0002 point 21.9), experimental until a second, different module uses them: a document the law
 // keeps, issued in the change's transaction with the next number of the module's series, never changed, kept until its
 // end date.
 // The lifecycle guard (decision 0002 point 21.10), experimental until a second, different module uses it: a transition table
 // whose `move` writes a status only from a source status, with its audit entry and event in the same transaction.
-export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../business/lifecycle/server/index.ts'
+export { defineLifecycle, type Lifecycle, type LifecycleMove, type LifecycleTable } from '../modules/business/lifecycle/server/index.ts'
 // Holds (decision 0002 point 21.5), experimental until a second, different module uses them: N of the module's resource
 // until an expiry, or a time range of it, under a lock per resource; confirm, release, a quota per holder, live counts.
-export { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, peakHeld, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../business/holds/server/index.ts'
+export { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, peakHeld, releaseGroup, releaseHold, type CountOptions, type HeldRange, type Hold, type HoldInput, type HoldStatus, type TimeRange } from '../modules/business/holds/server/index.ts'
 // Waitlists, a feature of holds (decision 0002 point 21.5): ordered claims, offered room as holds that expire.
-export { acceptOffer, claim, groupClaims, offerNext, withdrawClaim, type Claim, type ClaimInput, type ClaimStatus, type Offer, type OfferOptions } from '../business/holds/server/index.ts'
+export { acceptOffer, claim, groupClaims, offerNext, withdrawClaim, type Claim, type ClaimInput, type ClaimStatus, type Offer, type OfferOptions } from '../modules/business/holds/server/index.ts'
 // Terms acceptance (decision 0002 point 21.11), experimental until a second, different module uses it.
-export { acceptTerms, termsVersion, type AcceptTermsInput, type TermsAcceptance } from '../business/terms/server/index.ts'
-export { fiscalRecordFile, issueFiscalRecord, type FiscalRecordFile, type IssuedFiscalRecord, type IssueFiscalRecordInput } from '../business/fiscal-records/server/index.ts'
+export { acceptTerms, termsVersion, type AcceptTermsInput, type TermsAcceptance } from '../modules/business/terms/server/index.ts'
+export { fiscalRecordFile, issueFiscalRecord, type FiscalRecordFile, type IssuedFiscalRecord, type IssueFiscalRecordInput } from '../modules/business/fiscal-records/server/index.ts'
 /**
  * A column referring to a fiscal record the module issued. Nullable: once the record's end date has passed, retention
  * deletes it and the column becomes null (the document is no longer kept). Experimental.
@@ -617,13 +617,13 @@ export type { SendEmailResult } from '../modules/email/email/shared/email.ts'
 export { composeModuleEmail } from '../modules/email/email/server/templates.ts'
 export type { ModuleEmailTemplate } from '../modules/email/email/server/manifest.ts'
 // Bulk mail rules (decision 0013 point 24, batch C4): lists with double opt-in, one-click unsubscribe, suppression per list. Experimental.
-export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../business/mailing-lists/server/subscriptions.ts'
-export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../business/mailing-lists/shared/mailing-lists.ts'
+export { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../modules/business/mailing-lists/server/subscriptions.ts'
+export type { BulkSubscriptionRef, ImportBulkSubscribersInput, ImportBulkSubscribersResult, RequestBulkSubscriptionInput, RequestBulkSubscriptionResult, SendBulkEmailInput, SendBulkEmailResult, UnsubscribeBulkInput } from '../modules/business/mailing-lists/shared/mailing-lists.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../modules/email/email/shared/email.ts'
 // Time rules (decision 0002 point 21.4), experimental until a second, different module uses them: the module's named
 // rules for when something is open, in the site's time zone.
-export { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules, SaveTimeRulesInput, type TimeRulesRecord } from '../business/time-rules/server/index.ts'
+export { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules, SaveTimeRulesInput, type TimeRulesRecord } from '../modules/business/time-rules/server/index.ts'
 export { addDays, localParts, zonedInstant } from '../kernel/time.ts'
 // CSV with the spreadsheet-formula guard, as SHADE's own exports and imports write and read it (experimental).
 export { csvCell, CsvSyntaxError, parseCsv } from '../kernel/csv.ts'

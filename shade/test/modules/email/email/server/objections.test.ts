@@ -10,7 +10,7 @@ import { contactEmail, contactIdOf, findOrAddContacts } from '../../../../../mod
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { createVault, type Vault } from '../../../../../kernel/vault.ts'
 import { updateEmailSettings } from '../../../../../modules/email/email/server/email.ts'
-import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../../business/mailing-lists/server/subscriptions.ts'
+import { confirmBulkSubscription, importBulkSubscribers, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../../modules/business/mailing-lists/server/subscriptions.ts'
 import { objectedAmong, OBJECTIONS_ROW } from '../../../../../modules/email/email/server/objections.ts'
 import { recordSuppression } from '../../../../../modules/email/email/server/suppressions.ts'
 import { erasePersonalData, findPersonalData } from '../../../../../features/privacy/server/privacy.ts'

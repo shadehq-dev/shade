@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appliesOn, closedRules, isOpen, openIntervals, periodsOn, TimeException, TimeRules, withoutPast } from '../../../../business/time-rules/shared/time-rules.ts'
+import { appliesOn, closedRules, isOpen, openIntervals, periodsOn, TimeException, TimeRules, withoutPast } from '../../../../modules/business/time-rules/shared/time-rules.ts'
 
 const zone = 'Europe/Amsterdam'
 const nineToFive = [{ from: '09:00', to: '17:00' }]

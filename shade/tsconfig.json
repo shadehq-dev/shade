@@ -16,7 +16,7 @@
     "node_modules",
     ".astro",
     "features/*/admin",
-    "business/*/admin",
+    "modules/business/*/admin",
     "modules/*/*/admin",
     "modules/content/fields/*/admin",
     "test/features/*/admin",

@@ -7,17 +7,18 @@
 import { getTableName, isTable } from 'drizzle-orm'
 import type { FeatureManifest, TablePolicy } from '../kernel/feature.ts'
 import { KERNEL_TABLES, type RowTable } from '../kernel/upgrades/row-security.ts'
-import codesFeature from '../business/codes/feature.ts'
-import fiscalRecordsFeature from '../business/fiscal-records/feature.ts'
-import holdsFeature from '../business/holds/feature.ts'
-import lifecycleFeature from '../business/lifecycle/feature.ts'
-import locationsFeature from '../business/locations/feature.ts'
-import mailingListsFeature from '../business/mailing-lists/feature.ts'
-import moneyFeature from '../business/money/feature.ts'
-import numberingFeature from '../business/numbering/feature.ts'
-import taxFeature from '../business/tax/feature.ts'
-import termsFeature from '../business/terms/feature.ts'
-import timeRulesFeature from '../business/time-rules/feature.ts'
+import codesFeature from '../modules/business/codes/feature.ts'
+import countryFeature from '../modules/business/country/feature.ts'
+import fiscalRecordsFeature from '../modules/business/fiscal-records/feature.ts'
+import holdsFeature from '../modules/business/holds/feature.ts'
+import lifecycleFeature from '../modules/business/lifecycle/feature.ts'
+import locationsFeature from '../modules/business/locations/feature.ts'
+import mailingListsFeature from '../modules/business/mailing-lists/feature.ts'
+import moneyFeature from '../modules/business/money/feature.ts'
+import numberingFeature from '../modules/business/numbering/feature.ts'
+import taxFeature from '../modules/business/tax/feature.ts'
+import termsFeature from '../modules/business/terms/feature.ts'
+import timeRulesFeature from '../modules/business/time-rules/feature.ts'
 import accountsFeature from '../modules/accounts/accounts/feature.ts'
 import aiFeature from '../modules/ai/ai/feature.ts'
 import auditFeature from '../modules/audit/audit/feature.ts'
@@ -26,6 +27,7 @@ import cacheFeature from '../modules/cache/cache/feature.ts'
 import channelsFeature from '../modules/channels/channels/feature.ts'
 import consentFeature from '../features/consent/feature.ts'
 import contactsFeature from '../modules/contacts/contacts/feature.ts'
+import countryNlFeature from '../modules/country-nl/country-nl/feature.ts'
 import contentDeliveryFeature from '../modules/delivery/content-delivery/feature.ts'
 import dashboardFeature from '../modules/admin-shell/dashboard/feature.ts'
 import dataMigrationsFeature from '../modules/operations/data-migrations/feature.ts'
@@ -64,6 +66,7 @@ import * as allTables from './tables-all.ts'
 /** Every part's manifest, by folder name. */
 export const FEATURES: Readonly<Record<string, FeatureManifest>> = {
   'codes': codesFeature,
+  'country': countryFeature,
   'fiscal-records': fiscalRecordsFeature,
   'holds': holdsFeature,
   'lifecycle': lifecycleFeature,
@@ -82,6 +85,7 @@ export const FEATURES: Readonly<Record<string, FeatureManifest>> = {
   'channels': channelsFeature,
   'consent': consentFeature,
   'contacts': contactsFeature,
+  'country-nl': countryNlFeature,
   'content-delivery': contentDeliveryFeature,
   'dashboard': dashboardFeature,
   'data-migrations': dataMigrationsFeature,

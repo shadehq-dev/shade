@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { money } from '../../../../business/money/shared/index.ts'
-import { formatVatRate, netOfGross, rateTenths, vatInGross, vatOnNet } from '../../../../business/tax/shared/vat.ts'
+import { money } from '../../../../modules/business/money/shared/index.ts'
+import { formatVatRate, netOfGross, rateTenths, vatInGross, vatOnNet } from '../../../../modules/business/tax/shared/vat.ts'
 
 const eur = (amount: number) => money(amount, 'EUR')
 

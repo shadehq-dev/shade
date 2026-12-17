@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptedText, withdrawalRight, withdrawalUntil } from '../../../../business/terms/shared/terms.ts'
+import { acceptedText, withdrawalRight, withdrawalUntil } from '../../../../modules/business/terms/shared/terms.ts'
 
 describe('terms and the right of withdrawal (decision 0002 point 21.11)', () => {
   const offered = [{ language: 'nl', text: 'Ik ga akkoord met de algemene voorwaarden.' }, { language: 'en', text: 'I agree to the terms and conditions.' }]

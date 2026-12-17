@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { packIpCountries } from '../shade/business/locations/server/ip-countries.ts'
+import { packIpCountries } from '../shade/modules/business/locations/server/ip-countries.ts'
 
 /*
- * `pnpm data:countries [file]`: writes shade/business/locations/server/ip-countries.data.ts from DB-IP's "IP to Country
+ * `pnpm data:countries [file]`: writes shade/modules/business/locations/server/ip-countries.data.ts from DB-IP's "IP to Country
  * Lite" (CC BY 4.0), the country lookup SHADE ships with (decision 0002 point 21.3). Run before each release, and at least once a month: DB-IP publishes a
  * new file at the start of every month. Without a file it downloads this month's
  * (https://download.db-ip.com/free/dbip-country-lite-<yyyy-mm>.csv.gz), or last month's while this month's isn't out.
@@ -35,7 +35,7 @@ if (!/^\d{4}-\d{2}$/.test(source.month)) throw new Error('Name the file with its
 const csv = (source.bytes[0] === 0x1f && source.bytes[1] === 0x8b ? gunzipSync(source.bytes) : source.bytes).toString('utf8')
 const data = packIpCountries(csv, source.month)
 
-writeFileSync(new URL('../shade/business/locations/server/ip-countries.data.ts', import.meta.url), [
+writeFileSync(new URL('../shade/modules/business/locations/server/ip-countries.data.ts', import.meta.url), [
   '// Written by `pnpm data:countries`: DB-IP\'s "IP to Country Lite" (https://db-ip.com), licensed CC BY 4.0. Don\'t edit.',
   'import type { IpCountryData } from \'./ip-countries.ts\'',
   '',

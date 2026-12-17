@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../business/holds/server/holds.ts'
-import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
+import { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../modules/business/holds/server/holds.ts'
+import { sweepHolds } from '../../../../modules/business/holds/server/sweep.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'

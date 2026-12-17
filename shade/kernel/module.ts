@@ -3,7 +3,7 @@ import type { ApiTokenKind, GrantableRole } from './actor.ts'
 
 /**
  * A first-party module's manifest (decision 0019 points 2 and 3): its name, the parts it is made of, and whether it is
- * always on. A part is a folder with its own `feature.ts` (`kernel/feature.ts`): `features/<name>`, `business/<name>`
+ * always on. A part is a folder with its own `feature.ts` (`kernel/feature.ts`): `features/<name>`, `modules/business/<name>` (RS10a)
  * or `fields`, named by its folder; a module may span several until modules get folders of their own. Every module is
  * listed in `shade/exports/modules.ts`. Pure data: the architecture test reads that file statically
  * (`scripts/architecture/features.ts`), it never imports it.

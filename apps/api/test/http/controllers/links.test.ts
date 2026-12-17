@@ -1,7 +1,7 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { asModule } from '@shadestack/core/services'
-import { issueLink, registerLinkPurpose, unregisterLinkPurposes } from '../../../../../shade/business/codes/server/links.ts'
+import { issueLink, registerLinkPurpose, unregisterLinkPurposes } from '../../../../../shade/modules/business/codes/server/links.ts'
 import { setInstalledModuleSwitch } from '../../../../../shade/kernel/modules/switch.ts'
 import { createVault } from '../../../../../shade/kernel/vault.ts'
 import type { createApp } from '../../../src/bootstrap/app.ts'

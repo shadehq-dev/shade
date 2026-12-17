@@ -27,14 +27,13 @@
  */
 
 export interface Part {
-  /** Where its folder is: `shade/features/<name>/`, `shade/business/<name>/`, `shade/modules/<module>/<name>/` (a ported module's part, RS9a), or `shade/<name>/`. */
-  folder: 'features' | 'business' | 'modules' | 'root'
+  /** Where its folder is: `shade/features/<name>/`, `shade/modules/<module>/<name>/` (a ported module's part, RS9a), or `shade/<name>/`. */
+  folder: 'features' | 'modules' | 'root'
   /** What it is for; shown where the map is drawn (haunt.ts). */
   role: string
 }
 
 const feature = (role: string): Part => ({ folder: 'features', role })
-const business = (role: string): Part => ({ folder: 'business', role })
 const root = (role: string): Part => ({ folder: 'root', role })
 const modulePart = (role: string): Part => ({ folder: 'modules', role })
 
@@ -87,26 +86,30 @@ export const PARTS: Record<string, Part> = {
   'accounts': modulePart('accounts: accounts on the frontends and their user roles'),
   'contacts': modulePart('contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)'),
 
-  // The business parts (decision 0002): facts several product modules must agree on, in `business/<name>/`.
-  'codes': business('codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0002 point 21.8)'),
-  'mailing-lists': business('mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0013 point 24, 0002 point 21.12)'),
-  'money': business('money: the amount type and its arithmetic, browser-safe (decision 0002 point 21.2)'),
+  // The business parts (decision 0002): facts several product modules must agree on, in `modules/business/<name>/` (RS10a).
+  'codes': modulePart('codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0002 point 21.8)'),
+  'mailing-lists': modulePart('mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0013 point 24, 0002 point 21.12)'),
+  'money': modulePart('money: the amount type and its arithmetic, browser-safe (decision 0002 point 21.2)'),
   // Fiscal records (0002 point 21.9): issued documents the law keeps, numbered by numbering, with their end date.
-  'fiscal-records': business('fiscal records: documents the law keeps (invoices, credit invoices), numbered, immutable, kept until their end date'),
+  'fiscal-records': modulePart('fiscal records: documents the law keeps (invoices, credit invoices), numbered, immutable, kept until their end date'),
   // The lifecycle guard (0002 point 21.10): a transition table, `where status in sources`, audit and event in one transaction.
-  'lifecycle': business('the lifecycle guard: where a status may go, written only from a source status, with its audit entry and event in the same transaction'),
+  'lifecycle': modulePart('the lifecycle guard: where a status may go, written only from a source status, with its audit entry and event in the same transaction'),
   // Terms acceptance (0002 point 21.11): who accepted which version of which terms and when, and the right of withdrawal.
-  'terms': business('terms acceptance: which version of which terms a person accepted and when, and the EU\'s 14-day right of withdrawal with its exceptions'),
+  'terms': modulePart('terms acceptance: which version of which terms a person accepted and when, and the EU\'s 14-day right of withdrawal with its exceptions'),
   // Tax (0002 point 21.6): VAT categories and rates of the EU's 27, the VAT arithmetic, reverse charge and exports.
-  'tax': business('tax: VAT categories and rates for the EU\'s 27 with the business\'s own, the VAT in an amount, reverse charge with the optional VIES check, exports at 0%, the breakdown per rate and the One-Stop-Shop report'),
+  'tax': modulePart('tax: VAT categories and rates for the EU\'s 27 with the business\'s own, the VAT in an amount, reverse charge with the optional VIES check, exports at 0%, the breakdown per rate and the One-Stop-Shop report'),
   // Numbering (0002 point 21.7): gap-free series per module per year, in the caller's transaction; the year in the site's time zone.
-  'numbering': business('numbering: gap-free series per plugin per year, taken in the caller\'s transaction'),
+  'numbering': modulePart('numbering: gap-free series per plugin per year, taken in the caller\'s transaction'),
   // Holds (0002 point 21.5): N of a module's resource until an expiry, or a time range of it, under a lock per resource.
-  'holds': business('holds: N of a resource a plugin names, until an expiry, or a time range of it; confirm and release, a quota per holder, the expiry sweep and live counts'),
+  'holds': modulePart('holds: N of a resource a plugin names, until an expiry, or a time range of it; confirm and release, a quota per holder, the expiry sweep and live counts'),
   // Time rules (0002 point 21.4): a module's named rules for when something is open, with recurrence; the site's time zone.
-  'time-rules': business('time rules: when something is open, as weekly periods and exceptions that recur, in the site’s time zone'),
+  'time-rules': modulePart('time rules: when something is open, as weekly periods and exceptions that recur, in the site’s time zone'),
   // Locations (0002 point 21.3): the business's places and their addresses, countries, postcode checks and address formats.
-  'locations': business('locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats'),
+  'locations': modulePart('locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats'),
+  // The country contract and registry (decision 0019 point 2.5, RS10b): EU defaults while no country module is on.
+  'country': modulePart('the country contract and registry: invoice numbering, invoice fields, retention and VAT rules per country, the EU defaults when no country module is on (decision 0019 point 2.5, RS10b)'),
+  // The Netherlands' rules (decision 0019 point 2.5, RS10b): gap-free yearly invoice series, seven-year fiscal retention, the Dutch invoice fields and VAT rates.
+  'country-nl': modulePart('the Netherlands: a gap-free yearly invoice series, seven-year fiscal retention, the Dutch invoice fields and VAT rates (decision 0019 point 2.5, RS10b)'),
 
   'fields': modulePart('field types'),
   // Entries store json values and run the checks modules give for them (fieldChecks; the content model).
@@ -364,7 +367,7 @@ export const DEEP_HANDLE_IMPORTS: readonly string[] = []
  * does module code run as a module.
  */
 export const PLUGIN_SCOPERS: readonly string[] = [
-  'business/lifecycle/server/lifecycle.ts',
+  'modules/business/lifecycle/server/lifecycle.ts',
   'modules/content/entries/server/field-checks.ts',
   'modules/content/entries/server/publish-many.ts',
   'modules/content/entries/server/publish-checks.ts',

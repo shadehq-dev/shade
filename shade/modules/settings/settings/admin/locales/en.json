@@ -61,6 +61,8 @@
       "moduleOff": "The {module} module is switched off",
       "noModule": "There is no module \"{module}\"",
       "moduleRequired": "\"{module}\" can't be switched off: SHADE needs it",
+      "neededBy": "{modules} need \"{module}\": switch them off first",
+      "guardFailed": "The {module} module could not check its open business: try again later",
       "modulePaused": "The {module} module is paused after repeated failures; try again later",
       "maintenanceMessage": "The message is plain text on one line, without angle brackets"
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { totalVat, vatBreakdown } from '../../../../business/tax/shared/breakdown.ts'
+import { totalVat, vatBreakdown } from '../../../../modules/business/tax/shared/breakdown.ts'
 
 describe('the VAT per rate (decision 0002 point 21.6)', () => {
   it('works out the VAT in prices that include it', () => {

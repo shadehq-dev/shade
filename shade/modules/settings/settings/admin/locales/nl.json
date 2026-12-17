@@ -61,6 +61,8 @@
       "moduleOff": "De module {module} staat uit",
       "noModule": "Er is geen module \"{module}\"",
       "moduleRequired": "\"{module}\" kan niet uit: SHADE heeft het nodig",
+      "neededBy": "{modules} hebben \"{module}\" nodig: zet die eerst uit",
+      "guardFailed": "De module {module} kon zijn openstaande zaken niet controleren: probeer het later opnieuw",
       "modulePaused": "De module {module} is gepauzeerd na herhaalde fouten; probeer het later opnieuw",
       "maintenanceMessage": "Het bericht is platte tekst op één regel, zonder punthaken"
     },

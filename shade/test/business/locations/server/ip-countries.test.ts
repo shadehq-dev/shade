@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { IP_COUNTRY_DATA as SHIPPED } from '../../../../business/locations/server/ip-countries.data.ts'
-import { customerCountry } from '../../../../business/locations/shared/evidence.ts'
-import { countryOfIp, ipCountriesMonth, packIpCountries, useIpCountryData } from '../../../../business/locations/server/ip-countries.ts'
+import { IP_COUNTRY_DATA as SHIPPED } from '../../../../modules/business/locations/server/ip-countries.data.ts'
+import { customerCountry } from '../../../../modules/business/locations/shared/evidence.ts'
+import { countryOfIp, ipCountriesMonth, packIpCountries, useIpCountryData } from '../../../../modules/business/locations/server/ip-countries.ts'
 import { IP_COUNTRY_DATA, CSV } from '../../../testing/fixtures/ip-countries.ts'
 
 describe('the country of an IP address (decision 0002 point 21.3)', () => {

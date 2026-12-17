@@ -1,0 +1,10 @@
+{
+  "fiscalRecords": {
+    "errors": {
+      "filesOff": "Private files are switched off, and fiscal records with them",
+      "kind": "A fiscal record’s kind is small letters, digits and hyphens",
+      "contact": "Not a contact",
+      "inRetention": "Fiscal records are still within their retention period, until {until}: the Business module can't be switched off before then"
+    }
+  }
+}

@@ -6,9 +6,9 @@ import type { NuxtPage } from 'nuxt/schema'
 import { gatheredList } from './shade-modules/gathered.ts'
 
 /**
- * Mounts the admin part of every core feature (`shade/features/<name>/admin/`, the business layer's
- * `shade/business/<name>/admin/`, decision 0002, and a ported module's `shade/modules/<module>/<part>/admin/`,
- * RS9a), the way the app's own `app/` folder is mounted (decision 0003):
+ * Mounts the admin part of every core feature (`shade/features/<name>/admin/` and a module's parts
+ * `shade/modules/<module>/<part>/admin/`, the business module's `shade/modules/business/<name>/admin/` among them,
+ * RS9a/RS10a), the way the app's own `app/` folder is mounted (decision 0003):
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
@@ -23,7 +23,7 @@ export default defineNuxtModule({
   meta: { name: 'shade-modules' },
   setup(_options, nuxt) {
     const shadeDir = resolve(nuxt.options.rootDir, '../../shade')
-    const adminDirs = ['features', 'business'].flatMap((folder) => {
+    const adminDirs = ['features'].flatMap((folder) => {
       const partsDir = join(shadeDir, folder)
       return readdirSync(partsDir).map(name => join(partsDir, name, 'admin'))
     }).concat(

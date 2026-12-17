@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 export const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
 /** The folders that hold one core part each: the features and the business layer's parts (decision 0002). */
-export const PART_FOLDERS = ['shade/features', 'shade/business']
+export const PART_FOLDERS = ['shade/features', 'shade/modules']
 
 /** The folder modules live in: `shade/modules/<module>/<part>` (decision 0019). */
 export const MODULES_FOLDER = 'shade/modules'

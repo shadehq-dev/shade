@@ -7,8 +7,12 @@ import * as tables from '../../../../../exports/tables-all.ts'
 import { moduleState, isModuleOn, offModules, switchableModules, setModuleSwitch } from '../../../../../kernel/module-switch.ts'
 import { resetPermissions } from '../../../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../../../kernel/ports.ts'
-import { systemContext } from '../../../../../kernel/context.ts'
+import { systemContext, forModule, inTransaction } from '../../../../../kernel/context.ts'
 import { pauseModule } from '../../../../../kernel/modules/module-switches.ts'
+import { setInstalledModuleSwitch, setModuleRequirements } from '../../../../../kernel/modules/switch.ts'
+import { issueFiscalRecord } from '../../../../../modules/business/fiscal-records/server/fiscal-records.ts'
+// Registers the Netherlands' rules with the country registry, and business's fiscal-records switch-off guard, as the API loads them.
+import '../../../../../modules/country-nl/country-nl/server/index.ts'
 import { listModules, listOffModules, resumeModule, setModule } from '../../../../../modules/settings/settings/server/module-switches.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
 
@@ -43,11 +47,11 @@ describe('switching switchable modules', () => {
   const auditOf = () => test.owner.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
     .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))
 
-  it('lists the nine switchable modules, all on at first', async () => {
+  it('lists the eleven switchable modules, all on at first', async () => {
     const list = await listModules(context())
-    expect(list.map(each => each.name).sort()).toEqual(['accounts', 'ai', 'cache', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(list.map(each => each.name).sort()).toEqual(['accounts', 'ai', 'business', 'cache', 'country-nl', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
     expect(list.every(each => each.enabled && each.state === 'on' && each.pausedAt === null && !each.pausedReason.length)).toBe(true)
-    expect(switchableModules().sort()).toEqual(['accounts', 'ai', 'cache', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(switchableModules().sort()).toEqual(['accounts', 'ai', 'business', 'cache', 'country-nl', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
   })
 
   it('switches a module off and on, audits both, announces both and keeps its rows', async () => {
@@ -142,6 +146,42 @@ describe('switching switchable modules', () => {
       expect(moduleState('webhooks')).toBe('on')
       // On again starts fresh: the fault boundary counts from now on, as after a resume.
       expect(await test.owner.select().from(tables.moduleSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null, resumedAt: expect.any(Date) }])
+    })
+  })
+
+  describe('the business module\'s switch-off (decision 0019 point 3.1, RS10a)', () => {
+    let test: TestDatabase
+    beforeEach(async () => {
+      test = await createTestDatabase()
+      setModuleSwitch([])
+    })
+    afterEach(async () => {
+      setModuleSwitch([])
+      setInstalledModuleSwitch([], [])
+      setModuleRequirements([])
+      resetPermissions()
+      await test.drop()
+    })
+    const context = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin'), messages: { publish: async () => {}, subscribe: async () => async () => {} } })
+    const issue = (at: string) => inTransaction(forModule(context(), 'shop'), tx => issueFiscalRecord(tx, { series: 'invoices', kind: 'invoice', contentType: 'application/pdf', at: new Date(at), render: taken => new TextEncoder().encode(taken.number) }))
+
+    it('refuses switching business off while a fiscal record is within retention (CONFLICT, until when), and allows it once none is', async () => {
+      await issue('2026-05-01T12:00:00Z')
+      await expect(setModule(context(), 'business', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', key: 'fiscalRecords.errors.inRetention' })
+      expect(isModuleOn('business')).toBe(true)
+      // A record whose period has passed does not block: issued in 2000, kept until 2006 under the EU defaults.
+      await issue('2000-05-01T12:00:00Z')
+      await test.owner.delete(tables.fiscalRecords).where(eq(tables.fiscalRecords.number, '2026-0001'))
+      const off = await setModule(context(), 'business', { enabled: false })
+      expect(off.find(each => each.name === 'business')?.enabled).toBe(false)
+      expect(isModuleOn('business')).toBe(false)
+    })
+
+    it('refuses switching business off while an installed module that is on requires it', async () => {
+      setInstalledModuleSwitch(['acme-shop'], ['acme-shop'])
+      setModuleRequirements([['acme-shop', ['business']]])
+      await expect(setModule(context(), 'business', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', key: 'settings.errors.neededBy' })
+      expect(isModuleOn('business')).toBe(true)
     })
   })
 })

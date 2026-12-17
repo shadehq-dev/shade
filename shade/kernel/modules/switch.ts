@@ -78,6 +78,18 @@ export function isInstalledModuleOn(name: string): boolean {
   return !switched || onWithRequirements(name, new Set())
 }
 
+/**
+ * The installed modules that are on and require `name` (decision 0012), by name: while there is one, `name` can't be
+ * switched off — a built-in module a package's `requires` names counts too (decision 0019 point 15.4). Read from
+ * the requirements the loader set (`setModuleRequirements`); before the switch is set, everything is on.
+ */
+export function installedModulesRequiring(name: string): string[] {
+  // By the switch row, as the packages module's own dependents check does: a module whose required module is off
+  // still has its row on, and `name` may be a built-in module, which the catalog's known names never list.
+  return [...requirements.keys()]
+    .filter(other => on.has(other) && (requirements.get(other) ?? []).includes(name))
+}
+
 function onWithRequirements(name: string, seen: ReadonlySet<string>, enabled: ReadonlySet<string> = on): boolean {
   if ((switched && !known.includes(name)) || !enabled.has(name) || seen.has(name)) return false
   const path = new Set([...seen, name])
