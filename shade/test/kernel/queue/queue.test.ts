@@ -14,7 +14,7 @@ import { recordError } from '../../../modules/errors/errors/server/errors.ts'
 import { QueueConsumer } from '../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../features/retention/server/retention.ts'
 import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfParts, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
-import '../../../features/queue/server/kept-data.ts'
+import '../../../modules/operations/queue/server/kept-data.ts'
 
 // The parts these tests tag are the parts of switchable modules of the same name.
 registerModules([defineModule({ name: 'forms', parts: ['forms'], always: false, switch: true })])

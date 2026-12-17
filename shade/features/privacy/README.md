@@ -20,7 +20,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,
   through the host).
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
-  the accounts with the address (`registerAccountDirectory`, the accounts part's, in `shade/features/accounts/server/account-table.ts`:
+  the accounts with the address (`registerAccountDirectory`, the accounts part's, in `shade/modules/accounts/accounts/server/account-table.ts`:
   `idsOf(db, email)`, `existing(db, ids)`), before the sources by address, so the accounts can still be found. Deleting an account calls
   `eraseAccountData(db, ids)` first (`deleteAccount`, and Better Auth's `user.deleteAccount.beforeDelete` when a user
   deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
@@ -69,7 +69,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   what is kept and its erase scrubs it, leaving no stale row.
 - `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
-  `shade/test/features/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps
+  `shade/test/modules/accounts/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps
   the account when that erase fails; `privacy.test.ts`: a module's erase still finds the account, and a failing source
   is recorded, with no personal data deleted when it is the first.
 - `shade/test/features/privacy/server/mentions.test.ts` (Postgres): the whole-address rule in values and keys, and the

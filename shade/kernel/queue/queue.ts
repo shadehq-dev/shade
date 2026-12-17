@@ -32,7 +32,7 @@ import { kernelData } from '../data/module-data.ts'
  *   queues defined in this process; a module's jobs go when it is uninstalled (`module-jobs.ts`).
  * - The kernel's `QueueConsumer` runs them; each try first checks that the job's row still waits (`stillWaiting`). A job
  *   done or given up is marked finished with its data cleared (`settleJob`), and kept for its retention period, 7 days
- *   by default (the retention kind `queue-jobs`, registered by the operations module: `features/queue/server/kept-data.ts`).
+ *   by default (the retention kind `queue-jobs`, registered by the operations module: `modules/operations/queue/server/kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0003 point 20.5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.

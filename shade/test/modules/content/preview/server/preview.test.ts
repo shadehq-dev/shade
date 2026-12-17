@@ -5,7 +5,7 @@ import { setCustomRoles } from '../../../../../modules/team/team/shared/roles.ts
 import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signCorePreviewToken, signPreviewToken, verifyCorePreviewToken, verifyPreviewToken } from '../../../../../modules/content/preview/server/preview.ts'
-import { runAsReader } from '../../../../../features/content-delivery/server/read-api.ts'
+import { runAsReader } from '../../../../../modules/delivery/content-delivery/server/read-api.ts'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 const PAGE = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'

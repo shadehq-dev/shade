@@ -56,7 +56,7 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   - A row keeps its state (`pending`, `running`, `done`, `failed`, `paused`), cursor, batches, processed and total, the
     failed tries of the batch under way with the last error, and when it started and finished. The operations module
     reads and changes rows through `dataMigrationRows`, `lockDataMigration` and `updateDataMigration` (Settings'
-    Pause, Resume and Retry, `shade/features/data-migrations/README.md`); `dataMigrationRecords` (every task's id,
+    Pause, Resume and Retry, `shade/modules/operations/data-migrations/README.md`); `dataMigrationRecords` (every task's id,
     version and state, for `contractAfter` and the upgrade plan) and `moduleDataMigrationsRunSince` (switching to a
     kept module version) are infrastructure reads.
   - Uninstalling a module forgets its tasks' rows (`registerModuleOwnedData`, key `data-migrations`).

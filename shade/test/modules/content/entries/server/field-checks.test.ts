@@ -9,7 +9,7 @@ import { CARDS, loadEntryProbe, probeCards, probeCollections, resetEntryProbe } 
 import { cardCheck } from '../../../../testing/fixtures/modules/entry-probe/server/cards.ts'
 import { contentCheck } from '../../../../testing/fixtures/modules/entry-probe/server/content.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit.ts'
-import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 import { createEntry, getEntry, getPublicEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../../modules/content/entries/server/collections.ts'
 import { registerFieldCheck, runFieldCheck, unregisterFieldChecks, type FieldCheck, type FieldCheckContext } from '../../../../../modules/content/entries/server/field-checks.ts'
 import { scopeOf } from '../../../../../kernel/data/scoped.ts'

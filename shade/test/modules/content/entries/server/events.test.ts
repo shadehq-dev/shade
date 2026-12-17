@@ -12,7 +12,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit
 import { createEntry, deleteEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../../modules/content/entries/server/collections.ts'
 import { purgeEntry, restoreEntry } from '../../../../../modules/content/entries/server/trash.ts'
 import { eventInView, type ShadeEvent } from '../../../../../kernel/events/index.ts'
-import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 /*

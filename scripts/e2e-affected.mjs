@@ -176,7 +176,7 @@ const NONE = [
 const FULL = [
   [/^shade\/kernel\//, 'the kernel (permissions, context, database, migrations)'],
   [/^shade\/(exports|module-sdk|sdk)\//, 'core\'s entry points, the module SDK or the read client'],
-  [/^shade\/(?:features\/accounts|modules\/team\/team)\//, 'signing in, which every spec does first (team, accounts)'],
+  [/^shade\/(?:modules\/accounts\/accounts|modules\/team\/team)\//, 'signing in, which every spec does first (team, accounts)'],
   [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$|^shade\/modules\/[^/]+\/[^/]+\/feature\.ts$|^shade\/fields\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
   [/^apps\/admin\//, 'the admin\'s shell'],

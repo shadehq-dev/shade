@@ -8,7 +8,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { listCollections, tableName, type CollectionConfig } from '../../../modules/content/entries/shared/index.ts'
 import { deleteEntry, deleteEntityRecord, getSingleton, publishEntry, saveEntry } from '../../../modules/content/entries/server/index.ts'
 import type { FieldDescriptor } from '../../../modules/content/fields/index.ts'
-import { deleteMedia } from '../../media/server/index.ts'
+import { deleteMedia } from '../../../modules/media/media/server/index.ts'
 import { db } from './data.ts'
 import { sampleItems } from './sample-items.sql.ts'
 

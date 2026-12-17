@@ -1,6 +1,6 @@
 import { and, eq, inArray, lt } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers.ts'
-import { keepObjection, objectionSince } from '../../../features/email/server/index.ts'
+import { keepObjection, objectionSince } from '../../../modules/email/email/server/index.ts'
 import { registerPersonalData } from '../../../features/privacy/server/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'

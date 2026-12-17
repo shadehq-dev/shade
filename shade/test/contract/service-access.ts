@@ -1,4 +1,4 @@
-import { listDataSourcesTool } from '../../features/ai/server/mcp/tools.ts'
+import { listDataSourcesTool } from '../../modules/ai/ai/server/mcp/tools.ts'
 
 /**
  * Who may call each service that `@shadestack/core/services` and the module SDK's server entry export (decision 0018,
@@ -53,6 +53,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   createEntryPreview: checks(PROBE_COLLECTION, ID, {}),
   listDownloadableBackups: checks(null),
   listPreviewShares: checks({ collection: PROBE_COLLECTION, entryId: ID }),
+  linkLanding: open('runs inside codes\' linkUrl (issueLink), after the caller\'s check: reads only the frontends\' links paths, never writes (RS9e)'),
   createChannel: checks(),
   deleteChannel: checks(),
   listChannelDeliveries: checks(),

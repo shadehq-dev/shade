@@ -1,14 +1,12 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { asModule, moduleOfContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput } from '../../../kernel/errors.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
-import { createRegistry } from '../../../kernel/registry.ts'
+import { linkLanding } from '../../../modules/delivery/content-delivery/server/index.ts'
 import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import { IssueCodeInput, LinkInput, LinkView, RedeemLinkInput } from '../shared/codes.ts'
 import { issueToken, peekToken, redeemToken } from './codes.ts'
-import { db } from './data.ts'
 
 /*
  * Signed links (decision 0002 point 21.8), served by SHADE for every owner. The owner of a purpose (a module's manifest
@@ -47,26 +45,12 @@ export function unregisterLinkPurposes(owner: string): void {
 const hasLinkPurpose = (owner: string, purpose: string) => purposes.has(keyOf(owner, purpose))
 
 /**
- * Where links land: a frontend's page of its own (content delivery's frontends register the address of the one that
- * declares a links path), or null for SHADE's page.
- */
-export type LinkLanding = (db: DbOrTx) => Promise<string | null>
-const landings = createRegistry<LinkLanding>('link landing', 'refuse')
-
-export function registerLinkLanding(name: string, landing: LinkLanding): void {
-  landings.register(name, landing)
-}
-
-/**
  * The address a link's token goes in: `<page>?owner=…&purpose=…&token=…`, on the frontend's links page when there is
- * one, else on SHADE's own page on the account API. Null without the API's address.
+ * one (delivery's `linkLanding`, RS9e: codes asks for the landing through delivery's front door, so the always-on
+ * delivery module imports no switched module), else on SHADE's own page on the account API. Null without the API's address.
  */
 export async function linkUrl(ctx: ServiceContext, link: { owner: string, purpose: string, token: string }): Promise<string | null> {
-  let page: string | null = null
-  for (const landing of landings.values()) {
-    page = await landing(db(ctx))
-    if (page) break
-  }
+  let page: string | null = await linkLanding(ctx)
   if (!page) {
     const base = ctx.accountUrl ?? ctx.apiUrl
     if (!base) return null

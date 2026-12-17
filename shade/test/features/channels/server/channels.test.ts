@@ -15,7 +15,7 @@ import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
-import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
+import { signWebhook } from '../../../../kernel/post-webhook.ts'
 import {
   CHANNEL_RETRIES,
   createChannel,

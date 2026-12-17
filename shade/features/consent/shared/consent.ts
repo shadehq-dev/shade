@@ -1,4 +1,9 @@
 import * as z from 'zod'
+// The published consent category's shape is the public site data's (content delivery's front door, RS9e): what the
+// site gets is what delivery publishes, and consent fills it in.
+import { ConsentCookie, type PublishedConsentCategory } from '../../../modules/delivery/content-delivery/shared/index.ts'
+
+export type { PublishedConsentCategory }
 
 /*
  * Consent (decision 0017). SHADE's own parts need no consent: analytics set no cookies and store nothing
@@ -18,18 +23,6 @@ export const ConsentMessageKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._
  * (`ContentSource`, `modules/content/entries/shared/content-sources.ts`); each must be one of them.
  */
 export const ConsentHost = z.string().max(200).regex(/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/)
-
-/**
- * A cookie (or a key in the visitor's browser storage) a category sets: its name (a trailing `*` for a prefix, `_ga_*`),
- * whether the site itself sets it (`firstParty`: withdrawing consent expires it) or an outside host does, and how long
- * it lives, in whole days or for the browser session.
- */
-export const ConsentCookie = z.object({
-  name: z.string().min(1).max(100).regex(/^[A-Za-z0-9_.-]+\*?$/),
-  firstParty: z.boolean(),
-  duration: z.union([z.literal('session'), z.object({ days: z.number().int().min(1).max(3650) })])
-})
-export type ConsentCookie = z.infer<typeof ConsentCookie>
 
 /**
  * What a module declares in its manifest (`consent.categories`, decisions 0017 point 6 and 0002 point 9.3): what the
@@ -59,23 +52,6 @@ export type ConsentCategory = z.input<typeof ConsentCategory>
  */
 export const ConsentExemption = z.object({ reason: z.string().trim().min(10).max(300) }).strict()
 export type ConsentExemption = z.infer<typeof ConsentExemption>
-
-/** A category as the site gets it: in the page's language, with its version (a new one asks the visitor again). */
-export const PublishedConsentCategory = z.object({
-  key: z.string(),
-  label: z.string(),
-  description: z.string(),
-  purpose: z.string(),
-  hosts: z.array(z.string()),
-  cookies: z.array(ConsentCookie),
-  privacyUrl: z.string().nullable(),
-  needsProof: z.boolean(),
-  /** Whether it gates its module's site head part (`consent.head`): the site renders that part inert until it is allowed. */
-  head: z.boolean(),
-  /** A hash of everything the category declares, its texts in every language of its module's files: it changes whenever anything does. */
-  version: z.string()
-})
-export type PublishedConsentCategory = z.infer<typeof PublishedConsentCategory>
 
 /**
  * Consent given on a form (a consent checkbox, the shop's terms): what the visitor ticked, as the text the box said,

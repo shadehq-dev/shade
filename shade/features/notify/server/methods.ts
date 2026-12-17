@@ -2,7 +2,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import type { EmailMessage } from '../../email/server/index.ts'
+import type { EmailMessage } from '../../../modules/email/email/server/index.ts'
 import { providerStatus } from '../../../kernel/providers/index.ts'
 
 /*

@@ -10,9 +10,9 @@ import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testin
 import { defineModule } from '../../../kernel/modules/define.ts'
 import { validateModule } from '../../../kernel/modules/loader.ts'
 import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../kernel/events/index.ts'
-import { setLimits } from '../../../features/limits/server/index.ts'
+import { setLimits } from '../../../modules/operations/limits/server/index.ts'
 // The queued-jobs count: the queue part registers it about the kernel's outbox, as core's entry loads it.
-import '../../../features/queue/server/limit-counts.ts'
+import '../../../modules/operations/queue/server/limit-counts.ts'
 
 /*
  * One event bus (decision 0014 points 1–3 and 8): an event is written in the transaction of its change, declared once

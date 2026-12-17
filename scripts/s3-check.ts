@@ -8,8 +8,8 @@
 // It also streams 11 MiB as a multipart upload (3 parts of 5 MiB, decision 0008 point 13), lists it and reads it back.
 // It writes and deletes its objects under `shade-s3-check/`, and prints only what it did: never the keys.
 import { createHash, randomUUID } from 'node:crypto'
-import { createS3Files } from '../shade/features/media/server/files/s3.ts'
-import { createS3Objects } from '../shade/features/media/server/files/s3-objects.ts'
+import { createS3Files } from '../shade/modules/media/media/server/files/s3.ts'
+import { createS3Objects } from '../shade/modules/media/media/server/files/s3-objects.ts'
 
 const env = (name: string) => process.env[name] ?? ''
 const required = ['STORAGE_S3_BUCKET', 'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY']

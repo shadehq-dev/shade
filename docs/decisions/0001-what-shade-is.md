@@ -115,7 +115,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
       opt-in, off by default, no default address. A plain GET of a small JSON file (at most 64 KB, 5 seconds) under the
       updates' own breaker; it sends nothing about the instance, is kept six hours, and only names a newer release in
       Settings, Updates; nothing is downloaded or installed. Updating stays the operator's step
-      ([0004](0004-an-instance.md) point 5; `shade/features/upgrades/README.md`).
+      ([0004](0004-an-instance.md) point 5; `shade/modules/operations/upgrades/README.md`).
 11. **The principles, in one list.** Each is decided in the record named; this list is the way in.
     1. SHADE needs no outside service to run; every outside call is the business's choice (point 10).
     2. One instance is one business; no instance shares a Postgres or Redis server with another

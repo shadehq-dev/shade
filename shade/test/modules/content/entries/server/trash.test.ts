@@ -27,7 +27,7 @@ import {
 } from '../../../../../modules/content/entries/server/collections.ts'
 import { purgeEntry, restoreEntry } from '../../../../../modules/content/entries/server/trash.ts'
 import { listTrash } from '../../../../../modules/content/trash/server/trash.ts'
-import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).

@@ -28,7 +28,7 @@ import { dataMigrationsTable } from './data-migrations.sql.ts'
  *   next round, within 5 seconds), so a task never takes the worker from real work for long.
  * - A batch cut off by a stop (decision 0004 point 13.3) rolls back and its job goes back to the queue, its try not
  *   counted. A batch that fails is tried again with backoff; past its tries the task is `failed` with its last error,
- *   until an admin retries it (`features/data-migrations/server/manage.ts`).
+ *   until an admin retries it (`modules/operations/data-migrations/server/manage.ts`).
  */
 
 /** The wait between batches when a task names none. */

@@ -17,9 +17,9 @@ This part owns no tables and no code of its own: it names the place in the map.
     in its working copy, its published version or both, marked `trashed` when it is in the trash, or the site's settings).
     Answered by the entries (`modules/content/entries/server/refs.ts`, every collection, modules' own included — from the
     references index) and the site settings' default social image (`modules/settings/settings/server/settings.ts`); asked by the
-    media library before it shows, trashes or deletes an item (`features/media/server/rows.ts`). Modules register nothing
+    media library before it shows, trashes or deletes an item (`modules/media/media/server/rows.ts`). Modules register nothing
     for their collections; one that keeps media ids elsewhere (the website module's web fonts) answers through the
-    `mediaUsers` manifest part (`features/media/server/manifest.ts`).
+    `mediaUsers` manifest part (`modules/media/media/server/manifest.ts`).
   - **Content checks**: `registerContentCheck` and `hasContent` (whether any check finds stored content). Answered by
     the entries (`modules/content/entries/server/model.ts`); asked by the site settings before the default language changes.
   - `referenceSources`: the names of the registered answers, so a test can check that SHADE's own are there once it has loaded.
@@ -34,5 +34,5 @@ This part owns no tables and no code of its own: it names the place in the map.
   answer, content found when any check finds it, and the entries' answers present once SHADE has loaded.
 - `shade/test/modules/content/references/server/references-index.test.ts`: the index matches a full scan after every kind of write
   (save, publish, unpublish, trash, restore, purge, a plugin's json field), and the index answers "who uses this".
-- Through their accounts: `shade/test/features/media/server/media.test.ts` and
+- Through their accounts: `shade/test/modules/media/media/server/media.test.ts` and
   `shade/test/modules/settings/settings/server/settings.languages.test.ts`.

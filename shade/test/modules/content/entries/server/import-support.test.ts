@@ -6,7 +6,7 @@ import type { Actor } from '../../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createEntry, deleteEntry, saveEntry } from '../../../../../modules/content/entries/server/collections.ts'
 import { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from '../../../../../modules/content/entries/server/import-support.ts'
-import { setLimits } from '../../../../../features/limits/server/index.ts'
+import { setLimits } from '../../../../../modules/operations/limits/server/index.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../../testing/context.ts'
 

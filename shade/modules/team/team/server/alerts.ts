@@ -2,7 +2,7 @@ import { eq, sql, inArray } from 'drizzle-orm'
 import { teamMembers } from './identity.sql.ts'
 import { accountIds, audited, burst, FAILED_SIGN_IN_BURST, line, permissionRefusalSurges, registerAlertRule, setTeamPeople } from '../../../errors/errors/server/index.ts'
 import { activeAdmins, teamMembersOf } from './directory.ts'
-import { registerAddressWatcher } from '../../../../features/email/server/index.ts'
+import { registerAddressWatcher } from '../../../../modules/email/email/server/index.ts'
 import { own } from './data.ts'
 
 // The alert rules about the team (decision 0018; review foundation 9): read from the team's audit entries.

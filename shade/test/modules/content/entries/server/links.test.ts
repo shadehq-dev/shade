@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { CARDS, loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit.ts'
-import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
+import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 // Links resolve to paths through the address sources (decision 0012), as in the API.
 import '../../../../../modules/content/paths/server/index.ts'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../../modules/content/entries/server/collections.ts'

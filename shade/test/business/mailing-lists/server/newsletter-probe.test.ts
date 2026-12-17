@@ -13,9 +13,9 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail } from '../../../../modules/contacts/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
-import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
-import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
+import type { EmailDriver } from '../../../../modules/email/email/server/drivers/types.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
+import { recordSuppression } from '../../../../modules/email/email/server/suppressions.ts'
 import { testContext } from '../../../testing/context.ts'
 
 const subs = tables.mailingListSubscriptions

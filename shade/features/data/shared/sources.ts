@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { Id } from '../../../kernel/common.ts'
 import type { FieldDescriptor } from '../../../modules/content/entries/shared/index.ts'
-import { PublishedMedia } from '../../media/shared/index.ts'
+import { PublishedMedia } from '../../../modules/media/media/shared/index.ts'
 
 /*
  * Data sources (decision 0008): named providers of published items that a page's loops (Each nodes, a component's

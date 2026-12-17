@@ -12,7 +12,7 @@ import { setOptionalCapability } from '../../../../features/packages/server/capa
 import { installSandboxPackage, listUntrustedModuleRows, removeUntrustedModule, sandboxCall, untrustedModuleOf, updateUntrustedModuleSettings } from '../../../../features/packages/server/untrusted.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { purgeExpired, updateRetention } from '../../../../features/retention/server/retention.ts'
-import { deleteAccount } from '../../../../features/accounts/server/accounts.ts'
+import { deleteAccount } from '../../../../modules/accounts/accounts/server/accounts.ts'
 import { uninstallModule } from '../../../../features/packages/server/turn-off.ts'
 import { moduleKv } from '../../../../features/kv/server/kv.ts'
 import { readCounter } from '../../../../kernel/counters/index.ts'

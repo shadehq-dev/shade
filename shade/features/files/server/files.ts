@@ -7,7 +7,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, validation } from '../../../kernel/errors.ts'
 import { requireModuleCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { moduleFileData } from './files.sql.ts'
-import { assertRoom } from '../../limits/server/index.ts'
+import { assertRoom } from '../../../modules/operations/limits/server/index.ts'
 // What private files count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { withDb, inTransaction } from '../../../kernel/context.ts'

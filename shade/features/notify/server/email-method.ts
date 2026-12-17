@@ -1,5 +1,5 @@
 import { rootContext, type ServiceContext } from '../../../kernel/context.ts'
-import { sendEmail } from '../../email/server/index.ts'
+import { sendEmail } from '../../../modules/email/email/server/index.ts'
 import { registerNotificationMethod } from './methods.ts'
 import { db } from './data.ts'
 

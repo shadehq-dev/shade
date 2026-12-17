@@ -85,6 +85,6 @@ registers, the part that asks reads through its front door).
   off, a save without drafts, and the lag until the next full follow).
 - `shade/test/features/packages/server/turn-off.test.ts`, "the module switch and the address list": a switch is
   followed in full, the switch read first, and a move asks for a rebuild.
-- `shade/test/features/content-delivery/server/rebuild-trigger.test.ts`, "the rebuild trigger and the address index":
+- `shade/test/modules/delivery/content-delivery/server/rebuild-trigger.test.ts`, "the rebuild trigger and the address index":
   every address is followed before a burst builds.
 - The redirects that follow the moves are tested in the website module (`redirects.test.ts`).

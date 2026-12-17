@@ -2,7 +2,7 @@
 import '../../../../../modules/team/team/server/kept-data.ts'
 // The rules of the team, accounts, modules, programs and health, registered by their parts as the API loads them (the
 // team's and the module manager's through their thresholds, imported below).
-import '../../../../../features/accounts/server/alerts.ts'
+import '../../../../../modules/accounts/accounts/server/alerts.ts'
 import '../../../../../features/programs/server/alerts.ts'
 import '../../../../../modules/errors/errors/server/module-health.ts'
 import { eq, sql } from 'drizzle-orm'
@@ -17,12 +17,12 @@ import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/
 import { assertCan, listActions } from '../../../../../kernel/permissions.ts'
 import { setCustomRoles, isAssignable } from '../../../../../modules/team/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit.ts'
-import type { EmailDriver } from '../../../../../features/email/server/drivers/types.ts'
+import type { EmailDriver } from '../../../../../modules/email/email/server/drivers/types.ts'
 import { personalDataSources } from '../../../../../features/privacy/server/privacy.ts'
 import { ALERT_THROTTLE_MS, alertRuleNames, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, OUTSIDE_SERVICE_ALERT_MS, raiseAlert, updateAlertRules } from '../../../../../modules/errors/errors/server/alerts.ts'
 import { REFUSAL_SURGE } from '../../../../../modules/team/team/server/alerts.ts'
 import { PLUGIN_REFUSAL_SURGE } from '../../../../../features/packages/server/alerts.ts'
-import { recordSuppression } from '../../../../../features/email/server/suppressions.ts'
+import { recordSuppression } from '../../../../../modules/email/email/server/suppressions.ts'
 import { recordError, recordPermissionRefusal, reportModulePartError, reportSiteError } from '../../../../../modules/errors/errors/server/errors.ts'
 import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'

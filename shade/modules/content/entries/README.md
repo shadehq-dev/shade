@@ -35,7 +35,7 @@ and [Trash](https://docs.shadehq.dev/guide/content/trash); the developer page is
 | `admin/` | `pages/collections/[slug]/index.vue` (list) and `[id].vue` (editor), `EntryForm.vue`, version history and change lists, entry groups, `useFieldRules.ts`. |
 
 Related code elsewhere: `apps/api/src/http/controllers/collections.ts`, `content.ts` and `trash.ts` (the routes),
-`shade/modules/content/fields/<kind>/` (field types), `shade/features/ai/server/mcp/collection-tools.ts` (MCP tools).
+`shade/modules/content/fields/<kind>/` (field types), `shade/modules/ai/ai/server/mcp/collection-tools.ts` (MCP tools).
 
 ## Tests
 

@@ -1,6 +1,6 @@
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import type { ValidationIssue } from '../../../../kernel/common.ts'
-import { mediaBriefsOf } from '../../../../features/media/server/index.ts'
+import { mediaBriefsOf } from '../../../../modules/media/media/server/index.ts'
 import type { References } from './refs.ts'
 
 /** Publishing rule: every image needs alt text (and must still exist). Issues name the file. */

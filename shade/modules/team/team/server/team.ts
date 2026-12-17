@@ -1,5 +1,5 @@
 import { actorOf } from './actor.ts'
-import { assertRoom, assertTeamRoom } from '../../../../features/limits/server/index.ts'
+import { assertRoom, assertTeamRoom } from '../../../../modules/operations/limits/server/index.ts'
 // What counts toward the team members limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { programActor } from '../../../../kernel/actor.ts'
@@ -18,7 +18,7 @@ import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, par
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, listActions, mayHold, TOKEN_PRESETS, type TokenSurface } from '../../../../kernel/permissions.ts'
 import { dataTokenActions, isDataTokenCollection } from '../../../content/entries/shared/index.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../../kernel/service-helpers.ts'
-import { isEmailConfigured } from '../../../../features/email/server/index.ts'
+import { isEmailConfigured } from '../../../../modules/email/email/server/index.ts'
 import { emitEvent, recordAudit, recordAuditAlone, recordRefusal } from '../../../../kernel/events/index.ts'
 import { readSiteSettings } from '../../../settings/settings/server/index.ts'
 import { forgetPasswordLinks, invitationThroughProvider, sendInvitation } from './password-links.ts'

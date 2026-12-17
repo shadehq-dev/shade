@@ -1,5 +1,5 @@
 // Accounts register where their accounts are found (decision 0009), as the API loads them.
-import '../../../../../features/accounts/server/kept-data.ts'
+import '../../../../../modules/accounts/accounts/server/kept-data.ts'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'

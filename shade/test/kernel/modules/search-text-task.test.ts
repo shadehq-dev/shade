@@ -4,7 +4,7 @@ import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import type { ShadeModule } from '../../../kernel/modules/define.ts'
 import { loadModules, validateModule } from '../../../exports/installed-all.ts'
 import { runThreadTask } from '../../../kernel/modules/thread-tasks.ts'
-import { searchTextTask } from '../../../features/search/server/search-text.ts'
+import { searchTextTask } from '../../../modules/search/search/server/search-text.ts'
 
 /*
  * A module's `searchText` (decision 0008 point 12.3): the words of a json field in a language, run as a thread task with a

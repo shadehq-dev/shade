@@ -50,8 +50,8 @@ export const PARTS: Record<string, Part> = {
   'audit': modulePart('the audit log'),
   'settings': modulePart('site settings and languages'),
   'team': modulePart('the team: team members, roles, tokens, sign-in'),
-  'email': feature('sending email and its log'),
-  'media': feature('the media library'),
+  'email': modulePart('sending email and its log'),
+  'media': modulePart('the media library'),
   'privacy': feature('the registry of personal data'),
   'retention': feature('the registry of what is deleted after a period'),
   // Who uses what, answered by the parts that know (decision 0003): the registry and the references index are the kernel's
@@ -59,21 +59,21 @@ export const PARTS: Record<string, Part> = {
   'references': modulePart('who uses what: media users, whether there is content — the mechanism in the kernel since RS5f'),
   // Usage limits per instance (decision 0004 point 15): the counters it checks are the kernel's since RS5h
   // (kernel/counters); this part keeps the operator's limits, the snapshot counts and the check before a write, and its screens.
-  'limits': feature('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
+  'limits': modulePart('usage limits per instance: the operator\'s limits, the snapshot counts and the check before a write — the counters are the kernel\'s since RS5h'),
   // Modules ask consent with their texts, and the public site data carries the categories.
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, modules and sites report to it; alerts email admins.
   'errors': modulePart('the error log and security alerts'),
   // Core's queues (decision 0013 point 15) are the kernel's (`kernel/queue/`); this part reports on them for an admin.
-  'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
+  'queue': modulePart('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
   // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
-  'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
+  'data-migrations': modulePart('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
   // Channels (decision 0013): the team's chats modules' messages go to, drawn for each chat, on the queue.
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from modules, the delivery log, on the queue.
   'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
   // The modules' health on the Modules page (the round itself is the kernel's fault boundary, `kernel/modules/`, decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10).
-  'health': feature('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
+  'health': modulePart('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
   // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a module tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
   'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
   // Notifications of modules (decision 0013 point 20): at once or at a set time, by email so far.
@@ -83,8 +83,8 @@ export const PARTS: Record<string, Part> = {
   // A provider behind the `kv` capability (decisions 0007 point 4, 0013): modules' key-value storage, in Postgres.
   'kv': feature('the key-value storage of plugins, with atomic counters (kv)'),
   // The modules' cache in Redis (decision 0007 point 3): cleared by the content events of entries, media and settings.
-  'cache': feature('the cache of plugins, in Redis, cleared when content changes (cache)'),
-  'accounts': feature('accounts: accounts on the frontends and their user roles'),
+  'cache': modulePart('the cache of plugins, in Redis, cleared when content changes (cache)'),
+  'accounts': modulePart('accounts: accounts on the frontends and their user roles'),
   'contacts': modulePart('contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)'),
 
   // The business parts (decision 0002): facts several product modules must agree on, in `business/<name>/`.
@@ -112,7 +112,7 @@ export const PARTS: Record<string, Part> = {
   // Entries store json values and run the checks modules give for them (fieldChecks; the content model).
   'entries': modulePart('the collections engine'),
   // Full-text search (decision 0008 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
-  'search': feature('full-text search: the index of entries, its upkeep and the content API search'),
+  'search': modulePart('full-text search: the index of entries, its upkeep and the content API search'),
   'data': feature('data sources'),
   'preview': modulePart('preview links and signing and reading preview tokens'),
   'paths': modulePart('where entries live on the site: the address sources and item paths plugins give, where they were (moves)'),
@@ -121,9 +121,9 @@ export const PARTS: Record<string, Part> = {
   // The trash (decision 0008 point 14): entries and media each keep their own mark, restore and delete forever.
   'trash': modulePart('the Trash screen of entries and media, emptying it, and the trash period under Retention'),
 
-  'content-delivery': feature('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
+  'content-delivery': modulePart('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
 
-  'ai': feature('MCP tools and AI changes'),
+  'ai': modulePart('MCP tools and AI changes'),
   'packages': feature('installing and switching plugins'),
   // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks module widgets' settings.
   'dashboard': modulePart('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),
@@ -131,13 +131,13 @@ export const PARTS: Record<string, Part> = {
   'programs': feature('the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data'),
 
   // Scheduled, encrypted backups (decision 0007 point 9); raises the `backups` alert.
-  'backups': feature('backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health'),
+  'backups': modulePart('backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health'),
   // The System status page's collector (decision 0018 point 11.8): reads the last backup from backups.
-  'status': feature('the System status page: queues, failed jobs, the worker, database and storage size, the last backup and the emails of the day, from the parts that own them'),
+  'status': modulePart('the System status page: queues, failed jobs, the worker, database and storage size, the last backup and the emails of the day, from the parts that own them'),
   // Exporting an instance (decision 0007 point 11): what modules hold by default comes from the module manager.
   'instance-export': feature('exporting an instance: its content as one readable .tar, beside the encrypted backup'),
   // Updates (decision 0004 point 6): the preview from a release file and the history; the installed packages from the module manager.
-  'upgrades': feature('updates: the release file, the preview of an update before it and the update history'),
+  'upgrades': modulePart('updates: the release file, the preview of an update before it and the update history'),
 
   'exports': root('the package\'s entry points'),
   'module-sdk': root('the plugin SDK'),
@@ -224,14 +224,6 @@ export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
  * new one is a change in review.
  */
 export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  backups: {
-    files: 'backups check the plugins\' private files against their hashes before and after a restore (sampleFileHashes, readFileHashes)'
-  },
-  delivery: {
-    business: 'frontends register the page a signed link opens (registerLinkLanding, codes)',
-    consent: 'the public site data carries the consent categories (siteConsent)',
-    webhooks: 'purge targets sign their requests as webhooks do (generateWebhookSecret, webhookHeaders)'
-  },
   packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
     files: 'the files capability\'s parameters',
@@ -387,7 +379,7 @@ export const PLUGIN_SCOPERS: readonly string[] = [
   'modules/content/entries/server/publish-checks.ts',
   'modules/content/entries/server/save-checks.ts',
   'modules/content/entries/server/waiting.ts',
-  'features/media/server/manifest.ts',
+  'modules/media/media/server/manifest.ts',
   'modules/content/paths/server/addresses.ts',
   'features/retention/server/manifest.ts'
 ]

@@ -9,12 +9,12 @@ describe('the word check (AC1b)', () => {
     expect(wordsIn('shade/modules/team/team/server/team.ts', 'const id = created.user.id')).toHaveLength(1)
     expect(wordsIn('apps/admin/app/pages/x.vue', 'icon: \'i-lucide-user-round\' // the user agent')).toEqual([])
     expect(wordsIn('shade/modules/team/team/server/team.ts', 'const user = 1 // words-ok: a test')).toEqual([])
-    expect(wordsIn('shade/features/accounts/server/accounts.ts', 'const user = 1')).toEqual([])
+    expect(wordsIn('shade/modules/accounts/accounts/server/accounts.ts', 'const user = 1')).toEqual([])
   })
 
   it('keeps "group" off the accounts side, except a menu group', () => {
-    expect(wordsIn('shade/features/accounts/server/roles.ts', '// the group of an account')).toHaveLength(1)
-    expect(wordsIn('shade/features/accounts/admin/nav.ts', '{ area: \'settings\', group: \'accounts\' }')).toEqual([])
+    expect(wordsIn('shade/modules/accounts/accounts/server/roles.ts', '// the group of an account')).toHaveLength(1)
+    expect(wordsIn('shade/modules/accounts/accounts/admin/nav.ts', '{ area: \'settings\', group: \'accounts\' }')).toEqual([])
     expect(wordsIn('shade/modules/team/team/server/groups.ts', '// the group of a team member')).toEqual([])
   })
 

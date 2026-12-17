@@ -18,7 +18,7 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
 - The capability (`shared/capability.ts`, checked by `features/packages`): `files: { maxBytes, data }`, `maxBytes`
   at most `PLUGIN_FILES_TOTAL_MAX_BYTES` (1 GB: small files such as invoices, labels, UBL and signatures; decision 0013
   point 17), trusted modules only, may be optional.
-- Email attachments (`features/email/shared/email.ts`): `EmailMessage.attachments`, at most 5 and 10 MB together,
+- Email attachments (`modules/email/email/shared/email.ts`): `EmailMessage.attachments`, at most 5 and 10 MB together,
   each `{ filename, contentType, content }` in base64 (PDF, calendar, CSV, PNG or JPEG), kept with a message that waits
   to be tried again; `attachmentContent(bytes)`. The SMTP and Brevo drivers send them.
 - The module SDK's server entry exports `moduleFiles`, `PLUGIN_FILE_MAX_BYTES`, `attachmentContent` and the types
@@ -39,7 +39,7 @@ Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it 
   module's only its own; a module without the capability, core's contexts, odd keys and files past the total refused
   (also four writes at the same moment); none when the change rolls back; purged by the retention kind, backed up and
   deleted. "allows at most 1 GB together" holds the capability's maximum.
-- `shade/test/features/email/server/email.test.ts`: "sends files with an email, keeps them while it waits to be tried
+- `shade/test/modules/email/email/server/email.test.ts`: "sends files with an email, keeps them while it waits to be tried
   again, and refuses odd ones".
 - The shop: `shade-plugin-commerce` `test/server/pdf.test.ts` (the PDF writer) and `test/server/service.test.ts` ("makes an
   invoice when an order is paid…"), and `e2e/site/shop.spec.ts` (the paid order's invoice downloads as a PDF).

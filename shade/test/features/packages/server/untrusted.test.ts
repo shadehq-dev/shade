@@ -35,7 +35,7 @@ import { generateModuleKeys, signModuleFile } from '../../../../features/package
 import { getUntrustedModulePage, listUntrustedModulePages, saveUntrustedModulePage } from '../../../../features/packages/server/module-pages.ts'
 import { asModule, inTransaction, openStep } from '../../../../kernel/context.ts'
 import { hasCapability } from '../../../../features/packages/server/capabilities.ts'
-import { mediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
+import { mediaFilesDeleted } from '../../../../modules/media/media/server/deleted-files.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

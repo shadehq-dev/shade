@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { ListQuery } from '../../../kernel/common.ts'
-import { EmailSubject } from '../../../features/email/shared/index.ts'
+import { EmailSubject } from '../../../modules/email/email/shared/index.ts'
 import { LanguageCode } from '../../../modules/settings/settings/shared/index.ts'
 
 /*

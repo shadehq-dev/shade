@@ -2,7 +2,7 @@ import { count } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { tableRowsByKeyset } from '../../../kernel/db/keyset.ts'
-import { accounts } from '../../../features/accounts/server/accounts.sql.ts'
+import { accounts } from '../../../modules/accounts/accounts/server/accounts.sql.ts'
 
 /*
  * Reading a table a page at a time by `ctid` keyset (RS5d): every row exactly once, in the order Postgres keeps the

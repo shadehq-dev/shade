@@ -5,7 +5,7 @@ import './manifest-parts.ts'
 import '../modules/team/team/server/alerts.ts'
 // Work a member starts in a trusted module (decision 0010 point 11): its uninstall forgets the module's runs.
 import '../modules/team/team/server/member-runs.ts'
-import '../features/accounts/server/alerts.ts'
+import '../modules/accounts/accounts/server/alerts.ts'
 
 /*
  * `@shadestack/core/services`: exactly the names something outside core imports through this entry point (step 4 of the
@@ -59,7 +59,7 @@ export {
   type TeamOidcProviderId
 } from '../modules/team/team/server/auth-loader.ts'
 export { limitPasswordHashing } from '../kernel/passwords.ts'
-export { createRebuildTrigger, type RebuildTrigger } from '../features/content-delivery/server/rebuild-trigger.ts'
+export { createRebuildTrigger, type RebuildTrigger } from '../modules/delivery/content-delivery/server/rebuild-trigger.ts'
 export { followEveryAddress } from '../modules/content/paths/server/index.ts'
 export { releaseRebuildLease } from '../kernel/rebuild-lease.ts'
 export {
@@ -120,7 +120,7 @@ export type {
   WorkQueue
 } from '../kernel/ports.ts'
 // The modules' cache (decision 0007 point 3): a content clear a container owes is made good by its follower.
-export { clearEveryModuleCache, settleContentClears } from '../features/cache/server/index.ts'
+export { clearEveryModuleCache, settleContentClears } from '../modules/cache/cache/server/index.ts'
 export { useOutboundCounters } from '../kernel/outbound-limit.ts'
 // Circuit breakers for outside services (decision 0018 point 13).
 export {
@@ -167,7 +167,7 @@ export { listInstalledModuleHealth, installedModuleHealthSchedule } from '../fea
 // The modules' health (the kernel's fault boundary) and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { recordScheduleRun } from '../kernel/modules/measures.ts'
 export { moduleHealthSchedule } from '../kernel/modules/fault-boundary.ts'
-export { listModuleHealth } from '../features/health/server/module-health.ts'
+export { listModuleHealth } from '../modules/operations/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
 export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/packages/server/oauth.ts'
 export {
@@ -178,9 +178,9 @@ export {
   type RotateSecretsResult
 } from '../features/packages/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
-export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
+export { listOutsideServices, retryOutsideService } from '../modules/operations/health/server/outside-services.ts'
 
-export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
+export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../modules/ai/ai/server/index.ts'
 export { listAudit, listAuditActions } from '../modules/audit/audit/server/index.ts'
 export { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 // The refusal recorder is the kernel's since RS4d (decision 0018 point 6): it emits `kernel.refusal.recorded` on the bus.
@@ -244,21 +244,21 @@ export {
   listFrontends,
   reportFrontendBuild,
   updateFrontend
-} from '../features/content-delivery/server/frontends.ts'
+} from '../modules/delivery/content-delivery/server/frontends.ts'
 export {
   createEntryPreview,
   listPreviewShares,
   previewFrontends,
   readContentPreview,
   revokePreviewShare
-} from '../features/content-delivery/server/previews.ts'
+} from '../modules/delivery/content-delivery/server/previews.ts'
 export {
   clearCachesNow,
   createPurgeTarget,
   deletePurgeTarget,
   listPurgeTargets,
   testPurgeTarget
-} from '../features/content-delivery/server/purge-targets.ts'
+} from '../modules/delivery/content-delivery/server/purge-targets.ts'
 export {
   cropMedia,
   getMedia,
@@ -268,15 +268,15 @@ export {
   replaceMedia,
   updateMedia,
   uploadMedia
-} from '../features/media/server/media.ts'
-export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
-export { getPublicMedia, getPublicSite, readModuleModel } from '../features/content-delivery/server/public.ts'
+} from '../modules/media/media/server/media.ts'
+export { deleteMedia, purgeMedia, restoreMedia } from '../modules/media/media/server/trash.ts'
+export { getPublicMedia, getPublicSite, readModuleModel } from '../modules/delivery/content-delivery/server/public.ts'
 export {
   matchModuleRead,
   moduleReadPath,
   moduleReadRoutes,
   READ_CONTENT_TYPES
-} from '../features/content-delivery/server/read-api.ts'
+} from '../modules/delivery/content-delivery/server/read-api.ts'
 
 export {
   getAppearance,
@@ -297,7 +297,7 @@ export {
   refreshMaintenance,
   setMaintenanceMode,
   switchMaintenanceAsSystem
-} from '../modules/settings/settings/server/maintenance.ts'
+} from '../modules/operations/status/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../modules/settings/settings/server/about.ts'
 export {
   allowPasskeyAddition,
@@ -363,7 +363,7 @@ export {
   type DataProducer
 } from '../modules/team/team/server/take-data.ts'
 export { auditDataProducer } from '../modules/team/team/server/audit-export.ts'
-export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../features/media/server/files/index.ts'
+export { createLocalFiles, createS3Files, createS3Objects, type FilesDriver } from '../modules/media/media/server/files/index.ts'
 export { listOutboundCalls, outboundLimitOf, setOutboundLimit } from '../features/packages/server/outbound-limits.ts'
 export {
   getSwitches,
@@ -507,11 +507,11 @@ export {
   setOptionalCapability
 } from '../features/packages/server/capabilities.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
-export { countRequest, getUsage, setLimits, usageForMetrics } from '../features/limits/server/index.ts'
+export { countRequest, getUsage, setLimits, usageForMetrics } from '../modules/operations/limits/server/index.ts'
 // The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.
-export { getSystemStatus } from '../features/status/server/index.ts'
+export { getSystemStatus } from '../modules/operations/status/server/index.ts'
 // Scheduled, encrypted backups (decision 0007 point 9): the schedules the worker adds where there is a target, and the status.
-export { backupDataProducer, listDownloadableBackups } from '../features/backups/server/index.ts'
+export { backupDataProducer, listDownloadableBackups } from '../modules/backups/backups/server/index.ts'
 // Exporting an instance (decision 0007 point 11): one readable .tar, after signing in again.
 export {
   importContent,
@@ -523,7 +523,7 @@ export {
   type InstanceExport
 } from '../features/instance-export/server/index.ts'
 // Updates (decision 0004 point 6): the release file, the preview of an update, the update history and the update notice (decision 0001 point 10).
-export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../features/upgrades/server/index.ts'
+export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../modules/operations/upgrades/server/index.ts'
 export {
   backupSchedules,
   checkBackup,
@@ -551,7 +551,7 @@ export {
   type RehearsalOptions,
   type RestoredChecks,
   type RestoreSource
-} from '../features/backups/server/index.ts'
+} from '../modules/backups/backups/server/index.ts'
 export { dataSourceShape, resolveDataSource } from '../features/data/server/sources.ts'
 export {
   getEmailSettings,
@@ -559,15 +559,15 @@ export {
   renewEmailWebhook,
   sendTestEmail,
   updateEmailSettings
-} from '../features/email/server/email.ts'
-export { handleEmailWebhook } from '../features/email/server/events.ts'
+} from '../modules/email/email/server/email.ts'
+export { handleEmailWebhook } from '../modules/email/email/server/events.ts'
 export {
   listEmailTemplates,
   resetEmailTemplate,
   sendEmailTemplateTest,
   updateEmailTemplate
-} from '../features/email/server/templates.ts'
-export { blockEmailAddress, listEmailSuppressions, unblockEmailAddress } from '../features/email/server/suppressions.ts'
+} from '../modules/email/email/server/templates.ts'
+export { blockEmailAddress, listEmailSuppressions, unblockEmailAddress } from '../modules/email/email/server/suppressions.ts'
 export { listBulkLists, listBulkSubscribers } from '../business/mailing-lists/server/lists.ts'
 
 export {
@@ -581,7 +581,7 @@ export {
   signOutAccount,
   updateAccount,
   updateAccountSettings
-} from '../features/accounts/server/accounts.ts'
+} from '../modules/accounts/accounts/server/accounts.ts'
 export {
   confirmAccountAddress,
   createAccountAuth,
@@ -595,8 +595,8 @@ export {
   signOutAccountSession,
   signUpAccount,
   type AccountAuth
-} from '../features/accounts/server/auth-loader.ts'
-export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../features/accounts/server/organisations.ts'
+} from '../modules/accounts/accounts/server/auth-loader.ts'
+export { changeMembership, createMyOrganisation, createOrganisation, deleteOrganisation, getOrganisation, inviteToOrganisation, listOrganisations, myOrganisation, myOrganisations, organisationKept, organisationsOfAccount, removeMember, renameOrganisation, withdrawInvite, type OrganisationActor } from '../modules/accounts/accounts/server/organisations.ts'
 export {
   changeOrganisationRole,
   organisationRoles,
@@ -605,7 +605,7 @@ export {
   listAccountRoleGrants,
   takeAccountRole,
   accountRolesFor
-} from '../features/accounts/server/roles.ts'
+} from '../modules/accounts/accounts/server/roles.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'
@@ -614,7 +614,7 @@ export { listVatRates, setVatRate } from '../business/tax/server/rates.ts'
 export { setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
 // The search index and the content API's search (decision 0008 point 12).
-export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
+export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus } from '../modules/search/search/server/index.ts'
 
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
@@ -622,10 +622,10 @@ export { dataMigrationRecords, queueDataMigrations } from '../kernel/upgrades/da
 export { applyRowSecurity, assertRowSecurity, registeredCoreTables, rowSecurityProblems } from '../kernel/upgrades/row-security.ts'
 export { narrowViewProblems } from '../kernel/upgrades/narrow-views.ts'
 export { guardedTableNames } from '../kernel/modules/loader.ts'
-export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
+export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../modules/operations/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../kernel/queue/queue.ts'
 export { moduleOfJobQueue } from '../kernel/queue/module-jobs.ts'
-export { cancelQueuedJob, type QueueReport, readQueueReport } from '../features/queue/server/index.ts'
+export { cancelQueuedJob, type QueueReport, readQueueReport } from '../modules/operations/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../modules/errors/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.

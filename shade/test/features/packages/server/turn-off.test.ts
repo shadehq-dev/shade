@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
 // The team tells email each admin's language (registered at load, as in the API).
 import '../../../../modules/team/team/server/kept-data.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'

@@ -1007,6 +1007,20 @@
       "operations"
     ]
   },
+  "maintenance": {
+    "select": [
+      "operations"
+    ],
+    "insert": [
+      "operations"
+    ],
+    "update": [
+      "operations"
+    ],
+    "delete": [
+      "operations"
+    ]
+  },
   "instance_restarts": {
     "select": [
       "packages"
@@ -1285,20 +1299,6 @@
     ],
     "delete": [
       "programs"
-    ]
-  },
-  "maintenance": {
-    "select": [
-      "settings"
-    ],
-    "insert": [
-      "settings"
-    ],
-    "update": [
-      "settings"
-    ],
-    "delete": [
-      "settings"
     ]
   },
   "settings": {

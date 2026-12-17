@@ -8,7 +8,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/modules/background-and-serv
 
 The queues, the outbox and its relay are the kernel's (decision 0019 point 1.1), beside the consumer. The admin's side
 (the console's report and cancelling a job, what the queue keeps and counts) is the `queue` part of the operations
-module, `shade/features/queue/README.md`.
+module, `shade/modules/operations/queue/README.md`.
 
 ## How a job travels
 
@@ -62,7 +62,7 @@ module, `shade/features/queue/README.md`.
 - `shade/kernel/queue/module-jobs.ts`: `enqueueJob`, `cancelModuleJob`, `failedJobsOf`, registering and
   forgetting modules' job queues (a job of a module switched off while it was sent is handed back, `QueueHandBack`,
   its try not counted: it waits, never given up), and `setRoomCheck`. The manifest part `jobs` and the `queue`
-  capability are registered by the operations module (`shade/features/queue/server/manifest.ts`,
+  capability are registered by the operations module (`shade/modules/operations/queue/server/manifest.ts`,
   `shared/capability.ts`).
 - `shade/kernel/queue/outbox.ts`: what the operations module's queue part reads and changes of the outbox
   (`readOutbox`, `cancelOutboxJob`, `purgeFinishedJobs`, `countUnfinishedJobs`).

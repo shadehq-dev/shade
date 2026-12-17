@@ -12,7 +12,7 @@ import { defineModule, type ModuleManifest } from '../kernel/module.ts'
 
 export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'team', parts: ['team'], always: true }),
-  defineModule({ name: 'accounts', parts: ['accounts'], always: false }),
+  defineModule({ name: 'accounts', parts: ['accounts'], always: false, switch: true }),
   defineModule({ name: 'settings', parts: ['settings'], always: true, commands: ['settings'] }),
   defineModule({ name: 'audit', parts: ['audit'], always: true }),
   defineModule({ name: 'privacy', parts: ['privacy', 'retention'], always: true }),
@@ -38,8 +38,8 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'realtime', parts: ['realtime'], always: false, switch: true }),
   defineModule({ name: 'kv', parts: ['kv'], always: false }),
   defineModule({ name: 'files', parts: ['files'], always: false, switch: true }),
-  defineModule({ name: 'cache', parts: ['cache'], always: false }),
-  defineModule({ name: 'ai', parts: ['ai'], always: false }),
+  defineModule({ name: 'cache', parts: ['cache'], always: false, switch: true }),
+  defineModule({ name: 'ai', parts: ['ai'], always: false, switch: true }),
   defineModule({ name: 'admin-shell', parts: ['dashboard'], always: true }),
   defineModule({ name: 'packages', parts: ['packages'], always: true }),
   defineModule({ name: 'programs', parts: ['programs'], always: false }),

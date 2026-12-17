@@ -12,8 +12,8 @@ One fixture per capability:
 | `http` | `package-probe` (and most others) | `shade/test/features/packages/server/packages.test.ts` |
 | `schedule` | `content-probe` | `apps/api/test/http/controllers/modules.actor.test.ts` |
 | `kv` | `process-probe` | `apps/api/test/threads/process-thread.test.ts` |
-| `cache` | `cache-probe` | `shade/test/features/cache/server/cache-probe.test.ts` |
-| `queue` | `queue-probe` | `shade/test/features/queue/server/queue-probe.test.ts` |
+| `cache` | `cache-probe` | `shade/test/modules/cache/cache/server/cache-probe.test.ts` |
+| `queue` | `queue-probe` | `shade/test/modules/operations/queue/server/queue-probe.test.ts` |
 | `process` | `process-probe` | `apps/api/test/bootstrap/processes.test.ts` |
 | `network` | `oauth-probe` | `apps/api/test/http/controllers/module-oauth.test.ts` |
 | `files` | `files-probe` | `shade/test/features/files/server/files-probe.test.ts` |
@@ -23,9 +23,9 @@ One fixture per capability:
 | `realtime` | `realtime-probe` | `shade/test/features/realtime/server/realtime-probe.test.ts` |
 | `notify` | `notify-probe` | `shade/test/features/notify/server/notify-probe.test.ts` |
 | `email` | `newsletter-probe` | `shade/test/business/mailing-lists/server/newsletter-probe.test.ts` |
-| `accounts`, `personalData` | `account-probe`, `organisation-probe` | `shade/test/features/accounts/server/roles.test.ts`, `organisation-roles.test.ts` |
-| `content` | `read-probe` | `shade/test/features/content-delivery/server/read-probe.test.ts` |
-| `rebuild` | `rebuild-probe` | `shade/test/features/content-delivery/server/rebuild-probe.test.ts` |
+| `accounts`, `personalData` | `account-probe`, `organisation-probe` | `shade/test/modules/accounts/accounts/server/roles.test.ts`, `organisation-roles.test.ts` |
+| `content` | `read-probe` | `shade/test/modules/delivery/content-delivery/server/read-probe.test.ts` |
+| `rebuild` | `rebuild-probe` | `shade/test/modules/delivery/content-delivery/server/rebuild-probe.test.ts` |
 | `allowedSources`, `consent` | `test-consent` | the site's browser tests (`e2e/site-server.ts`) |
 | `sharedCollections` | `entry-probe` | `shade/test/contract/service-access.test.ts` and the content tests |
 | `teamRoles`, `adminPlaces` | `slot-probe` | `shade/test/features/packages/server/admin-parts.test.ts` |

@@ -1,4 +1,4 @@
-import { acceptInvite, inviteForLink, rankWord, useInviteLinks } from '../../../features/accounts/server/index.ts'
+import { acceptInvite, inviteForLink, rankWord, useInviteLinks } from '../../../modules/accounts/accounts/server/index.ts'
 import { readSiteSettings } from '../../../modules/settings/settings/server/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'

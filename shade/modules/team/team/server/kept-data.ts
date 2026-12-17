@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { toIso } from '../../../../kernel/service-helpers.ts'
-import { setEditorLanguages } from '../../../../features/email/server/index.ts'
+import { setEditorLanguages } from '../../../../modules/email/email/server/index.ts'
 import { registerPersonalData } from '../../../../features/privacy/server/index.ts'
 import { registerRetention } from '../../../../features/retention/server/index.ts'
 import { findAuditEntries } from '../../../audit/audit/server/index.ts'

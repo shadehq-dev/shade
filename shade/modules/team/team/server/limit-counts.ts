@@ -1,6 +1,6 @@
 import { count, eq } from 'drizzle-orm'
 import { teamMembers } from './identity.sql.ts'
-import { registerUsageCount } from '../../../../features/limits/server/index.ts'
+import { registerUsageCount } from '../../../../modules/operations/limits/server/index.ts'
 import { own } from './data.ts'
 
 /** What counts toward the team members limit (decision 0004 point 15): active team members only; API tokens are not members. */

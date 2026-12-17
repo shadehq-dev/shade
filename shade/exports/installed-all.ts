@@ -22,4 +22,4 @@ export { moduleContentSources } from '../modules/content/entries/server/index.ts
 export * from '../kernel/module-switch.ts'
 export * from '../kernel/maintenance.ts'
 export * from '../kernel/tar.ts'
-export { activeMcpTools, type ModuleMcpTool } from '../features/ai/server/index.ts'
+export { activeMcpTools, type ModuleMcpTool } from '../modules/ai/ai/server/index.ts'

@@ -13,7 +13,7 @@ import { hasTranslatable } from '../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { entryAiVersions } from './ai-versions.sql.ts'
-import { assertRoom, assertTeamRoom } from '../../../../features/limits/server/index.ts'
+import { assertRoom, assertTeamRoom } from '../../../../modules/operations/limits/server/index.ts'
 // What entries count toward the entries limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { orderSql, searchSql, whereSql } from './filters.ts'
