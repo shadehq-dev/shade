@@ -21,8 +21,9 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
+    # Only this machine reaches it, as the Redis services below.
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     volumes:
       - postgres-data:/var/lib/postgresql
     configs:
@@ -45,7 +46,7 @@ services:
       POSTGRES_PASSWORD: shade
       POSTGRES_DB: shade
     ports:
-      - '5433:5432'
+      - '127.0.0.1:5433:5432'
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
