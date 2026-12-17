@@ -6,6 +6,13 @@ name: Release
 # ghcr.io/shadehq-dev/shade:<version> and its channel (stable, or next for a prerelease). Nothing is published by hand.
 # By hand the workflow is a dry run: the packages are packed and checked, nothing is pushed or published.
 #
+# The release also runs the module catalogue's release job (decisions 0011 point 1 and 0019 point 5): the
+# workspace's `pnpm module-catalogue`, which builds each official module's package and writes the signed index,
+# flavours, sample content and revocations into a checkout of shade-catalogue. In CI the job runs it as a dry run
+# (a throwaway test key, nothing published): the real run signs with a release key that is asked for at run time
+# and never stored, so it is the maintainer's own, on their machine, against a real checkout of shade-catalogue.
+# This workflow never runs on a pull request, and no key or token but NPM_TOKEN and the run's GITHUB_TOKEN is used.
+#
 # Repository secret (never stored in the repository): NPM_TOKEN, an npm automation token that may publish @shadestack.
 # The registry login for the image is the run's own GITHUB_TOKEN.
 #
@@ -184,3 +191,64 @@ jobs:
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${IMAGE}:${VERSION}")"
           echo "Pushed ${digest} as ${VERSION} and ${CHANNEL}" >> "$GITHUB_STEP_SUMMARY"
           docker logout ghcr.io
+
+  catalogue:
+    name: Run the module catalogue's release job (a dry run here)
+    # Decisions 0011 point 1 and 0019 point 5: with every release the official catalogue — the signed index,
+    # flavours, sample content and revocation list — is published to shade-catalogue, served from
+    # catalogue.shadehq.dev. The release job is the workspace's `pnpm module-catalogue`
+    # (shade-workspace/scripts/module-catalogue): it builds each official module's package, signs the packages, the
+    # flavours and the sample content with a release key, and copies the signed files, and no source, into a
+    # checkout of shade-catalogue for the maintainer to review and push. The key is asked for at run time (a pasted
+    # PEM or a key file's passphrase) and never stored by the script, so the real publication is the maintainer's
+    # own run on their machine; what this job runs here is the job's dry run — signed with a throwaway test key,
+    # checked the same way, published nowhere — and its tests. One of them failing fails the release. This workflow
+    # has no pull_request trigger, and the guard below keeps it that way: nothing of this job ever runs on a pull
+    # request. No secret is used: no id-token (npm is not involved), no release key.
+    needs: [image]
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The release job lives in the workspace, cloned outside this checkout like the docs in the gates job.
+      # Its public submodules only: modules/discord and modules/project are private and not among the official
+      # modules the catalogue signs, so their folders stay empty and are removed, which the lockfile check accepts.
+      - name: The workspace
+        run: |
+          git clone --depth 1 https://github.com/shadehq-dev/shade-workspace "$RUNNER_TEMP/shade-workspace"
+          cd "$RUNNER_TEMP/shade-workspace"
+          git submodule update --init --depth 1 -- $(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}' | grep -v -e '^modules/discord$' -e '^modules/project$')
+          rmdir modules/discord modules/project
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ${{ runner.temp }}/shade-workspace/pnpm-lock.yaml
+
+      - name: Install the workspace
+        working-directory: ${{ runner.temp }}/shade-workspace
+        run: pnpm install --frozen-lockfile
+
+      # The release job's own tests (scripts/module-catalogue/release.test.mjs).
+      - name: The module catalogue's tests
+        working-directory: ${{ runner.temp }}/shade-workspace
+        run: pnpm test:module-catalogue
+
+      # The dry run: builds each official module's release package, signs everything with a throwaway test key,
+      # writes the index and the revocation list into an empty folder and checks its own output. It publishes
+      # nothing and holds no key; the real run against a checkout of shade-catalogue is the maintainer's step.
+      - name: The module catalogue's dry run
+        working-directory: ${{ runner.temp }}/shade-workspace
+        run: |
+          checkout="$(mktemp -d)"
+          pnpm module-catalogue "$checkout" --dry-run
+          echo "The catalogue's dry run wrote a signed index and revocation list into $checkout; nothing was published." >> "$GITHUB_STEP_SUMMARY"
