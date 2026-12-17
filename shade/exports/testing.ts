@@ -45,8 +45,8 @@ export { currentTraceId, currentTraceParent, isTracing } from '../kernel/trace.t
 export { inTransaction } from '../kernel/context.ts'
 export { asOwner } from '../kernel/data/scoped.ts'
 export { INTERNAL_NETWORKS } from '../kernel/internal-networks.ts'
-export { sendRealtimeMessage } from '../features/realtime/server/sockets.ts'
-export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
+export { sendRealtimeMessage } from '../modules/realtime/realtime/server/sockets.ts'
+export { sendRealtimeUpdate } from '../modules/realtime/realtime/server/updates.ts'
 
 // Passwords, tokens and sign-in mail.
 export { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, passwordHashing, PASSWORD_HASH_LINE } from '../kernel/passwords.ts'

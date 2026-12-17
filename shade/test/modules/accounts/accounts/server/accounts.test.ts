@@ -8,7 +8,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/
 import { updateEmailSettings } from '../../../../../modules/email/email/server/email.ts'
 import { teamBetterAuth } from '../../../../../modules/team/team/server/auth.ts'
 // kv's privacy entry: what modules keep for an account goes with their account (decision 0017).
-import '../../../../../features/kv/server/manifest.ts'
+import '../../../../../modules/kv/kv/server/manifest.ts'
 // Contacts listen for sign-ins (decision 0002 point 24.3), as the API loads them.
 import '../../../../../modules/contacts/contacts/server/contacts.ts'
 import { accountPage, confirmationLink, resetLink, type AccountMail } from '../../../../../modules/accounts/accounts/server/auth-loader.ts'

@@ -9,7 +9,7 @@ import { checkBackup, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups
 import { checkBackups } from '../../../../../modules/backups/backups/server/status.ts'
 import '../../../../../modules/backups/backups/server/alerts.ts'
 // The files module registers the hashes backups compares (RS9f); import its front door so the registration runs.
-import '../../../../../features/files/server/index.ts'
+import '../../../../../modules/files/files/server/index.ts'
 import type { Actor } from '../../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'

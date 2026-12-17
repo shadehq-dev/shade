@@ -8,11 +8,11 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/s
 import { rotateSecrets, secretsRotationStatus } from '../../../../../modules/packages/packages/server/secrets-rotation.ts'
 import { modules as modulesTable } from '../../../../../modules/packages/packages/server/modules.sql.ts'
 import { providerSettings } from '../../../../../kernel/providers/providers.sql.ts'
-import { webhookEndpoints } from '../../../../../features/webhooks/server/webhooks.sql.ts'
+import { webhookEndpoints } from '../../../../../modules/webhooks/webhooks/server/webhooks.sql.ts'
 // The webhooks and channels parts register their secrets bridges with the packages module (RS9g), so their old
 // sealed values count and reseal here.
-import '../../../../../features/webhooks/server/bridge.ts'
-import '../../../../../features/channels/server/bridge.ts'
+import '../../../../../modules/webhooks/webhooks/server/bridge.ts'
+import '../../../../../modules/channels/channels/server/bridge.ts'
 import { testContext } from '../../../../testing/context.ts'
 
 const OLD = 'the-app-secret-before-the-rotation'

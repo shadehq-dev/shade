@@ -131,8 +131,8 @@ export {
 export { createPreviewTokens, getPublicSite, readModuleModel, updateSettings, uploadMedia } from '../exports/core.ts'
 export { followPublicPaths } from '../modules/content/paths/server/moves.ts'
 export { moduleReader } from '../kernel/actor.ts'
-export { sendDueNotifications } from '../features/notify/server/index.ts'
-export { setChannelSeams } from '../features/channels/server/index.ts'
+export { sendDueNotifications } from '../modules/notify/notify/server/index.ts'
+export { setChannelSeams } from '../modules/channels/channels/server/index.ts'
 
 // A module's jobs (decision 0007 point 8.4) run in its tests as the worker runs them: every due job, one try each.
 export { runQueuedJobs } from '../kernel/queue/queue.ts'

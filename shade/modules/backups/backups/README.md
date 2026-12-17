@@ -48,7 +48,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   other rules are. A run still `running` after a day is marked failed by the next one. The Backups card shows the last
   backup and rehearsal, the last good ones and the last 20 runs. A failed run is in the error log, scrubbed.
 - Restore: `server/restore.ts`: `listBackups`, `readManifest`, `checkBackup`, `restoreBackup` (through sinks the caller gives), `verifyRestored` (migrations, rows, a sample of private
-  files read back with their hashes; hashes by `features/files/server/hashes.ts`), `isDatabaseEmpty`, `emptyDatabase`, `erasuresSince`. The console command is `apps/api/src/console/restore.ts`
+  files read back with their hashes; hashes by `modules/files/files/server/hashes.ts`), `isDatabaseEmpty`, `emptyDatabase`, `erasuresSince`. The console command is `apps/api/src/console/restore.ts`
   (`list`, `check <backup>`, `restore <backup> [--replace]`). `--replace` refuses while a worker wrote its heartbeat in the last two minutes (`workerHeartbeatFresh`) and when Redis cannot be asked, unless `--worker-stopped`, and every restore
   leaves maintenance mode on in the restored database, as `system: restore` (`maintenanceAfterRestore`; decision 0004 point 14.5).
   Built to `console/restore.mjs`, run with the API's own settings and the API stopped. `--replace` asks for the host of

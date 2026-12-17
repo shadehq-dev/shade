@@ -178,7 +178,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   the module's own cache headers, `Cache-Tag` and `Surrogate-Key` dropped and both tag headers set to `shade-routes`
   (`apps/api/src/http/module-answers.ts`); islands `private, no-store`. Caddy's `CDN-Cache-Control: public,
   max-age=86400` for site pages with a purge target is not built: it waits for a site setting, since the site's Caddy
-  can't know a target exists without one. Outgoing webhooks (`shade/features/webhooks/server/webhooks.ts`) carry
+  can't know a target exists without one. Outgoing webhooks (`shade/modules/webhooks/webhooks/server/webhooks.ts`) carry
   modules' events; core's `entry.published` is an event inside SHADE, not a webhook.
 - **Purge targets in detail** (decision 0016 points 11.2 to 11.9; built 14 November 2026, Fastly and Netlify on 17
   November 2026):

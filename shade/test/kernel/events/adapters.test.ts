@@ -14,7 +14,7 @@ import { recordError } from '../../../modules/errors/errors/server/index.ts'
 import type { ErrorGroup } from '../../../modules/errors/errors/shared/index.ts'
 import { emit, runInEvent, subscribe } from '../../../kernel/events/index.ts'
 import { erasePersonalData, findPersonalData } from '../../../features/privacy/server/privacy.ts'
-import { realtimeChannel } from '../../../features/realtime/server/updates.ts'
+import { realtimeChannel } from '../../../modules/realtime/realtime/server/updates.ts'
 
 /*
  * The adapters of the event bus (decision 0014 point 6) that need no feature of their own: realtime topics from

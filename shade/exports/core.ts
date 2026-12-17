@@ -638,7 +638,7 @@ export {
   resendChannelDelivery,
   sendTestMessage,
   updateChannel
-} from '../features/channels/server/index.ts'
+} from '../modules/channels/channels/server/index.ts'
 // Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a module's events.
 export {
   createWebhookEndpoint,
@@ -648,7 +648,7 @@ export {
   listWebhookEvents,
   resendWebhookDelivery,
   updateWebhookEndpoint
-} from '../features/webhooks/server/index.ts'
+} from '../modules/webhooks/webhooks/server/index.ts'
 // The client's programs (decision 0006 point 2): the Programs screen's programs, and their tokens.
 export {
   approveProgram,
@@ -684,7 +684,7 @@ export {
   type ModuleSocket,
   type SocketConnection,
   type SocketRequest
-} from '../features/realtime/server/index.ts'
+} from '../modules/realtime/realtime/server/index.ts'
 export { QueueConsumer } from '../kernel/queue/consumer.ts'
 export { getRetention, previewPurge, purgeExpired, updateRetention } from '../features/retention/server/retention.ts'
 export { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../modules/admin-shell/dashboard/server/dashboard.ts'

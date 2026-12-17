@@ -195,7 +195,7 @@ export { SHIPPED_ADVISORIES } from '../../modules/packages/packages/server/advis
 // Each module's capabilities on this instance (decision 0011): their states, the optional switch, and the refusals.
 export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../../modules/packages/packages/server/capabilities.ts'
 // Every module's kv (decision 0013 point 14), and its purge on the worker container role.
-export { KV_PURGE_SCHEDULE, moduleKv } from '../../features/kv/server/index.ts'
+export { KV_PURGE_SCHEDULE, moduleKv } from '../../modules/kv/kv/server/index.ts'
 // Usage limits per instance (decision 0004 point 15): the operator's limits, the Usage card and the counts.
 export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../../modules/operations/limits/server/index.ts'
 // The System status page (decision 0018 point 11.8): one collector over queues, the worker, sizes, backups and emails.
@@ -208,9 +208,9 @@ export { importContent, instanceDataProducer, startContentExport, type ContentEx
 export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readReleaseFile, updateNotice } from '../../modules/operations/upgrades/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, recordBackupTargetChange, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../../modules/backups/backups/server/index.ts'
 // Every trusted module's private files (decision 0013 point 17), and their purge on the worker container role.
-export { moduleFiles } from '../../features/files/server/index.ts'
+export { moduleFiles } from '../../modules/files/files/server/index.ts'
 // Notifications (decision 0013 point 20): at once or at a set time; the worker sends what is due.
-export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '../../features/notify/server/index.ts'
+export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '../../modules/notify/notify/server/index.ts'
 export * from '../../features/data/server/sources.ts'
 export * from '../../modules/email/email/server/email.ts'
 export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../../modules/email/email/server/events.ts'
@@ -242,15 +242,15 @@ export { moduleOfJobQueue } from '../../kernel/queue/module-jobs.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../../modules/errors/errors/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a module's messages to the team's chats.
-export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChannelDeliveries, listChannelKinds, listChannels, resendChannelDelivery, sendChannelMessage, sendTestMessage, setChannelSeams, updateChannel } from '../../features/channels/server/index.ts'
+export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChannelDeliveries, listChannelKinds, listChannels, resendChannelDelivery, sendChannelMessage, sendTestMessage, setChannelSeams, updateChannel } from '../../modules/channels/channels/server/index.ts'
 // Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a module's events.
-export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, setWebhookSeams, updateWebhookEndpoint } from '../../features/webhooks/server/index.ts'
+export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, setWebhookSeams, updateWebhookEndpoint } from '../../modules/webhooks/webhooks/server/index.ts'
 // The client's programs (decision 0006 point 2): the Programs screen's programs, and their tokens.
 export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgram, programApprovalFactors, programHostState, programLogs, programMetrics, programPasskeyOptions, startProgram, stopProgram, NEEDS_SECOND_FACTOR_FOR_PROGRAM, PROGRAM_APPROVAL_ATTEMPTS, type ProgramIdentity } from '../../features/programs/server/index.ts'
 // The host of the client's programs (decision 0006 point 2): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export { ProgramHostError, type HostedProgram, type HostedProgramStatus, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramHostErrorCode, type ProgramMetricSample } from '../../kernel/ports.ts'
 // Realtime updates (decision 0014 point 11): a module says a route's answer changed; the API streams it to the pages.
-export { matchSocket, realtimeChannel, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type ModuleRealtime, type ModuleSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../../features/realtime/server/index.ts'
+export { matchSocket, realtimeChannel, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type ModuleRealtime, type ModuleSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../../modules/realtime/realtime/server/index.ts'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../../kernel/queue/consumer.ts'
 export * from '../../features/retention/server/retention.ts'
 export * from '../../modules/admin-shell/dashboard/server/dashboard.ts'

@@ -16,12 +16,12 @@ One fixture per capability:
 | `queue` | `queue-probe` | `shade/test/modules/operations/queue/server/queue-probe.test.ts` |
 | `process` | `process-probe` | `apps/api/test/bootstrap/processes.test.ts` |
 | `network` | `oauth-probe` | `apps/api/test/http/controllers/module-oauth.test.ts` |
-| `files` | `files-probe` | `shade/test/features/files/server/files-probe.test.ts` |
+| `files` | `files-probe` | `shade/test/modules/files/files/server/files-probe.test.ts` |
 | `webhooks` | `webhook-probe`, `event-probe` | `apps/api/test/http/controllers/modules.webhooks.test.ts`, the browser tests |
 | `channels` | `event-probe` | the browser tests (`e2e/server.ts`) |
 | `subscribe` | `subscribe-probe` | `shade/test/features/events/server/subscribe-probe.test.ts` |
-| `realtime` | `realtime-probe` | `shade/test/features/realtime/server/realtime-probe.test.ts` |
-| `notify` | `notify-probe` | `shade/test/features/notify/server/notify-probe.test.ts` |
+| `realtime` | `realtime-probe` | `shade/test/modules/realtime/realtime/server/realtime-probe.test.ts` |
+| `notify` | `notify-probe` | `shade/test/modules/notify/notify/server/notify-probe.test.ts` |
 | `email` | `newsletter-probe` | `shade/test/business/mailing-lists/server/newsletter-probe.test.ts` |
 | `accounts`, `personalData` | `account-probe`, `organisation-probe` | `shade/test/modules/accounts/accounts/server/roles.test.ts`, `organisation-roles.test.ts` |
 | `content` | `read-probe` | `shade/test/modules/delivery/content-delivery/server/read-probe.test.ts` |

@@ -1,6 +1,6 @@
 # 0014 — One event bus, and realtime
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/kernel/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/modules/content/presence/README.md`, `shade/modules/delivery/content-delivery/README.md`, `shade/modules/packages/packages/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 4, 5 and 7; the body changes with the batch that builds each. Changes: [history](history/0014.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/kernel/events/README.md`, `shade/modules/webhooks/webhooks/README.md`, `shade/modules/realtime/realtime/README.md`, `shade/modules/content/presence/README.md`, `shade/modules/delivery/content-delivery/README.md`, `shade/modules/packages/packages/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 4, 5 and 7; the body changes with the batch that builds each. Changes: [history](history/0014.md).
 
 ## Context
 On 15 November 2026 "something happened" travelled on nine separate fan-outs (core's entry events, plugin hooks, hooks
@@ -221,7 +221,7 @@ webhooks at all.
     `ws` (MIT, no dependencies) is a dependency of the API, imported in one file, with compression off and a 64 KB
     frame limit. Everything else is core, without a Node import (the admin's bundle reaches the kernel). Sockets are the second channel of the `realtime`
     capability, beside its updates ([0002](0002-what-belongs-in-core.md) point 9.1). How it is built:
-    `shade/features/realtime/README.md`, "Sockets".
+    `shade/modules/realtime/realtime/README.md`, "Sockets".
     - 15.1. **A trusted plugin may declare a socket route** in its `realtime` part, with its path, auth, rate limit,
       message types and limits. Its auth choices are an account route's (public, any account, or an ability of the
       plugin's own roles; a required plugin's abilities are not offered for sockets). It is served on the public

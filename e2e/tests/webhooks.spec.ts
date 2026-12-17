@@ -7,7 +7,7 @@ import { expectAccessible } from '../a11y.ts'
  * the address's delivery log: a host that doesn't exist is tried (200 ms apart here, e2e/server.ts) until its circuit
  * breaker opens after five failures (decision 0018 point 13); the delivery then waits, with why, its tries not used up. That a
  * delivery past its tries is not delivered and can be sent again is tested in
- * `shade/test/features/webhooks/server/webhooks.test.ts`.
+ * `shade/test/modules/webhooks/webhooks/server/webhooks.test.ts`.
  */
 test('adds a webhook address for a plugin\'s event, shows its secret once, and logs what was sent', async ({ page }) => {
   const stamp = Date.now()

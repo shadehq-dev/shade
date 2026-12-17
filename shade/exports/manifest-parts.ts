@@ -21,14 +21,14 @@ import '../kernel/events/manifest.ts'
 // Forwarding errors (decision 0018 point 11.5): errors registers the part a trusted module forwards them with.
 import '../modules/errors/errors/server/manifest.ts'
 // The capabilities of files, realtime updates, notify and webhooks (decisions 0013 points 16, 17 and 20, and 0014 point 11).
-import '../features/files/server/manifest.ts'
+import '../modules/files/files/server/manifest.ts'
 // A module's own shape in an instance's export (decision 0007 point 11.4).
 import '../features/instance-export/server/manifest.ts'
 // The kv capability and its privacy entry (decisions 0013, 0017): kv registers the capability it gives.
-import '../features/kv/server/manifest.ts'
-import '../features/realtime/server/manifest.ts'
+import '../modules/kv/kv/server/manifest.ts'
+import '../modules/realtime/realtime/server/manifest.ts'
 import '../modules/media/media/server/manifest.ts'
-import '../features/notify/server/manifest.ts'
+import '../modules/notify/notify/server/manifest.ts'
 // The text of json fields in search (decision 0008 point 12).
 import '../modules/search/search/server/manifest.ts'
 import '../modules/content/paths/server/manifest.ts'
@@ -66,9 +66,9 @@ import '../business/time-rules/server/time-rules.ts'
 import '../business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0009).
 import '../modules/accounts/accounts/server/manifest.ts'
-import '../features/webhooks/server/manifest.ts'
+import '../modules/webhooks/webhooks/server/manifest.ts'
 // The channels capability (decision 0013): the kinds of message a module sends to the team's chats.
-import '../features/channels/server/manifest.ts'
+import '../modules/channels/channels/server/manifest.ts'
 // The One-Stop-Shop report's sources (decision 0002 point 21.6).
 import '../business/tax/server/manifest.ts'
 // Fiscal records' privacy and retention (decision 0002 point 21.9).

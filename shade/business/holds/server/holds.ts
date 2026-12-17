@@ -9,7 +9,7 @@ import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import * as z from 'zod'
 import { defineEvent, emitEvents } from '../../../kernel/events/index.ts'
-import { realtimeChannel } from '../../../features/realtime/server/index.ts'
+import { realtimeChannel } from '../../../modules/realtime/realtime/server/index.ts'
 import { holdClaims, holds } from './holds.sql.ts'
 import { db, own } from './data.ts'
 
