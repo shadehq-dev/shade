@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addMoney, allocateMoney, compareMoney, currencyDigits, divideRounded, formatMoney, isMoney, money, multiplyMoney, parseMoney,
   scaleMoney, subtractMoney, sumMoney
-} from '../../../../business/money/shared/money.ts'
+} from '../../../../modules/business/money/shared/money.ts'
 
 const eur = (amount: number) => money(amount, 'EUR')
 

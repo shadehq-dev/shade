@@ -53,27 +53,29 @@ import '../modules/contacts/contacts/server/kept-data.ts'
 // The contacts as a record entity, with their generated service on the People screen's path (RS5i).
 import '../modules/contacts/contacts/server/entity.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0002 point 21.8).
-import '../business/codes/server/manifest.ts'
-import '../business/codes/server/codes.ts'
+import '../modules/business/codes/server/manifest.ts'
+import '../modules/business/codes/server/codes.ts'
 // Core's own link purpose: invitations to an organisation (decision 0009 point 24).
-import '../business/codes/server/organisation-invites.ts'
+import '../modules/business/codes/server/organisation-invites.ts'
 // Holds' sweep and what a removed module leaves of them (decision 0002 point 21.5).
-import '../business/holds/server/holds.ts'
-import '../business/holds/server/sweep.ts'
+import '../modules/business/holds/server/holds.ts'
+import '../modules/business/holds/server/sweep.ts'
 // What a removed module leaves of its time rules (decision 0002 point 21.4).
-import '../business/time-rules/server/time-rules.ts'
+import '../modules/business/time-rules/server/time-rules.ts'
 // The mailing lists' personal data and retention, and what email asks of them (decisions 0013 point 24, 0002 point 21.1).
-import '../business/mailing-lists/server/kept-data.ts'
+import '../modules/business/mailing-lists/server/kept-data.ts'
 // User roles (decision 0009).
 import '../modules/accounts/accounts/server/manifest.ts'
 import '../modules/webhooks/webhooks/server/manifest.ts'
 // The channels capability (decision 0013): the kinds of message a module sends to the team's chats.
 import '../modules/channels/channels/server/manifest.ts'
 // The One-Stop-Shop report's sources (decision 0002 point 21.6).
-import '../business/tax/server/manifest.ts'
+import '../modules/business/tax/server/manifest.ts'
+// The country contract's first country module: while `country-nl` is on, it registers the Netherlands' rules (decision 0019 point 2.5, RS10b).
+import '../modules/country-nl/country-nl/server/index.ts'
 // Fiscal records' privacy and retention (decision 0002 point 21.9).
-import '../business/fiscal-records/server/fiscal-records.ts'
+import '../modules/business/fiscal-records/server/fiscal-records.ts'
 // The fiscal records as a record entity, with their generated read-only list (RS5i, gap G3).
-import '../business/fiscal-records/server/entity.ts'
+import '../modules/business/fiscal-records/server/entity.ts'
 // Terms acceptances' privacy and retention (decision 0002 point 21.11).
-import '../business/terms/server/terms.ts'
+import '../modules/business/terms/server/terms.ts'

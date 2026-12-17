@@ -5,8 +5,8 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import '../../../../modules/delivery/content-delivery/server/frontends.ts'
-import { issueLink, registerLinkPurpose, unregisterLinkPurposes, useLink, viewLink } from '../../../../business/codes/server/links.ts'
-import type { LinkView } from '../../../../business/codes/shared/codes.ts'
+import { issueLink, registerLinkPurpose, unregisterLinkPurposes, useLink, viewLink } from '../../../../modules/business/codes/server/links.ts'
+import type { LinkView } from '../../../../modules/business/codes/shared/codes.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('signed links served by SHADE (decision 0002 point 21.8)', () => {

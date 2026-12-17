@@ -4,11 +4,12 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { announce } from '../../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { isSwitchableModule, knownModules, switchableModules } from '../../../../kernel/module-switch.ts'
-import { lockModuleSwitch, moduleSwitchRow, moduleSwitchRows, refreshModuleSwitch, writeModuleSwitch } from '../../../../kernel/modules/module-switches.ts'
-import { notFound, parseInput, validation } from '../../../../kernel/errors.ts'
+import { lockModuleSwitch, moduleSwitchRow, moduleSwitchRows, refreshModuleSwitch, switchOffGuardsOf, writeModuleSwitch } from '../../../../kernel/modules/module-switches.ts'
+import { installedModulesRequiring } from '../../../../kernel/modules/switch.ts'
+import { conflict, notFound, parseInput, validation } from '../../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../../kernel/permissions.ts'
 import { SetModuleInput, type ModuleInfo } from '../shared/module-switches.ts'
-import { inTransaction } from '../../../../kernel/context.ts'
+import { inTransaction, withDb } from '../../../../kernel/context.ts'
 import { db } from './data.ts'
 
 /*
@@ -60,6 +61,8 @@ function assertSwitchable(name: string): void {
  * Switches a switchable module on or off.
  * - Permission: `modules.manage`. VALIDATION for a module that cannot be switched off (an always-on module such as the team, audit,
  *   settings, errors, privacy or content, or one whose switch is not built yet); NOT_FOUND for a name no module has.
+ * - Off is refused (CONFLICT) while an installed module that is on requires this one (decision 0019 point 15.4), or while one of
+ *   the module's own switch-off guards refuses (business: fiscal records within their retention period, saying until when).
  * - Audit `modules.enable` / `modules.disable`; nothing is written or audited when the state already is the asked one.
  * - Switching off clears a pause (off is the stronger choice). Switching on again starts fresh: it keeps when, as a
  *   resume does, so the fault boundary counts only what fails from then on (what failed before, or the last run of a
@@ -77,6 +80,15 @@ export async function setModule(ctx: ServiceContext, name: string, input: SetMod
     await lockModuleSwitch(tx)
     const row = await moduleSwitchRow(tx, name)
     if ((row?.enabled ?? true) === enabled) return false
+    if (!enabled) {
+      // Off is refused while an installed module that is on requires this one (decision 0019 point 15.4), and while
+      // one of the module's own switch-off guards refuses (business: fiscal records within their retention period).
+      // Checked again under the switch's lock, so nothing that came in since blocks unseen.
+      const dependents = installedModulesRequiring(name)
+      if (dependents.length) throw conflict({ key: 'settings.errors.neededBy', params: { module: name, modules: dependents.map(other => `"${other}"`).join(', ') } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
+      const refusals = await switchOffGuardsOf(withDb(ctx, tx), name)
+      if (refusals.length) throw conflict(refusals[0]!, `${refusals[0]!.key} (${JSON.stringify(refusals[0]!.params ?? {})})`)
+    }
     await writeModuleSwitch(tx, name, { enabled, updatedBy: teamMemberIdOf(ctx), ...(enabled ? { resumedAt: new Date() } : { pausedAt: null, pausedReason: null }) })
     await recordAudit(inTx, ctx, {
       action: enabled ? 'modules.enable' : 'modules.disable',

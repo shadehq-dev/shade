@@ -44,6 +44,8 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'packages', parts: ['packages'], always: true }),
   defineModule({ name: 'programs', parts: ['programs'], always: false }),
   defineModule({ name: 'contacts', parts: ['contacts'], always: true }),
-  // On wherever a flavour or a module needs it; it can't be switched off while it holds fiscal records within their retention period.
-  defineModule({ name: 'business', parts: ['codes', 'fiscal-records', 'holds', 'lifecycle', 'locations', 'mailing-lists', 'money', 'numbering', 'tax', 'terms', 'time-rules'], always: false })
+  // On wherever a flavour or a module needs it; it can't be switched off while it holds fiscal records within their retention period (RS10a: switch built, the fiscal-records guard on the generic switch-off hook).
+  defineModule({ name: 'business', parts: ['codes', 'country', 'fiscal-records', 'holds', 'lifecycle', 'locations', 'mailing-lists', 'money', 'numbering', 'tax', 'terms', 'time-rules'], always: false, switch: true }),
+  // The country contract's first country module (decision 0019 point 2.5, RS10b): on, it registers the Netherlands' rules; several country modules may be on at once.
+  defineModule({ name: 'country-nl', parts: ['country-nl'], always: false, switch: true })
 ]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkPage } from '../../../../business/codes/server/landing.ts'
+import { linkPage } from '../../../../modules/business/codes/server/landing.ts'
 
 const form = { action: 'links', hidden: { owner: 'bookings', purpose: 'booking-cancel', token: 't"<' } }
 

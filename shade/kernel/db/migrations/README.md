@@ -64,6 +64,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0050_fine_revanche` | `module_packages.signer`: the signer a package was installed under ("official", the operator key's name, or "approved") | The screens' signer label stays true after a key is added or removed (decision 0019 point 6.1, batch RS6a, 16 December 2026) |
 | `0051_overconfident_archangel` | New table `module_revocations` (`kind`, `value`, `key_id`, `sequence`; unique on the first three): the applied revocation list, adds only | A revoked package or release key is refused from the stored list, not just from a fetch (decision 0019 point 6.1, batch RS6b, 16 December 2026) |
 | `0052_stiff_war_machine` | New table `sample_items` (`flavour`, `module`, `table`, `row_id`, unique on the last three): every row a flavour's sample content imported | "Remove sample content" deletes exactly those rows, through each module's own service (batch RS6f, 16 December 2026) |
+| `0053_tearful_slayback` | New column `fiscal_records.country` (text, not null): the country whose rules made the document (`EU` under the EU defaults, `NL` while `country-nl` is on) | A document names the country whose rules made it (decision 0019 point 2.5, batch RS10b, 17 December 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

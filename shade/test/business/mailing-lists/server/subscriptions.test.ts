@@ -13,7 +13,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { createVault } from '../../../../kernel/vault.ts'
 import type { EmailDriver } from '../../../../modules/email/email/server/drivers/types.ts'
 import { sendEmail, updateEmailSettings } from '../../../../modules/email/email/server/email.ts'
-import { BULK_PER_DAY, CONFIRM_COOLDOWN_MS, CONFIRMS_PER_HOUR, CONFIRM_TTL_MS, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
+import { BULK_PER_DAY, CONFIRM_COOLDOWN_MS, CONFIRMS_PER_HOUR, CONFIRM_TTL_MS, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../modules/business/mailing-lists/server/subscriptions.ts'
 import { recordSuppression } from '../../../../modules/email/email/server/suppressions.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { setLimits } from '../../../../modules/operations/limits/server/limits.ts'

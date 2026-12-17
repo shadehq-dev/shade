@@ -233,7 +233,7 @@ Facts the guide used to give, kept here for developers.
 
 ## Bulk mail (decision 0013 point 24; experimental)
 
-The lists themselves are the business layer's mailing lists (`shade/business/mailing-lists`, decision 0002 point 21.1),
+The lists themselves are the business layer's mailing lists (`shade/modules/business/mailing-lists`, decision 0002 point 21.1),
 keyed to contacts; email sends their mail, blocks addresses and keeps erased people's objections.
 
 - `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, module, list) that only the

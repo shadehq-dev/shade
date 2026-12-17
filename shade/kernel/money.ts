@@ -1,7 +1,7 @@
 /*
  * Money's type and its formatting, in the runtime library (decision 0019 point 1.2): every module may use them, so
  * the content module's money field kind needs no business part. The arithmetic and the rules of how a business works
- * with money (rounding policy, VAT, allocation) stay in `business/money`.
+ * with money (rounding policy, VAT, allocation) stay in `modules/business/money`.
  *
  * A money amount (`Money`, made by `money`) is an integer of the currency's minor units with its ISO 4217 currency.
  * Never a float: 12,50 euro is `money(1250, 'EUR')`, `{ amount: 1250, currency: 'EUR' }`.

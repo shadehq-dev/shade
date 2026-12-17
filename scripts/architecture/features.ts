@@ -59,7 +59,7 @@ export function moduleOfParts(graph: Graph, read: (file: string) => string): Map
   return map
 }
 
-/** Where a part's manifest is: `features/<name>/feature.ts`, `business/<name>/feature.ts`, `modules/<module>/<name>/feature.ts` (RS9a) or `<name>/feature.ts` (`fields`), by its folder. */
+/** Where a part's manifest is: `features/<name>/feature.ts`, `modules/<module>/<name>/feature.ts` (RS9a) or `<name>/feature.ts` (`fields`), by its folder. */
 export const manifestPath = (name: string, parts: Record<string, Part> = PARTS, moduleOf?: ReadonlyMap<string, string>) => {
   const folder = parts[name]?.folder ?? 'features'
   if (folder === 'root') return `${name}/feature.ts`

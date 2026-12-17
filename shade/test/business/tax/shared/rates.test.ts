@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { EU_COUNTRIES } from '../../../../business/locations/shared/index.ts'
-import { chargedRate, EU_VAT_RATES, toVatCategory } from '../../../../business/tax/shared/rates.ts'
-import { isExport, isReverseCharge, isVatNumberOf, normalizeVatNumber } from '../../../../business/tax/shared/supply.ts'
+import { EU_COUNTRIES } from '../../../../modules/business/locations/shared/index.ts'
+import { chargedRate, EU_VAT_RATES, toVatCategory } from '../../../../modules/business/tax/shared/rates.ts'
+import { isExport, isReverseCharge, isVatNumberOf, normalizeVatNumber } from '../../../../modules/business/tax/shared/supply.ts'
 
 const rates = EU_VAT_RATES
 

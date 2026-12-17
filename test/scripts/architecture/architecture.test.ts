@@ -749,7 +749,7 @@ describe('the architecture checks', () => {
 
   // Decision 0019 points 2 and 3: canaries for the module list and the always-on modules' needs.
   describe('the module list', () => {
-    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: featurePart(PARTS.audit!), team: featurePart(PARTS.team!), media: featurePart(PARTS.media!), cache: featurePart(PARTS.cache!), search: featurePart(PARTS.search!), money: PARTS.money! }
+    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: featurePart(PARTS.audit!), team: featurePart(PARTS.team!), media: featurePart(PARTS.media!), cache: featurePart(PARTS.cache!), search: featurePart(PARTS.search!), money: featurePart(PARTS.money!) }
     const feature = (needs: string[]) => `export default defineFeature({ needs: [${needs.map(need => `'${need}'`).join(', ')}], tables: [] })`
     const world = (modules: string, needs: Record<string, string[]> = {}) => {
       const sources: Record<string, string> = { [MODULE_LIST]: `export const MODULES: readonly ModuleManifest[] = [${modules}]` }

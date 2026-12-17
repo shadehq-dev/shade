@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../../../../business/locations/server/locations.ts'
+import { createLocation, deleteLocation, listLocations, mainLocation, updateLocation } from '../../../../modules/business/locations/server/locations.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'

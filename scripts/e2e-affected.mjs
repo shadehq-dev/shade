@@ -28,9 +28,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
  * FULL_SUITE_SPECS.
  */
 
-/** The specs of a core feature (`shade/features/<name>/`, a business part's `shade/business/<name>/`, or a ported module's part `shade/modules/<module>/<name>/`, RS9a), where their names don't say it. Absent: `<name>.spec.ts`. */
+/** The specs of a core feature (`shade/features/<name>/`, a business part's `shade/modules/business/<name>/`, or a ported module's part `shade/modules/<module>/<name>/`, RS9a), where their names don't say it. Absent: `<name>.spec.ts`. */
 
-/** The part a changed core file belongs to: `shade/modules/<module>/<part>/…` → the part (RS9a), else `shade/features/<name>/…` or `shade/business/<name>/…`. */
+/** The part a changed core file belongs to: `shade/modules/<module>/<part>/…` → the part (RS9a), else `shade/features/<name>/…` or `shade/modules/business/<name>/…`. */
 const featureOfPath = file => /^shade\/modules\/[^/]+\/([^/]+)\//.exec(file)?.[1] ?? /^shade\/(?:features|business)\/([^/]+)\//.exec(file)?.[1]
 export const FEATURE_SPECS = {
   'ai': ['ai-changes'],
@@ -54,6 +54,9 @@ export const FEATURE_SPECS = {
   'files': ['modules-processes'],
   // Fiscal records (decision 0002 point 21.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
+  // The country rules (RS10b): no screen of their own; fiscal records carry the country, listed and purged through privacy and retention.
+  'country': ['privacy', 'retention'],
+  'country-nl': ['privacy', 'retention'],
   'health': ['modules', 'outside-services', 'installed-modules', 'data-migrations'],
   // Holds (decision 0002 point 21.5): no screen; commerce's checkout uses them.
   'holds': [],

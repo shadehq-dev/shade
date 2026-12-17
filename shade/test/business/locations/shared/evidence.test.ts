@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { customerCountry } from '../../../../business/locations/shared/evidence.ts'
+import { customerCountry } from '../../../../modules/business/locations/shared/evidence.ts'
 
 describe('where a customer of digital services is (decision 0002 points 21.3 and 21.6)', () => {
   it('settles the country when two kinds of evidence agree', () => {

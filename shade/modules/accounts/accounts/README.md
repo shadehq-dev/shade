@@ -220,7 +220,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   registers `organisation-invites` (by address). `deleteAccount` erases by the account's id before deleting it.
 - `server/organisation-invites.ts`: `createInvite`, `sendInvite` (the email `accounts.organisation-invite`, in the site's
   default language), `inviteForLink`, `acceptInvite`. The link is a signed link of core's own purpose
-  `organisation-invite` (7 days, one use), issued and served by codes (`business/codes/server/organisation-invites.ts`,
+  `organisation-invite` (7 days, one use), issued and served by codes (`modules/business/codes/server/organisation-invites.ts`,
   which lends the issuer through `useInviteLinks`: the business layer may use accounts, not the other way round).
   Following it proves the address; pressing its button joins the account with that address, confirmed; without one
   the page says to sign up first and the link keeps working.

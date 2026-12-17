@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules } from '../../../../business/time-rules/server/time-rules.ts'
+import { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules } from '../../../../modules/business/time-rules/server/time-rules.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'

@@ -5,8 +5,8 @@
  */
 import { eq } from 'drizzle-orm'
 import { asModule, type ServiceContext } from '../kernel/context.ts'
-import { useLink, viewLink } from '../business/codes/server/index.ts'
-import type { LinkView } from '../business/codes/shared/index.ts'
+import { useLink, viewLink } from '../modules/business/codes/server/index.ts'
+import type { LinkView } from '../modules/business/codes/shared/index.ts'
 import type { ShadeModule } from '../kernel/modules/define.ts'
 import { notFound } from '../kernel/errors.ts'
 import { loadModules } from '../kernel/modules/loader.ts'
@@ -67,9 +67,9 @@ export function setModuleLocales(plugin: string, dir: string): void {
 export { stubModuleNetwork } from '../modules/packages/packages/server/network.ts'
 // The country of an IP address from a test's own data (decision 0002 point 21.3): `stubIpCountries(packIpCountries(csv, month))`,
 // and the shipped data again with null.
-export { packIpCountries, useIpCountryData as stubIpCountries, type IpCountryData } from '../business/locations/server/ip-countries.ts'
+export { packIpCountries, useIpCountryData as stubIpCountries, type IpCountryData } from '../modules/business/locations/server/ip-countries.ts'
 // VIES from a test's own stand-in for the connection (decision 0002 point 21.6): `stubVies({ send })`, and `stubVies({})` after.
-export { setTaxSeams as stubVies } from '../business/tax/server/vies.ts'
+export { setTaxSeams as stubVies } from '../modules/business/tax/server/vies.ts'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a module lets each role do; `resetPermissions` forgets them.
 export { resetPermissions } from '../kernel/permissions.ts'

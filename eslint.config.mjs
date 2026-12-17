@@ -86,7 +86,7 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
  */
 const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
 const UNTYPED_FILES = [
-  'shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/modules/*/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/modules/content/fields/*/admin/**',
+  'shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/modules/*/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/modules/content/fields/*/admin/**',
   'shade/test/testing/fixtures/modules/*/site/**', 'shade/module-sdk/site.ts'
 ]
 const typeAware = [{
@@ -144,7 +144,7 @@ export default createConfigForNuxt({
   },
   {
     // Page files are named after their route, as in the app's own pages/ folder.
-    files: ['shade/features/*/admin/pages/**/*.vue', 'shade/modules/*/*/admin/pages/**/*.vue', 'shade/business/*/admin/pages/**/*.vue'],
+    files: ['shade/features/*/admin/pages/**/*.vue', 'shade/modules/*/*/admin/pages/**/*.vue'],
     rules: { 'vue/multi-word-component-names': 'off' }
   },
   {
@@ -152,17 +152,17 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_ENGINE)
   },
   {
-    files: ['shade/features/**', 'shade/modules/**', 'shade/business/**', 'shade/modules/content/fields/**'],
+    files: ['shade/features/**', 'shade/modules/**', 'shade/modules/content/fields/**'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
   {
-    files: ['shade/features/*/shared/**', 'shade/modules/*/*/shared/**', 'shade/business/*/shared/**', 'shade/modules/content/fields/*/shared.ts', 'shade/modules/content/fields/shared.ts', 'shade/modules/content/fields/types.ts', 'shade/modules/content/fields/base.ts', 'shade/module-sdk/shared.ts'],
+    files: ['shade/features/*/shared/**', 'shade/modules/*/*/shared/**', 'shade/modules/content/fields/*/shared.ts', 'shade/modules/content/fields/shared.ts', 'shade/modules/content/fields/types.ts', 'shade/modules/content/fields/base.ts', 'shade/module-sdk/shared.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, SHARED_RULE)
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/business/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/module-sdk/site.ts'],
+    files: ['shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/module-sdk/site.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, BROWSER_RULE)
   },

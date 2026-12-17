@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CODE_ALPHABET, normalizeChosenCode, normalizeCode } from '../../../../business/codes/shared/codes.ts'
+import { CODE_ALPHABET, normalizeChosenCode, normalizeCode } from '../../../../modules/business/codes/shared/codes.ts'
 
 describe('the readable alphabet of typed codes (decision 0002 point 21.8)', () => {
   it('has 32 characters without I, L, O and U', () => {

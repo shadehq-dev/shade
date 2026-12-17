@@ -14,6 +14,8 @@ import type { ActionClass } from '../../../../kernel/actions.ts'
 import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 import { installedModules } from '../../../../kernel/modules/loader.ts'
 import { requiredModules, requirementCycles, requiresRangeProblem } from '../../../../kernel/modules/requires.ts'
+import { isSwitchableModule, knownModules } from '../../../../kernel/module-switch.ts'
+import { enableModuleSwitchInTransaction, moduleSwitchRow, refreshModuleSwitch } from '../../../../kernel/modules/module-switches.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type ModuleTrust, type TrustApproval } from '../../../../kernel/modules/trust.ts'
 import type { ReleaseKey } from '../../../../kernel/modules/release-keys.ts'
 import { keyFingerprintFull, packageHash } from '../../../../kernel/modules/signing.ts'
@@ -289,6 +291,11 @@ async function installedForRequirements(db: DbOrTx, options: InstallAlongside = 
       shares: [...plugin.shares?.collections ?? []]
     })
   }
+  // Built-in modules count as installed for the requirement checks (decision 0019 point 15.4): a package may
+  // `requires` one (at SHADE's own version), and installing or enabling it switches the built-in one on (the cascade).
+  for (const name of knownModules()) {
+    if (!installed.has(name)) installed.set(name, { version: SHADE_VERSION, requires: {}, uses: [], collections: [], shares: [] })
+  }
   const rows = await db.select({ name: modulePackages.name, version: modulePackages.version, package: modulePackages.package }).from(modulePackages)
   // A staged package is checked against the modules as they will be after its SHADE's start: the other staged ones in place.
   if (options.staged) rows.push(...await db.select({ name: moduleStagedPackages.name, version: moduleStagedPackages.version, package: moduleStagedPackages.package }).from(moduleStagedPackages))
@@ -487,6 +494,11 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
       summaries.push(summary)
     }
     return summaries
+  }).then(async (summaries) => {
+    // The cascade may have switched built-in modules on: re-read that switch and tell the other containers.
+    await refreshModuleSwitch(db(ctx))
+    announce(ctx, 'modules', 'enabled')
+    return summaries
   })
 }
 
@@ -545,8 +557,32 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   await tx.insert(modulePackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: modulePackages.name, set: { ...values, updatedAt: new Date() } })
   await recordCapabilityStates(tx, teamMemberIdOf(ctx), pkg.name, summary.consent, summary.capabilities, on)
+  // The cascade (decision 0019 point 15.4): a required built-in module that is off is switched on with the install.
+  await switchOnRequiredBuiltIns(tx, ctx, pkg)
   forgetCapabilityStates(ctx)
   return { summary, on }
+}
+
+/**
+ * Switches on the switchable built-in modules `pkg` requires that are off, in the caller's transaction, each audited
+ * (`modules.enable`, naming the package that required it). The generic cascade of decision 0019 point 15.4: enabling
+ * also switches on what a module requires. After the commit the caller refreshes the switch.
+ */
+async function switchOnRequiredBuiltIns(tx: DbOrTx, ctx: ServiceContext, pkg: ShadeModule | ModulePackageFile): Promise<void> {
+  for (const required of Object.keys(requiredModules(pkg))) {
+    if (!isSwitchableModule(required) || !knownModules().includes(required)) continue
+    const row = await moduleSwitchRow(tx, required)
+    if (row && !row.enabled) {
+      await enableModuleSwitchInTransaction(tx, required, teamMemberIdOf(ctx))
+      await recordAudit(withDb(ctx, tx), ctx, {
+        action: 'modules.enable',
+        targetType: 'module',
+        targetId: required,
+        summary: `Switched the ${required} module on: the ${pkg.name} package requires it`,
+        meta: { requiredBy: pkg.name }
+      })
+    }
+  }
 }
 
 /**

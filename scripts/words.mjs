@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 /** Where the team's side lives: its part (a module's folder since RS9a), the kernel's identity, the admin app and every part's admin screens. */
 export const TEAM_SIDE = [
   /^shade\/modules\/team\/team\//, /^shade\/kernel\/identity\//, /^apps\/admin\/app\//, /^apps\/admin\/test\//,
-  /^shade\/features\/[a-z-]+\/admin\//, /^shade\/modules\/[a-z-]+\/[a-z-]+\/admin\//, /^shade\/business\/[a-z-]+\/admin\//, /^shade\/test\/modules\/team\/team\//,
+  /^shade\/features\/[a-z-]+\/admin\//, /^shade\/modules\/[a-z-]+\/[a-z-]+\/admin\//, /^shade\/test\/modules\/team\/team\//,
   /^apps\/api\/src\/http\/controllers\/(auth|team|tokens)\.ts$/
 ]
 /** Where the accounts' side lives. */

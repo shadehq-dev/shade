@@ -27,8 +27,8 @@ import {
   type OrganisationActor
 } from '../../../../../modules/accounts/accounts/server/organisations.ts'
 import { erasePersonalData, findPersonalData } from '../../../../../features/privacy/server/privacy.ts'
-import '../../../../../business/codes/server/organisation-invites.ts'
-import { useLink, viewLink } from '../../../../../business/codes/server/links.ts'
+import '../../../../../modules/business/codes/server/organisation-invites.ts'
+import { useLink, viewLink } from '../../../../../modules/business/codes/server/links.ts'
 import { insertAccounts } from '../../../../testing/accounts.ts'
 import { testContext } from '../../../../testing/context.ts'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatAddress, isPostcodeOf, normalizePostcode, PostalAddress } from '../../../../business/locations/shared/addresses.ts'
-import { COUNTRIES, countryName, EU_COUNTRIES, isEuCountry } from '../../../../business/locations/shared/countries.ts'
+import { formatAddress, isPostcodeOf, normalizePostcode, PostalAddress } from '../../../../modules/business/locations/shared/addresses.ts'
+import { COUNTRIES, countryName, EU_COUNTRIES, isEuCountry } from '../../../../modules/business/locations/shared/countries.ts'
 
 describe('countries (decision 0002 point 21.3)', () => {
   it('knows every ISO 3166-1 alpha-2 code once, and the 27 EU member states among them', () => {

@@ -21,7 +21,9 @@ import { settingsSchema } from './settings-schema.ts'
 import { resolveModel } from '../../../content/entries/server/index.ts'
 import { UpdateModuleSettingsInput, type InstalledModuleInfo } from '../shared/modules.ts'
 import type { UntrustedModuleInfo } from '../shared/untrusted.ts'
-import { defineEvent, emitEvent, emitEvents, subscribe } from '../../../../kernel/events/index.ts'
+import { defineEvent, emitEvent, emitEvents, recordAudit, subscribe } from '../../../../kernel/events/index.ts'
+import { isSwitchableModule } from '../../../../kernel/module-switch.ts'
+import { enableModuleSwitchInTransaction, moduleSwitchRow, refreshModuleSwitch } from '../../../../kernel/modules/module-switches.ts'
 import { followEveryAddress } from '../../../content/paths/server/index.ts'
 import { buildsHere } from '../../../../kernel/rebuild-lease.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -257,8 +259,26 @@ export async function switchInstalledModule(
       if (notSetUp.includes('accounts')) throw conflict(capabilityRefusal(name, 'accounts', 'not-set-up'))
       if (notSetUp.length) throw conflict({ key: 'packages.errors.needsSetUp', params: { plugin: name, services: notSetUp.join(', ') } }, `"${name}" needs ${notSetUp.join(', ')} to be set up first`)
       if (needsSetup(plugin, row, ready)) throw conflict({ key: 'packages.errors.needsSettings', params: { plugin: name } }, `"${name}" needs setup first: fill in its required settings`)
-      const missing = Object.keys(requiredModules(plugin)).filter(required => !all.get(required)?.enabled)
+      // A required built-in module that is off is switched on with this one (the cascade, decision 0019 point 15.4);
+      // a required installed module must be on first, as before.
+      const required = Object.keys(requiredModules(plugin))
+      const cascade: string[] = []
+      for (const builtIn of required) {
+        if (!isSwitchableModule(builtIn)) continue
+        if (!(await moduleSwitchRow(tx, builtIn))?.enabled) cascade.push(builtIn)
+      }
+      const missing = required.filter(needed => !cascade.includes(needed) && !all.get(needed)?.enabled && !isSwitchableModule(needed))
       if (missing.length) throw conflict({ key: 'packages.errors.needsModules', params: { plugin: name, plugins: missing.map(required => `"${required}"`).join(', ') } }, `"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
+      for (const builtIn of cascade) {
+        await enableModuleSwitchInTransaction(tx, builtIn, teamMemberIdOf(ctx))
+        await recordAudit(withDb(ctx, tx), ctx, {
+          action: 'modules.enable',
+          targetType: 'module',
+          targetId: builtIn,
+          summary: `Switched the ${builtIn} module on: the ${name} module requires it`,
+          meta: { requiredBy: name }
+        })
+      }
       // A package whose approval was revoked (decision 0011 point 6) stays off: its code is loaded until the restart.
       const [revoked] = await tx.select({ at: moduleApprovals.revokedAt }).from(modulePackages)
         .innerJoin(moduleApprovals, eq(moduleApprovals.id, modulePackages.approvalId))
@@ -283,8 +303,11 @@ export async function switchInstalledModule(
 
   if (changed) {
     await refreshInstalledModuleSwitch(ctx)
+    // The cascade may have switched a built-in module on: re-read that switch too, and the others hear both messages.
+    await refreshModuleSwitch(db(ctx))
     // Every other container re-reads the switch and brings its sandbox in line (decision 0007 point 3).
     announce(ctx, 'packages', enabled ? 'enabled' : 'disabled')
+    announce(ctx, 'modules', enabled ? 'enabled' : 'disabled')
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(forModule(ctx, name))
     } catch (error) {

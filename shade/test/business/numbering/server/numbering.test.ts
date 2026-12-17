@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { nextNumber } from '../../../../business/numbering/server/numbering.ts'
+import { nextNumber } from '../../../../modules/business/numbering/server/numbering.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -63,5 +63,14 @@ describe('numbering (decision 0002 point 21.7)', () => {
     await expect(inTransaction({ ...ctx() }, tx => nextNumber(tx, 'invoices'))).rejects.toThrow(/context SHADE gave/)
     await expect(take('Invoices!')).rejects.toThrow(/small letters/)
     expect(await test.owner.select().from(tables.numberSeries)).toEqual([])
+  })
+
+  it('starts a new series at its first number, as a country rule may set it (decision 0019 point 2.5)', async () => {
+    const at = new Date('2026-05-01T12:00:00Z')
+    expect((await take('invoices', { at, firstNumber: 100 })).number).toBe('2026-0100')
+    // The next number follows; a new year starts at the first number again.
+    expect((await take('invoices', { at })).number).toBe('2026-0101')
+    expect((await take('invoices', { at: new Date('2027-01-02T12:00:00Z'), firstNumber: 100 })).number).toBe('2027-0100')
+    await expect(take('invoices', { at, firstNumber: 0 })).rejects.toThrow(/first number/)
   })
 })

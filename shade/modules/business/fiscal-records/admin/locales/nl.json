@@ -1,0 +1,10 @@
+{
+  "fiscalRecords": {
+    "errors": {
+      "filesOff": "Privébestanden staan uit, en fiscale stukken daarmee ook",
+      "kind": "De soort van een fiscaal stuk bestaat uit kleine letters, cijfers en streepjes",
+      "contact": "Geen contact",
+      "inRetention": "Fiscale stukken vallen nog binnen de bewaartermijn, tot {until}: de module Business kan daarvoor niet uit"
+    }
+  }
+}
