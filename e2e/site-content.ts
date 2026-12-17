@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createApiToken, createFrontend, createLocalFiles, createPreviewTokens, createVault, updateEmailSettings, createAccountAuth, signUpAccount, updateAccountSettings, createTeamMember, SYSTEM_ACTOR_ID, updateMedia, updateSettings, uploadMedia, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createFrontend, createLocalFiles, createPreviewTokens, createVault, updateEmailSettings, createAccountAuth, signUpAccount, updateAccountSettings, createTeamMember, registerServicePortsFor, SYSTEM_ACTOR_ID, updateMedia, updateSettings, uploadMedia, log, trace, type ServiceContext } from '@shadestack/core/services'
 import { registerCollectionActions, registerCollections } from '@shadestack/core/testing'
 import { builtinCollections } from '@shadestack/core/collections'
 import { createDb, type Database } from '@shadestack/core/db'
@@ -32,21 +32,22 @@ export interface SiteContent {
   visitor: { email: string, password: string }
 }
 
-/** The context the seeds run in: an admin, the site's uploads, and the API's own vault. */
+/** The context the seeds run in: an admin, the site's uploads, and the API's own vault. RS10f: the service ports are registered with the kernel for the context, not fields of it. */
 export function siteSeedContext(db: Database, instance: SiteInstance): ServiceContext {
-  return {
+  return registerServicePortsFor({
     db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site test' },
     via: 'cli',
-    files: createLocalFiles({ root: instance.uploads, publicBaseUrl: `${instance.apiUrl}/uploads` }),
-    rebuild: { request: () => {}, flush: async () => {} },
     log,
     trace,
     // The API's own vault, so the email settings and modules' secret settings it reads are the ones sealed here.
-    vault: createVault(instance.appSecret, 'shade:plugin-settings'),
+    vault: createVault(instance.appSecret, 'shade:plugin-settings')
+  }, {
+    files: createLocalFiles({ root: instance.uploads, publicBaseUrl: `${instance.apiUrl}/uploads` }),
+    rebuild: { request: () => {}, flush: async () => {} },
     // And its preview tokens, so a module's seed makes preview links the API accepts.
     previews: createPreviewTokens(instance.appSecret)
-  }
+  })
 }
 
 /** Seeds the content; what to sign in and build with. */

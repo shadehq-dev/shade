@@ -17,6 +17,7 @@ import type { FieldDescriptor } from '../../../../../modules/content/fields/inde
 import type { CollectionConfig } from '../../../../../modules/content/entries/shared/index.ts'
 import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * json fields (decision 0008): the module that registers a field's check (`fieldChecks`) decides its value at every
@@ -76,7 +77,7 @@ describe('json fields', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
+  const admin = (): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

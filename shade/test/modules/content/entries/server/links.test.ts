@@ -9,6 +9,7 @@ import '../../../../../modules/content/paths/server/index.ts'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../../modules/content/entries/server/collections.ts'
 import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup
@@ -29,7 +30,7 @@ describe('links to entries', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
+  const admin = (): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

@@ -9,3 +9,7 @@ export { linkLanding, registerLinkLanding, type LinkLanding } from './frontends.
 export { readModuleModel, registerSiteData, type SiteDataPart } from './public.ts'
 // The one build-hook path (decision 0016): a module's call of its build hook is kept in the same log as a frontend's.
 export { deliverBuildHook, moduleOwner, type BuildHookBurst, type BuildHookResult } from './build-hooks.ts'
+// The rebuild trigger (RS10f): the kernel's context names no module, so the trigger is the port the API registered
+// with the kernel at start, read here — the same port the module SDK's `ctx.rebuild` reads.
+export { rebuildPortNow as rebuildTrigger, rebuildPortQuiet } from './rebuild-port.ts'
+export type { RebuildTrigger } from '../../../../kernel/ports.ts'

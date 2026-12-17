@@ -11,6 +11,8 @@ import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { defineModule } from '../../../../../kernel/modules/define.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
+import { registerServicePortsFor, requiredFilesPort } from '../../../../../kernel/service-ports.ts'
+import type { FilesDriver } from '../../../../../kernel/ports.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../kernel/actor.ts'
 import { mediaBriefsOf } from '../../../../../modules/media/media/server/directory.ts'
 import { getPublicMedia } from '../../../../../modules/media/media/server/public.ts'
@@ -64,12 +66,14 @@ describe('media service', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+  // RS10f: the service ports are registered with the kernel for the context, not fields of it.
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => registerServicePortsFor({
     db: test.db,
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'admin'
+  } as ServiceContext, {
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
@@ -92,7 +96,7 @@ describe('media service', () => {
     expect(media.variants.map(v => `${v.width}.${v.format}`)).toEqual(['320.avif', '320.webp', '640.avif', '640.webp', '700.avif', '700.webp'])
     expect(await files()).toBe(7)
 
-    const stored = await context().files.get(media.storageKey)
+    const stored = await requiredFilesPort(context()).get(media.storageKey)
     expect(Buffer.from(stored!).includes('GPS 52.37N')).toBe(false)
     expect(await eventNames()).toEqual(['media.file.uploaded'])
     expect(await getMedia(admin(), media.id)).toEqual(media)
@@ -150,7 +154,7 @@ describe('media service', () => {
     const replaced = await replaceMedia(admin(), media.id, { filename: 'team-2026.png', data: await photo(400, 400, 'png') })
     expect(replaced).toMatchObject({ id: media.id, filename: 'team-2026.png', mime: 'image/png', width: 400, height: 400, alt: 'Het team', focal: { x: 0.2, y: 0.3 } })
     expect(replaced.storageKey).not.toBe(media.storageKey)
-    expect(await context().files.get(media.storageKey)).toBeNull()
+    expect(await requiredFilesPort(context()).get(media.storageKey)).toBeNull()
     expect(await files()).toBe(1 + replaced.variants.length)
 
     // An image stays an image (and a PDF a PDF); AI clients may not replace files.
@@ -177,7 +181,7 @@ describe('media service', () => {
     expect(media).toMatchObject({ mime: 'image/svg+xml', width: 120, height: 40, alt: '', variants: [], size: logo.length })
     expect(media.storageKey).toMatch(/^media\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.svg$/)
     // Stored byte for byte: refused or kept, never rewritten.
-    expect(new TextDecoder().decode((await context().files.get(media.storageKey))!)).toBe(logo)
+    expect(new TextDecoder().decode((await requiredFilesPort(context()).get(media.storageKey))!)).toBe(logo)
     expect(await files()).toBe(1)
     // An image: it needs alt text, and is listed with the images.
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.id)).toEqual([media.id])
@@ -226,7 +230,7 @@ describe('media service', () => {
     expect(video).toMatchObject({ mime: 'video/mp4', width: 0, height: 0, variants: [], size: 1024 })
     expect(video.storageKey).toMatch(/\.mp4$/)
     // Kept byte for byte: SHADE doesn't decode, strip or re-encode it.
-    expect(new Uint8Array((await context().files.get(video.storageKey))!)).toEqual(mp4)
+    expect(new Uint8Array((await requiredFilesPort(context()).get(video.storageKey))!)).toEqual(mp4)
     const mp3 = await uploadMedia(admin(), { filename: 'jingle.mp3', data: new Uint8Array([...new TextEncoder().encode('ID3'), 4, 0, 0, 0, 0, 0, 0]) })
     expect(mp3).toMatchObject({ mime: 'audio/mpeg' })
     const vtt = await uploadMedia(admin(), { filename: 'intro.nl.vtt', claimedMime: 'text/html', data: new TextEncoder().encode('WEBVTT\n\n00:00.000 --> 00:02.000\nWelkom') })
@@ -400,14 +404,15 @@ describe('media service', () => {
   /** `ctx` whose storage runs `meanwhile` once, while the first new file is being stored: what another request did then. */
   const whileStoring = (ctx: ServiceContext, meanwhile: () => Promise<unknown>): ServiceContext => {
     let done = false
-    const files = { ...ctx.files, put: async (...args: Parameters<ServiceContext['files']['put']>) => {
+    const base = requiredFilesPort(ctx)
+    const files: FilesDriver = { ...base, put: async (...args: Parameters<FilesDriver['put']>) => {
       if (!done) {
         done = true
         await meanwhile()
       }
-      return ctx.files.put(...args)
+      return base.put(...args)
     } }
-    return Object.create(ctx, { files: { value: files } }) as ServiceContext
+    return registerServicePortsFor(Object.create(ctx), { files })
   }
 
   it('refuses a replace whose item was deleted meanwhile, and keeps none of its files (codebase review F7)', async () => {
@@ -432,9 +437,9 @@ describe('media service', () => {
 
   it('remembers the old files of a replace the storage would not delete (codebase review F7)', async () => {
     const media = await uploadMedia(admin(), { filename: 'oud.jpg', data: await photo(300, 200) })
-    const storage = admin().files
+    const storage = requiredFilesPort(admin())
     const flaky = { ...storage, delete: async () => Promise.reject(new Error('storage unreachable')) }
-    await replaceMedia(Object.create(admin(), { files: { value: flaky } }) as ServiceContext, media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) })
+    await replaceMedia(registerServicePortsFor(Object.create(admin()), { files: flaky }), media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) })
     const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
     expect((await test.owner.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
   })
@@ -487,10 +492,10 @@ describe('media service', () => {
 
   it('remembers files the storage would not delete, and deletes them later', async () => {
     const media = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(40, 40) })
-    const storage = admin().files
+    const storage = requiredFilesPort(admin())
     let down = true
     const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }
-    const withFlaky = () => Object.create(admin(), { files: { value: flaky } }) as ServiceContext
+    const withFlaky = () => registerServicePortsFor(Object.create(admin()), { files: flaky })
 
     await deleteMedia(withFlaky(), media.id)
     await purgeMedia(withFlaky(), media.id)
@@ -526,10 +531,10 @@ describe('media service', () => {
 
     // Files the storage would not delete: written once they are really gone, from the orphans' job.
     await test.owner.delete(tables.events)
-    const storage = admin().files
+    const storage = requiredFilesPort(admin())
     let down = true
     const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }
-    const withFlaky = () => Object.create(admin(), { files: { value: flaky } }) as ServiceContext
+    const withFlaky = () => registerServicePortsFor(Object.create(admin()), { files: flaky })
     await deleteMedia(withFlaky(), later.id)
     await purgeMedia(withFlaky(), later.id)
     await listen()

@@ -15,6 +15,8 @@ import {
   type Follower,
   type Messages,
   type RebuildTrigger,
+  registerServicePorts,
+  type FilesDriver,
   type ServiceContext, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
 import { loadModules, requiredModules, type ShadeModule } from '@shadestack/core/installed'
@@ -147,17 +149,9 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     if (!found) throw new Error(`The ${data.plugin} plugin has no process named ${data.process}`)
 
     const vault = createVault(config.APP_SECRET, 'shade:plugin-settings', config.APP_SECRET_PREVIOUS)
-    let files: ServiceContext['files'] | undefined
+    let files: FilesDriver | undefined
     const system: ServiceContext = rootContext(db, `process ${data.plugin}:${data.process}`, {
       requestId,
-      get files() {
-        files ??= createFilesFor(config)
-        return files
-      },
-      get rebuild() {
-        rebuild ??= createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system })
-        return rebuild
-      },
       vault,
       apiUrl: config.apiUrl,
       adminUrl: config.adminUrl,
@@ -167,7 +161,6 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       teamOidcRequired: config.oidc?.required ?? false,
       trustedModuleKeys: config.trustedModuleKeys,
       releaseKeys: config.releaseKeys,
-      previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS),
       get leases() {
         return redisPorts().leases
       },
@@ -184,6 +177,19 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
         return redisPorts().cache
       },
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
+    })
+    // The service ports, registered with the kernel for this thread (RS10f): the context names no module, the
+    // registry holds the ports. The drivers stay lazy: the rebuild trigger's lease opens the Redis ports.
+    registerServicePorts({
+      get files() {
+        files ??= createFilesFor(config)
+        return files
+      },
+      get rebuild() {
+        rebuild ??= createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system })
+        return rebuild
+      },
+      previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS)
     })
     // The module's own actor: what its `uses` lists, nothing more (decision 0011).
     // Only this context has connections (decision 0014 point 13): they are the module's own, never inherited by other modules' subscriptions.

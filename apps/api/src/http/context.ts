@@ -39,18 +39,17 @@ export const closeRequestSteps: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
 }
 
-/** ServiceContext without an actor; auth middleware binds the principal. Storage, rebuild and the Redis ports resolve lazily. */
+/**
+ * ServiceContext without an actor; auth middleware binds the principal. The Redis ports resolve lazily. The service
+ * ports (files, rebuild, previews, the programs host) are not fields of the context (RS10f): the runtime registered
+ * them with the kernel at start, and core's callers read them from `kernel/service-ports.ts` — a module's context
+ * carries them as the SDK's `ctx` promises.
+ */
 export function baseContext(runtime: Runtime, via: Via): ServiceContext {
   return {
     db: runtime.db,
     actor: null,
     via,
-    get files() {
-      return runtime.files
-    },
-    get rebuild() {
-      return runtime.rebuild
-    },
     log,
     trace,
     // The request this context is made in (decision 0018 point 11.1); none for start-up and background work.
@@ -64,11 +63,8 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     teamOidcRequired: runtime.config.oidc?.required ?? false,
     trustedModuleKeys: runtime.config.trustedModuleKeys,
     releaseKeys: runtime.config.releaseKeys,
-    previews: runtime.previews,
     errorReporter: runtime.errorReporter,
     ...(runtime.threadTasks ? { threadTasks: runtime.threadTasks } : {}),
-    // The host of the client's programs (decision 0006 point 2), when SHADE_PROGRAMS_URL is set.
-    ...(runtime.programHost ? { programHost: runtime.programHost } : {}),
     // The ports for work in flight (decision 0007), on Redis; made on first use, like storage.
     get leases() {
       return runtime.redis.ports.leases

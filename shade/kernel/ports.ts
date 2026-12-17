@@ -87,7 +87,7 @@ export interface EmailDriver {
 }
 
 /**
- * Asks the frontends to rebuild (decision 0016). Services call `ctx.rebuild.request(...)` after committing a change
+ * Asks the frontends to rebuild (decision 0016). Services call the delivery module's front door after committing a change
  * that affects the live site.
  */
 export interface RebuildTrigger {
@@ -484,7 +484,7 @@ export interface CoordinationPorts {
 /*
  * The client's programs (decision 0006 point 2): the host that runs them beside the instance, `shade-programs`, reached through
  * this port. Its adapter lives in `apps/api/src/orchestrators/host.ts`, so core never names a host; tests use
- * `memoryProgramHost` (features/programs). An instance without a host has no port: programs can be approved there,
+ * `memoryProgramHost` (modules/programs/programs). An instance without a host has no port: programs can be approved there,
  * never run or called.
  */
 

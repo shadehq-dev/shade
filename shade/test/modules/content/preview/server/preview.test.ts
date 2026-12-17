@@ -6,6 +6,7 @@ import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signCorePreviewToken, signPreviewToken, verifyCorePreviewToken, verifyPreviewToken } from '../../../../../modules/content/preview/server/preview.ts'
 import { runAsReader } from '../../../../../modules/delivery/content-delivery/server/read-api.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 const PAGE = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'
@@ -54,7 +55,7 @@ describe('preview tokens', () => {
 
   // Decision 0012, threat model: preview tokens used by another module.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
-    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
     const pages = forModule(base, 'pages-probe')
     const other = forModule(base, 'other-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
@@ -78,7 +79,7 @@ describe('preview tokens', () => {
   })
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
-    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
     const pages = forModule(base, 'pages-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext
@@ -87,7 +88,7 @@ describe('preview tokens', () => {
     // The read API marks the reader it hands a read model when asked to (an untrusted module's content capability).
     const tx = { execute: async () => {} }
     const db = { transaction: async (run: (t: unknown) => Promise<unknown>) => run(tx) }
-    const ctx = { ...base, db, actor: { id: 'ai', role: 'ai', name: 'AI' } } as unknown as ServiceContext
+    const ctx = Object.create(base, { db: { value: db, enumerable: true }, actor: { value: { id: 'ai', role: 'ai', name: 'AI' }, enumerable: true } }) as unknown as ServiceContext
     const seen = (options?: { publishedOnly?: boolean }) => runAsReader(ctx, 'pages-probe', async reader => readPreviewToken(reader, token), options)
     expect(await seen({ publishedOnly: true })).toBeNull()
   })

@@ -5,13 +5,15 @@
  */
 import { eq } from 'drizzle-orm'
 import { asModule, type ServiceContext } from '../kernel/context.ts'
+import type { ServiceContext as ModuleServiceContext } from './server.ts'
 import { useLink, viewLink } from '../modules/business/codes/server/index.ts'
 import type { LinkView } from '../modules/business/codes/shared/index.ts'
 import type { ShadeModule } from '../kernel/modules/define.ts'
 import { notFound } from '../kernel/errors.ts'
 import { loadModules } from '../kernel/modules/loader.ts'
-import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
+import { SYSTEM_ACTOR_ID, type Actor } from '../kernel/actor.ts'
 import { bindPrincipal, forModule } from '../kernel/context.ts'
+import { registerServicePortsFor, type ServicePorts } from '../kernel/service-ports.ts'
 import type { Database } from '../kernel/db/index.ts'
 import { createTestDatabase, ownerOfTestDatabase } from '../kernel/db/testing.ts'
 import { MAIN_TENANT, scopedDb } from '../kernel/data/scoped.ts'
@@ -26,8 +28,8 @@ import { moduleCapabilities as moduleCapabilitiesTable, modules as modulesTable,
 import { withProcessConnections } from '../modules/packages/packages/server/connections.ts'
 import { refreshInstalledModuleSwitch as refreshSwitch } from '../exports/core.ts'
 import { handleFirst } from './handle-first.ts'
-import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
-import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
+import { memoryProgramHost } from '../modules/programs/programs/server/memory-host.ts'
+import { ProgramDeclaration } from '../modules/programs/programs/shared/programs.ts'
 import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
 import { rebuildPage } from '../modules/search/search/server/index.ts'
 import { loadCustomRoles, syncModuleRoles } from '../modules/team/team/server/roles.ts'
@@ -141,10 +143,10 @@ export { runQueuedJobs } from '../kernel/queue/queue.ts'
  * What SHADE's signed link at `url` (as a module's mail holds it) shows, or does when the person presses its button
  * (`followLink`, with the option chosen): the same `LinkView` its page shows (decision 0002 point 21.8). Experimental.
  */
-export async function openLink(ctx: ServiceContext, url: string): Promise<LinkView> {
+export async function openLink(ctx: ModuleServiceContext, url: string): Promise<LinkView> {
   return viewLink(ctx, linkFields(url))
 }
-export async function followLink(ctx: ServiceContext, url: string, choice?: string): Promise<LinkView> {
+export async function followLink(ctx: ModuleServiceContext, url: string, choice?: string): Promise<LinkView> {
   return useLink(ctx, { ...linkFields(url), ...(choice !== undefined ? { choice } : {}) })
 }
 function linkFields(url: string): { owner: string, purpose: string, token: string } {
@@ -168,7 +170,7 @@ export interface ProcessRunOnce {
  * seconds after a change, which a test does not wait for. Call it after creating, saving or publishing entries and
  * before searching them (`search` on a collection list, the content API's search).
  */
-export async function indexSearch(ctx: ServiceContext, collection: string): Promise<void> {
+export async function indexSearch(ctx: ModuleServiceContext, collection: string): Promise<void> {
   let after: string | null = null
   do after = await rebuildPage(ctx, collection, after)
   while (after !== null)
@@ -180,7 +182,7 @@ export async function indexSearch(ctx: ServiceContext, collection: string): Prom
  * `process` capability, default 10 000) for it to return. For a module's own tests: that its process does its work as
  * its own actor, and honours its signal. `runProcessOnce(ctx, module, 'presence', { forMs: 1000 })`.
  */
-export async function runProcessOnce(ctx: ServiceContext, plugin: ShadeModule, name: string, options: { forMs?: number } = {}): Promise<ProcessRunOnce> {
+export async function runProcessOnce(ctx: ModuleServiceContext, plugin: ShadeModule, name: string, options: { forMs?: number } = {}): Promise<ProcessRunOnce> {
   const process = plugin.processes?.find(candidate => candidate.name === name)
   if (!process) throw notFound(`The ${plugin.name} plugin has no process named ${name}`)
   const params = (plugin.capabilities?.process as { processes?: Record<string, { stopTimeoutMs?: number }> } | undefined)?.processes?.[name]
@@ -221,7 +223,7 @@ export interface TestInstanceOptions {
   /** Each module's stored settings, by name: every module given is installed and on. */
   settings?: Readonly<Record<string, Record<string, unknown>>>
   /** What every context carries besides the harness's (a mail driver, messages). */
-  context?: () => Partial<ServiceContext>
+  context?: () => Partial<ModuleServiceContext> & ServicePorts
 }
 
 export interface TestInstance {
@@ -235,7 +237,7 @@ export interface TestInstance {
    * A context as the module's code gets it, acting for `role` (`null`: nobody signed in): the module's own (`plugin`,
    * default the first given), with files refused, a rebuild that does nothing and the harness's vault.
    */
-  ctx: (role?: 'admin' | 'editor' | 'ai' | null, options?: { plugin?: string, extra?: Partial<ServiceContext> }) => ServiceContext
+  ctx: (role?: 'admin' | 'editor' | 'ai' | null, options?: { plugin?: string, extra?: Partial<ModuleServiceContext> & ServicePorts }) => ModuleServiceContext
   /** Switches the modules off, forgets their collections and permissions, and drops the database. */
   close: () => Promise<void>
 }
@@ -275,19 +277,29 @@ export async function testInstance(plugins: readonly ShadeModule[], options: Tes
     owner: test.owner,
     ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => {
       // Who acts is recorded by the kernel (`bindPrincipal`), as for a request: an `actor` in `extra` replaces the role's.
-      const { actor = role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null, ...rest } = { ...options.context?.(), ...extra } as Partial<ServiceContext>
-      return forModule(bindPrincipal({
+      // RS10f: the service ports are no fields of the context. The ones `extra` (or the instance's `context`) names
+      // are registered for the context made here, so the module's code reads them as the SDK promises on `ctx`;
+      // without them the harness registers a no-op rebuild trigger and no files driver (reading the port throws).
+      // Split by descriptor, not by value: a getter in `extra` must stay a getter, not run here.
+      const merged: PropertyDescriptorMap = { ...Object.getOwnPropertyDescriptors(options.context?.() ?? {}), ...Object.getOwnPropertyDescriptors(extra) }
+      const actorDescriptor = merged.actor
+      const actor = actorDescriptor ? (actorDescriptor.value as Actor) : role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null
+      const portKeys = new Set(['files', 'rebuild', 'mail', 'previews', 'programHost'])
+      const portDescriptors: PropertyDescriptorMap = { rebuild: { value: { request: () => {}, flush: async () => {} }, enumerable: true } }
+      const restDescriptors: PropertyDescriptorMap = {}
+      for (const [key, descriptor] of Object.entries(merged)) {
+        if (key === 'actor') continue
+        if (portKeys.has(key)) Object.assign(portDescriptors, { [key]: descriptor })
+        else restDescriptors[key] = descriptor
+      }
+      const made = bindPrincipal(Object.defineProperties({
         db: test.db,
         actor: null,
         via: role ? 'admin' : 'api',
-        get files(): never {
-          throw new Error('The test instance has no files driver: give one in extra')
-        },
-        rebuild: { request: () => {}, flush: async () => {} },
         vault,
-        apiUrl: 'https://admin.example.org',
-        ...rest
-      } as ServiceContext, actor), plugin)
+        apiUrl: 'https://admin.example.org'
+      }, restDescriptors) as ServiceContext as unknown as ModuleServiceContext, actor)
+      return forModule(registerServicePortsFor(made, Object.defineProperties({}, portDescriptors)), plugin)
     },
     close: async () => {
       setInstalledModuleSwitch([], [])
@@ -302,7 +314,7 @@ export async function testInstance(plugins: readonly ShadeModule[], options: Tes
 export type FakeProgramAnswer = (call: ProgramHostCall) => { status?: number, headers?: Record<string, string>, body?: string | Uint8Array }
 
 export interface FakeProgramHost {
-  /** The host to give the context: `testInstance(modules, { context: () => ({ host: fake.programHost }) })`. */
+  /** The host to give the context: `testInstance(modules, { context: () => ({ programHost: fake.programHost }) })`. */
   programHost: ProgramHost
   /** Every call it got, in order, with the service's name. */
   calls: (ProgramHostCall & { name: string })[]
@@ -313,7 +325,7 @@ export interface FakeProgramHost {
  * each service named is approved in the test database and running on the host, and answers what its function says (an
  * echo of the method and path by default). The module's `programs` capability still decides what it may call.
  * `const fake = await fakeProgramHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then
- * `shop.ctx('admin', { extra: { host: fake.programHost } })`.
+ * `shop.ctx('admin', { extra: { programHost: fake.programHost } })`.
  */
 export async function fakeProgramHost(db: Database, answers: Readonly<Record<string, FakeProgramAnswer | undefined>>): Promise<FakeProgramHost> {
   const memory = memoryProgramHost()

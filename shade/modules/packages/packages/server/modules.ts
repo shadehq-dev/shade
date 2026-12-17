@@ -26,6 +26,7 @@ import { isSwitchableModule } from '../../../../kernel/module-switch.ts'
 import { enableModuleSwitchInTransaction, moduleSwitchRow, refreshModuleSwitch } from '../../../../kernel/modules/module-switches.ts'
 import { followEveryAddress } from '../../../content/paths/server/index.ts'
 import { buildsHere } from '../../../../kernel/rebuild-lease.ts'
+import { rebuildPortQuiet } from '../../../../kernel/service-ports.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { readModulesOnWith, readyProviders, withProviderLock } from '../../../../kernel/providers/index.ts'
@@ -130,7 +131,7 @@ export async function refreshInstalledModuleSwitch(ctx: DataContext): Promise<vo
 subscribe('packages.module.switched', 'packages.addresses', async (ctx) => {
   await refreshInstalledModuleSwitch(ctx)
   await followEveryAddress(ctx)
-}, { claimsHere: ctx => buildsHere(ctx.rebuild) })
+}, { claimsHere: ctx => buildsHere(rebuildPortQuiet(ctx)) })
 
 /**
  * What the admin switches on and off: the installed modules and the ones that are on, and the switchable modules
@@ -314,7 +315,7 @@ export async function switchInstalledModule(
       log.error(`${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, { error })
     }
     const onSite = !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
-    if (onSite) ctx.rebuild.request(`Module ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
+    if (onSite) rebuildPortQuiet(ctx).request(`Module ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id ?? null)
   }
 }
 

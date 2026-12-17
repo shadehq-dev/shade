@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { SYSTEM_ACTOR_ID, log, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
+import { SYSTEM_ACTOR_ID, log, registerServicePortsFor, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
 import { auditLog, backupRuns } from '@shadestack/core/testing'
 import { sql } from 'drizzle-orm'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -37,7 +37,7 @@ const ENV = {
 describe('the backup before migrations, core\'s and the plugins\' (decisions 0004 point 6, 0007 point 9.5)', () => {
   let test: TestDatabase
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
-  const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} } })
+  const context = (): ServiceContext => registerServicePortsFor({ db: test.db, log, trace, actor: system, via: 'cli' }, { rebuild: { request: () => {}, flush: async () => {} } })
   beforeEach(async () => {
     test = await createTestDatabase()
   })

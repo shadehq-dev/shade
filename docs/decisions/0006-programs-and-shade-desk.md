@@ -1,6 +1,6 @@
 # 0006 — Programs beside an instance, and Shade Desk
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: SHADE's side of programs (points 2.4 to 2.8). The host for client code (point 2) is built but not yet released; Shade Desk (point 3) is in its own repository. How SHADE's side is built: `shade/features/programs/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 2.4 and 2.6; the body changes with the batch that builds each. Changes: [history](history/0006.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: SHADE's side of programs (points 2.4 to 2.8). The host for client code (point 2) is built but not yet released; Shade Desk (point 3) is in its own repository. How SHADE's side is built: `shade/modules/programs/programs/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 2.4 and 2.6; the body changes with the batch that builds each. Changes: [history](history/0006.md).
 
 ## Context
 A client's project sometimes needs code SHADE should not run itself: another language, long-running work, a program
@@ -113,12 +113,12 @@ where Shade Desk belongs.
 ## Threat model
 | Threat | Test |
 | --- | --- |
-| An editor, custom role, AI account, plugin, program or the system holds the programs actions | `shade/test/features/programs/server/programs.test.ts`, `shade/test/kernel/modules/loader.test.ts` |
-| A program is approved without the typed name, the password and a second factor | `shade/test/features/programs/server/programs.test.ts`, `e2e/tests/programs.spec.ts` |
-| A program's token reaches MCP, acts beyond its declared uses, or outlives its owner or the program | `shade/test/features/programs/server/programs.test.ts`, `shade/test/features/programs/server/host.test.ts` |
-| A raw token is kept, logged or shown beside a host | `shade/test/features/programs/server/host.test.ts`, `apps/api/test/orchestrators/host.test.ts` |
-| A plugin calls a program its capability does not name | `shade/test/features/programs/server/host.test.ts`, `shade/module-sdk/test/testing.programs.test.ts` |
-| An erase deletes SHADE's data while a program still keeps some | `shade/test/features/programs/server/host.test.ts` |
+| An editor, custom role, AI account, plugin, program or the system holds the programs actions | `shade/test/modules/programs/server/programs.test.ts`, `shade/test/kernel/modules/loader.test.ts` |
+| A program is approved without the typed name, the password and a second factor | `shade/test/modules/programs/server/programs.test.ts`, `e2e/tests/programs.spec.ts` |
+| A program's token reaches MCP, acts beyond its declared uses, or outlives its owner or the program | `shade/test/modules/programs/server/programs.test.ts`, `shade/test/modules/programs/server/host.test.ts` |
+| A raw token is kept, logged or shown beside a host | `shade/test/modules/programs/server/host.test.ts`, `apps/api/test/orchestrators/host.test.ts` |
+| A plugin calls a program its capability does not name | `shade/test/modules/programs/server/host.test.ts`, `shade/module-sdk/test/testing.programs.test.ts` |
+| An erase deletes SHADE's data while a program still keeps some | `shade/test/modules/programs/server/host.test.ts` |
 | A programs route lacks its permission check | `apps/api/test/sweep/access-table.ts`, `shade/test/contract/service-access.ts` |
 | A program's outgoing call reaches an undeclared or private address | To be built (SHADE's side); the host's own tests are in shade-programs |
 | An unpinned or unscanned image runs | To be built (SHADE's side); the host's own tests are in shade-programs |

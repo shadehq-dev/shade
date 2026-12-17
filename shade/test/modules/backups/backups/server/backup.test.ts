@@ -1,3 +1,4 @@
+import { asTestContext } from '../../../../../test/testing/context.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -21,8 +22,8 @@ describe('backups (decision 0007 point 9)', () => {
   let test: TestDatabase
   const key = randomBytes(32)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }
-  const context = (actor: Actor | null = system): ServiceContext => ({
-    db: test.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }
+  const context = (actor: Actor | null = system): ServiceContext => asTestContext({
+    db: test.db, log, trace, actor, via: 'cli'
   })
   beforeEach(async () => {
     test = await createTestDatabase()

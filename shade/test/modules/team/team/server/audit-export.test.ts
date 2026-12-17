@@ -25,6 +25,7 @@ import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../.
 import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 import { cookiesOf, totp } from '../../../../testing/team-auth.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * Exporting the audit log (decision 0018 point 12), the kind `audit` of the one way a copy of the instance's data leaves it
@@ -53,7 +54,7 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
   /** What was emailed: the admins are told of every export. */
   let sent: { to: string[], subject: string, text: string }[] = []
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

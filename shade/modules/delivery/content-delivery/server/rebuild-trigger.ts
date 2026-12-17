@@ -7,6 +7,7 @@ import type { Database } from '../../../../kernel/db/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../audit/audit/server/index.ts'
 import { recordError } from '../../../errors/errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
+import { registerServicePortsFor } from '../../../../kernel/service-ports.ts'
 import { keepRebuildLease, type RebuildLeaseOptions } from '../../../../kernel/rebuild-lease.ts'
 import { deliveriesUnfinished } from '../../../../kernel/events/index.ts'
 import { followPublicPaths } from '../../../content/paths/server/index.ts'
@@ -61,7 +62,7 @@ export interface RebuildTriggerOptions {
  *   11.1), then the rebuild target of every module that is on
  *   (the manifest's `rebuild`, decision 0012: the website module calls the site's own build hook and keeps its
  *   builds), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
- *   (`requestRebuild`, `ctx.rebuild.request`) are dropped, so rebuilds never loop.
+ *   (`requestRebuild`, the front door's rebuild port) are dropped, so rebuilds never loop.
  * - Only one rebuild in flight: a burst that completes while one is running waits for it, then fires (never two
  *   concurrent rebuilds).
  * - Never throws out of `request`; errors (a target that throws) go to `onError`, and the other targets still run.
@@ -76,7 +77,9 @@ export interface RebuildTriggerOptions {
  * - With `lease`, the entries' events reach only the worker that holds the rebuild lease (`kernel/rebuild-lease.ts`), so
  *   two workers don't each build part of a burst.
  */
-/** The rebuild port of a rebuild target's context: what it asks for is dropped. */
+/** The rebuild port a rebuild target's context carries: what it asks for is dropped, so rebuilds never loop (RS10f).
+ * RS10f: the port is registered with the kernel, so the target's context gets the no-op one registered for it.
+ */
 const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
 
 export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTrigger {
@@ -117,10 +120,10 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     for (const target of rebuildTargets()) {
       const ctx = systemContext()
       try {
-        // A rebuild never asks for another: the target's rebuild port takes nothing (`requestRebuild` goes through it
-        // too), so a target that asks can't make the site rebuild every burst forever.
-        const inRebuild = Object.create(ctx, { rebuild: { value: noRebuild, enumerable: true } }) as ServiceContext
-        await target.run(forModule(inRebuild, target.plugin), { reasons: burst, requestedById })
+        // A rebuild never asks for another: the target's context has the no-op port registered for it
+        // (`requestRebuild` and the SDK's `ctx.rebuild` read it too), so a target that asks can't make the site
+        // rebuild every burst forever.
+        await target.run(forModule(registerServicePortsFor(ctx, { rebuild: noRebuild }), target.plugin), { reasons: burst, requestedById })
       } catch (error) {
         // A failed rebuild target (the website module's build hook) goes to the error log as the module's.
         await recordError(ctx, { source: `package:${target.plugin}`, plugin: target.plugin, scope: 'rebuild', error })

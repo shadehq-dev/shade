@@ -6,7 +6,8 @@ import { tracedDb } from './db/traced.ts'
 import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf, unscopedTransaction } from './data/scoped.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, trace, traceFor, type TraceFn } from './trace.ts'
-import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
+import type { Cache, Connections, Counters, ErrorReporter, Leases, Messages, ThreadTasks, WorkQueue } from './ports.ts'
+import { filesPort, mailPort, previewsPort, programHostPort, rebuildPort } from './service-ports.ts'
 import type { Vault } from './vault.ts'
 import type { ReleaseKey } from './modules/release-keys.ts'
 
@@ -24,8 +25,12 @@ export interface ServiceContext {
    */
   actor: Actor | null
   via: Via
-  files: FilesDriver
-  rebuild: RebuildTrigger
+  /*
+   * The kernel's context names no module (decision 0019 point 1.3, RS10f): the ports a module owns — the files driver,
+   * the rebuild trigger, the preview tokens, the programs host, the mail driver — are not fields of the context.
+   * Core's callers ask for them in `kernel/service-ports.ts`; a module's context (`forModule`, `asModule`) carries
+   * them as lazy getters over the same registry, which is what the module SDK promises on `ctx`.
+   */
   /**
    * The id of the request this work started from (decision 0018 point 11.1): set when the API makes the context for a
    * request, and carried by the work the request starts (a queued job runs with it). Absent outside any request.
@@ -50,8 +55,6 @@ export interface ServiceContext {
    * Code can set it on a context of its own making, so what decides what a module may do asks `moduleOfContext`.
    */
   plugin?: string
-  /** Delivers email instead of the configured driver (tests, local development). */
-  mail?: EmailDriver
   /**
    * The SMTP host may be an address inside the server's own network (`SHADE_SMTP_ALLOW_INTERNAL`): a relay of the
    * instance's own, or a mail catcher in development. Without it such a host is refused before SHADE connects.
@@ -78,13 +81,6 @@ export interface ServiceContext {
   trustedModuleKeys?: readonly { name: string, publicKey: string }[]
   /** The release keys of the image (`release-keys.json`, read at start; decision 0019 point 6.1); none when the list is empty. */
   releaseKeys?: readonly ReleaseKey[]
-  /** Signs and reads preview tokens with the instance's secret (decision 0012); the API sets it. */
-  previews?: PreviewTokens
-  /**
-   * The host of the client's programs (decision 0006 point 2): `shade-programs`, set by the API when `SHADE_PROGRAMS_URL` and
-   * `SHADE_PROGRAMS_TOKEN` are; without it services can be approved, never run or called.
-   */
-  programHost?: ProgramHost
   /**
    * Trusted modules' thread tasks, each in a worker thread with a time and a memory budget (decision 0013 point 21).
    * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).
@@ -340,7 +336,7 @@ export function requireModuleOfContext(ctx: object, what: string): string {
 /**
  * `ctx` with another database handle, mostly a transaction: what a service does with it is kept exactly when the
  * transaction is (an invoice's file with its order, a reminder with its booking). Without spreading, so the lazy parts
- * (files, rebuild) stay lazy, and still the module's context it was (`moduleOfContext`). The handle runs as `ctx.db`
+ * stay lazy, and still the module's context it was (`moduleOfContext`). The handle runs as `ctx.db`
  * did (`scopedDb`, its owner and tenant), whoever's it was.
  */
 export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
@@ -451,6 +447,30 @@ export function moduleCallback<A extends unknown[], R>(plugin: string, callback:
 }
 
 /**
+ * The service ports on a module's context, as lazy getters over the kernel's registry (`kernel/service-ports.ts`): the
+ * module SDK promises them on `ctx` (`files`, `rebuild`, `mail`, `previews`, `programHost`), supplied from the front
+ * door of the module that registered each port. They are not fields of `ServiceContext` — the kernel's context names
+ * no module — but a module's context carries them, reading the registered port each time.
+ */
+function withServicePorts<C extends ServiceContext>(ctx: C): C {
+  // On the context itself, and not enumerable: a copy (`{ ...ctx }`) carries the context's own fields but no port —
+  // the ports live in the kernel's registry, not on the context — and spreading never reads them.
+  Object.defineProperties(ctx, {
+    files: { get(this: object) { return filesPort(this) ?? unavailable('files') }, enumerable: false, configurable: true },
+    rebuild: { get(this: object) { return rebuildPort(this) ?? unavailable('rebuild') }, enumerable: false, configurable: true },
+    mail: { get(this: object) { return mailPort(this) }, enumerable: false, configurable: true },
+    previews: { get(this: object) { return previewsPort(this) }, enumerable: false, configurable: true },
+    programHost: { get(this: object) { return programHostPort(this) }, enumerable: false, configurable: true }
+  })
+  return ctx
+}
+
+/** What a module's context reads for a port nobody registered: the owning module's front door refuses on it too. */
+function unavailable(port: string): never {
+  throw new Error(`No ${port} port is registered with the kernel: the API's bootstrap registers it at start`)
+}
+
+/**
  * The context a module's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
  * rebuild) stay lazy. Recorded as made for the module (`moduleOfContext`). Its handle runs as `package:<name>`
  * (`scopedDb`), its queries traced (`tracedDb`).
@@ -462,13 +482,13 @@ export function moduleCallback<A extends unknown[], R>(plugin: string, callback:
 export function forModule<C extends ServiceContext>(ctx: C, plugin: string): C {
   const actor = principalActorOf(ctx)
   const own = actor?.role === 'package' && actor.plugin !== plugin ? frozenActor(moduleActor(plugin)) : undefined
-  const made = recorded(Object.create(ctx, {
+  const made = recorded(withServicePorts(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
     db: { value: installedModuleDb(ctx.db, plugin), enumerable: true },
     ...(own ? { actor: actorDescriptor(own) } : {})
-  }) as C, plugin)
+  }) as C), plugin)
   return own ? recordPrincipal(made, own) : made
 }
 
@@ -479,13 +499,13 @@ export function forModule<C extends ServiceContext>(ctx: C, plugin: string): C {
  */
 export function asModule<C extends ServiceContext>(ctx: C, plugin: string): C {
   const actor = frozenActor(moduleActor(plugin))
-  return recordPrincipal(recorded(Object.create(ctx, {
+  return recordPrincipal(recorded(withServicePorts(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
     db: { value: installedModuleDb(ctx.db, plugin), enumerable: true },
     actor: actorDescriptor(actor)
-  }) as C, plugin), actor)
+  }) as C), plugin), actor)
 }
 
 /**
@@ -572,7 +592,7 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
 /**
  * The context for core's own work that no person started (decision 0010 point 16): `ctx` acting as the system actor
  * (`systemActor`), audited as `system: <name>`, holding exactly the modules' `system` grants. Without spreading, so lazy
- * parts (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
+ * The service ports stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
  * reading the site's public addresses. Made over a module's context, it is no module's (`moduleOfContext` is null).
  * Its handle runs as the kernel (`scopedDb`), on the same transaction when `ctx` is on one.
  */
@@ -594,7 +614,7 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
  * The context for core's own work that starts from no context (decision 0010 point 16.2): a trigger with no request
  * behind it, a worker thread's first context. Acting as the system actor (`systemActor`), audited as `system: <name>`,
  * holding exactly what the system holds, with the kernel's logger and tracer (so its lines carry the request id of the
- * work they run in). `ports` are the rest of what the work needs (files, vault, mail, queue…), copied with their getters
+ * work they run in). `ports` are the rest of what the work needs (vault, queue…), copied with their getters
  * so a lazy port stays lazy; `db`, `actor`, `plugin`, `log` and `trace` are never taken from it, and `via` is `'cli'` unless `ports` gives one.
  * `db` is the raw pool: the context's handle is made over it, running as the kernel (`scopedDb`).
  * Where there is a context to start from, use `systemContext` instead.

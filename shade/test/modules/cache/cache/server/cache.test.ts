@@ -23,6 +23,7 @@ import { updateMedia, uploadMedia } from '../../../../../modules/media/media/ser
 import { deleteMedia, restoreMedia } from '../../../../../modules/media/media/server/trash.ts'
 import { updateSettings } from '../../../../../modules/settings/settings/server/settings.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * The modules' cache (decision 0007 point 3, KA5): `moduleCache(ctx)` in Redis behind the cache port, for trusted
@@ -60,7 +61,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
   })
 
   /** An admin's context in one container; `cache` is that container's cache port (both share the memory ports). */
-  const admin = (cache: Cache | undefined = ports.cache): ServiceContext => ({
+  const admin = (cache: Cache | undefined = ports.cache): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

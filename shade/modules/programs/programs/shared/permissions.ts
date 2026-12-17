@@ -1,4 +1,4 @@
-import { defineModulePermissions } from '../../../kernel/module.ts'
+import { defineModulePermissions } from '../../../../kernel/module.ts'
 
 /** The programs module's permissions (decision 0006 point 2). */
 export const programsPermissions = defineModulePermissions('programs', {

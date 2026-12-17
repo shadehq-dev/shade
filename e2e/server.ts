@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createTeamMember, log, trace, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, log, registerServicePortsFor, trace, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
@@ -58,19 +58,17 @@ async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise
   const unavailable = (): never => {
     throw new Error('Not available while seeding')
   }
-  const ctx: ServiceContext = {
+  // RS10f: the service ports are registered with the kernel for the context, not fields of it; unavailable here.
+  const ctx: ServiceContext = registerServicePortsFor({
     db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'E2E' },
     via: 'cli',
-    get files() {
-      return unavailable()
-    },
-    get rebuild() {
-      return unavailable()
-    },
     log,
     trace
-  }
+  }, {
+    files: unavailable(),
+    rebuild: unavailable()
+  })
   try {
     // A trusted module's server package (decision 0011), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.

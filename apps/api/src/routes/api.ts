@@ -390,7 +390,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The client's programs (decision 0006 point 2): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.
-  personal.group({ prefix: '/programs' }, group => group
+  personal.group({ prefix: '/programs', middleware: [moduleOn('programs')] }, group => group
     .get('', programs.index)
     .get('/host', programs.host)
     .post('', programs.store)
@@ -476,7 +476,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
   // Channels (decision 0013): the team's chats modules' messages go to, a test message, each one's delivery log.
-  api.group({ prefix: '/channels' }, group => group
+  api.group({ prefix: '/channels', middleware: [moduleOn('channels')] }, group => group
     .get('/kinds', channels.kinds)
     .get('', channels.index)
     .post('', channels.store)
@@ -502,10 +502,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
     // Proof of consent (decision 0017 point 6): a visitor's receipts by the id their banner showed them, session only too.
-    .post('/consent/receipts/find', consent.findReceipts)
-    .post('/consent/receipts/erase', consent.eraseReceipts)
+    .post('/consent/receipts/find', moduleOn('consent'), consent.findReceipts)
+    .post('/consent/receipts/erase', moduleOn('consent'), consent.eraseReceipts)
   // The banner configurations the site has had (admins).
-  api.get('/consent/configurations', consent.configurations)
+  api.get('/consent/configurations', moduleOn('consent'), consent.configurations)
 
   // The error log and security alerts (decision 0018). Modules' admin parts that failed in an editor's browser
   // (decision 0018): any signed-in editor, 16 KB, 30 per account in ten minutes.

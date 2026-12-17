@@ -8,6 +8,8 @@ import { can, systemActions } from '../../kernel/permissions.ts'
 import { systemActor } from '../../kernel/actor.ts'
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
+import { registerServicePorts } from '../../kernel/service-ports.ts'
+import type { FilesDriver } from '../../kernel/ports.ts'
 
 describe('a context on a transaction', () => {
   let test: TestDatabase
@@ -175,25 +177,42 @@ describe('rootContext', () => {
     }
   })
 
-  it('takes the other ports given, with a lazy one staying lazy, and the way in when one is given', () => {
-    let opened = 0
+  it('takes the other ports given, and the way in when one is given', () => {
     const ctx = rootContext(db, 'process shop:sync', {
       requestId: 'req-1',
-      via: 'api',
-      get files() {
-        opened++
-        return {} as ServiceContext['files']
-      }
+      via: 'api'
     })
     expect(ctx.requestId).toBe('req-1')
     expect(ctx.via).toBe('api')
-    expect(opened).toBe(0)
-    void ctx.files
-    expect(opened).toBe(1)
-    // What derives from it keeps the lazy part lazy and is still no module's.
-    const derived = withDb(ctx, db)
-    expect(opened).toBe(1)
-    expect(moduleOfContext(derived)).toBeNull()
+    expect(moduleOfContext(withDb(ctx, db))).toBeNull()
+  })
+
+  it('carries the service ports a module registered, lazily, on the module\'s context only (RS10f)', () => {
+    // The kernel's context names no module: the ports are in the kernel's registry, a getter staying lazy.
+    let opened = 0
+    registerServicePorts({
+      get files() {
+        opened++
+        return {} as FilesDriver
+      }
+    })
+    try {
+      const core = rootContext(db, 'process shop:sync')
+      expect(opened).toBe(0)
+      // A module's context carries the port as the SDK's `ctx.files` promises, reading the registry.
+      const module = forModule(core, 'shop')
+      expect(opened).toBe(0)
+      void (module as unknown as { files: FilesDriver }).files
+      expect(opened).toBe(1)
+      // What derives from it keeps the port lazy, and is still the module's.
+      const derived = withDb(module, db)
+      expect(opened).toBe(1)
+      expect(moduleOfContext(derived)).toBe('shop')
+      // Core's own context does not carry it: the context names no module.
+      expect('files' in core).toBe(false)
+    } finally {
+      registerServicePorts({ files: undefined })
+    }
   })
 
   it('never takes the actor, the database or a plugin from the ports', () => {

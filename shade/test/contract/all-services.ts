@@ -246,7 +246,7 @@ export { CHANNEL_RETRIES, channelQueue, createChannel, deleteChannel, listChanne
 // Outgoing signed webhooks (decision 0013 point 16): the Webhooks screen's services, and a module's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, setWebhookSeams, updateWebhookEndpoint } from '../../modules/webhooks/webhooks/server/index.ts'
 // The client's programs (decision 0006 point 2): the Programs screen's programs, and their tokens.
-export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgram, programApprovalFactors, programHostState, programLogs, programMetrics, programPasskeyOptions, startProgram, stopProgram, NEEDS_SECOND_FACTOR_FOR_PROGRAM, PROGRAM_APPROVAL_ATTEMPTS, type ProgramIdentity } from '../../features/programs/server/index.ts'
+export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgram, programApprovalFactors, programHostState, programLogs, programMetrics, programPasskeyOptions, startProgram, stopProgram, NEEDS_SECOND_FACTOR_FOR_PROGRAM, PROGRAM_APPROVAL_ATTEMPTS, type ProgramIdentity } from '../../modules/programs/programs/server/index.ts'
 // The host of the client's programs (decision 0006 point 2): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export { ProgramHostError, type HostedProgram, type HostedProgramStatus, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramHostErrorCode, type ProgramMetricSample } from '../../kernel/ports.ts'
 // Realtime updates (decision 0014 point 11): a module says a route's answer changed; the API streams it to the pages.

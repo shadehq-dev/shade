@@ -39,6 +39,8 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 import '../../../../modules/accounts/accounts/server/entity-exports.ts'
 import { registerEntityExport } from '../../../../kernel/entities/index.ts'
 import { widgetsEntity, widgetsTable, widgetsExportAccess, CREATE_WIDGETS_TABLE } from '../../../testing/fixtures/entities.ts'
+import { asTestContext } from '../../../../test/testing/context.ts'
+import { requiredFilesPort } from '../../../../kernel/service-ports.ts'
 
 registerEntityExport(widgetsEntity, widgetsTable, widgetsExportAccess)
 
@@ -74,7 +76,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
   /** What was emailed: the admins are told of every export. */
   let sent: { to: string[], subject: string, text: string }[] = []
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,
@@ -216,7 +218,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     expect(manifest.files.find(file => file.path === 'collections/entry-probe-posts.ndjson')!.rows).toBe(1)
     // The original as stored (the upload took its metadata out), byte for byte, and its details.
     const [row] = await test.owner.select().from(tables.media)
-    const stored = (await system().files.get(row!.storageKey))!
+    const stored = (await requiredFilesPort(system()).get(row!.storageKey))!
     expect(sha256(files.get(`media/files/${media.id}/team photo.png`)!)).toBe(sha256(stored))
     expect(lines(files.get('media/media.ndjson'))).toEqual([expect.objectContaining({ id: media.id, filename: 'team photo.png', type: 'image/png', size: stored.length, alt: { nl: '' } })])
     expect(lines(files.get('team.ndjson'))).toEqual([expect.objectContaining({ id: ann.id, name: 'Ann', email: 'ann@example.com', role: 'admin' })])

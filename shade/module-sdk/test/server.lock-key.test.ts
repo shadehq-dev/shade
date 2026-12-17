@@ -5,6 +5,7 @@ import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.t
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
 import { lockKey } from '../server.ts'
+import { asTestContext } from '../../test/testing/context.ts'
 
 /*
  * A module's own locks (concurrency pass, 13 November 2026): `lockKey` serialises two transactions of one module on one
@@ -22,7 +23,7 @@ function gate() {
 
 describe('lockKey', () => {
   let test: TestDatabase
-  const base = (): ServiceContext => ({
+  const base = (): ServiceContext => asTestContext({
     db: test.db,
     actor: { id: 'plugin', role: 'package', name: 'package:shop', plugin: 'shop' },
     via: 'admin',

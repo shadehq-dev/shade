@@ -24,6 +24,7 @@ import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
 import { chunks, fakeTarget, rowsDump, stampedMigrations } from '../../../../testing/backups.ts'
 import { cookiesOf, totp } from '../../../../testing/team-auth.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * Downloading a backup from the admin (decision 0007 point 10): the producer `backup` on the one way a copy of the
@@ -69,7 +70,7 @@ describe('downloading a backup (decision 0007 point 10)', () => {
   const key = randomBytes(32)
   const vault = createVault('v'.repeat(32))
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

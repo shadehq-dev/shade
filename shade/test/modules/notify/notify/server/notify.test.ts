@@ -1,4 +1,5 @@
 // What the team's own settings need, and the capability check the API runs, as the API registers them.
+import { asTestContext } from '../../../../../test/testing/context.ts'
 import '../../../../../modules/team/team/server/kept-data.ts'
 import { activeCapabilityParams } from '../../../../../modules/packages/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
@@ -68,7 +69,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   function ctx(actor: Actor | null = null): ServiceContext {
-    return { db: test.db, actor, via: actor ? 'admin' : 'api', vault, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } } as ServiceContext
+    return asTestContext({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } })
   }
   const salonCtx = () => asModule(ctx(), 'salon')
   const reminder = (to = 'ann@example.org') => ({ to: { email: to }, subject: 'Je afspraak morgen', text: 'Tot morgen om 10:00.' })

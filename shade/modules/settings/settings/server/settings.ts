@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { announce } from '../../../../kernel/coordination/follow.ts'
+import { rebuildPortQuiet } from '../../../../kernel/service-ports.ts'
 import { assertUnchangedSince, conflict, fromZodError, INVALID_INPUT, notFound, parseInput, validation } from '../../../../kernel/errors.ts'
 import { isReadOnlyTransaction } from '../../../../kernel/data/scoped.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -169,7 +170,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     await emitEvent(withDb(ctx, tx), 'settings.settings.saved', { type: 'settings', id: String(ROW_ID) }, { changed })
   })
   if (changed.length) {
-    ctx.rebuild.request('update site settings', ctx.actor?.id)
+    rebuildPortQuiet(ctx).request('update site settings', ctx.actor?.id ?? null)
     // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0007 point 3), and
     // the time zone (the modules' cron schedules without one of their own run in it; decision 0013 point 13).
     if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')

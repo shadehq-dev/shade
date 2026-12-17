@@ -20,6 +20,7 @@ import { getMediaUsage, listMedia, uploadMedia } from '../../../../../modules/me
 import { deleteMedia, purgeExpiredMedia, purgeMedia, restoreMedia } from '../../../../../modules/media/media/server/trash.ts'
 import { purgeExpired, updateRetention } from '../../../../../features/retention/server/retention.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 
@@ -47,7 +48,7 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

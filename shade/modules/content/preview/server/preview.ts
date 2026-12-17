@@ -4,6 +4,7 @@ import { requireModuleOfContext } from '../../../../kernel/context.ts'
 import { unauthorized } from '../../../../kernel/errors.ts'
 import { assertCan } from '../../../../kernel/permissions.ts'
 import type { CorePreviewClaims, PreviewTokenClaims, PreviewTokens } from '../../../../kernel/ports.ts'
+import { previewsPort } from '../../../../kernel/service-ports.ts'
 import { CorePreviewPayload, PreviewTokenPayload } from '../shared/index.ts'
 
 /** Preview links are valid for 10 minutes. */
@@ -121,10 +122,19 @@ function issuerOf(ctx: ServiceContext): string {
   return requireModuleOfContext(ctx, 'Preview tokens')
 }
 
-const previewsOf = (ctx: ServiceContext): PreviewTokens => {
-  if (!ctx.previews) throw new Error('This context has no preview tokens (the API gives every request one)')
-  return ctx.previews
+/**
+ * The preview tokens port the API registered with the kernel at start (RS10f: the kernel's context names no module, so
+ * `ctx.previews` is gone; the SDK's `ctx.previews` reads the same registered port through this front door). Refused when
+ * none was registered (the API gives every process one).
+ */
+export function previewTokens(ctx?: object): PreviewTokens {
+  const port = previewsPort(ctx)
+  if (!port) throw new Error('No preview tokens port is registered with the kernel: the API\'s bootstrap registers it at start')
+  return port
 }
+
+// RS10f: the port the API registered with the kernel at start, read through this part's front door.
+const previewsOf = (ctx: ServiceContext): PreviewTokens => previewTokens(ctx)
 
 /**
  * Signs a preview token for the module whose code calls it (decision 0012; `@shadestack/module-sdk/server`): `subject`

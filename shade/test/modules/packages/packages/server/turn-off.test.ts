@@ -18,6 +18,7 @@ import { setModuleEnabled, turnOffModule } from '../../../../../modules/packages
 import '../../../../../modules/packages/packages/server/capabilities.ts'
 import { runQueuedJobs } from '../../../../../kernel/queue/queue.ts'
 import { testContext } from '../../../../testing/context.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
 import { publicAddresses, type PublishedAddress } from '../../../../../modules/content/paths/server/addresses.ts'
 
 /*
@@ -93,7 +94,7 @@ describe('the plugin switch as an event', () => {
 
   it('tells the other admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     const sent: { to: string[], subject: string, text: string }[] = []
-    const mailing: ServiceContext = Object.create(admin(), { mail: { value: { send: async (message: { to: string[], subject: string, text: string }) => void sent.push(message) } } })
+    const mailing: ServiceContext = registerServicePortsFor(Object.create(admin()), { mail: { send: async (message: { to: string[], subject: string, text: string }) => void sent.push(message) } })
     await updateEmailSettings(mailing, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
     await test.owner.insert(tables.teamMembers).values([
       { email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' },

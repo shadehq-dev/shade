@@ -1,3 +1,4 @@
+import { requiredFilesPort } from '../../../../kernel/service-ports.ts'
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { inTransaction, type ServiceContext, withDb } from '../../../../kernel/context.ts'
@@ -254,7 +255,7 @@ async function queuePurges(ctx: ServiceContext, rows: readonly Row[], what: (row
 async function hostOf(ctx: ServiceContext, row: Row): Promise<string | null> {
   try {
     if (row.fronts === 'site') return new URL((await readSiteSettings(ctx)).siteUrl).host
-    if (row.fronts === 'media') return new URL(ctx.files.url('purge')).host
+    if (row.fronts === 'media') return new URL(requiredFilesPort(ctx).url('purge')).host
     if (row.fronts === 'frontend' && row.frontendId) {
       const [frontend] = await db(ctx).select({ origin: frontendsTable.origin }).from(frontendsTable).where(eq(frontendsTable.id, row.frontendId))
       return frontend ? new URL(frontend.origin).host : null

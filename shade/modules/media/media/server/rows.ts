@@ -1,3 +1,4 @@
+import { requiredFilesPort } from '../../../../kernel/service-ports.ts'
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
@@ -37,7 +38,7 @@ export async function findRow(db: DbOrTx, id: string, lock = false, place: 'libr
  * addresses of the files deleted go to `mediaFilesDeleted` (a CDN in front of them is purged, decision 0016 point 11.3).
  */
 export async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
-  const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
+  const results = await Promise.allSettled(keys.map(key => requiredFilesPort(ctx).delete(key)))
   const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
   if (failed.length) await db(ctx).insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
   await mediaFilesDeleted(ctx, keys.filter((_, index) => results[index]!.status === 'fulfilled'))

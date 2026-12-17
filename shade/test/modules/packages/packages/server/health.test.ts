@@ -14,6 +14,7 @@ import { recordProcessStatus } from '../../../../../modules/packages/packages/se
 import { untrustedModuleOf } from '../../../../../modules/packages/packages/server/untrusted.ts'
 import { log } from '../../../../../kernel/log.ts'
 import { trace } from '../../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * Each module's health (decision 0013 point 19; module platform design §4.9, §8): measured by SHADE from its
@@ -64,7 +65,7 @@ describe('plugin health (decision 0013)', () => {
     setInstalledModuleSwitch([], [])
   })
 
-  const context = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => ({
+  const context = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,
@@ -79,7 +80,7 @@ describe('plugin health (decision 0013)', () => {
     cache: coordination.cache,
     plugins: () => [shop, blog, weather()] as ShadeModule[],
     contextFor: () => context(),
-    system: { ...context(), mail: { send: async () => {} } },
+    system: asTestContext({ ...context(), mail: { send: async () => {} } }),
     timeoutMs: 200,
     ...values
   })

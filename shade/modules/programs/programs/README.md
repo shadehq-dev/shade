@@ -9,13 +9,13 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
 
 - **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the programs module’s actions
   `programs.read` and `programs.manage` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
-- `shade/features/programs/shared/programs.ts`: `ProgramDeclaration`, the schema of `program.json`, mirroring
+- `shade/modules/programs/programs/shared/programs.ts`: `ProgramDeclaration`, the schema of `program.json`, mirroring
   shade-programs' `src/declaration.ts` (keep both in step): `ProgramName`, `PinnedImage`, `limits`, `ports`,
   `capabilities` (`network.hosts`, `uses`, `personalData`). Also `ProgramStatus` (`pending`, `approved`, `revoked`),
   `ProgramView`, `RegisterProgramInput`, `ApproveProgramInput` (the typed name, the password, and a code or a passkey
   assertion, exactly one) and `ApprovedProgram` (the view, and the raw token only without a host), `ProgramLogsQuery` (`lines`, 1 to 1000,
   200 by default), `ProgramMetricsQuery` (`since`, an ISO time), `ProgramLogs` and `ProgramMetrics`.
-- `shade/features/programs/server/programs.ts` (module `programs`, `shade/exports/modules.ts`):
+- `shade/modules/programs/programs/server/programs.ts` (module `programs`, `shade/exports/modules.ts`):
   - `listPrograms` (`programs.read`).
   - `registerProgram` (`programs.manage`): VALIDATION for a declaration that doesn't parse (one issue per problem), a
     port listed twice (`programs.errors.portTwice`) or a use a module may never hold (`mayHold('package', …)`,
@@ -38,7 +38,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
     is the answer's `hostError`, never a rollback. With a host the answer has no `token` (step H6): every start
     issues one. `registerProgram` also refuses `personalData` without a port
     (`programs.errors.personalDataPort`).
-- `shade/features/programs/server/host.ts` (step H5): `programHostState` (`programs.read`: `{ configured: false }`,
+- `shade/modules/programs/programs/server/host.ts` (step H5): `programHostState` (`programs.read`: `{ configured: false }`,
   `{ configured, reachable: false, error }` or the host's programs by name), `startProgram` and `stopProgram`
   (`programs.manage`, approved only; a start registers first when the host answers NOT_FOUND; audited
   `programs.start`, `programs.stop`). `startProgram` (step H6) issues a new token under the `programs` lock
@@ -52,16 +52,16 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   UNAVAILABLE `programs.errors.hostUnreachable`, NOT_FOUND → CONFLICT `notOnHost`, CONFLICT and VALIDATION →
   `hostRefused` with the host's words, TIMEOUT and BAD_GATEWAY → UNAVAILABLE `programTimeout`, `programFailed`),
   `hostOf` (CONFLICT `programs.errors.noHost` without one), `approvedProgram`.
-- `shade/features/programs/server/calls.ts`: `callProgram(ctx, name, request)` for core and trusted modules (the
+- `shade/modules/programs/programs/server/calls.ts`: `callProgram(ctx, name, request)` for core and trusted modules (the
   module SDK's server entry). A module's context (`moduleOfContext`) needs the `programs` capability
   (`requireCapability`) naming the program, else `permissionRefused('capability.programs', …)`, counted for the
   module. `ProgramRequest` (`shared/programs.ts`): `method` (GET by default), `path`, `port`, `headers` (lower-cased,
   `PROGRAM_CALL_HEADERS` only), `body` (string or bytes, 1 MB, `programs.errors.bodyTooLarge`), `timeoutMs` (100 to
   60 000, 10 000 by default). Answers a `Response` (no body for 204, 205, 304 and HEAD).
-- `shade/features/programs/server/manifest.ts`: the `programs` capability (`ProgramsParamsSchema`, `{ names }`,
+- `shade/modules/programs/programs/server/manifest.ts`: the `programs` capability (`ProgramsParamsSchema`, `{ names }`,
   trusted only, a line per name, optional allowed), listed in `shade/exports/manifest-parts.ts`; `ModuleCapabilities`
   and `CAPABILITY_NAMES` in `kernel/modules/capabilities/types.ts`.
-- `shade/features/programs/server/kept-data.ts`: the personal data source `programs` (label
+- `shade/modules/programs/programs/server/kept-data.ts`: the personal data source `programs` (label
   `privacy.kinds.programs`): every approved program with `personalData`, asked through `ctx.programHost.personalData` with
   `{ email }` (`kept: person`) or `{ accountIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
   the host asks the program at `POST /.well-known/shade/personal-data/find` (`{ records }`) and `…/erase`
@@ -73,7 +73,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   The account data source `programs-accounts` finds nothing and, when an account is deleted, enqueues
   `programs.erase-accounts` in the same transaction (`programAccountErasures`: 8 tries, a minute's backoff, the error
   log when it gives up, and planned again a day later, until it works).
-- `shade/features/programs/server/memory-host.ts`: `memoryProgramHost()`, a host in memory for tests (with the
+- `shade/modules/programs/programs/server/memory-host.ts`: `memoryProgramHost()`, a host in memory for tests (with the
   tokens starts brought, log lines and samples). The module SDK's testing entry builds `fakeProgramHost(db, answers)`
   on it: each named program approved in the test database and running, answering what the test's function returns.
 - What shade-programs (the host, its own repository) does for these, as decided in 0006 point 2:
@@ -98,9 +98,9 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   only in `apps/api/src/config.ts` (`config.programHost`); `.env.example` and `deploy/compose.yml` pass them to every
   container role. The host gives a started container the program's token as `SHADE_TOKEN` and SHADE's API address as
   `SHADE_API_URL`, as environment variables passed to `docker run` by name only, never on a command line.
-- `shade/features/programs/server/alerts.ts`: the security alert rule `programs` (`programs.approve`,
+- `shade/modules/programs/programs/server/alerts.ts`: the security alert rule `programs` (`programs.approve`,
   `programs.revoke`).
-- `shade/features/programs/server/programs.sql.ts`: `programs` (name pk, description, declaration jsonb,
+- `shade/modules/programs/programs/server/programs.sql.ts`: `programs` (name pk, description, declaration jsonb,
   image_digest, status `program_status`, approved_by → team member set null, approved_at, token_id → `api_tokens` set
   null, created_at, updated_at)), with the token kind `program` and
   `api_tokens.actions`.
@@ -113,7 +113,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   above `CEILINGS.program`; `assertSignedIn` refuses it. `programs.read` and `programs.manage` are core actions
   in the `admin` and `in-person` classes, so no module, program, token or AI holds them. A person's name
   may not start with `program:`. The API does not count a program's refusals as an account's.
-- The admin screen: `shade/features/programs/admin/pages/programs.vue` and
+- The admin screen: `shade/modules/programs/programs/admin/pages/programs.vue` and
   `components/ProgramApprovalModal.vue` (the passkey through `usePasskeyAssertion`), texts under `programs.*`; its
   sidebar entry `app.nav.programs`. The API tokens screen shows a program's token as acting as the program, with a
   link to Programs instead of **Revoke**.
@@ -130,7 +130,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
 
 ## Tests
 
-- `shade/test/features/programs/server/programs.test.ts` (Postgres): the actions stay with admins (refused for an editor,
+- `shade/test/modules/programs/server/programs.test.ts` (Postgres): the actions stay with admins (refused for an editor,
   a custom role, an AI account, a module's, the system's and a program's own actor; never assignable, never a
   module's, never MCP's); a declaration's shape, ports and uses checked, each problem by itself; registering as
   pending, audited, no token; approving only with the name typed and the password with a second factor, five tries;
@@ -139,7 +139,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   and a new declaration waiting again; the token ending with its owner's account; the declaration handed to the host
   as trusted when approved (without a token in the answer) and taken off when revoked, and an approval that stands
   when the host is down.
-- `shade/test/features/programs/server/host.test.ts` (Postgres, the memory host): without a host, approved but never run or
+- `shade/test/modules/programs/server/host.test.ts` (Postgres, the memory host): without a host, approved but never run or
   called; started (registered first) and stopped, audited, admins only, a host that doesn't answer a state on the
   screen and UNAVAILABLE for a change; revoked and taken off later when the host was down; personal data without a
   port refused; calls through the host as a `Response`, with the rules on path, headers, body and time and the host's

@@ -11,6 +11,7 @@ import '../../../../../exports/manifest-parts.ts'
 import { ERROR_SEND_TIMEOUT_MS, registerErrorForwarder, reportOutside, resetErrorForwardingWarnings, unregisterErrorForwarder, type ErrorForwardAnswer } from '../../../../../modules/errors/errors/server/forwarding.ts'
 import { recordError } from '../../../../../modules/errors/errors/server/errors.ts'
 import type { ErrorGroup } from '../../../../../modules/errors/errors/shared/errors.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({
   id: 'g1', source: 'api', level: 'error', plugin: null, scope: null, reported: 'server', name: 'TypeError', message: 'boom', stack: null,
@@ -19,7 +20,7 @@ const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({
   ...over
 })
 
-const context = (errorReporter?: ErrorReporter): ServiceContext => ({
+const context = (errorReporter?: ErrorReporter): ServiceContext => asTestContext({
   db: {} as never, log, trace, actor: null, via: 'api', files: undefined as never,
   rebuild: { request: () => {}, flush: async () => {} },
   ...(errorReporter ? { errorReporter } : {})

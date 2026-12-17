@@ -1,4 +1,4 @@
-import { ProgramHostError, type HostedProgram, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramMetricSample } from '../../../kernel/ports.ts'
+import { ProgramHostError, type HostedProgram, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramMetricSample } from '../../../../kernel/ports.ts'
 
 /*
  * A host in memory for tests (decision 0006 point 2): what shade-programs keeps and answers, without Docker. A started program

@@ -6,6 +6,7 @@ import { EmailSettings, type EmailSettingsView } from '../../shared/email.ts'
 import { createBrevoDriver } from './brevo.ts'
 import { createSmtpDriver } from './smtp.ts'
 import type { EmailDriver } from './types.ts'
+import { mailPort } from '../../../../../kernel/service-ports.ts'
 
 /*
  * The email settings as stored, and the driver they choose: shared by sending (email.ts) and the bounces (events.ts),
@@ -27,9 +28,10 @@ export async function stored(db: DbOrTx): Promise<{ settings: EmailSettings | nu
 export const isConfigured = (settings: EmailSettings | null, secrets: EmailSettingsView['secrets']): boolean =>
   !!settings && (settings.driver === 'brevo' ? secrets.brevoApiKey : !!settings.smtp.host)
 
-/** The driver the settings choose (or the context's, in tests). */
+/** The driver the settings choose (or the mail port registered for this context, in tests — RS10f: `ctx.mail` is gone). */
 export async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<EmailDriver> {
-  if (ctx.mail) return ctx.mail
+  const override = mailPort(ctx)
+  if (override) return override
   const secrets = await readProviderSecrets(ctx, PROVIDER, ['smtpPassword', 'brevoApiKey'])
   if (settings.driver === 'brevo') {
     if (!secrets.brevoApiKey) throw conflict({ key: 'email.errors.noBrevoKey' }, 'Email is not set up: the Brevo API key is missing')

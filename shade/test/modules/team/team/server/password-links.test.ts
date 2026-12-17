@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { memoryCoordination } from '../../../../../kernel/coordination/memory.ts'
@@ -232,9 +233,9 @@ describe('password links', () => {
   it('keeps a new member whose invitation could not be sent, and says so, so it can be sent again (review F2)', async () => {
     await emailOn()
     // The mail server refuses the invitation (a link mail is never kept to try again).
-    const failing: ServiceContext = Object.create(system(), { mail: { value: { send: async () => {
+    const failing: ServiceContext = registerServicePortsFor(Object.create(system()), { mail: { send: async () => {
       throw new Error('Connection refused')
-    } } } })
+    } } })
     const eva = await createTeamMember(failing, { email: 'eva@example.org', name: 'Eva', role: 'editor', invite: true })
     expect(eva).toMatchObject({ email: 'eva@example.org', invitationSent: false })
     expect(await test.owner.$count(tables.teamMembers)).toBe(1)

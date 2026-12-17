@@ -6,6 +6,7 @@ import { desc } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalFiles } from '../../modules/media/media/server/files/index.ts'
 import { forModule, type ServiceContext } from '../../kernel/context.ts'
+import { asTestContext } from '../../test/testing/context.ts'
 import { moduleActor, type Actor } from '../../kernel/actor.ts'
 import { setCustomRoles } from '../../modules/team/team/shared/roles.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
@@ -118,7 +119,8 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
   })
 
   /** A context as core hands a module's code: `ctx.plugin` set, with this actor. */
-  const context = (actor: Actor, plugin = actor.plugin ?? writer.name): ServiceContext => forModule({
+  // RS10f: the service ports a raw literal names are registered for the context, not fields of it.
+  const context = (actor: Actor, plugin = actor.plugin ?? writer.name): ServiceContext => forModule(asTestContext({
     db: test.db,
     log,
     trace,
@@ -126,7 +128,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     via: 'api',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} }
-  }, plugin)
+  }), plugin)
   const asWriter = () => context(moduleActor(writer.name))
   const asIdle = () => context(moduleActor(idle.name))
   const asViewer = () => context(moduleActor(viewer.name))

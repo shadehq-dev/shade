@@ -16,6 +16,7 @@ import { createTeamAuth, type TeamAuth } from '../../../../../modules/team/team/
 import { createOwner, issueOwnerSetupCode, OWNER_CODE_MS, ownerSetupOpen, TEAM_CREATION_LOCK } from '../../../../../modules/team/team/server/owner-setup.ts'
 import { createTeamMember, signIn } from '../../../../../modules/team/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * The owner's account on a fresh instance's first visit (decision 0009 point 2): a one-time code from the startup log,
@@ -32,7 +33,7 @@ describe('the owner\'s account on the first visit', () => {
   let auth: TeamAuth
   const vault = createVault('v'.repeat(32))
 
-  const context = (): ServiceContext => ({
+  const context = (): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

@@ -3,6 +3,7 @@ import { subscribe, type ShadeEvent } from '../../../../kernel/events/index.ts'
 import { rebuildReason, resolveModel, type EntryEventData, type Model } from '../../../content/entries/server/index.ts'
 import { hasAddresses } from '../../../content/paths/server/index.ts'
 import { buildsHere } from '../../../../kernel/rebuild-lease.ts'
+import { rebuildPortNow, rebuildPortQuiet } from './rebuild-port.ts'
 
 /*
  * The rebuild trigger hears the entries (decision 0014 point 6): a durable subscriber of their events asks for the
@@ -46,6 +47,6 @@ for (const verb of Object.keys(VERBS) as (keyof typeof VERBS)[]) {
     if (!model?.config.publicApi) return
     if (!asksRebuild(verb, model, data)) return
     const reasonVerb = verb === 'saved' ? data.change ?? VERBS.saved : VERBS[verb]
-    ctx.rebuild.request(rebuildReason(model, reasonVerb, data.title ?? ''), memberOf(event))
-  }, { claimsHere: ctx => buildsHere(ctx.rebuild) })
+    rebuildPortNow(ctx).request(rebuildReason(model, reasonVerb, data.title ?? ''), memberOf(event))
+  }, { claimsHere: ctx => buildsHere(rebuildPortQuiet(ctx)) })
 }

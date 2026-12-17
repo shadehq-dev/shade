@@ -62,9 +62,6 @@ describe('team service', () => {
   const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => testContext(test.db, {
     actor,
     via,
-    get rebuild(): never {
-      throw new Error('unused')
-    },
     counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
@@ -592,8 +589,8 @@ describe('team service', () => {
 
     expect(await getCurrentTeamMember(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null, siteTimeZone: 'Europe/Amsterdam' })
     // The admin shows its dates in the site's time zone, which comes with the signed-in team member (UI review 5c).
-    const saving = Object.defineProperty(as(ann), 'rebuild', { value: { request: () => {}, flush: async () => {} } })
-    await updateSettings(saving, { timeZone: 'America/New_York' })
+    // testContext registers a no-op rebuild port for the context (RS10f), which updateSettings reads.
+    await updateSettings(as(ann), { timeZone: 'America/New_York' })
     expect((await getCurrentTeamMember(as(ann))).siteTimeZone).toBe('America/New_York')
     await expectCode(getCurrentTeamMember(anonymous()), 'UNAUTHORIZED')
   })

@@ -11,6 +11,7 @@ import type { FieldDescriptor } from '../../../../modules/content/fields/index.t
 import { clearDataSources, dataSourceParameterIssues, dataSourceShape, filterWhere, findDataSource, listDataSources, registerDataSource, resolveDataSource, type Filter } from '../../../../features/data/server/sources.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../test/testing/context.ts'
 
 describe('data sources', () => {
   let test: TestDatabase
@@ -32,7 +33,7 @@ describe('data sources', () => {
     await test.drop()
   })
 
-  const admin = (): ServiceContext => ({
+  const admin = (): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

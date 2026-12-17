@@ -1,4 +1,5 @@
 import { rootContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { mailPort, registerServicePortsFor } from '../../../../kernel/service-ports.ts'
 import { sendEmail } from '../../../email/email/server/index.ts'
 import { registerNotificationMethod } from './methods.ts'
 import { db } from './data.ts'
@@ -9,15 +10,19 @@ import { db } from './data.ts'
  */
 
 /**
- * The context a notification method sends in: core's own (no module), as the system (decision 0010 point 16), with the database, the vault
- * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the module needs
- * no `email` of its own.
+ * The context a notification method sends in: core's own (no module), as the system (decision 0010 point 16), with the database and the
+ * vault for the email service's secrets. The mail driver a test registered with the kernel (RS10f: `ctx.mail` is gone from the
+ * context) is registered for this context too, so email sends with it. The notify capability covers its notification
+ * methods, so the module needs no `email` of its own.
  */
-const methodContext = (ctx: ServiceContext): ServiceContext => rootContext(db(ctx), 'notify', {
-  via: ctx.via,
-  ...(ctx.vault ? { vault: ctx.vault } : {}),
-  ...(ctx.mail ? { mail: ctx.mail } : {})
-})
+const methodContext = (ctx: ServiceContext): ServiceContext => {
+  const made = rootContext(db(ctx), 'notify', {
+    via: ctx.via,
+    ...(ctx.vault ? { vault: ctx.vault } : {})
+  })
+  const mail = mailPort(ctx)
+  return mail ? registerServicePortsFor(made, { mail }) : made
+}
 
 registerNotificationMethod({
   name: 'email',

@@ -31,6 +31,8 @@ import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/
 import { log } from '../../../../../kernel/log.ts'
 import type { OutboundRequest } from '../../../../../kernel/outbound.ts'
 import { trace } from '../../../../../kernel/trace.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
+import type { FilesDriver } from '../../../../../kernel/ports.ts'
 import { createVault } from '../../../../../kernel/vault.ts'
 
 /*
@@ -75,14 +77,16 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     await test.owner.delete(tables.errorLog)
   })
 
-  const ctx = (actor: Actor | null = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+  // RS10f: the service ports are registered with the kernel for the context, not fields of it.
+  const ctx = (actor: Actor | null = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => registerServicePortsFor({
     db: test.db,
     log,
     trace,
     actor,
     via: 'admin',
-    vault,
-    files: { url: (key: string) => `https://media.example.org/${key}` } as unknown as ServiceContext['files'],
+    vault
+  } as ServiceContext, {
+    files: { url: (key: string) => `https://media.example.org/${key}` } as unknown as FilesDriver,
     rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => ctx()
@@ -267,7 +271,7 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
   it('does not report "everything" as purged when no host can be worked out (a relative media address)', async () => {
     await cloudflareTarget('media', 'Media CDN')
     await clearCachesNow(admin())
-    const relative = Object.create(system(), { files: { value: { url: (key: string) => `/${key}` } } }) as ServiceContext
+    const relative = registerServicePortsFor(Object.create(system()), { files: { url: (key: string) => `/${key}` } as unknown as FilesDriver }) as ServiceContext
     for (let attempt = 1; attempt <= PURGE_RETRIES + 1; attempt++) await runQueuedJobs(relative, attempt)
     expect(received).toEqual([])
     expect((await listPurgeTargets(admin()))[0]).toMatchObject({ waiting: true, lastPurge: { ok: false, error: 'host' } })
