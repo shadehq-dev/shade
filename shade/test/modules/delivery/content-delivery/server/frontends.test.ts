@@ -6,6 +6,8 @@ import { moduleOfContext } from '../../../../../kernel/context.ts'
 import { setInstalledModuleSwitch } from '../../../../../kernel/modules/switch.ts'
 import { eq } from 'drizzle-orm'
 import { createRebuildTrigger } from '../../../../../modules/delivery/content-delivery/server/rebuild-trigger.ts'
+import { rebuildPortQuiet } from '../../../../../modules/delivery/content-delivery/server/rebuild-port.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
 import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from '../../../../../modules/delivery/content-delivery/server/rebuild.ts'
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, rebuildFrontends, updateFrontend } from '../../../../../modules/delivery/content-delivery/server/frontends.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
@@ -213,11 +215,12 @@ describe('frontends', () => {
     registerRebuildTarget('site-builder', async (ctx) => {
       runs++
       requestRebuild(ctx, 'again')
-      ctx.rebuild.request('again, directly', null)
+      // RS10f: the context's rebuild port is the registry's; inside a target it takes nothing.
+      rebuildPortQuiet(ctx).request('again, directly', null)
     })
     try {
-      // The API's context has the trigger itself as its rebuild port.
-      const trigger: ReturnType<typeof createRebuildTrigger> = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send: async () => new Response('') }, context: () => Object.create(as('admin'), { rebuild: { value: trigger } }) as ServiceContext })
+      // The API's context has the trigger itself as its rebuild port (registered for the context the burst runs with).
+      const trigger: ReturnType<typeof createRebuildTrigger> = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send: async () => new Response('') }, context: () => registerServicePortsFor(as('admin'), { rebuild: trigger }) })
       trigger.request('Published a page', null)
       await trigger.flush()
       await trigger.flush()

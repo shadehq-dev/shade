@@ -46,7 +46,7 @@ import '../modules/operations/data-migrations/server/manifest.ts'
 import '../features/privacy/server/manifest.ts'
 import '../features/retention/server/manifest.ts'
 // The programs capability (decision 0006 point 2): the client's programs a trusted module calls through the host.
-import '../features/programs/server/manifest.ts'
+import '../modules/programs/programs/server/manifest.ts'
 // The accounts a module's user columns refer to, which the personal data feature part checks (decision 0009).
 import '../modules/accounts/accounts/server/account-table.ts'
 // The accounts' own entities, registered for the instance's export from their declarations (RS5d): the export never imports this module.

@@ -31,6 +31,7 @@ import { setInstalledModuleSwitch } from '../../../../../kernel/modules/index.ts
 import { recordService, registerEntityService, unregisterEntityServices } from '../../../../../modules/content/entries/server/entities.ts'
 import { moduleData } from '../../../../../kernel/data/module-data.ts'
 import { widgetsEntity, widgetsTable, widgetsExportAccess, CREATE_WIDGETS_TABLE } from '../../../../testing/fixtures/entities.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 registerEntityExport(widgetsEntity, widgetsTable, widgetsExportAccess)
 registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
@@ -94,7 +95,7 @@ describe('the sample content per flavour (batch RS6f)', () => {
 
   // The admin team member the widget's `own` condition needs as its owner (and the audit log wants a member for).
   const ADMIN_ID = '00000000-0000-4000-8000-0000000000aa'
-  const context = (db: TestDatabase, root: string): ServiceContext => ({
+  const context = (db: TestDatabase, root: string): ServiceContext => asTestContext({
     db: db.db,
     log,
     trace,
@@ -107,7 +108,8 @@ describe('the sample content per flavour (batch RS6f)', () => {
     releaseKeys
   })
   // The export of the source is made as the console does it; the import and removal on the target come through the API.
-  const fromSource = () => ({ ...context(source, sourceRoot), via: 'cli' as const })
+  // Derived, not spread: the ports stay registered for the context they were registered for (RS10f).
+  const fromSource = () => Object.create(context(source, sourceRoot), { via: { value: 'cli' as const, enumerable: true } }) as ServiceContext
   const intoTarget = () => context(target, targetRoot)
 
   beforeEach(async () => {

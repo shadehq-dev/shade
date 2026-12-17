@@ -1,3 +1,4 @@
+import { requiredFilesPort } from '../../../kernel/service-ports.ts'
 import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { entityExports } from '../../../kernel/entities/index.ts'
 import { exportedEmailTemplates } from '../../../modules/email/email/server/index.ts'
@@ -86,8 +87,8 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   await sink.write('media/media.ndjson', ndjson(mediaRows(ctx, site.languages.default)))
   for await (const { media, storageKey } of exportedMedia(ctx, site.languages.default)) {
     await sink.stored(`media/files/${media.id}/${mediaFileName(media.filename)}`, media.size, {
-      exists: () => ctx.files.exists(storageKey),
-      read: () => ctx.files.get(storageKey)
+      exists: () => requiredFilesPort(ctx).exists(storageKey),
+      read: () => requiredFilesPort(ctx).get(storageKey)
     })
   }
 

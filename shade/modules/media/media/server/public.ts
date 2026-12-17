@@ -1,3 +1,4 @@
+import { requiredFilesPort } from '../../../../kernel/service-ports.ts'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { INVALID_INPUT, validation } from '../../../../kernel/errors.ts'
@@ -23,7 +24,7 @@ async function mediaById(ctx: ServiceContext, ids: string[], locale: string | un
   const altOf = new Map(alts.map(row => [row.parentId, row.alt]))
   return Object.fromEntries(rows.map(row => [row.id, {
     id: row.id,
-    url: ctx.files.url(row.storageKey),
+    url: requiredFilesPort(ctx).url(row.storageKey),
     mime: row.mime,
     size: row.size,
     width: row.width,
@@ -31,7 +32,7 @@ async function mediaById(ctx: ServiceContext, ids: string[], locale: string | un
     // Alt text in the language, falling back to the default language's.
     alt: altOf.get(row.id) || row.alt,
     focal: row.focal ?? null,
-    variants: row.variants.map(variant => ({ width: variant.width, height: variant.height, format: variant.format, url: ctx.files.url(variant.storageKey) }))
+    variants: row.variants.map(variant => ({ width: variant.width, height: variant.height, format: variant.format, url: requiredFilesPort(ctx).url(variant.storageKey) }))
   } satisfies PublishedMedia]))
 }
 

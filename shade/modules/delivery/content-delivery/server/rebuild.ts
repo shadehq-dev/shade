@@ -1,5 +1,6 @@
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { requireModuleOfContext } from '../../../../kernel/context.ts'
+import { rebuildPortNow } from './rebuild-port.ts'
 import { forbidden, unauthorized } from '../../../../kernel/errors.ts'
 import { can } from '../../../../kernel/permissions.ts'
 import { isInstalledModuleOn } from '../../../../kernel/modules/switch.ts'
@@ -64,5 +65,7 @@ export function requestRebuild(ctx: ServiceContext, reason: string): void {
         ? `Program "${actor.program ?? ''}" may not ask for a rebuild: rebuild.request is not in its declaration's uses`
         : 'A read token changes nothing, so it asks for no rebuild')
   }
-  ctx.rebuild.request(reasonOf(plugin, reason), actor.id)
+  // RS10f: the kernel's context names no module; the trigger is the port the API registered with the kernel, read
+  // through this module's front door (the no-op one while a rebuild target runs, so rebuilds never loop).
+  rebuildPortNow(ctx).request(reasonOf(plugin, reason), actor.id)
 }

@@ -23,6 +23,7 @@ import type { InstanceExportManifest } from '../../../../features/instance-expor
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'
 import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
+import { asTestContext } from '../../../../test/testing/context.ts'
 
 /*
  * A content export (decision 0007 point 11.12): the console's `export --content`. Content and settings in the export's
@@ -43,7 +44,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
   let root: string
   const vault = createVault('v'.repeat(32))
 
-  const context = (via: ServiceContext['via']): ServiceContext => ({
+  const context = (via: ServiceContext['via']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

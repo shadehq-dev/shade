@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { emptyDatabase, isDatabaseEmpty, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { emptyDatabase, isDatabaseEmpty, runBackup, SYSTEM_ACTOR_ID, log, registerServicePortsFor, trace, type ServiceContext } from '@shadestack/core/services'
 import { teamMembers } from '@shadestack/core/tables'
 import { auditLog, maintenance, media, moduleFileData, writeTar } from '@shadestack/core/testing'
 import { sql } from 'drizzle-orm'
@@ -22,7 +22,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
   const key = randomBytes(32)
   const config = loadConfig(BASE)
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' } as const
-  const context = (): ServiceContext => ({ db: live.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} } })
+  const context = (): ServiceContext => registerServicePortsFor({ db: live.db, log, trace, actor: system, via: 'cli' }, { rebuild: { request: () => {}, flush: async () => {} } })
   beforeEach(async () => {
     live = await createTestDatabase()
     other = await createTestDatabase()

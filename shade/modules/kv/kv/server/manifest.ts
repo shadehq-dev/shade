@@ -52,6 +52,7 @@ const kvWords = (params: KvParams): string[] => [
 function kvCapability(): CapabilityDefinition<KvParams> {
   return {
     name: 'kv',
+    feature: 'kv',
     sandboxName: 'kv',
     // Untrusted modules keep nothing about a person in kv.
     untrusted: params => params.data.personal !== 'none' ? ['an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'] : [],

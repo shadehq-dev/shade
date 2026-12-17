@@ -1,4 +1,4 @@
-import { linesWith, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { linesWith, registerCapability } from '../../../../kernel/modules/capabilities/index.ts'
 import { ProgramsParamsSchema, type ProgramsParams } from '../shared/programs.ts'
 
 // The programs capability (decision 0006 point 2.5; programs host plan step H5): the client's programs a trusted module
@@ -7,6 +7,7 @@ import { ProgramsParamsSchema, type ProgramsParams } from '../shared/programs.ts
 // made.
 registerCapability<ProgramsParams>({
   name: 'programs',
+  feature: 'programs',
   untrusted: false,
   params: ProgramsParamsSchema,
   lines: linesWith('programs', params => params.names),

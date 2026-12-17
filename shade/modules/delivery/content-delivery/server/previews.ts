@@ -9,7 +9,7 @@ import { isInstalledModuleOn } from '../../../../kernel/modules/switch.ts'
 import { assertCan, can } from '../../../../kernel/permissions.ts'
 import type { CorePreviewClaims, PreviewTokens } from '../../../../kernel/ports.ts'
 import { normalizeUuid } from '../../../../kernel/service-helpers.ts'
-import { createPreviewToken } from '../../../content/preview/server/index.ts'
+import { createPreviewToken, previewTokens } from '../../../content/preview/server/index.ts'
 import type { PublishedEntry } from '../../../content/entries/shared/index.ts'
 import { getEntry, previewEntryVersion, resolveModel } from '../../../content/entries/server/index.ts'
 import { checkedLocale } from '../../../settings/settings/server/index.ts'
@@ -42,10 +42,9 @@ const readAction = (collection: string) => `collections.${collection}.read` as A
 
 const updateAction = (collection: string) => `collections.${collection}.update` as Action
 
-const previewsOf = (ctx: ServiceContext): PreviewTokens => {
-  if (!ctx.previews) throw new Error('This context has no preview tokens (the API gives every request one)')
-  return ctx.previews
-}
+// RS10f: the preview tokens are the port the API registered with the kernel at start, read through content's preview
+// front door (not a field of the context any more).
+const previewsOf = (ctx: ServiceContext): PreviewTokens => previewTokens(ctx)
 
 /**
  * The team member making a link: one who reads content, as a person signed in (the step `content.preview.make`: no

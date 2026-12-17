@@ -103,7 +103,7 @@ export { UpdateWebhookEndpointInput, WebhookEndpointInput } from '../modules/web
 // Channels, events, programs, retention, dashboard, consent and privacy.
 export { ChannelInput, UpdateChannelInput } from '../modules/channels/channels/shared/channels.ts'
 export { EventDeliveriesQuery } from '../kernel/events/shared/events.ts'
-export { ApproveProgramInput, RegisterProgramInput } from '../features/programs/shared/programs.ts'
+export { ApproveProgramInput, RegisterProgramInput } from '../modules/programs/programs/shared/programs.ts'
 export { UpdateRetentionInput } from '../features/retention/shared/retention.ts'
 export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../modules/admin-shell/dashboard/shared/dashboard.ts'
 export { ConsentReceiptInput, ConsentReceiptLookup } from '../features/consent/shared/consent.ts'

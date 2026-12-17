@@ -45,7 +45,7 @@ import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, type Database } from '@shadestack/core/db'
-import { checkBackup, createS3Objects, parseBackupKey, log, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
+import { checkBackup, createS3Objects, parseBackupKey, log, registerServicePortsFor, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
 import type { BackupManifest } from '@shadestack/core/schema'
 import { appliedMigrations, extractMediaInto, restoreDatabaseInto, restoreSourceFor } from '../bootstrap/backups.ts'
 import { loadRestoreConfig, readBackupKey, type Config } from '../config.ts'
@@ -380,21 +380,25 @@ export async function maintenanceAfterRestore(db: Database): Promise<void> {
   await switchMaintenanceAsSystem(systemContext(consoleContext(db), 'restore'), true)
 }
 
+/** A port that refuses on every call: the console writes to a database no container serves yet (RS10f: ports are registered, not fields). */
+const unavailablePort = <T>(message: string): T => new Proxy({} as object, {
+  get: () => () => {
+    throw new Error(message)
+  }
+}) as T
+
 /** A context on `db` with no storage, rebuild or messages: the console writes to a database no container serves yet. */
 function consoleContext(db: Database): ServiceContext {
-  return {
+  return registerServicePortsFor({
     db,
     actor: null,
     via: 'cli',
-    get files(): never {
-      throw new Error('Storage is not available in the console')
-    },
-    get rebuild(): never {
-      throw new Error('Rebuild is not available in the console')
-    },
     log,
     trace
-  }
+  }, {
+    files: unavailablePort('Storage is not available in the console'),
+    rebuild: unavailablePort('Rebuild is not available in the console')
+  })
 }
 
 /** DATABASE_OWNER_URL, which the restore needs: the running role owns nothing and may not make a table. */

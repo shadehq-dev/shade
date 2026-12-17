@@ -17,7 +17,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   (`error-log`, `security-records`), notify (`notifications`), team (`editor-account`,
   `audit-log`, which also finds the audit log's failed sign-ins, `team.login-failed`, by the address tried), accounts (`account-roles`, `account-account`), the module manager (`plugin-backups`), webhooks
   (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); modules
-  through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,
+  through their manifest's `personalData`; the client's programs (`programs`, `shade/modules/programs/programs/server/kept-data.ts`,
   through the host).
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
   the accounts with the address (`registerAccountDirectory`, the accounts part's, in `shade/modules/accounts/accounts/server/account-table.ts`:

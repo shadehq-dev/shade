@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { HostedProgram, ProgramMetricSample } from '../../../kernel/ports.ts'
+import type { HostedProgram, ProgramMetricSample } from '../../../../kernel/ports.ts'
 
 export type { HostedProgram, ProgramMetricSample }
 

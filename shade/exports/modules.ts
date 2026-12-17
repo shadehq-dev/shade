@@ -16,7 +16,7 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'settings', parts: ['settings'], always: true, commands: ['settings'] }),
   defineModule({ name: 'audit', parts: ['audit'], always: true }),
   defineModule({ name: 'privacy', parts: ['privacy', 'retention'], always: true }),
-  defineModule({ name: 'consent', parts: ['consent'], always: false }),
+  defineModule({ name: 'consent', parts: ['consent'], always: false, switch: true }),
   defineModule({ name: 'errors', parts: ['errors'], always: true }),
   // The queue's report and cancelling, the data migrations' list with Pause, Resume and Retry, and the modules' health
   // and the outside services: the screens and admin actions over the kernel's jobs and fault boundary (the outbox, its
@@ -26,23 +26,23 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'export', parts: ['instance-export'], always: true }),
   defineModule({ name: 'content', parts: ['entries', 'fields', 'paths', 'preview', 'presence', 'references', 'trash'], always: true }),
   // Data sources keep a switch of their own; every flavour has them on (the website package reads them).
-  // `switch: true`: the module has its switch built; the other switched modules get theirs as they are ported.
+  // Every module that is not always on has its switch built (RS10e: programs, channels, kv and consent got theirs).
   defineModule({ name: 'data', parts: ['data'], always: false, switch: true }),
   defineModule({ name: 'media', parts: ['media'], always: true }),
   defineModule({ name: 'search', parts: ['search'], always: false, switch: true }),
   defineModule({ name: 'delivery', parts: ['content-delivery'], always: true }),
   defineModule({ name: 'email', parts: ['email'], always: true }),
   defineModule({ name: 'notify', parts: ['notify'], always: false, switch: true }),
-  defineModule({ name: 'channels', parts: ['channels'], always: false }),
+  defineModule({ name: 'channels', parts: ['channels'], always: false, switch: true }),
   defineModule({ name: 'webhooks', parts: ['webhooks'], always: false, switch: true }),
   defineModule({ name: 'realtime', parts: ['realtime'], always: false, switch: true }),
-  defineModule({ name: 'kv', parts: ['kv'], always: false }),
+  defineModule({ name: 'kv', parts: ['kv'], always: false, switch: true }),
   defineModule({ name: 'files', parts: ['files'], always: false, switch: true }),
   defineModule({ name: 'cache', parts: ['cache'], always: false, switch: true }),
   defineModule({ name: 'ai', parts: ['ai'], always: false, switch: true }),
   defineModule({ name: 'admin-shell', parts: ['dashboard'], always: true }),
   defineModule({ name: 'packages', parts: ['packages'], always: true }),
-  defineModule({ name: 'programs', parts: ['programs'], always: false }),
+  defineModule({ name: 'programs', parts: ['programs'], always: false, switch: true }),
   defineModule({ name: 'contacts', parts: ['contacts'], always: true }),
   // On wherever a flavour or a module needs it; it can't be switched off while it holds fiscal records within their retention period (RS10a: switch built, the fiscal-records guard on the generic switch-off hook).
   defineModule({ name: 'business', parts: ['codes', 'country', 'fiscal-records', 'holds', 'lifecycle', 'locations', 'mailing-lists', 'money', 'numbering', 'tax', 'terms', 'time-rules'], always: false, switch: true }),

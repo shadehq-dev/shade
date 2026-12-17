@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb } from '@shadestack/core/db'
 import { loadModules, type AnyModule } from '@shadestack/core/installed'
-import { createVault, log, rotateSecrets, RESEAL_BATCH_SIZE, systemContext, trace, type RotateSecretsResult, type ServiceContext } from '@shadestack/core/services'
+import { createVault, log, registerServicePortsFor, rotateSecrets, RESEAL_BATCH_SIZE, systemContext, trace, type RotateSecretsResult, type ServiceContext } from '@shadestack/core/services'
 import { loadConfig, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { loadInstalledAndDevModules } from '../bootstrap/module-loading.ts'
@@ -94,20 +94,23 @@ async function main(argv: string[]): Promise<number> {
   }
   const db = createDb(config.DATABASE_URL, { max: 1 })
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings', config.APP_SECRET_PREVIOUS)
-  const base: ServiceContext = {
+  // RS10f: the service ports are registered with the kernel, not fields of the context; unavailable ones refuse on use.
+  const unavailablePort = <T>(message: string): T => new Proxy({} as object, {
+    get: () => () => {
+      throw new Error(message)
+    }
+  }) as T
+  const base: ServiceContext = registerServicePortsFor({
     db,
     actor: null,
     via: 'cli',
-    get files(): never {
-      throw new Error('Storage is not available in rotate-secrets')
-    },
-    get rebuild(): never {
-      throw new Error('Rebuild is not available in rotate-secrets')
-    },
     log,
     trace,
     vault
-  }
+  }, {
+    files: unavailablePort('Storage is not available in rotate-secrets'),
+    rebuild: unavailablePort('Rebuild is not available in rotate-secrets')
+  })
   const ctx = systemContext(base, 'rotate-secrets')
   try {
     const plugins = await trustedModules(config, db)

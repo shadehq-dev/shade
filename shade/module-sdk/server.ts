@@ -10,7 +10,8 @@ import { accountsForModules, entryTrashForModules, organisationMembersForModules
 import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../modules/media/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../modules/accounts/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } from '../exports/tables-all.ts'
-import { asModule, moduleOfContext, principalActorOf, requireModuleOfContext, type ServiceContext } from '../kernel/context.ts'
+import { asModule, moduleOfContext, principalActorOf, requireModuleOfContext, type ServiceContext as CoreServiceContext } from '../kernel/context.ts'
+import type { EmailDriver, FilesDriver, PreviewTokens, ProgramHost, RebuildTrigger } from '../kernel/ports.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
 import { memberGroupsOf, teamMemberNames as memberNames } from '../modules/team/team/server/index.ts'
@@ -113,7 +114,25 @@ export type { ModuleInboxItem, ModuleInboxItems, ModuleInboxSource } from '../mo
 export type { ModuleSearchItem, ModuleSearchItems, ModuleSearchSource } from '../modules/packages/packages/shared/index.ts'
 
 // Services: context, permissions, errors, audit.
-export type { ServiceContext } from '../kernel/context.ts'
+
+/**
+ * The context a module's code gets, as the SDK promises it (decision 0012). RS10f: core's `ServiceContext` names no
+ * module, so the five service ports are not fields of the kernel's context — but a module's context carries them,
+ * as lazy getters over the ports the API registered with the kernel at start (read through the owning module's front
+ * door), which is what these fields are here.
+ */
+export interface ServiceContext extends CoreServiceContext {
+  /** Where uploaded files live (local or S3): the files module's driver port. Optional in the type so a core context stays assignable; on a module's context the kernel supplies it. */
+  files?: FilesDriver
+  /** Asks the frontends to rebuild: the delivery module's rebuild trigger port. Optional in the type so a core context stays assignable; on a module's context the kernel supplies it. */
+  rebuild?: RebuildTrigger
+  /** Delivers email instead of the configured driver (tests, local development): the email module's mail port. */
+  mail?: EmailDriver
+  /** Signs and reads preview tokens with the instance's secret: content's preview tokens port. */
+  previews?: PreviewTokens
+  /** The host of the client's programs, when the instance has one: the programs module's host port. */
+  programHost?: ProgramHost
+}
 // A context on a transaction, still the module's own: what is written with it is kept exactly when the change is, and
 // what `afterCommit` is given runs once it is (waking the worker, realtime updates to pages).
 export { afterCommit, inTransaction, withDb } from '../kernel/context.ts'
@@ -538,8 +557,8 @@ export { oauthAccessToken, oauthAccounts, oauthFetch } from '../modules/packages
 export type { OAuthAccount, ModuleOAuthProvider } from '../modules/packages/packages/shared/index.ts'
 // The client's programs (decision 0006 point 2): `callProgram(ctx, name, request)`, only to the services the module's `programs`
 // capability names, through the host, never by address; the answer is a `Response`.
-export { callProgram } from '../features/programs/server/calls.ts'
-export type { ProgramRequest } from '../features/programs/shared/programs.ts'
+export { callProgram } from '../modules/programs/programs/server/calls.ts'
+export type { ProgramRequest } from '../modules/programs/programs/shared/programs.ts'
 export type { SaveCheck } from '../modules/content/entries/server/save-checks.ts'
 // A json field's check (decision 0008): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../modules/content/entries/server/field-checks.ts'

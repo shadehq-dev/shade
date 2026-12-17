@@ -4,6 +4,7 @@ import { inTransaction, systemContext, withDb, type ServiceContext } from '../..
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../../kernel/db/locks.ts'
 import { buildsHere } from '../../../../kernel/rebuild-lease.ts'
+import { rebuildPortQuiet } from '../../../../kernel/service-ports.ts'
 import { registerCoreSchedule } from '../../../../kernel/schedules/registry.ts'
 import { defineEvent, emitEvents, extendExternalView, subscribe } from '../../../../kernel/events/index.ts'
 import { readSiteSettings } from '../../../settings/settings/server/index.ts'
@@ -164,7 +165,7 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
  */
 export async function followEveryAddress(ctx: ServiceContext): Promise<AddressMove[]> {
   const moves = await followPublicPaths(ctx)
-  if (moves.length) ctx.rebuild.request('Addresses moved', null)
+  if (moves.length) rebuildPortQuiet(ctx).request('Addresses moved', null)
   return moves
 }
 
@@ -202,7 +203,7 @@ async function storedAt(tx: DbOrTx, addresses: readonly PublishedAddress[], id: 
 }
 
 /** The path moves (one queue) run on the worker whose trigger builds what they ask for. */
-const rebuildsHere = (ctx: ServiceContext) => buildsHere(ctx.rebuild)
+const rebuildsHere = (ctx: ServiceContext) => buildsHere(rebuildPortQuiet(ctx))
 
 // Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0012). Under the
 // same lock as `followPublicPaths`: one that read the addresses before the delete stores them first, and this then
@@ -227,7 +228,7 @@ subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
   if (!hasAddresses(collection)) return
   await followPublicPaths(ctx, { collection, id: event.subject.id })
   const model = resolveModel(collection)
-  if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
+  if (model.config.publicApi) rebuildPortQuiet(ctx).request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
 }, { claimsHere: rebuildsHere })
 
 // An entry taken offline leaves the address list (its rows go offline, their paths kept), and a save of a collection

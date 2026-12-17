@@ -47,11 +47,11 @@ describe('switching switchable modules', () => {
   const auditOf = () => test.owner.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
     .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))
 
-  it('lists the eleven switchable modules, all on at first', async () => {
+  it('lists the fifteen switchable modules, all on at first', async () => {
     const list = await listModules(context())
-    expect(list.map(each => each.name).sort()).toEqual(['accounts', 'ai', 'business', 'cache', 'country-nl', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(list.map(each => each.name).sort()).toEqual(['accounts', 'ai', 'business', 'cache', 'channels', 'consent', 'country-nl', 'data', 'files', 'kv', 'notify', 'programs', 'realtime', 'search', 'webhooks'])
     expect(list.every(each => each.enabled && each.state === 'on' && each.pausedAt === null && !each.pausedReason.length)).toBe(true)
-    expect(switchableModules().sort()).toEqual(['accounts', 'ai', 'business', 'cache', 'country-nl', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(switchableModules().sort()).toEqual(['accounts', 'ai', 'business', 'cache', 'channels', 'consent', 'country-nl', 'data', 'files', 'kv', 'notify', 'programs', 'realtime', 'search', 'webhooks'])
   })
 
   it('switches a module off and on, audits both, announces both and keeps its rows', async () => {

@@ -1,22 +1,23 @@
 // The alert rule its approvals and revocations raise (decision 0018), registered as the API loads this part.
 import './alerts.ts'
-import { recordAudit } from '../../../kernel/events/index.ts'
+import { recordAudit } from '../../../../kernel/events/index.ts'
 // What the programs keep about people, found and erased through the host (decisions 0017, 0006 point 2; step H5).
 import './kept-data.ts'
 import { asc, eq } from 'drizzle-orm'
-import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
-import type { ValidationIssue } from '../../../kernel/common.ts'
-import { assertCan, assertSignedIn, listActions, mayHold } from '../../../kernel/permissions.ts'
-import { hitRateLimit } from '../../../kernel/protection/protection.ts'
-import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
-import { apiTokenPrefixes, confirmIdentity, deleteProgramTokensOf, issueProgramToken, passkeyConfirmationOptions, secondFactorsOf, teamMembersOf, type TeamAuth } from '../../../modules/team/team/server/index.ts'
+import { teamMemberIdOf } from '../../../../kernel/actor.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { DbOrTx } from '../../../../kernel/db/index.ts'
+import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../../kernel/errors.ts'
+import type { ValidationIssue } from '../../../../kernel/common.ts'
+import { assertCan, assertSignedIn, listActions, mayHold } from '../../../../kernel/permissions.ts'
+import { hitRateLimit } from '../../../../kernel/protection/protection.ts'
+import { toIso, toIsoOrNull } from '../../../../kernel/service-helpers.ts'
+import { programHostPort } from '../../../../kernel/service-ports.ts'
+import { apiTokenPrefixes, confirmIdentity, deleteProgramTokensOf, issueProgramToken, passkeyConfirmationOptions, secondFactorsOf, teamMembersOf, type TeamAuth } from '../../../../modules/team/team/server/index.ts'
 import { ApproveProgramInput, RegisterProgramInput, ProgramDeclaration, ProgramName, type ApprovedProgram, type ProgramSecondFactors, type ProgramView } from '../shared/programs.ts'
 import { hostRefusal, lockPrograms, notOnHost, registerOnHost } from './host.ts'
 import { programs } from './programs.sql.ts'
-import { inTransaction } from '../../../kernel/context.ts'
+import { inTransaction } from '../../../../kernel/context.ts'
 import { db } from './data.ts'
 
 /*
@@ -24,7 +25,7 @@ import { db } from './data.ts'
  * (`program.json`), approves it after signing in again, and may revoke it. Approving gives the program a token of its
  * own (`api_tokens`, kind `program`), which acts as the program with exactly the actions its declaration uses
  * (`programActor`, `can`), never one a module may not hold (`mayHold('program', …)`). Revoking deletes the token. With
- * a host (`ctx.programHost`, step H5: host.ts), approving also registers the declaration there, to be started from the
+ * a host (the host port the API registered with the kernel, step H5: host.ts), approving also registers the declaration there, to be started from the
  * Programs screen, and revoking takes it off the host; every start gives the program a new token through the host
  * (step H6), so the approval shows a token only on an instance without a host.
  *
@@ -245,10 +246,11 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
     })
     return token.raw
   })
-  if (!ctx.programHost) return { program: await viewOf(db(ctx), name), token: raw }
+  const host = programHostPort(ctx)
+  if (!host) return { program: await viewOf(db(ctx), name), token: raw }
   let hostError: string | undefined
   try {
-    await registerOnHost(ctx.programHost, row.declaration)
+    await registerOnHost(host, row.declaration)
   } catch (error) {
     hostError = error instanceof Error ? error.message : String(error)
   }
@@ -270,7 +272,7 @@ export async function revokeProgram(ctx: ServiceContext, name: string): Promise<
     await lockPrograms(tx)
     const [current] = ProgramName.safeParse(name).success ? await tx.select().from(programs).where(eq(programs.name, name)) : []
     if (!current) throw notFound({ key: 'programs.errors.notFound', params: { name } }, `There is no program ${name}`)
-    if (current.status === 'revoked' && ctx.programHost) return false
+    if (current.status === 'revoked' && programHostPort(ctx)) return false // revoked and still on the host: take it off below
     if (current.status !== 'approved') throw conflict({ key: 'programs.errors.notApproved', params: { name } }, `${name} is not approved`)
     // Every token of the program, also one a start left behind when it died before taking it (review F3).
     await deleteProgramTokensOf(inTx, name)
@@ -286,9 +288,10 @@ export async function revokeProgram(ctx: ServiceContext, name: string): Promise<
     })
     return true
   })
-  if (ctx.programHost) {
+  const host = programHostPort(ctx)
+  if (host) {
     try {
-      await ctx.programHost.remove(name)
+      await host.remove(name)
     } catch (error) {
       // Revoked earlier and no longer on the host: there was nothing left to do.
       if (!notOnHost(error)) throw hostRefusal(error, name)

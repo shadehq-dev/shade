@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict } from '../../../kernel/errors.ts'
-import type { PersonalDataSubject, ProgramHost } from '../../../kernel/ports.ts'
-import { recordError } from '../../../modules/errors/errors/server/index.ts'
-import { registerAccountData, registerPersonalData } from '../../privacy/server/index.ts'
-import { defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { DbOrTx } from '../../../../kernel/db/index.ts'
+import { conflict } from '../../../../kernel/errors.ts'
+import type { PersonalDataSubject, ProgramHost } from '../../../../kernel/ports.ts'
+import { programHostPort } from '../../../../kernel/service-ports.ts'
+import { recordError } from '../../../../modules/errors/errors/server/index.ts'
+import { registerAccountData, registerPersonalData } from '../../../../features/privacy/server/index.ts'
+import { defineQueue, enqueue } from '../../../../kernel/queue/queue.ts'
 import { hostRefusal } from './host.ts'
 import { programs } from './programs.sql.ts'
 import { db, own } from './data.ts'
@@ -41,8 +42,9 @@ function subjectFor(kept: 'account' | 'person', email: string, accountIds: reado
 
 /** The host, or CONFLICT naming the program whose personal data no host can reach. */
 function hostFor(ctx: ServiceContext, name: string): ProgramHost {
-  if (!ctx.programHost) throw conflict({ key: 'programs.errors.personalDataNoHost', params: { name } }, `The program ${name} keeps personal data, and no host is set up to reach it: set SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN`)
-  return ctx.programHost
+  const host = programHostPort(ctx)
+  if (!host) throw conflict({ key: 'programs.errors.personalDataNoHost', params: { name } }, `The program ${name} keeps personal data, and no host is set up to reach it: set SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN`)
+  return host
 }
 
 registerPersonalData({

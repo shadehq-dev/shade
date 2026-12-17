@@ -94,6 +94,8 @@ export {
 } from '../kernel/protection/protection.ts'
 export { verifyWebhook, type WebhookScheme } from '../kernel/protection/webhooks.ts'
 export { createPreviewTokens } from '../modules/content/preview/server/index.ts'
+// The service ports the modules register with the kernel at start (RS10f: the kernel's context names no module).
+export { registerServicePorts, registerServicePortsFor, resetServicePorts, filesPort, requiredFilesPort, rebuildPort, previewsPort, programHostPort, mailPort, type ServicePorts } from '../kernel/service-ports.ts'
 export type { ErrorReporter, PreviewTokens, ReportedError, ThreadTaskResult, ThreadTasks } from '../kernel/ports.ts'
 // The module platform's ports and the supervisor's thread types (decisions 0007, 0013), for the API's drivers. Its
 // services (capabilities, process status, health) join this entry when built: every service exported
@@ -662,7 +664,7 @@ export {
   programPasskeyOptions,
   startProgram,
   stopProgram
-} from '../features/programs/server/index.ts'
+} from '../modules/programs/programs/server/index.ts'
 // The host of the client's programs (decision 0006 point 2): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export {
   ProgramHostError,

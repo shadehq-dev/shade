@@ -8,7 +8,7 @@ import { builtinCollections } from '@shadestack/core/collections'
 import { registerCollectionActions, registerCollections } from '@shadestack/core/testing'
 import { assertRunningRole, createDb, defaultPrivilegesSql, runMigrations, type Database } from '@shadestack/core/db'
 import { TEST_DATABASE_URL } from '@shadestack/core/db/testing'
-import { createApiToken, createLocalFiles, createTeamMember, createVault, log, openSealed, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createLocalFiles, createTeamMember, createVault, log, registerServicePortsFor, openSealed, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appliedMigrations, backupOptionsFor, extractMediaInto, pgDumpArgs, pgEnvironment, pgRestoreArgs, pipeInto, restoreDatabaseInto, streamOf } from '../../src/bootstrap/backups.ts'
@@ -167,16 +167,17 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     registerCollections(builtinCollections)
     registerCollectionActions(builtinCollections)
     const vault = createVault(APP_SECRET, 'shade:plugin-settings')
-    const system: ServiceContext = {
+    const system: ServiceContext = registerServicePortsFor({
       db: sourceApp,
       actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Drill' },
       via: 'cli',
-      files: createLocalFiles({ root: folders.from, publicBaseUrl: `${ADMIN}/uploads` }),
-      rebuild: { request: () => {}, flush: async () => {} },
       log,
       trace,
       vault
-    }
+    }, {
+      files: createLocalFiles({ root: folders.from, publicBaseUrl: `${ADMIN}/uploads` }),
+      rebuild: { request: () => {}, flush: async () => {} }
+    })
     const anna = await createTeamMember(system, { email: EMAIL, name: 'Anna Admin', role: 'admin', password: TEST_PASSWORD })
     const image = await uploadMedia(system, { filename: 'sky.png', data: new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/sky.png', import.meta.url))) })
     await sourceApp.insert(tables.moduleFileData).values({ module: 'shop', key: 'invoice-1.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })

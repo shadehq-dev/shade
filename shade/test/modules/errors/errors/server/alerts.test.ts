@@ -3,7 +3,7 @@ import '../../../../../modules/team/team/server/kept-data.ts'
 // The rules of the team, accounts, modules, programs and health, registered by their parts as the API loads them (the
 // team's and the module manager's through their thresholds, imported below).
 import '../../../../../modules/accounts/accounts/server/alerts.ts'
-import '../../../../../features/programs/server/alerts.ts'
+import '../../../../../modules/programs/programs/server/alerts.ts'
 import '../../../../../modules/errors/errors/server/module-health.ts'
 import { eq, sql } from 'drizzle-orm'
 import { captureLog } from '../../../../testing/log.ts'
@@ -29,6 +29,7 @@ import { trace } from '../../../../../kernel/trace.ts'
 import { memoryBreakers, useBreakers } from '../../../../../kernel/breaker.ts'
 import { memoryCoordination } from '../../../../../kernel/coordination/memory.ts'
 import type { BreakerStatus, Counters } from '../../../../../kernel/ports.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 const MINUTE = 60_000
 
@@ -68,19 +69,18 @@ describe('security alerts (decision 0018)', () => {
   const at = (minutes: number) => new Date(T + minutes * MINUTE)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'errors.alerts' }
   function context(actor: Actor | null = system): ServiceContext {
-    return {
+    return asTestContext({
       db: test.db,
       log,
       trace,
       actor,
       via: 'cli',
       counters,
-      files: undefined as never,
       rebuild: { request: () => {}, flush: async () => {} },
       mail: { send: async (message) => {
         sent.push(message)
       } }
-    }
+    })
   }
   /** An audit entry at a given time, as the service that did it would have written it. */
   const audit = (action: string, summary: string, when: Date, meta?: Record<string, unknown>, who: { actorId?: string, actorName?: string, targetType?: string, targetId?: string } = {}) =>
@@ -467,11 +467,11 @@ describe('security alerts (decision 0018)', () => {
     } }
     // Emails go out after the commit: another connection already sees the alerts and the mark when the first is sent.
     const seen: { alerts: number, checked: unknown }[] = []
-    const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
+    const watching: ServiceContext = asTestContext({ ...context(), mail: { send: async (message) => {
       sent.push(message)
       const [mark] = await test.owner.select().from(tables.securityAlertChecks)
       seen.push({ alerts: (await test.owner.select().from(tables.securityAlerts)).length, checked: mark?.checkedAt?.toISOString() })
-    } } }
+    } } })
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'packages'])
     logged.restore()
     expect(logged.lines).toMatchObject([{ level: 'error', msg: 'the account-roles rule failed' }])
@@ -505,15 +505,15 @@ describe('security alerts (decision 0018)', () => {
     const job = alertsSchedule(test.db)
     expect(job).toMatchObject({ name: 'errors.alerts', intervalMs: 60_000 })
     let visible = -1
-    const ctx: ServiceContext = { ...context(), mail: { send: async (message) => {
+    const ctx: ServiceContext = asTestContext({ ...context(), mail: { send: async (message) => {
       sent.push(message)
       visible = (await test.owner.select().from(tables.securityAlerts)).length
-    } } }
+    } } })
     // The job checks at the current time: a minute after the last check.
     vi.setSystemTime(at(1))
     // As the `Scheduler` runs it: inside a transaction of its own, rolled back here.
     await test.db.transaction(async (tx) => {
-      await job.run({ ...ctx, db: tx as unknown as ServiceContext['db'] }, new AbortController().signal)
+      await job.run(Object.create(ctx, { db: { value: tx as unknown as ServiceContext['db'], enumerable: true } }), new AbortController().signal)
       tx.rollback()
     }).catch(() => {})
     expect(visible).toBe(1)

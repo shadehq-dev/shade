@@ -29,6 +29,7 @@ import { purgeEntry, restoreEntry } from '../../../../../modules/content/entries
 import { listTrash } from '../../../../../modules/content/trash/server/trash.ts'
 import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 
@@ -56,7 +57,7 @@ describe('the trash (decision 0008 point 14)', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

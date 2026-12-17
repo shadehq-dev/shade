@@ -1,19 +1,22 @@
 import { eq } from 'drizzle-orm'
-import { recordAudit, recordAuditAlone } from '../../../kernel/events/index.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, notFound, parseInput, serviceUnavailable, validation } from '../../../kernel/errors.ts'
-import { ProgramHostError, type HostedProgram, type ProgramHost } from '../../../kernel/ports.ts'
-import { assertCan } from '../../../kernel/permissions.ts'
-import { deleteProgramToken, deleteProgramTokensOf, issueProgramToken, teamMembersOf } from '../../../modules/team/team/server/index.ts'
+import { recordAudit, recordAuditAlone } from '../../../../kernel/events/index.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { advisoryLock, type DbOrTx } from '../../../../kernel/db/index.ts'
+import { conflict, notFound, parseInput, serviceUnavailable, validation } from '../../../../kernel/errors.ts'
+import { ProgramHostError, type HostedProgram, type ProgramHost } from '../../../../kernel/ports.ts'
+import { programHostPort } from '../../../../kernel/service-ports.ts'
+import { assertCan } from '../../../../kernel/permissions.ts'
+import { deleteProgramToken, deleteProgramTokensOf, issueProgramToken, teamMembersOf } from '../../../../modules/team/team/server/index.ts'
 import { ProgramLogsQuery, ProgramMetricsQuery, ProgramName, type ProgramHostState, type ProgramLogs, type ProgramMetrics } from '../shared/programs.ts'
 import { programs } from './programs.sql.ts'
-import { inTransaction } from '../../../kernel/context.ts'
+import { inTransaction } from '../../../../kernel/context.ts'
 import { db } from './data.ts'
 
 /*
- * The client's programs on the host (decision 0006 point 2; programs host plan step H5): `ctx.programHost`, the port the API sets
- * when `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` are (its adapter, `apps/api/src/orchestrators/host.ts`).
+ * The client's programs on the host (decision 0006 point 2; programs host plan step H5): the host port the API
+ * registered with the kernel at start when `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` are set (its adapter,
+ * `apps/api/src/orchestrators/host.ts`; RS10f: `ctx.programHost` is gone — the port is read here, from the kernel's
+ * registry, and the module SDK's `ctx.programHost` reads the same port).
  * Approving a program registers its declaration there and revoking takes it off (programs.ts); an admin starts and
  * stops it from the Programs screen (`programs.manage`, audited `programs.start` and `programs.stop`). Without a host,
  * programs can be approved, never run or called, and the screen says so.
@@ -44,10 +47,11 @@ export function hostRefusal(error: unknown, name: string): unknown {
   }
 }
 
-/** The host, or CONFLICT when this instance has none. */
+/** The host, or CONFLICT when this instance has none (RS10f: the port the API registered with the kernel at start). */
 export function hostOf(ctx: ServiceContext): ProgramHost {
-  if (!ctx.programHost) throw conflict({ key: 'programs.errors.noHost' }, 'No host is set up for programs: set SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN')
-  return ctx.programHost
+  const host = programHostPort(ctx)
+  if (!host) throw conflict({ key: 'programs.errors.noHost' }, 'No host is set up for programs: set SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN')
+  return host
 }
 
 /** An approved program's row, or NOT_FOUND, or CONFLICT unless it is approved. */
@@ -64,9 +68,10 @@ export async function approvedProgram(db: DbOrTx, name: string): Promise<typeof 
  */
 export async function programHostState(ctx: ServiceContext): Promise<ProgramHostState> {
   assertCan(ctx.actor, 'programs.read')
-  if (!ctx.programHost) return { configured: false }
+  const host = programHostPort(ctx)
+  if (!host) return { configured: false }
   try {
-    const list = await ctx.programHost.list()
+    const list = await host.list()
     return { configured: true, reachable: true, programs: Object.fromEntries(list.map(program => [program.name, program])) }
   } catch (error) {
     if (!(error instanceof ProgramHostError)) throw error

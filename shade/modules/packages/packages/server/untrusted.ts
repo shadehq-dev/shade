@@ -523,10 +523,11 @@ export async function exportUntrustedModuleData(ctx: ServiceContext, name: strin
 // ── The bridge: what an untrusted module may call ───────────────────────────────────────────────────────────
 
 /**
- * What the bridge needs from the API: no actor (it acts as the module), the database, the vault, rebuilds, and the
- * counters its call limit counts on (decision 0007 point 3).
+ * What the bridge needs from the API: no actor (it acts as the module), the database, the vault, and the
+ * counters its call limit counts on (decision 0007 point 3). The service ports (rebuilds, files, mail) are not
+ * fields of the context (RS10f): the bridge's calls read them from the kernel's registry, like any caller.
  */
-export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'files' | 'apiUrl' | 'counters' | 'messages' | 'mail'>
+export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'apiUrl' | 'counters' | 'messages'>
 
 /** Whether the untrusted module is installed, and switched on in Postgres (not what this container last read). */
 async function untrustedState(db: DbOrTx, plugin: string): Promise<'missing' | 'off' | 'on'> {

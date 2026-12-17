@@ -1,4 +1,4 @@
-import { createTeamAuth, createTeamMember, createAccountAuth, sendAccountMail, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
+import { createTeamAuth, createTeamMember, createAccountAuth, registerServicePortsFor, sendAccountMail, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
 import { hashPassword, type AccountMail } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
@@ -46,7 +46,7 @@ describe('an account’s link to choose a password', () => {
   async function app(inbox: Sent[]) {
     await test.owner.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
-    const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
+    const ctx = registerServicePortsFor({ ...baseContext(runtime, 'api'), db: test.db }, { mail: { send: async (message: Sent) => void inbox.push(message) } })
     const sendMail = (mail: AccountMail) => sendAccountMail(ctx, mail)
     const accountAuth = await createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN, siteOrigin: async () => SITE, sendMail })
     const auth = await createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN })

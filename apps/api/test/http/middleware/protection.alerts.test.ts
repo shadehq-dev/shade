@@ -20,9 +20,7 @@ describe('the rate-limited alert rule', () => {
     log,
     trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'errors.alerts' },
-    via: 'cli',
-    files: undefined as never,
-    rebuild: { request: () => {}, flush: async () => {} }
+    via: 'cli'
   })
   const refused = (route: string, at: Date) => test.owner.insert(tables.auditLog)
     .values({ action: 'protection.rate-limited', targetType: 'route', targetId: route, summary: `Refused requests to ${route}`, via: 'admin', createdAt: at })

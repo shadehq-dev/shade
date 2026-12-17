@@ -29,7 +29,7 @@ One fixture per capability:
 | `allowedSources`, `consent` | `test-consent` | the site's browser tests (`e2e/site-server.ts`) |
 | `sharedCollections` | `entry-probe` | `shade/test/contract/service-access.test.ts` and the content tests |
 | `teamRoles`, `adminPlaces` | `slot-probe` | `shade/test/modules/packages/packages/server/admin-parts.test.ts` |
-| `programs` | `program-probe` | `shade/test/features/programs/server/program-probe.test.ts` |
+| `programs` | `program-probe` | `shade/test/modules/programs/server/program-probe.test.ts` |
 | `adminPages` | `pages-probe` (a sandbox package: untrusted only) | `shade/test/modules/packages/packages/server/pages-probe.test.ts` |
 
 The manifest parts without a capability have theirs too: thread tasks (`task-probe`), background data migrations

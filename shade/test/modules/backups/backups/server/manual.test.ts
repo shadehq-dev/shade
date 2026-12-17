@@ -1,3 +1,4 @@
+import { asTestContext } from '../../../../../test/testing/context.ts'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../../exports/tables-all.ts'
@@ -17,8 +18,8 @@ describe('"Back up now" (decision 0007 point 9, step 3)', () => {
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue.backups.manual' }
   const coordination = memoryCoordination()
-  const context = (actor: Actor | null = admin): ServiceContext => ({
-    db: test.db, log, trace, actor, via: 'api', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, leases: coordination.leases
+  const context = (actor: Actor | null = admin): ServiceContext => asTestContext({
+    db: test.db, log, trace, actor, via: 'api', leases: coordination.leases
   })
   beforeEach(async () => {
     test = await createTestDatabase()

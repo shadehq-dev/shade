@@ -22,6 +22,7 @@ import { attachmentContent } from '../../../../../modules/email/email/shared/ema
 import { limitUsage } from '../../../../../modules/operations/limits/server/limit-usage.sql.ts'
 import { setLimits } from '../../../../../modules/operations/limits/server/limits.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -260,9 +261,9 @@ describe('email service', () => {
     const [entry] = await test.owner.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', attempts: 1, error: 'Connection refused' }).returning()
     const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' } as never }
     const open = new OutboundFailure('open', 'smtp.example.org:587', 'SHADE stopped calling smtp.example.org:587 after repeated failures; it tries again at 14:32 UTC', Date.now() + 30_000)
-    const down = Object.create(context(), { mail: { value: { send: async () => {
+    const down = registerServicePortsFor(Object.create(context()), { mail: { send: async () => {
       throw open
-    } } } }) as ServiceContext
+    } } }) as ServiceContext
     await expect(emailQueue.handle(down, job, { attempt: 2, last: false, signal: new AbortController().signal })).rejects.toBe(open)
     expect(await test.owner.select().from(tables.emailLog)).toMatchObject([{ status: 'retrying', attempts: 1, error: 'Connection refused' }])
   })
@@ -277,10 +278,10 @@ describe('email service', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve
     })
-    const slow = Object.create(context(), { mail: { value: { send: async () => {
+    const slow = registerServicePortsFor(Object.create(context()), { mail: { send: async () => {
       await held
       throw new Error('Timed out')
-    } } } }) as ServiceContext
+    } } }) as ServiceContext
     const first = emailQueue.handle(slow, job, { attempt: 1, last: false, signal: new AbortController().signal })
     const failed = first.catch((error: unknown) => error)
     // The queue gave the job again, and the second try sent it.
@@ -299,9 +300,9 @@ describe('email service', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve
     })
-    const slow = Object.create(context(), { mail: { value: { send: async () => {
+    const slow = registerServicePortsFor(Object.create(context()), { mail: { send: async () => {
       await held
-    } } } }) as ServiceContext
+    } } }) as ServiceContext
     const sending = emailQueue.handle(slow, job, { attempt: 3, last: true, signal: new AbortController().signal })
     // Meanwhile the queue gave it up.
     await emailQueue.giveUp!(context(), job, new Error('Timed out'))

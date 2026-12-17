@@ -38,6 +38,7 @@ import { hasCapability } from '../../../../../modules/packages/packages/server/c
 import { mediaFilesDeleted } from '../../../../../modules/media/media/server/deleted-files.ts'
 import { runQueuedJobs } from '../../../../../kernel/queue/queue.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
 
 const builtIn = defineModule({
   name: 'billing',
@@ -571,7 +572,7 @@ describe('uploaded plugins', () => {
     await switchOn()
     await test.owner.delete(tables.queueOutbox)
     // A deleted file's event, from a context whose files say the file's address.
-    const withFiles = Object.create(as(), { files: { value: { url: (key: string) => `/uploads/${key}` } } }) as ServiceContext
+    const withFiles = registerServicePortsFor(Object.create(as()), { files: { url: (key: string) => `/uploads/${key}` } as never }) as ServiceContext
     await inTransaction(withFiles, tx => mediaFilesDeleted(tx, ['photos/beach.jpg']))
     for (let round = 0; round < 4 && (await runQueuedJobs(as())).length; round++);
     // Its ids view: which event, about what, when and who caused it; never its data (the file's address).

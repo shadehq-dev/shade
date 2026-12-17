@@ -21,13 +21,15 @@ import { createCustomRole } from '../../../../modules/team/team/server/roles.ts'
 import { teamMembers } from '../../../../modules/team/team/server/index.ts'
 import { apiTokens } from '../../../../modules/team/team/server/team.sql.ts'
 import { confirmTwoFactor, createApiToken, createTeamMember, listApiTokens, resolveApiToken, revokeApiToken, signIn, startTwoFactor } from '../../../../modules/team/team/server/team.ts'
-import { approveProgram, listPrograms, NEEDS_SECOND_FACTOR_FOR_PROGRAM, registerProgram, revokeProgram, programApprovalFactors, programPasskeyOptions, type ProgramIdentity } from '../../../../features/programs/server/programs.ts'
-import { programs } from '../../../../features/programs/server/programs.sql.ts'
+import { approveProgram, listPrograms, NEEDS_SECOND_FACTOR_FOR_PROGRAM, registerProgram, revokeProgram, programApprovalFactors, programPasskeyOptions, type ProgramIdentity } from '../../../../modules/programs/programs/server/programs.ts'
+import { programs } from '../../../../modules/programs/programs/server/programs.sql.ts'
 import { ProgramHostError } from '../../../../kernel/ports.ts'
-import { memoryProgramHost } from '../../../../features/programs/server/memory-host.ts'
+import { memoryProgramHost } from '../../../../modules/programs/programs/server/memory-host.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../test/testing/context.ts'
+import { registerServicePortsFor } from '../../../../kernel/service-ports.ts'
 
 /*
  * The client's programs (decision 0006 point 2; programs host plan step H2): an admin registers a declaration, approves it
@@ -59,7 +61,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
   let annCookie: Headers
   let annApp: { totpURI: string }
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,
@@ -255,7 +257,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
 
   it('hands an approved declaration to the host; a host that is down does not undo the approval (step H5)', async () => {
     const memory = memoryProgramHost()
-    const withHost = () => ({ ...as(ann), programHost: memory.programHost })
+    const withHost = () => registerServicePortsFor(Object.create(as(ann)), { programHost: memory.programHost })
     await registerProgram(as(ann), { declaration: declaration() })
     const { hostError, token } = await approveProgram(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
     expect(hostError).toBeUndefined()

@@ -18,15 +18,16 @@ import { apiTokens } from '../../../../modules/team/team/server/index.ts'
 import { issueProgramToken } from '../../../../modules/team/team/server/program-tokens.ts'
 import { deleteAccount } from '../../../../modules/accounts/accounts/server/accounts.ts'
 import { accounts } from '../../../../modules/accounts/accounts/server/accounts.sql.ts'
-import { callProgram } from '../../../../features/programs/server/calls.ts'
-import { programHostState, programLogs, programMetrics, startProgram, stopProgram } from '../../../../features/programs/server/host.ts'
-import { programAccountErasures } from '../../../../features/programs/server/kept-data.ts'
-import { memoryProgramHost, type MemoryProgramHost } from '../../../../features/programs/server/memory-host.ts'
-import { registerProgram, revokeProgram } from '../../../../features/programs/server/programs.ts'
-import { programs } from '../../../../features/programs/server/programs.sql.ts'
+import { callProgram } from '../../../../modules/programs/programs/server/calls.ts'
+import { programHostState, programLogs, programMetrics, startProgram, stopProgram } from '../../../../modules/programs/programs/server/host.ts'
+import { programAccountErasures } from '../../../../modules/programs/programs/server/kept-data.ts'
+import { memoryProgramHost, type MemoryProgramHost } from '../../../../modules/programs/programs/server/memory-host.ts'
+import { registerProgram, revokeProgram } from '../../../../modules/programs/programs/server/programs.ts'
+import { programs } from '../../../../modules/programs/programs/server/programs.sql.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
+import { asTestContext } from '../../../../test/testing/context.ts'
 
 /*
  * The client's programs on the host (decision 0006 point 2; programs host plan step H5): an approved program is registered
@@ -55,7 +56,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
   let withHost: boolean
   let ann: TeamMember
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

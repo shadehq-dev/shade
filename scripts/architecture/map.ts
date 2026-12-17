@@ -131,7 +131,7 @@ export const PARTS: Record<string, Part> = {
   // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks module widgets' settings.
   'dashboard': modulePart('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),
   // The client's programs (decision 0006 point 2): their declarations, an admin's approval and a token each.
-  'programs': feature('the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data'),
+  'programs': modulePart('the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data'),
 
   // Scheduled, encrypted backups (decision 0007 point 9); raises the `backups` alert.
   'backups': modulePart('backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health'),

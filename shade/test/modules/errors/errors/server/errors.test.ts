@@ -16,6 +16,7 @@ import { listErrors, PLUGIN_PART_GROUPS_PER_HOUR, recordError, recordPermissionR
 import { log } from '../../../../../kernel/log.ts'
 import { permissionRefused } from '../../../../../kernel/errors.ts'
 import { trace } from '../../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 // What a forwarder hears in `on` (decision 0014): the immediate event `errors.error.reported` written with each record.
 let heard: { occurrence: string, count: number }[] = []
@@ -38,7 +39,7 @@ describe('the error log (decision 0018)', () => {
     await test.drop()
   })
 
-  const context = (actor: Actor | null = null): ServiceContext => ({
+  const context = (actor: Actor | null = null): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

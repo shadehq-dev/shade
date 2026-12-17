@@ -20,6 +20,7 @@ import { createTeamAuth, type TeamAuth } from '../../../../../modules/team/team/
 import { confirmTakeData, dataProducerOf, startTakeData, TAKE_DATA_PER_DAY, takeDataFactors, takeDataPasskeyOptions, type DataProducer } from '../../../../../modules/team/team/server/take-data.ts'
 import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../../../../../modules/team/team/server/team.ts'
 import { cookiesOf, totp } from '../../../../testing/team-auth.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * The one way a copy of the instance's data leaves it (decision 0007 point 10), with two made-up kinds: signing in again
@@ -80,7 +81,7 @@ describe('taking a copy of the instance\'s data (decision 0007 point 10)', () =>
   const alpha = kind('alpha', 'backups.download')
   const beta = kind('beta', 'instance.export')
 
-  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

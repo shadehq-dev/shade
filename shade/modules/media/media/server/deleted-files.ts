@@ -1,3 +1,4 @@
+import { requiredFilesPort } from '../../../../kernel/service-ports.ts'
 import * as z from 'zod'
 import { inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -30,7 +31,7 @@ export async function mediaFilesDeleted(ctx: ServiceContext, keys: readonly stri
   if (!keys.length) return
   try {
     await inTransaction(ctx, async (tx) => {
-      await emitEvents(tx, keys.map(key => ({ name: 'media.file.deleted', subject: { type: 'file', id: key }, data: { url: ctx.files.url(key) } })))
+      await emitEvents(tx, keys.map(key => ({ name: 'media.file.deleted', subject: { type: 'file', id: key }, data: { url: requiredFilesPort(ctx).url(key) } })))
     })
   } catch (error) {
     log.error('deleted media files: their events were not written', { error })

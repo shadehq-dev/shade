@@ -1,3 +1,4 @@
+import { asTestContext } from '../../../../../test/testing/context.ts'
 import { randomBytes } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -22,8 +23,8 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
   let scratch: TestDatabase
   const key = randomBytes(32)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.rehearse' }
-  const context = (actor: Actor | null = system): ServiceContext => ({
-    db: live.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }
+  const context = (actor: Actor | null = system): ServiceContext => asTestContext({
+    db: live.db, log, trace, actor, via: 'cli'
   })
   beforeEach(async () => {
     live = await createTestDatabase()

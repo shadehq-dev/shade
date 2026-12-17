@@ -27,6 +27,7 @@ import { insertAccounts } from '../../../testing/accounts.ts'
 import '../../../../modules/accounts/accounts/server/entity-exports.ts'
 import { registerEntityExport } from '../../../../kernel/entities/index.ts'
 import { widgetsEntity, widgetsTable, widgetsExportAccess, CREATE_WIDGETS_TABLE } from '../../../testing/fixtures/entities.ts'
+import { asTestContext } from '../../../../test/testing/context.ts'
 
 registerEntityExport(widgetsEntity, widgetsTable, widgetsExportAccess)
 
@@ -72,7 +73,7 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
   const vault = createVault('v'.repeat(32))
   const PROBE_SETTINGS = { settings: { fields: [{ kind: 'text', name: 'region', label: 'Region' }, { kind: 'text', name: 'apiKey', label: 'API key' }], secrets: ['apiKey'] } } as const
 
-  const context = (db: TestDatabase, root: string, via: ServiceContext['via'] = 'cli', role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
+  const context = (db: TestDatabase, root: string, via: ServiceContext['via'] = 'cli', role: 'admin' | 'editor' = 'admin'): ServiceContext => asTestContext({
     db: db.db,
     log,
     trace,

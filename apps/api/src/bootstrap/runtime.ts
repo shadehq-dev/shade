@@ -28,6 +28,7 @@ import {
   type ThreadTasks,
   type LoadedModulePackage,
   type FilesDriver,
+  registerServicePorts,
   systemContext,
   type Vault,
   type AccountAuth
@@ -393,6 +394,15 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       await Promise.all([closeDb(), ...[...others.values()].map(other => other.$client.end({ timeout: 5 }))])
     }
   }
+  // The service ports, registered with the kernel at start (RS10f: the kernel's context names no module; core's
+  // callers and the module SDK's `ctx` read them from the kernel's registry). The rebuild trigger stays lazy: its
+  // lease opens the Redis ports, so the port registered here asks the runtime for the trigger on first use.
+  registerServicePorts({
+    files: createFilesFor(config),
+    rebuild: { request: (reason, actorId) => runtime.rebuild.request(reason, actorId), flush: () => runtime.rebuild.flush() },
+    previews,
+    ...(config.programHost ? { programHost: createHostAdapter(config.programHost) } : {})
+  })
   return runtime
 }
 

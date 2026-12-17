@@ -16,6 +16,7 @@ import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeP
 import { readSiteSettings } from '../../../settings/settings/server/index.ts'
 import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettings, type EmailSettingsView, type SendEmailResult } from '../shared/email.ts'
 import { EmailRejectedError, type SentEmail } from '../../../../kernel/ports.ts'
+import { mailPort } from '../../../../kernel/service-ports.ts'
 import { randomBytes } from 'node:crypto'
 import { confirmedAmong } from './bulk-lists.ts'
 import { objectedAmong } from './objections.ts'
@@ -272,7 +273,7 @@ async function parsedMessage(ctx: ServiceContext, input: unknown, label: EmailLa
 /** The stored settings, CONFLICT (logged) while email is not set up: no settings, or no mail port and a driver not ready. */
 async function readySettings(ctx: ServiceContext, input: unknown, label: EmailLabel): Promise<EmailSettings> {
   const { settings, secrets } = await stored(db(ctx))
-  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await logRefusal(ctx, input, label, conflict({ key: 'email.errors.notSetUp' }, 'Email is not set up'))
+  if (!settings || (!mailPort(ctx) && !isConfigured(settings, secrets))) throw await logRefusal(ctx, input, label, conflict({ key: 'email.errors.notSetUp' }, 'Email is not set up'))
   return settings
 }
 
@@ -384,7 +385,7 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
     if (entry?.status !== 'retrying') return
     try {
       const { settings, secrets } = await stored(db(ctx))
-      if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
+      if (!settings || (!mailPort(ctx) && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
       // An address blocked while the email waited is skipped now too (decision 0013 point 22.3; link mail is never queued).
       const blocked = await suppressedAmong(ctx, message.to)
       // Bulk mail also waits for no one who left the list meanwhile (decision 0013 point 24).

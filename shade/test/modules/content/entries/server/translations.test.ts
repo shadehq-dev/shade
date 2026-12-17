@@ -1,6 +1,7 @@
 import { runQueuedJobs } from '../../../../../kernel/queue/queue.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
+import { registerServicePortsFor } from '../../../../../kernel/service-ports.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
@@ -69,7 +70,7 @@ describe('entries in other languages', () => {
 
   it('asks for a rebuild when a language of a live collection with a public API is saved (codebase review F4)', async () => {
     const rebuilds: string[] = []
-    const ctx = Object.create(admin(), { rebuild: { value: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} } } }) as ServiceContext
+    const ctx = registerServicePortsFor(Object.create(admin()), { rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} } }) as ServiceContext
     const note = await createEntry(ctx, NOTES, { data: { title: 'Open dag' } })
     await settle(ctx)
     rebuilds.length = 0

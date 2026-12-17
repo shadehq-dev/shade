@@ -39,6 +39,7 @@ import {
 } from '../../../../../../modules/ai/ai/server/mcp/tools.ts'
 import { log } from '../../../../../../kernel/log.ts'
 import { trace } from '../../../../../../kernel/trace.ts'
+import { asTestContext } from '../../../../../../test/testing/context.ts'
 
 /*
  * Core's MCP tools: collections, data sources and media. The page tools are the website module's
@@ -174,7 +175,7 @@ describe('MCP tools (runtime)', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const context = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => ({
+  const context = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,

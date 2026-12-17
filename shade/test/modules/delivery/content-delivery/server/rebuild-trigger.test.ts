@@ -4,6 +4,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../../modules/audit/audit/server/audit
 import { setMaintenance } from '../../../../../kernel/maintenance.ts'
 import { setInstalledModuleSwitch } from '../../../../../kernel/modules/switch.ts'
 import { createRebuildTrigger } from '../../../../../modules/delivery/content-delivery/server/rebuild-trigger.ts'
+import { rebuildPortNow } from '../../../../../modules/delivery/content-delivery/server/rebuild-port.ts'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from '../../../../../modules/delivery/content-delivery/server/rebuild.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
@@ -111,7 +112,8 @@ describe('the rebuild trigger in maintenance mode', () => {
     })
     registerRebuildTarget('asker', async (ctx, burst) => {
       seen.push(`asker ${burst.reasons.join(',')}`)
-      ctx.rebuild.request('again', null)
+      // RS10f: the target's context carries the no-op port, so this ask is dropped.
+      rebuildPortNow(ctx).request('again', null)
     })
     registerRebuildTarget('last', async (_ctx, burst) => void seen.push(`last ${burst.reasons.join(',')}`))
     const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, onError: error => void errors.push(error) })

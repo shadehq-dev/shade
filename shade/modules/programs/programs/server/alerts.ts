@@ -1,4 +1,4 @@
-import { audited, registerAlertRule } from '../../../modules/errors/errors/server/index.ts'
+import { audited, registerAlertRule } from '../../../../modules/errors/errors/server/index.ts'
 
 // The alert rule about programs (decisions 0018, 0006 point 2): approving one gives it a token of its own, revoking takes it.
 registerAlertRule({

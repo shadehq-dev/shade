@@ -1,4 +1,4 @@
-import { createAccountAuth, sendAccountMail } from '@shadestack/core/services'
+import { createAccountAuth, registerServicePortsFor, sendAccountMail } from '@shadestack/core/services'
 import type { AccountMail } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
@@ -51,7 +51,7 @@ describe('confirming an account’s address', () => {
   async function appWithInbox(inbox: Sent[], send = async (message: Sent) => void inbox.push(message)) {
     await test.owner.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
-    const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send } }
+    const ctx = registerServicePortsFor({ ...baseContext(runtime, 'api'), db: test.db }, { mail: { send } })
     const accountAuth = createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: mail => sendAccountMail(ctx, mail) })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
     Object.defineProperty(runtime, 'accountAuth', { value: accountAuth })

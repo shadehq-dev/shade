@@ -14,6 +14,7 @@ import { purgeEntry, restoreEntry } from '../../../../../modules/content/entries
 import { eventInView, type ShadeEvent } from '../../../../../kernel/events/index.ts'
 import { createLocalFiles } from '../../../../../modules/media/media/server/files/index.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { asTestContext } from '../../../../../test/testing/context.ts'
 
 /*
  * The entry events of the bus (decision 0014, P2b part 1): `entries.entry.saved`, `.published`, `.unpublished` and
@@ -41,7 +42,7 @@ describe('entry events (decision 0014)', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const admin = (): ServiceContext => ({
+  const admin = (): ServiceContext => asTestContext({
     db: test.db,
     log,
     trace,
