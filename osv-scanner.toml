@@ -154,12 +154,11 @@ ignoreUntil = 2027-03-04
 reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
 
 [[IgnoredVulns]]
-[[IgnoredVulns]]
 id = "GHSA-9239-v992-p74f"
 ignoreUntil = 2027-03-04
 reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 16 December 2026."
 
-
+[[IgnoredVulns]]
 id = "GHSA-5qxq-cgm8-6j7r"
 ignoreUntil = 2027-03-04
 reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 16 December 2026."
@@ -169,15 +168,22 @@ id = "GHSA-343g-5v7x-x325"
 ignoreUntil = 2027-03-04
 reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 16 December 2026."
 
-# cross-spawn 7.0.6 comes with Nuxt devtools (execa) and the Model Context Protocol packages; SHADE uses their HTTP transport,
-# and the advisories concern Windows, while the image runs on Linux. The fix, 7.1.0 (28 November), is still inside
-# minimumReleaseAge.
+# css-what 7.0.0 comes with css-select through svgo 4, which astro 7 (a devDependency of core, for `astro check` and the
+# docs) runs to optimise SVGs on a developer's machine. css-what only parses selector strings while svgo walks a file;
+# no selector from outside reaches it, devDependencies of core are not installed for the image's api/admin filter, and
+# the runtime stage copies only the API bundle, the admin's static files, sharp and workerd. The fix, css-what 8.1.0,
+# is a major css-select 6 (asking for ^7) has not been tested with.
 [[IgnoredVulns]]
-id = "GHSA-ghv9-86vm-4v8m"
-ignoreUntil = 2027-03-04
-reason = "cross-spawn comes with Nuxt devtools and the MCP packages; nothing starts a program through their stdio transport, the advisory concerns Windows and the image runs on Linux. The fix, 7.1.0, is inside minimumReleaseAge. Reviewed 4 December 2026."
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-03-17
+reason = "css-what 7.0.0 comes with svgo through astro, a devDependency of core; it only parses selector strings while svgo optimises SVGs at development time and is not in the image. The fix, 8.1.0, is a major css-select 6 (^7) has not been tested with. Reviewed 17 December 2026."
 
 [[IgnoredVulns]]
-id = "GHSA-m6qr-m48x-3xhh"
-ignoreUntil = 2027-03-04
-reason = "cross-spawn comes with Nuxt devtools and the MCP packages; nothing starts a program through their stdio transport, the advisory concerns Windows and the image runs on Linux. The fix, 7.1.0, is inside minimumReleaseAge. Reviewed 4 December 2026."
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-03-17
+reason = "css-what 7.0.0 comes with svgo through astro, a devDependency of core; it only parses selector strings while svgo optimises SVGs at development time and is not in the image. The fix, 8.1.0, is a major css-select 6 (^7) has not been tested with. Reviewed 17 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-03-17
+reason = "css-what 7.0.0 comes with svgo through astro, a devDependency of core; it only parses selector strings while svgo optimises SVGs at development time and is not in the image. The fix, 8.1.0, is a major css-select 6 (^7) has not been tested with. Reviewed 17 December 2026."
