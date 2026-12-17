@@ -14,10 +14,13 @@ const keys = generateModuleKeys()
 afterEach(() => setReleaseKeysForTesting(null))
 
 describe('parseReleaseKeysFile', () => {
-  it('reads the shipped file: both slots null until the project’s keys exist, so the list is empty', () => {
+  it('reads the shipped file: the project’s main and backup keys', () => {
     expect(parseReleaseKeysFile({ main: null, backup: null })).toEqual([])
-    // The shipped release-keys.json parses to an empty list.
-    expect(loadReleaseKeys()).toEqual([])
+    // The shipped release-keys.json carries the project's keys in their slots.
+    expect(loadReleaseKeys()).toEqual([
+      expect.objectContaining({ id: 'main', slot: 'main' }),
+      expect.objectContaining({ id: 'backup', slot: 'backup' }),
+    ])
   })
 
   it('reads each slot’s key, with its id and a 32-byte Ed25519 public key', () => {
@@ -36,10 +39,10 @@ describe('parseReleaseKeysFile', () => {
 describe('loadReleaseKeys / setReleaseKeysForTesting', () => {
   it('the test-only setter puts a test list in and clears it again; the testing entry point exports it', () => {
     expect(setterFromTestingEntry).toBe(setReleaseKeysForTesting)
-    expect(loadReleaseKeys()).toEqual([])
+    const shipped = loadReleaseKeys()
     setReleaseKeysForTesting([{ id: 'main', publicKey: keys.publicKey, slot: 'main' }])
     expect(loadReleaseKeys()).toEqual([{ id: 'main', publicKey: keys.publicKey, slot: 'main' }])
     setReleaseKeysForTesting(null)
-    expect(loadReleaseKeys()).toEqual([])
+    expect(loadReleaseKeys()).toEqual(shipped)
   })
 })
