@@ -3,6 +3,9 @@
 
 /* Admin parts of features live outside this app; server packages bring their own CSS. */
 @source "../../../../../shade/features";
+/* A ported module's admin parts live under shade/modules/<module>/<part>/admin (RS9a): scan them too, or the classes
+   their components use (MediaThumb's object-contain, say) are never generated. */
+@source "../../../../../shade/modules";
 /* InstalledModule folders in development mode (modules/shade-installed-modules.ts writes it; empty otherwise). */
 @import "./dev-plugins.css";
 
