@@ -1,5 +1,6 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { defineEntity, entityTableAccess, registerEntityExport, validateEntities, type EntityExportAccess, type EntityField } from '../../../../kernel/entities/index.ts'
+import { defineEntity, registerEntityExport, validateEntities, type EntityExportAccess, type EntityField } from '../../../../kernel/entities/index.ts'
+import { entityTableAccess } from '../../../../kernel/entities/table-access.ts'
 import { accountRoles, accounts } from './accounts.sql.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
 import { own } from './data.ts'
