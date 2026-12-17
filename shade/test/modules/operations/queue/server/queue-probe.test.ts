@@ -5,7 +5,7 @@ import probe, { orderPlaced } from '../../../../testing/fixtures/modules/queue-p
 
 /* The `queue-probe` fixture (decision 0002 point 2): a module's queued job through the public SDK. */
 
-describe('queue-probe: a job a plugin queues', () => {
+describe('queue-probe: a job a module queues', () => {
   let instance: TestInstance
   beforeAll(async () => {
     instance = await testInstance([probe])
@@ -14,7 +14,7 @@ describe('queue-probe: a job a plugin queues', () => {
     await instance.close()
   })
 
-  it('runs the job once per key, later, as the plugin', async () => {
+  it('runs the job once per key, later, as the module', async () => {
     await orderPlaced(instance.ctx(), 'A-1')
     await orderPlaced(instance.ctx(), 'A-1')
     expect(await moduleKv(instance.ctx()).get('sent:A-1')).toBeNull()

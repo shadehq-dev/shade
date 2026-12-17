@@ -1,4 +1,4 @@
-# 0011 — Plugins are trusted or untrusted, and declare what they do
+# 0011 — Modules are trusted or untrusted, and declare what they do
 
 **Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except wiring the
 plugin catalogue into a release (point 10). How it is built: `shade/modules/packages/packages/README.md` (its "Details
@@ -23,35 +23,35 @@ way, in `workerd` behind a bridge; SHADE took the split, the runtime and the bri
 SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but data, and CPU and memory caps per process.
 
 ## What it decides
-1. **Two kinds of plugin, named by what they are given.** Trusted and untrusted are their only names.
+1. **Two kinds of module, named by what they are given.** Trusted and untrusted are their only names.
    - **Trusted**: a server package a release key of the image signed — **official**, [0019](0019-kernel-modules-and-flavours.md)
      point 6.1 — or a trusted key signed (point 5) or an admin approved (point 6). "Official" names the signer, never a
      kind of trust: an official package is trusted exactly as a signed one, with no operator key and no approval. It runs in the API's
      process, with its own tables, migrations, routes, schedules, admin screens, collections, site part and MCP tools,
      and can do anything that process can; its declaration bounds what core grants it (its `uses`, what it may do as
      itself, its hosts), not what its code can do, and the consent says plainly that it can read and change everything.
-     Its `ctx.db` runs as the plugin, and row-level security lets it reach only its own tables (and SHADE's data only
-     through the SDK's services); that catches a plugin's mistakes, not a hostile plugin, which could get around it
+     Its `ctx.db` runs as the module, and row-level security lets it reach only its own tables (and SHADE's data only
+     through the SDK's services); that catches a module's mistakes, not a hostile module, which could get around it
      from inside the process ([0019](0019-kernel-modules-and-flavours.md) point 8.2.1, built 3 December 2026).
    - **Untrusted**: a sandbox package, run in `workerd` behind a gate (point 7), reaching only what its declaration lists
      and the admin approved. A sandbox package is always untrusted, whoever signed it.
    - A server package neither signed by a trusted key nor approved does not run: its Node code cannot be sandboxed.
-   - **SHADE works trust out, never the plugin**, from the package and the instance's state only, at install and at every
+   - **SHADE works trust out, never the module**, from the package and the instance's state only, at install and at every
      start. A manifest or package with a `trust`, `trusted` or `approval` key is refused.
    - The docs, the admin and the code say trusted and untrusted (not signed and unsigned, native and sandboxed,
-     installed and uploaded, or "full access"); test names keep their old words until the code they test changes.
-2. **Every plugin is installed; none is built in.** A plugin is one package file, installed in the admin or by the
-   operator; the official plugins are server packages like any other, and a fresh instance has none. A server package
-   holds its code (on the instance's own SDK and the few modules SHADE shares), its migrations (only adding: removing a
-   plugin keeps its tables until an admin deletes its data), its admin screens, site sources, texts in both languages and
-   its signed declaration. Installs, updates and removals take effect after a restart; a plugin updates on its own,
-   without a new image, in the same waves as SHADE's updates ([0004](0004-an-instance.md)). A package names the SHADE
+     installed and uploaded, or "full access").
+2. **Every module in this record is an installed package; none is built in.** A module is one package file, installed
+   in the admin or by the operator; the official modules are server packages like any other, and a fresh instance has
+   none. A server package holds its code (on the instance's own SDK and the few modules SHADE shares), its migrations
+   (only adding: removing a module keeps its tables until an admin deletes its data), its admin screens, site sources,
+   texts in both languages and its signed declaration. Installs, updates and removals take effect after a restart; a
+   module updates on its own, without a new image, in the same waves as SHADE's updates ([0004](0004-an-instance.md)). A package names the SHADE
    versions it works with, and SHADE refuses one made for another version. At start the API loads what still checks out and leaves out the rest with the reason, so one bad package never stops an instance.
-3. **Core never knows a plugin.** No code, table, migration, text, build step or test of core names a plugin or reaches into its
-   folder; core offers manifest parts any plugin fills, and its tests use fixture plugins. A lint check keeps it true;
-   outside its own folder a plugin's name appears only in comments. A provider is named only in its driver and settings,
-   so another driver replaces it untouched. A plugin brings its own tests on a test instance with it installed, and may
-   not take a name core reserves.
+3. **Core never knows an installed module.** No code, table, migration, text, build step or test of core names an installed
+   module or reaches into its folder; core offers manifest parts any module fills, and its tests use fixture modules. A lint
+   check keeps it true; outside its own folder a module's name appears only in comments. A provider is named only in its
+   driver and settings, so another driver replaces it untouched. A module brings its own tests on a test instance with it
+   installed, and may not take a name core reserves.
 4. **Plugins live in their own repositories, joined in one workspace.** `shade` holds core, the SDK and the fixtures;
    each official plugin has its own repository under `shadehq-dev`, a client's plugins the client's. `shade-workspace`
    joins them as submodules in one pnpm workspace, so one `pnpm dev` runs SHADE with every plugin. While core and plugins
@@ -155,17 +155,17 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      and what core keeps for it is forgotten in the same transaction, each feature saying how. Its payments and webhook
      deliveries are kept, as the audit log is. Its name is typed again.
    - Privacy requests reach plugins that are off too ([0017](0017-privacy-and-the-european-market.md)).
-9. **The SDK is a contract, not a sandbox** ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). A trusted plugin
+9. **The SDK is a contract, not a sandbox** ([0012](0012-the-module-sdk-and-how-modules-connect.md)). A trusted plugin
    could import core's files or read memory; the SDK keeps honest code from reaching too far by accident. Against
    trusted code that sets out to get around SHADE's checks, the defence is who may sign or approve, and the review
    before. A trusted plugin calling out past `pluginFetch` is not stopped: the build warns and the approval checks show
    it. For a package the release job signs for the official catalogue, `shade-plugin build --release` refuses the call instead. The manifest has no part for middleware and the loader refuses a key it doesn't know, so no plugin changes core's requests through SHADE; that a trusted plugin
    could still patch the API's process is kept on purpose (14 November 2026).
-10. **A plugin catalogue for the first run.** The operator may put a folder of packages and the purposes a site may be
-    for in the image. While no plugin is installed, the dashboard leads an admin to a first-run step that preselects
+10. **A module catalogue for the first run.** The operator may put a folder of packages and the purposes a site may be
+    for in the image. While no module is installed, the dashboard leads an admin to a first-run step that preselects
     packages by purpose; each chosen package goes the way a manual upload goes, with the same check, consent and trust,
-    after those it requires. Skipping or finishing ends the step for good. Core reads only the folder and names no plugin.
-    The workspace builds the catalogue from the official plugins' signed packages (to be built: wiring it into a release).
+    after those it requires. Skipping or finishing ends the step for good. Core reads only the folder and names no module.
+    The workspace builds the catalogue from the official modules' signed packages (to be built: wiring it into a release).
 11. **One `capabilities` declaration** in the manifest and the sandbox package. Each entry names a capability, required
     or optional, with its parameters. Each capability's definition fixes what an untrusted plugin may have of it:
     nothing, all of it, only it (a trusted plugin nothing), or all within limits; a declaration asking more than its kind
@@ -180,7 +180,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
       program `programs` doesn't name is refused and counted. **Health is not a capability**: SHADE measures it.
     - **The manifest's `services` key is gone**: needing email or accounts is a capability; a plugin is switched on only
       once its capabilities are set up, and a capability cannot be switched off while a plugin that is on needs it
-      ([0013](0013-capabilities-shade-gives-plugins.md)). A container next to SHADE is a program it requires
+      ([0013](0013-capabilities-shade-gives-modules.md)). A container next to SHADE is a program it requires
       ([0002](0002-what-belongs-in-core.md) point 9.4). A capability not available on this instance is refused when
       required and skipped when optional; a package without a signed declaration is refused.
 12. **How the declaration is agreed to.** The build checks the manifest against it and writes it into the package, under
@@ -206,7 +206,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     A plugin may declare fewer and an admin set fewer; the lowest holds and none raises it. Without Redis each container
     counts its own. Core's own callers keep their breakers, not this limit. The Plugins page shows each plugin's calls in
     the last minute and those refused in the last hour, per host. Experimental
-    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 16) until a second plugin adopts it; its first user is
+    ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 16) until a second plugin adopts it; its first user is
     error forwarding, whose send over the limit is kept and recorded. Outside sources for site parts and admin screens are declared too and
     feed the content security policy; a `script` source names one host, never its subdomains.
 14. **`uses`: what a plugin's own actor may do with core's actions**: exactly those listed, nothing by default.
@@ -225,23 +225,23 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     action, per collection verb with its collection (and whose, when shared), and one for its own actions. `media.update`
     also replaces and crops files; `content.read` reaches the site's entries and settings, data sources and what is
     scheduled to publish. A test pins every text in both languages.
-16. **The plugin actor.** Work of a plugin that no team member started runs as the plugin's own actor.
+16. **The module actor.** Work of a module that no team member started runs as the module's own actor.
     - **Its schedules and queued jobs** get it whatever the context factory gives. **Core's own work** acts as the system
-      actor ([0010](0010-permissions.md) point 16), never as a plugin; a scheduled publish acts as who scheduled it. A
-      system context made over a plugin's is no plugin's, so nothing about the system actor widens a plugin.
-    - **Its public and account routes** run as the plugin; the account is no actor ([0009](0009-signing-in.md)). **Its
-      webhooks** act as the plugin, not as the admin who switched it on.
+      actor ([0010](0010-permissions.md) point 16), never as a module; a scheduled publish acts as who scheduled it. A
+      system context made over a module's is no module's, so nothing about the system actor widens a module.
+    - **Its public and account routes** run as the module; the account is no actor ([0009](0009-signing-in.md)). **Its
+      webhooks** act as the module, not as the admin who switched it on.
     - **Session and token routes, and hooks a team member caused**, keep that team member's, token's or system's rights;
-      a plugin's grants never add to them. **Another plugin's hook** acts as that plugin, with its own grants and name.
-    - **Its data sources** run as whoever asked, and ask the SDK to act as the plugin when they need its grants; personal
-      data sources, guards and lifecycle hooks get the caller's rights in a context made for the plugin, so its database
+      a module's grants never add to them. **Another module's hook** acts as that module, with its own grants and name.
+    - **Its data sources** run as whoever asked, and ask the SDK to act as the module when they need its grants; personal
+      data sources, guards and lifecycle hooks get the caller's rights in a context made for the module, so its database
       handle and kv are its own. Its read models run as its reader,
-      reading only ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)).
-    - **Which plugin a context is for is core's record, not `ctx.plugin`**, which a plugin could set. Acting as a plugin
-      fails for a context core did not make; settings are given for the recorded plugin only. MCP tools get no plugin context.
-    - A plugin actor is nobody signed in: services for any signed-in team member refuse it. The SDK cannot make one.
-17. **The audit log names a plugin by its role, never by a name**: no actor id, the name `package:<name>` and the plugin in
-    a column of its own, set only for the `package` role; the audit screen shows "Plugin <name>" only from it. A person's name may not start with `package:` ([0010](0010-permissions.md)).
+      reading only ([0012](0012-the-module-sdk-and-how-modules-connect.md)).
+    - **Which module a context is for is core's record, not `ctx.plugin`**, which a module could set. Acting as a module
+      fails for a context core did not make; settings are given for the recorded module only. MCP tools get no module context.
+    - A module actor is nobody signed in: services for any signed-in team member refuse it. The SDK cannot make one.
+17. **The audit log names a module by its role, never by a name**: no actor id, the name `package:<name>` and the module in
+    a column of its own, set only for the `package` role; the audit screen shows "Module <name>" only from it. A person's name may not start with `package:` ([0010](0010-permissions.md)).
 18. **A plugin's refusals are counted per plugin.** A refusal of a plugin acting as itself carries the plugin and is
     counted per plugin and hour; its message names the plugin and it concerns no account. The `package-refusals` alert
     names it at 10 within an hour, throttled, switchable and purged like every rule
@@ -255,9 +255,9 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     [0002](0002-what-belongs-in-core.md) point 12). They open one item of point 7's list, as that point allows.
     - 20.1. **The `schedule` capability opens to untrusted plugins**, within the limits below. A sandbox package declares
       its schedules (by interval, or cron with an optional time zone) and the capability; each is a consent line, so a
-      new one, or one at another time, asks again. Trusted plugins keep [0013](0013-capabilities-shade-gives-plugins.md) point 14.
+      new one, or one at another time, asks again. Trusted plugins keep [0013](0013-capabilities-shade-gives-modules.md) point 14.
     - 20.2. **How a run happens.** The worker's scheduler, one run per due time on a Redis lease
-      ([0013](0013-capabilities-shade-gives-plugins.md) point 12), calls the sandbox with no body and no actor; its calls go
+      ([0013](0013-capabilities-shade-gives-modules.md) point 12), calls the sandbox with no body and no actor; its calls go
       through the bridge as the plugin. A due time is skipped while the last run goes on or the plugin is off; turning
       uploads off stops no schedule. At each reload (5 seconds at most) the worker drops a plugin's schedules before its
       sandbox stops, calling off a run under way (no failure), and adds them once it runs.
@@ -396,7 +396,7 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - Clients want plugins from third parties at scale: a review step or a marketplace, not just a key or an approval.
 - A plugin needs a part this model can't load at runtime.
 - An operator wants untrusted plugins with more than the sandbox gives: a capability of its own
-  ([0011](0011-trusted-and-untrusted-plugins.md)), never trust without a signature or an approval.
+  ([0011](0011-trusted-and-untrusted-modules.md)), never trust without a signature or an approval.
 - A capability is needed that the declaration can't parameterise.
 - `content.read` proves too wide for a grant (it reaches settings, data sources and scheduled publishes): split it.
 - An admin's per-form connection of forms to plugins is wanted after 0.1.0 (0014 point 14); editors could do it only through a forms action of

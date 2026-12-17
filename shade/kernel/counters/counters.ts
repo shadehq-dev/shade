@@ -10,7 +10,7 @@ import { counters } from './counters.sql.ts'
 
 /*
  * The counters (RS5h, amending decision 0004 point 15.6), in the kernel: one row of the `counters` table per owner and
- * kind — entries per collection, a plugin's private files' bytes, a plugin's kv keys, the Usage limits (`usage` as the
+ * kind — entries per collection, a module's private files' bytes, a module's kv keys, the Usage limits (`usage` as the
  * owner) — kept in the write's own transaction with one upsert, never a `count(*)` on the counted table. The writes
  * that change a count bump it (`bumpCounter`); the checks read it (`readCounter`, `sumOfKind`). A limit whose counter
  * cannot be read fails closed.

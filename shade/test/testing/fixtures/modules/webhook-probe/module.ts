@@ -23,7 +23,7 @@ export default defineModule({
   name: 'webhook-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin receiving signed webhooks.',
+  description: 'Test only: a module receiving signed webhooks.',
   capabilities: {
     http: {},
     kv: { data: { purpose: 'How many webhook deliveries it handled', personal: 'none' } }

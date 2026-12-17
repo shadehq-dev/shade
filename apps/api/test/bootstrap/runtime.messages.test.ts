@@ -154,7 +154,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     await eventually(() => expect(customRoleOf('translator')?.grants).toEqual([{ action: 'content.read' }]))
   })
 
-  it('switches a plugin in another container at once', async () => {
+  it('switches a module in another container at once', async () => {
     await loadModules([probe], { db: test.db, migrate: false, modulesDir: '.' })
     const { a, b } = instance()
     await b.follow()
@@ -254,7 +254,7 @@ describe('the 60-second safety re-read', () => {
     })
   })
 
-  it('catches a lost message about an untrusted plugin\'s stop within 5 seconds, while the rest waits for 60', async () => {
+  it('catches a lost message about an untrusted module\'s stop within 5 seconds, while the rest waits for 60', async () => {
     const clock = manualClock()
     const { redis } = inMemory(clock)
     runtime = container(test, redis, clock)
@@ -277,7 +277,7 @@ describe('the 60-second safety re-read', () => {
     await clock.advance(UNTRUSTED_SWITCH_REREAD_MS - 1)
     expect(reloads).toEqual([])
     await clock.advance(1)
-    await eventually(() => expect(reloads).toEqual(['the 5-second re-read of the untrusted plugins\' switch']))
+    await eventually(() => expect(reloads).toEqual(['the 5-second re-read of the untrusted modules\' switch']))
     // The other channels still wait for the 60-second re-read.
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
     await clock.advance(SAFETY_REREAD_MS - 2 * UNTRUSTED_SWITCH_REREAD_MS - 1)

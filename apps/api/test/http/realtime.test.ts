@@ -61,7 +61,7 @@ const live = defineModule({
   }
 })
 
-describe('realtime updates of plugins’ route answers (decision 0014 point 11)', () => {
+describe('realtime updates of modules’ route answers (decision 0014 point 11)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedModules
@@ -167,7 +167,7 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
     redis.ports.messages.subscribe = subscribe
   })
 
-  it('streams a route that answers a whole Response, as an untrusted plugin\'s do, and passes the Response on otherwise (decision 0011 point 21)', async () => {
+  it('streams a route that answers a whole Response, as an untrusted module\'s do, and passes the Response on otherwise (decision 0011 point 21)', async () => {
     const { api, ctx } = app()
     const response = await stream(api, '/raw')
     expect(response.headers.get('content-type')).toContain('text/event-stream')
@@ -225,7 +225,7 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
     await Promise.all(all.filter(response => response.status === 200).map(response => response.body!.cancel()))
   })
 
-  it('sends only a plugin\'s own topics, from its own context, with a topic of the allowed letters', async () => {
+  it('sends only a module\'s own topics, from its own context, with a topic of the allowed letters', async () => {
     const { ctx, core } = app()
     const heard: string[] = []
     await redis.ports.messages.subscribe(realtimeChannel('live-echo', 'note:n1'), message => heard.push(message.kind))

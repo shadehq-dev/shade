@@ -424,7 +424,7 @@ export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
   const pending = state.pendingCore
   if (!pending.length) return check('migrations', 'ok', 'Core\'s migrations are applied.')
   return check('migrations', 'failed', `${pending.length} of core's migrations ${pending.length === 1 ? 'is' : 'are'} pending (${pending.join(', ')}). `
-    + 'Start the admin container with MIGRATE_ON_START, or run node console/migrate.mjs in it; the plugins\' migrations follow when SHADE starts.')
+    + 'Start the admin container with MIGRATE_ON_START, or run node console/migrate.mjs in it; the modules\' migrations follow when SHADE starts.')
 }
 
 /** The last upgrade the database recorded, for information: when, to which version and by which container. */

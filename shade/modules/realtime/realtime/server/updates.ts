@@ -25,7 +25,7 @@ export function realtimeChannel(plugin: string, topic: string): ShadeChannel {
  * fails the change, and the pages' own repeat asks again a little later.
  */
 export async function sendRealtimeUpdate(ctx: ServiceContext, topic: string): Promise<void> {
-  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'realtime.errors.modulesOwn' }, 'Realtime updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'realtime.errors.modulesOwn' }, 'Realtime updates are a module\'s own: use the context SHADE gave the module\'s code'))
   if (!REALTIME_TOPIC.test(topic)) throw validation({ key: 'realtime.errors.topic' }, 'A realtime topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a realtime topic', key: 'realtime.errors.notATopic' }])
   await requireCapability(ctx, 'realtime')
   await afterCommit(ctx, () => announce(ctx, realtimeChannel(plugin, topic), 'changed'))

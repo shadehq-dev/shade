@@ -325,7 +325,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         return loadModules(list, { db, migrate, moduleDirs: dirs, ...migrate ? { owner: runtime.ownerDb, backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
         // Start-up stops here; the log keeps why.
-        await runtime.reportError({ source: 'api', scope: 'loading the plugins', error })
+        await runtime.reportError({ source: 'api', scope: 'loading the modules', error })
         throw error
       }).then(async (loaded) => {
         // The modules' roles, kept as their custom roles, by the admin container role (decision 0010).
@@ -335,7 +335,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         // Which switchable modules are off (decision 0003 point 20.5), before anything is served; a stored row naming no
         // module stops the start (later re-reads skip it with a warning).
         await refreshModuleSwitch(db, { atStart: true })
-        await runtime.reloadUntrustedModules({ action: 'starting the untrusted plugins' })
+        await runtime.reloadUntrustedModules({ action: 'starting the untrusted modules' })
         return loaded
       })
       return plugins

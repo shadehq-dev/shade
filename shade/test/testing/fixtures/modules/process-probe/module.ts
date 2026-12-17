@@ -16,7 +16,7 @@ export default defineModule({
   name: 'process-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with processes.',
+  description: 'Test only: a module with processes.',
   capabilities: {
     process: { processes: { counter: { mode: 'singleton', stopTimeoutMs: 2_000 }, crash: { mode: 'per-instance', memoryMb: 64, maxRestarts: 1 } } },
     kv: { data: { purpose: 'How often its counter process started', personal: 'none' } }

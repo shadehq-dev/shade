@@ -6,7 +6,7 @@ import { compareVersions, isRangeWithinMajor, isVersionRange, onlyLaterThan, sat
 const versionOf = (path: string) => (JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { version: string }).version
 
 describe('SHADE_VERSION', () => {
-  it('is the version of the shade package and of the plugin SDK, which move together', () => {
+  it('is the version of the shade package and of the module SDK, which move together', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../../package.json'))
     expect(SHADE_VERSION).toBe(versionOf('../../../module-sdk/package.json'))
   })
@@ -43,7 +43,7 @@ describe('satisfiesVersion', () => {
     expect(satisfiesVersion('1.3.0-beta.1', '^1.2.0')).toBe(true)
   })
 
-  it('puts a pre-release before its release, as npm does: a plugin that needs 1.2.0 does not take its beta', () => {
+  it('puts a pre-release before its release, as npm does: a module that needs 1.2.0 does not take its beta', () => {
     expect(satisfiesVersion('1.2.0-beta.1', '^1.2.0')).toBe(false)
     expect(satisfiesVersion('1.2.0-beta.1', '>=1.2.0')).toBe(false)
     expect(satisfiesVersion('1.2.0-beta.1', '~1.2.0')).toBe(false)

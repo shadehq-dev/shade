@@ -129,7 +129,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  it('stays with the admin role: never a custom role\'s, a plugin\'s, an automation token\'s or MCP\'s', async () => {
+  it('stays with the admin role: never a custom role\'s, a module\'s, an automation token\'s or MCP\'s', async () => {
     expect(can({ role: 'admin' }, 'instance.export')).toBe(true)
     expect(can({ role: 'editor' }, 'instance.export')).toBe(false)
     expect(can({ role: 'ai' }, 'instance.export')).toBe(false)
@@ -306,7 +306,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
       return { plan, files }
     }
 
-    it('writes a trusted plugin\'s own files, and the default for one without `export` or untrusted', async () => {
+    it('writes a trusted module\'s own files, and the default for one without `export` or untrusted', async () => {
       const own = shop({ export: async (_ctx, write) => {
         await write('orders.csv', 'id,total\r\n1,10\r\n')
         await write('orders/2026.ndjson', (function* () {
@@ -324,7 +324,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
       expect(JSON.parse(files.get('modules/notes/settings.json')!.toString())).toEqual({})
     })
 
-    it('refuses a path outside the plugin\'s folder or written twice, and a file that differs the second time', async () => {
+    it('refuses a path outside the module\'s folder or written twice, and a file that differs the second time', async () => {
       await expect(exportOf([shop({ export: async (_ctx, write) => write('../accounts.ndjson', 'x') })])).rejects.toThrow(/not a path/)
       await expect(exportOf([shop({ export: async (_ctx, write) => {
         await write('a.txt', 'x')

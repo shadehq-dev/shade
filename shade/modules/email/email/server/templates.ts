@@ -163,9 +163,9 @@ async function composeResolved(db: DbOrTx, resolved: Resolved, language: string,
  */
 export async function composeModuleEmail(ctx: ServiceContext, key: string, language: string, values: Readonly<Record<string, string>>): Promise<{ subject: string, text: string }> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'email.errors.bulkModulesOnly' }, 'Only a plugin has emails of its own')
+  if (!plugin) throw forbidden({ key: 'email.errors.bulkModulesOnly' }, 'Only a module has emails of its own')
   const template = moduleEmailTemplates().find(([name]) => name === plugin)?.[1][key]
-  if (!template) throw new Error(`The plugin ${plugin} declares no email "${key}" in emailTemplates`)
+  if (!template) throw new Error(`The module ${plugin} declares no email "${key}" in emailTemplates`)
   const missing = template.placeholders.filter(placeholder => !Object.hasOwn(values, placeholder.name)).map(placeholder => placeholder.name)
   if (missing.length) throw new Error(`The email ${plugin}.${key} needs a value for: ${missing.join(', ')}`)
   return composeResolved(db(ctx), moduleResolved(plugin, key, template), language, values)

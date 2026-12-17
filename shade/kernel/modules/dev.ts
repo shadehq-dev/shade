@@ -34,7 +34,7 @@ export async function loadDevModules(folders: readonly string[]): Promise<DevMod
     const file = join(dir, 'module.ts')
     if (!existsSync(file)) throw new Error(`No module.ts in ${dir} (SHADE_DEV_MODULES)`)
     const plugin = ((await import(pathToFileURL(file).href)) as { default?: ShadeModule }).default
-    if (!plugin?.name) throw new Error(`${file} has no plugin as its default export (defineModule)`)
+    if (!plugin?.name) throw new Error(`${file} has no module as its default export (defineModule)`)
     loaded.push({ plugin, dir })
   }
   return loaded

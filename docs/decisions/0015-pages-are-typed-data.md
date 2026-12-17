@@ -22,7 +22,7 @@ So the editor plan's rules hold: no code in the database (rule 1), conditions re
 services, and most clients are European. Every browser SHADE supports has the Web Animations API, individual transform
 properties and `IntersectionObserver`. Everything reads the tree: styles and interactions attach to its nodes, the
 rendering core resolves it ([0016](0016-frontends-and-the-rendering-core.md)), the checker walks it, the editor changes
-it ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)) and the website plugin keeps it in a json field it checks
+it ([0012](0012-the-module-sdk-and-how-modules-connect.md)) and the website plugin keeps it in a json field it checks
 (point 8). "Visitor" means anyone on a frontend, so a server island's `visitor` (a signed-in user's projection) and the
 tree's `visitorRoutes` (user routes) keep the word.
 
@@ -30,7 +30,7 @@ tree's `visitorRoutes` (user routes) keep the word.
 ### The tree (`@shadestack/tree`)
 1. **A framework-free package**, depending on zod and `@shadestack/expressions` (no dependencies of its own) only, and
    knowing nothing of core, the database or a framework, so renderers, the editor and the website plugin share it. Core
-   uses neither since 7 November 2026: the website plugin does ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)
+   uses neither since 7 November 2026: the website plugin does ([0012](0012-the-module-sdk-and-how-modules-connect.md)
    point 31), and plugins giving starter components build them with its SDK (`@shadestack/plugin-website/sdk`, an
    optional peer). The tree carries the canvas protocol (`@shadestack/tree/canvas`, [website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md)).
 2. **Eight node types**, the first seven matching what a developer writes one to one:
@@ -167,7 +167,7 @@ tree's `visitorRoutes` (user routes) keep the word.
     what fits. Route calls go to the user API (`userApiBase`, the page's `shade-user-api`), and plugins' public routes
     take credentialed calls from the site's origin ([0009](0009-signing-in.md) point 18).
 13. **Components are data**: stored trees with typed properties in the website plugin's library
-    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), so renderers need no code per component and stay in
+    ([0012](0012-the-module-sdk-and-how-modules-connect.md)), so renderers need no code per component and stay in
     SHADE's repository, released with it. The escape hatch is **code components**, registered in a frontend's
     repository with typed properties, through git and review (rule 1). The old blocks came back as starter components, which an admin adds to the library.
 
@@ -226,7 +226,7 @@ tree's `visitorRoutes` (user routes) keep the word.
     - `navigate` (the link scheme allow-list: a literal, or a binding never nothing, known texts checked when saved and
       the result with `url` before going);
     - `submitForm` (a form of the island, by id). `sendForm` is gone with core's forms (18 November 2026): a form is sent
-      with `callRoute` and its `form` to the forms plugin's route ([0013](0013-capabilities-shade-gives-plugins.md));
+      with `callRoute` and its `form` to the forms plugin's route ([0013](0013-capabilities-shade-gives-modules.md));
     - `searchSite`: the site's index for an expression, its results (title, address, excerpt) in a list state of
       `searchResult` items, which starts empty;
     - `callRoute`: a plugin's user or public route through `callUserRoute` ([0009](0009-signing-in.md)), its path of
@@ -238,7 +238,7 @@ tree's `visitorRoutes` (user routes) keep the word.
       isn't sent (`refused`). `idempotent` (not GET) sends an `Idempotency-Key` kept until a call of it is done, so trying again never orders twice.
       `repeat` (GET only, `{ every, while }`, 2 to 60 seconds) calls again while the condition holds, for at most two
       minutes (`MAX_REPEAT_MS`); with `realtime` too (`live` in trees stored before [0002](0002-what-belongs-in-core.md)
-      point 9.1, read as it), also as soon as SHADE says the answer changed ([0013](0013-capabilities-shade-gives-plugins.md));
+      point 9.1, read as it), also as soon as SHADE says the answer changed ([0013](0013-capabilities-shade-gives-modules.md));
     - `playInteraction` (an `action` interaction of the entry's own, point 9);
     - `copyText`: an expression's value on the clipboard, `copied` or `failed` in an optional text state, a refusal
       stopping the rest; on a gesture only, never `load`;
@@ -418,8 +418,8 @@ tree's `visitorRoutes` (user routes) keep the word.
     composited, variables resolved in every mode, and the thresholds for text, large text, AAA and non-text parts.
 26. **Storing and the panel**: the website plugin stores the sheet, runs `validateStyles` on save and `compileStyles` once
     at publish into a static file (nothing per request), and removes orphaned local styles
-    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). Styles and interactions add no plugin capability, so nothing
-    new reaches the consent screen ([0011](0011-trusted-and-untrusted-plugins.md)).
+    ([0012](0012-the-module-sdk-and-how-modules-connect.md)). Styles and interactions add no plugin capability, so nothing
+    new reaches the consent screen ([0011](0011-trusted-and-untrusted-modules.md)).
     - A component's own nodes' local styles live under `component-<name>` and go with it.
     - A starter component brings its elements' own styles (on the theme's variables) and its variants' classes named
       after it (`hero-split`); a class the styles already have is kept. As own styles beat classes, a variant's change is
@@ -668,14 +668,14 @@ tree's `visitorRoutes` (user routes) keep the word.
     `contrast-unresolved` warning, never a silent pass.
 41. **The publish check decides, off the request path, with a time budget.** The editor's run (a Web Worker after typing
     stops, never the main thread) is advisory, and a report it sends is never trusted. The website plugin runs it on the
-    server whichever route publishes a page, header or footer ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)):
+    server whichever route publishes a page, header or footer ([0012](0012-the-module-sdk-and-how-modules-connect.md)):
     - with the stored page, the published header and footer it shows (ids and landmarks count across them; a header or
       footer alone around an empty page), the library (trees, tree ids, defaults, variants; code components `code: true`
       from the frontend's registry), the styles and the languages;
     - after the page's content check (`website:tree`) against the library as it is now, which refuses first and checks
       attribute values the checker doesn't repeat; a draft the editor sends is read against the library first;
     - in a worker thread (`node:worker_threads`, no dependency; never the `worker` container role of [0004](0004-an-instance.md)) as the
-      plugin's thread task `accessibility` ([0013](0013-capabilities-shade-gives-plugins.md) point 21), with a 30-second
+      plugin's thread task `accessibility` ([0013](0013-capabilities-shade-gives-modules.md) point 21), with a 30-second
       budget, at most two at once per API process (`THREAD_TASKS_AT_ONCE`), each with memory limits, waiting counting
       against the budget;
     - as a precheck before the publish's transaction, holding no pooled connection or row lock;

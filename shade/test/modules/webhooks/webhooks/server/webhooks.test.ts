@@ -109,7 +109,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     return (await test.owner.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.eventId, sent.id))).length
   }
 
-  it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
+  it('offers admins the events of the modules that are on, and keeps addresses to admins', async () => {
     const shops = async () => (await listWebhookEvents(ctx())).filter(event => event.plugin === 'shop')
     expect(await shops()).toEqual([
       { key: 'shop.order.paid', plugin: 'shop', description: 'An order was paid' },
@@ -144,7 +144,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['webhooks.create', 'webhooks.update', 'webhooks.delete']))
   })
 
-  it('edits an address whose event comes from a plugin that is switched off, and lets that event be dropped', async () => {
+  it('edits an address whose event comes from a module that is switched off, and lets that event be dropped', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid', 'shop.order.refunded'] })
     setInstalledModuleSwitch(['shop', 'quiet', 'maybe'], ['quiet', 'maybe'])
     const edit = (events: string[]) => updateWebhookEndpoint(ctx(), endpoint.id, { url: 'https://hooks.example/elsewhere', events })
@@ -166,7 +166,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'webhooks.update')).toHaveLength(1)
   })
 
-  it('sends a plugin\'s event with its change to the addresses that take it, signed, once delivered', async () => {
+  it('sends a module\'s event with its change to the addresses that take it, signed, once delivered', async () => {
     const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })
     // Only from a module's own context, with the capability, for an event it declares.
@@ -207,7 +207,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect(await send('order.paid', { id: 'o2' })).toBe(0)
   })
 
-  it('drops a plugin\'s event only when webhooks itself is refused, and tries again when the check fails', async () => {
+  it('drops a module\'s event only when webhooks itself is refused, and tries again when the check fails', async () => {
     await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     // The event's delivery to the webhooks (not the deliveries' own queue) that has not finished.
     const waiting = () => test.owner.select().from(tables.queueOutbox).where(and(isNull(tables.queueOutbox.finishedAt), ne(tables.queueOutbox.queue, webhookQueue.name)))
@@ -233,7 +233,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     }
   })
 
-  it('tries six times, calls it failed after the last, counts it for the plugin\'s health, and sends it again when asked', async () => {
+  it('tries six times, calls it failed after the last, counts it for the module\'s health, and sends it again when asked', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     answer = 503

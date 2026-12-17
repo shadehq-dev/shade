@@ -95,10 +95,10 @@ export async function moduleSetupCatalogue(ctx: ServiceContext, config: Catalogu
 export async function cataloguePackageFile(ctx: ServiceContext, config: CatalogueConfig, name: string, seams?: OutboundSeams): Promise<Record<string, unknown>> {
   assertCan(ctx.actor, 'packages.manage')
   const source = catalogueSourceOf(config.catalogue)
-  if (!source) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The plugin catalogue has no such package')
+  if (!source) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The module catalogue has no such package')
   const index = verifyCatalogueIndex(await fetchCatalogueIndex(source, seams), ctx.releaseKeys ?? [])
   const versions = index.packages.filter(entry => entry.name === name).map(entry => entry.version)
-  if (!versions.length) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The plugin catalogue has no such package')
+  if (!versions.length) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The module catalogue has no such package')
   const version = versions.sort(compareVersions).at(-1)!
   // Only the fixed path the index's entry names: never a path built from the request.
   return await fetchCataloguePackage(source, name, version, seams) as Record<string, unknown>
@@ -115,6 +115,6 @@ export async function finishModuleSetup(ctx: ServiceContext, input: unknown): Pr
     const tx = db(inTx)
     const [row] = await tx.insert(moduleSetup).values({ id: 1, finishedBy: teamMemberIdOf(ctx) }).onConflictDoNothing().returning()
     if (!row) return
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.setup', targetType: 'package', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.setup', targetType: 'package', summary: skipped ? 'Skipped the first-run module step' : 'Went through the first-run module step' })
   })
 }

@@ -8,7 +8,7 @@ import probe, { menuChanged } from '../../../../testing/fixtures/modules/rebuild
 
 /* The `rebuild-probe` fixture (decision 0002 point 2): a module's rebuild through the public SDK. */
 
-describe('rebuild-probe: a plugin that asks for a rebuild and builds', () => {
+describe('rebuild-probe: a module that asks for a rebuild and builds', () => {
   let instance: TestInstance
   let trigger: ReturnType<typeof createRebuildTrigger>
   beforeAll(async () => {

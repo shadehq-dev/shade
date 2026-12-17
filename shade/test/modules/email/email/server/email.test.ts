@@ -187,7 +187,7 @@ describe('email service', () => {
     expect(await test.owner.select().from(tables.queueOutbox)).toEqual([])
   })
 
-  it('labels a plugin\'s email with the plugin itself, and refuses a source it names', async () => {
+  it('labels a module\'s email with the module itself, and refuses a source it names', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     await loadModules([{ name: 'shop', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } }, { name: 'quiet', version: '1.0.0', description: 'Sends none' }], { db: test.db, migrate: false, modulesDir: '.' })
     setInstalledModuleSwitch(['shop', 'quiet'], ['shop', 'quiet'])
@@ -343,7 +343,7 @@ describe('email service', () => {
     expect(sent).toEqual([])
   })
 
-  it('refuses to switch email off while accounts or a plugin need it (decision 6)', async () => {
+  it('refuses to switch email off while accounts or a module need it (decision 6)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     await updateAccountSettings(context(), { enabled: true })
     // Brevo without a key cannot send: refused, and the settings stay as they were.

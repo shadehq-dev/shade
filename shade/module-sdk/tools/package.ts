@@ -164,7 +164,7 @@ export async function loadModuleManifest(folder: string): Promise<ShadeModule> {
   const entry = join(resolve(folder), 'module.ts')
   if (!existsSync(entry)) throw new Error(`No module.ts in ${resolve(folder)}`)
   const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadeModule }).default
-  if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (defineModule)`)
+  if (!plugin?.name) throw new Error(`${entry} has no module as its default export (defineModule)`)
   return plugin
 }
 
@@ -216,7 +216,7 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   })
   const readers = environmentReaders(dir, Object.keys(bundled.metafile.inputs))
   if (readers.length) {
-    throw new Error(`Module "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Modules screen and SHADE stores them encrypted; getModuleSettings(ctx, name) gives them to the plugin.`)
+    throw new Error(`Module "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Modules screen and SHADE stores them encrypted; getModuleSettings(ctx, name) gives them to the module.`)
   }
   const files: Record<string, string> = { 'module.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, adminFilesOf(plugin.admin)) }
   for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'locales', 'site', 'shared']) {
@@ -229,7 +229,7 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   const shippedSources = Object.fromEntries(Object.entries(files).filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'module.mjs' && !path.startsWith('admin-dist/')))
   const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...adminSources })
   if (testImports.length) {
-    throw new Error(`Module "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a plugin's context); use it in *.test.ts files and e2e/ only.`)
+    throw new Error(`Module "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a module's context); use it in *.test.ts files and e2e/ only.`)
   }
   const barProblems = topBarProblems(plugin.admin?.pages ?? [], adminSources)
   if (barProblems.length) {

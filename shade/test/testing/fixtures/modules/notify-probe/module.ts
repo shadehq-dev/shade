@@ -9,7 +9,7 @@ export default defineModule({
   name: 'notify-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin that notifies.',
+  description: 'Test only: a module that notifies.',
   capabilities: { notify: { methods: ['email'] } }
 })
 

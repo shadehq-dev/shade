@@ -182,7 +182,7 @@ export function socketEnvelope(type: string, data?: unknown): string {
  * a publish that fails after the commit is in the error log, and the change stays.
  */
 export async function sendRealtimeMessage(ctx: ServiceContext, topic: string, type: string, data?: unknown): Promise<void> {
-  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'realtime.errors.modulesOwn' }, 'Realtime updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'realtime.errors.modulesOwn' }, 'Realtime updates are a module\'s own: use the context SHADE gave the module\'s code'))
   if (!REALTIME_TOPIC.test(topic)) throw validation({ key: 'realtime.errors.topic' }, 'A realtime topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a realtime topic', key: 'realtime.errors.notATopic' }])
   const text = socketEnvelope(type, data)
   await requireCapability(ctx, 'realtime')
@@ -295,8 +295,8 @@ function socketAuthProblems({ socket, path, key }: DeclaredSocket, abilities: Re
     problems.push(`${key}: auth must be 'public', 'account' or { account: '<ability>' }`)
   } else if (isPlainObject(auth)) {
     const ref = abilityRef(auth.account)
-    if (!ref || ref.plugin) problems.push(`${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability of the plugin's own: lowercase words joined by dots (chat.read)`)
-    else if (!abilities.has(ref.ability)) problems.push(`${key} needs the ability "${ref.ability}", which none of the plugin's account roles gives`)
+    if (!ref || ref.plugin) problems.push(`${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability of the module's own: lowercase words joined by dots (chat.read)`)
+    else if (!abilities.has(ref.ability)) problems.push(`${key} needs the ability "${ref.ability}", which none of the module's account roles gives`)
   }
   if (auth === 'public' && !socket.rateLimit) problems.push(`${key}: a public socket needs a rate limit`)
   if (socket.rateLimit !== undefined) {

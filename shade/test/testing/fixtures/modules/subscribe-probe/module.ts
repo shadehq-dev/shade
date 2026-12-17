@@ -9,7 +9,7 @@ export default defineModule({
   name: 'subscribe-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin that hears events.',
+  description: 'Test only: a module that hears events.',
   capabilities: {
     subscribe: {},
     kv: { data: { purpose: 'What it indexed', personal: 'none' } }

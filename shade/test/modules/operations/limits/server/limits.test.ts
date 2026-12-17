@@ -133,7 +133,7 @@ describe('usage limits', () => {
     expect(await readCounter(test.db, PAGES, 'entries')).toBe(5)
   })
 
-  it('holds the database limit against the team only, never a visitor, a plugin or the system', async () => {
+  it('holds the database limit against the team only, never a visitor, a module or the system', async () => {
     setLimits({ database: 1 })
     await snapshot('database', 50 * 1024 * 1024)
     for (const role of ['admin', 'editor', 'ai']) {

@@ -10,7 +10,7 @@ const scratch = fileURLToPath(new URL('../../../.data/cli-test', import.meta.url
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('shade-module', () => {
-  it('makes a key pair, builds a package and signs it, as a plugin repository’s CI would', async () => {
+  it('makes a key pair, builds a package and signs it, as a module repository’s CI would', async () => {
     mkdirSync(scratch, { recursive: true })
     const said: string[] = []
     const log = (line: string) => void said.push(line)
@@ -61,7 +61,7 @@ describe('shade-module', () => {
     expect(await run(['init', 'opening-times', '--out', join(scratch, 'new-plugin')], {}, log, log)).toBe(0)
     expect(said.join('\n')).toMatch(/Created .*new-plugin \(\d+ files\)/)
     expect(await run(['init'], {}, log, log)).toBe(1)
-    expect(said.join('\n')).toMatch(/init needs the plugin.s name/)
+    expect(said.join('\n')).toMatch(/init needs the module.s name/)
   })
 
   it('says how to use it, and what is missing', async () => {

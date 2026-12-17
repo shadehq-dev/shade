@@ -20,8 +20,8 @@ function styleRules(css: string): string[] {
   return found
 }
 
-describe('a package’s stylesheet, scoped to the plugin’s markup', () => {
-  it('puts every style rule under the plugin’s root, without changing its specificity, in the layer it had', () => {
+describe('a package’s stylesheet, scoped to the module’s markup', () => {
+  it('puts every style rule under the module’s root, without changing its specificity, in the layer it had', () => {
     const css = scopeStylesheet([
       '@layer utilities{.hidden{display:none}.flex-col{flex-direction:column}@media (width>=48rem){.md\\:block{display:block}.md\\:flex-row{flex-direction:row}}}',
       '.probe-box[data-v-1234abcd]{border-style:dashed}',
@@ -58,31 +58,31 @@ describe('a package’s stylesheet, scoped to the plugin’s markup', () => {
     expect(css).toContain(`${root} .spinner{animation:1s shop-spin}`)
   })
 
-  it('refuses @scope and @import, which would reach past the plugin’s markup, naming the plugin', () => {
-    expect(() => scopeStylesheet('@scope (body) { p { color: red } }', 'shop')).toThrow(/plugin "shop".*@scope rule \(@scope\(body\)\)/)
-    expect(() => scopeStylesheet('.card{color:red}@media (width>=48rem){@scope (body){p{color:red}}}', 'shop')).toThrow(/plugin "shop".*@scope/)
-    expect(() => scopeStylesheet('.card{@scope (body){p{color:red}}}', 'shop')).toThrow(/plugin "shop".*@scope/)
+  it('refuses @scope and @import, which would reach past the module’s markup, naming the module', () => {
+    expect(() => scopeStylesheet('@scope (body) { p { color: red } }', 'shop')).toThrow(/module "shop".*@scope rule \(@scope\(body\)\)/)
+    expect(() => scopeStylesheet('.card{color:red}@media (width>=48rem){@scope (body){p{color:red}}}', 'shop')).toThrow(/module "shop".*@scope/)
+    expect(() => scopeStylesheet('.card{@scope (body){p{color:red}}}', 'shop')).toThrow(/module "shop".*@scope/)
     expect(() => scopeStylesheet('@SC\\6fPE (body){p{color:red}}', 'shop')).toThrow(/@scope/)
-    expect(() => scopeStylesheet('@import "https://example.com/theme.css";\n.card{color:red}', 'shop')).toThrow(/plugin "shop".*@import \(@import "https:\/\/example\.com\/theme\.css"\)/)
-    expect(() => scopeStylesheet('@import url(theme.css) layer(base);', 'shop')).toThrow(/plugin "shop".*@import/)
+    expect(() => scopeStylesheet('@import "https://example.com/theme.css";\n.card{color:red}', 'shop')).toThrow(/module "shop".*@import \(@import "https:\/\/example\.com\/theme\.css"\)/)
+    expect(() => scopeStylesheet('@import url(theme.css) layer(base);', 'shop')).toThrow(/module "shop".*@import/)
     expect(() => scopeStylesheet('.card{color:red}', 'shop', { tailwind: '@import "x.css";' })).toThrow(/@import/)
   })
 
-  it('refuses a global name without the plugin’s prefix in what the plugin wrote, and no other global at-rule', () => {
+  it('refuses a global name without the module’s prefix in what the module wrote, and no other global at-rule', () => {
     const refused = (css: string) => () => scopeStylesheet(css, 'shop')
-    expect(refused('@keyframes spin{to{transform:rotate(360deg)}}')).toThrow(/plugin "shop".*@keyframes spin.*must start with "shop-"/)
+    expect(refused('@keyframes spin{to{transform:rotate(360deg)}}')).toThrow(/module "shop".*@keyframes spin.*must start with "shop-"/)
     expect(refused('@media print{@-webkit-keyframes spin{to{opacity:0}}}')).toThrow(/@keyframes spin/)
     expect(refused('@keyframes "spin"{to{opacity:0}}')).toThrow(/@keyframes spin/)
     expect(refused('@keyframes shopspin{to{opacity:0}}')).toThrow(/@keyframes shopspin/)
-    expect(refused('@font-face{font-family:"Public Sans";src:url(x.woff2)}')).toThrow(/plugin "shop".*font family "Public Sans".*must start with "shop-"/)
+    expect(refused('@font-face{font-family:"Public Sans";src:url(x.woff2)}')).toThrow(/module "shop".*font family "Public Sans".*must start with "shop-"/)
     expect(refused('@font-face{src:url(x.woff2)}')).toThrow(/font family ""/)
     // A browser takes the last font-family, so a prefixed first one doesn't make the rule the module's.
     expect(refused('@font-face{font-family:shop-a;font-family:"Public Sans";src:url(x.woff2)}')).toThrow(/font family "Public Sans"/)
     expect(refused('@font-face{font-family:"Public Sans";font-family:shop-a;src:url(x.woff2)}')).toThrow(/font family "Public Sans"/)
-    expect(refused('@property --tw-shadow{syntax:"*";inherits:false}')).toThrow(/plugin "shop".*@property --tw-shadow.*must start with "--shop-"/)
+    expect(refused('@property --tw-shadow{syntax:"*";inherits:false}')).toThrow(/module "shop".*@property --tw-shadow.*must start with "--shop-"/)
     expect(refused('@property --shopx{syntax:"*";inherits:false}')).toThrow(/@property --shopx/)
     expect(refused('@counter-style decimal{system:numeric;symbols:"0" "1"}')).toThrow(/@counter-style decimal/)
-    expect(refused('@page{margin:0}')).toThrow(/plugin "shop".*@page rule/)
+    expect(refused('@page{margin:0}')).toThrow(/module "shop".*@page rule/)
     // Every problem at once.
     expect(refused('@keyframes spin{to{opacity:0}}@keyframes pulse{to{opacity:0}}')).toThrow(/spin[\s\S]*pulse/)
   })
@@ -106,8 +106,8 @@ describe('a package’s stylesheet, scoped to the plugin’s markup', () => {
     expect(css).toBe(`${root} .quote:before{content:"};{"}`)
   })
 
-  it('takes plugin names only', () => {
+  it('takes module names only', () => {
     expect(moduleRootSelector('shop-extra')).toBe(':where([data-shade-module="shop-extra"])')
-    expect(() => moduleRootSelector('x"]) , body {')).toThrow(/not a plugin name/)
+    expect(() => moduleRootSelector('x"]) , body {')).toThrow(/not a module name/)
   })
 })

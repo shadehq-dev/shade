@@ -131,7 +131,7 @@ describe('the request span', () => {
     return otel.spans.getFinishedSpans()
   }
 
-  it('is named after the route pattern, carries the status, and has a plugin span as its child', async () => {
+  it('is named after the route pattern, carries the status, and has a module span as its child', async () => {
     const response = await app(false).request('/api/items/6f1c2d3e-aaaa-bbbb-cccc-1234567890ab')
     const id = response.headers.get('X-Request-Id')!
     const [work, request] = await spans()

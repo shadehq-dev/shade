@@ -70,7 +70,7 @@ describe('env', () => {
     expect(run(['--check', 'site.env'], { 'site.env': `${without}SHADE_API_URL=\n` }).code).toBe(1)
   })
 
-  it('does not apply production-only checks to a file that leaves NODE_ENV out: dev plugins are for the editor to merge', () => {
+  it('does not apply production-only checks to a file that leaves NODE_ENV out: dev modules are for the editor to merge', () => {
     const { code, out } = run(['--check', 'site.env', '--json'], { 'site.env': `${VALID}SHADE_DEV_MODULES=../modules/sample
 ` })
     expect(JSON.parse(out[0]!)).toMatchObject({ ok: true })

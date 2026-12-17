@@ -6,7 +6,7 @@ import { accounts } from '../../../modules/accounts/accounts/server/accounts.sql
 
 /*
  * Reading a table a page at a time by `ctid` keyset (RS5d): every row exactly once, in the order Postgres keeps the
- * rows, with one page held at a time — the instance's export and the plugin manager's backup read tables of any size
+ * rows, with one page held at a time — the instance's export and the module manager's backup read tables of any size
  * this way, never whole into memory. The cursor is a `tid`: `ORDER BY ctid` alone sorts as text ("(10,1)" before
  * "(9,69)"), which reads rows twice and skips some; `ctid::tid` orders by page and offset.
  */

@@ -42,7 +42,7 @@ const FAILURE_WORDS: Record<OutboundFailureReason, (target: string) => string> =
   unresolved: target => `The host of ${target} was not found`,
   connection: target => `${target} could not be reached`,
   open: target => `SHADE stopped calling ${target} after repeated failures`,
-  throttled: target => `The plugin made too many calls to ${target}`
+  throttled: target => `The module made too many calls to ${target}`
 }
 
 /** A call that was allowed but failed (not a refusal: nothing is counted against the module). */

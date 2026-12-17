@@ -13,7 +13,7 @@ const scratch = fileURLToPath(new URL('../../../.data/template-test', import.met
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('a new plugin repository (shade-module init)', () => {
-  it('writes a plugin that loads in development mode, passes validation and packages', async () => {
+  it('writes a module that loads in development mode, passes validation and packages', async () => {
     const dir = join(scratch, 'shade-module-opening-times')
     const written = createModuleRepository('opening-times', dir)
     expect(written).toEqual(expect.arrayContaining([
@@ -44,7 +44,7 @@ describe('a new plugin repository (shade-module init)', () => {
     expect(keys('nl')).toEqual(keys('en'))
   })
 
-  it('refuses a name a plugin may not have, and an existing folder', () => {
+  it('refuses a name a module may not have, and an existing folder', () => {
     expect(() => createModuleRepository('Opening Times', join(scratch, 'bad'))).toThrow(/kebab-case/)
     expect(() => createModuleRepository('media', join(scratch, 'core'))).toThrow(/reserved/)
     expect(existsSync(join(scratch, 'bad'))).toBe(false)

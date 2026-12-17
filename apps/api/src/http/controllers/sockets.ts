@@ -120,7 +120,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   if (account) request.account = account
   const topics = [...await socket.topics(forModule(ctx, name), request)]
   if (topics.length > SOCKET_LIMITS.topics || new Set(topics).size !== topics.length || topics.some(topic => typeof topic !== 'string' || !REALTIME_TOPIC.test(topic))) {
-    throw new Error(`The plugin socket ${limitName} gave topics that are not at most ${SOCKET_LIMITS.topics} different ones of 1 to 200 letters, digits and :._-`)
+    throw new Error(`The module socket ${limitName} gave topics that are not at most ${SOCKET_LIMITS.topics} different ones of 1 to 200 letters, digits and :._-`)
   }
 
   // The last check, so nothing is held when an earlier one refused: one address's open connections in this container.

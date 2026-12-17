@@ -12,7 +12,7 @@ describe('plugin names core keeps (review kernel 2)', () => {
     expect(missing, 'add these to RESERVED_WORDS in kernel/modules/loader.ts').toEqual([])
   })
 
-  it('refuses a plugin whose tables would start like core\'s, under any name', () => {
+  it('refuses a module whose tables would start like core\'s, under any name', () => {
     const plugin = (name: string) => () => validateModule({ name, version: '1.0.0', description: 'Test only' })
     for (const name of ['plugin', 'queue', 'webhook', 'security', 'idempotency']) expect(plugin(name), name).toThrow(`name "${name}" is reserved by core`)
     expect(plugin('error-log')).toThrow('its tables would start like core\'s error_log')

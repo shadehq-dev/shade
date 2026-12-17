@@ -116,7 +116,7 @@ export function agreedOptional(consent: CapabilityConsent, accepted: AcceptedCap
   if (missing.length || off.length) {
     // Each named with what it asks for: "accounts (role host: bookings.cancel)", "http (new)".
     const named = [...missing, ...off].map(item => `${item.name} (${item.more.length ? item.more.join(', ') : 'new'})`)
-    throw validation({ key: 'packages.errors.agreeMay' }, 'Agree to what this plugin may do', [{ path: 'accepted', message: `Not agreed to: ${named.join('; ')}` }])
+    throw validation({ key: 'packages.errors.agreeMay' }, 'Agree to what this module may do', [{ path: 'accepted', message: `Not agreed to: ${named.join('; ')}` }])
   }
   const on = new Set<CapabilityName>()
   for (const item of consent.capabilities) {
@@ -253,7 +253,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     const entry = declared?.resolved[name.data]
     const env = given ?? await instanceCapabilityEnvironment(tx)
     if (!declared || !entry) throw notFound({ key: 'packages.errors.capabilityNotFound' }, 'Capability not found')
-    if (entry.need !== 'optional') throw validation({ key: 'packages.errors.capabilityRequired', params: { capability: name.data } }, `The ${name.data} capability is required: it is on while the plugin is installed`)
+    if (entry.need !== 'optional') throw validation({ key: 'packages.errors.capabilityRequired', params: { capability: name.data } }, `The ${name.data} capability is required: it is on while the module is installed`)
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
     if (on && verdict.state !== 'active') throw validation(verdict.sentences.join('; '))
     const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
@@ -263,7 +263,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
       action: 'packages.capability',
       targetType: 'package',
       targetId: plugin,
-      summary: `${on ? 'Switched on' : 'Switched off'} the ${name.data} capability of the ${plugin} plugin`,
+      summary: `${on ? 'Switched on' : 'Switched off'} the ${name.data} capability of the ${plugin} module`,
       meta: { capability: name.data, on, params: entry.params }
     })
     return { name: name.data, need: entry.need, state: on ? 'active' : 'skipped', reason: on ? null : 'admin', needsSetup: false, lines: entry.lines, words: capabilityWords(name.data, entry.params), data: dataOf(entry), agreedAt: values.agreedAt.toISOString() }
@@ -279,7 +279,7 @@ const REASON_WORDS: Record<CapabilitySkipReason, string> = {
   admin: 'skipped: switched off by an admin',
   trust: 'skipped: its trust does not allow it',
   unavailable: 'skipped: this SHADE does not offer it yet',
-  invalid: 'skipped: its parameters are not allowed for this plugin'
+  invalid: 'skipped: its parameters are not allowed for this module'
 }
 
 /**
@@ -381,7 +381,7 @@ async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityN
 
 /** The refusal (decision 0011 point 18): FORBIDDEN, naming the module, so it is counted for the module and never for an account. */
 const refusal = (plugin: string, capability: CapabilityName, why: string) =>
-  permissionRefused(`capability.${capability}`, `The ${plugin} plugin does not have the ${capability} capability (${why})`, { plugin, reason: why })
+  permissionRefused(`capability.${capability}`, `The ${plugin} module does not have the ${capability} capability (${why})`, { plugin, reason: why })
 
 /** True when the module core made `ctx` for has `capability` active; true for core's own contexts (no module). */
 export async function hasCapability(ctx: ServiceContext, capability: CapabilityName): Promise<boolean> {

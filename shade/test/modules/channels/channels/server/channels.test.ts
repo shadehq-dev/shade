@@ -90,7 +90,7 @@ describe('channels (decision 0013)', () => {
   }
   const TICKET = { title: 'New ticket <b>#12</b>', text: 'From @everyone & <!channel>', status: 'warning' as const, fields: [{ label: 'Queue', value: 'Support' }], link: { label: 'Open the ticket', url: 'https://admin.example/tickets/12' } }
 
-  it('offers admins the kinds the plugins that are on send, and keeps channels to admins', async () => {
+  it('offers admins the kinds the modules that are on send, and keeps channels to admins', async () => {
     expect(await listChannelKinds(ctx())).toEqual([
       { key: 'desk.closed', plugin: 'desk', description: 'A ticket was closed' },
       { key: 'desk.ticket', plugin: 'desk', description: 'A ticket came in' }
@@ -105,7 +105,7 @@ describe('channels (decision 0013)', () => {
     await expect(createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.lost'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'kinds', message: 'No plugin that is on sends desk.lost' }] })
   })
 
-  it('edits a channel whose kind comes from a plugin that is switched off, and lets that kind be dropped', async () => {
+  it('edits a channel whose kind comes from a module that is switched off, and lets that kind be dropped', async () => {
     const { channel } = await createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.closed', 'desk.ticket'] })
     setInstalledModuleSwitch(['desk', 'quiet'], ['quiet'])
     const edit = (kinds: string[]) => updateChannel(ctx(), channel.id, { transport: 'slack', name: 'Steun', kinds })
@@ -136,7 +136,7 @@ describe('channels (decision 0013)', () => {
     expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.action).sort()).toEqual(['channels.create', 'channels.create', 'channels.create', 'channels.delete', 'channels.update'])
   })
 
-  it('sends a plugin\'s message with its change to each channel that takes it, drawn for its chat and escaped', async () => {
+  it('sends a module\'s message with its change to each channel that takes it, drawn for its chat and escaped', async () => {
     await createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.ticket'] })
     await createChannel(ctx(), { transport: 'discord', name: 'Discord', url: 'https://discord.example/api/webhooks/1/abc', kinds: ['desk.ticket'] })
     const matrix = await createChannel(ctx(), { transport: 'matrix', name: 'Ops', server: 'https://matrix.example', room: '!ops:matrix.example', token: 'syt_bot_token', kinds: ['desk.ticket'] })

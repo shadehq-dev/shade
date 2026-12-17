@@ -25,14 +25,14 @@ const plugin = (dataMigrations: unknown): ShadeModule => ({ name: 'shop', versio
 describe('the manifest part contractAfter (decision 0002 point 9.2)', () => {
   const contracting = (contractAfter: unknown, more: Record<string, unknown> = {}): ShadeModule => ({ name: 'shop', version: '2.0.0', description: 'A shop', contractAfter, ...more } as unknown as ShadeModule)
 
-  it('takes the plugin\'s own data migrations by short name, each with a whole version from 1', () => {
+  it('takes the module\'s own data migrations by short name, each with a whole version from 1', () => {
     expect(() => validateModule(contracting({ prices: 2 }))).not.toThrow()
     expect(() => validateModule(contracting({ prices: 0 }))).toThrow('contractAfter\'s prices must be a whole version from 1')
     expect(() => validateModule(contracting({ 'shop:prices': 1 }))).toThrow('not a data migration\'s short name')
   })
 
-  it('is refused on an untrusted plugin, which has no data migrations to wait for', () => {
-    expect(() => setUntrustedModules([contracting({ prices: 1 }, { name: 'sandboxed-shop', sandbox: true })])).toThrow('an untrusted plugin may not have contractAfter')
+  it('is refused on an untrusted module, which has no data migrations to wait for', () => {
+    expect(() => setUntrustedModules([contracting({ prices: 1 }, { name: 'sandboxed-shop', sandbox: true })])).toThrow('an untrusted module may not have contractAfter')
   })
 })
 
@@ -49,7 +49,7 @@ describe('the manifest part dataMigrations', () => {
   })
 })
 
-describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
+describe('a module\'s data migrations (decision 0004 point 6.1)', () => {
   let test: TestDatabase
   const actors: (string | undefined)[] = []
   const shop = defineModule({
@@ -75,7 +75,7 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'queue')
 
-  it('queues the task at start, runs it batch by batch as the plugin, and forgets it when the plugin is uninstalled', async () => {
+  it('queues the task at start, runs it batch by batch as the module, and forgets it when the module is uninstalled', async () => {
     expect(dataMigrationIds()).toContain('shop:prices')
     expect(await queueDataMigrations(ctx())).toEqual(['shop:prices'])
     for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))

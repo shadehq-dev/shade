@@ -81,8 +81,8 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadeModule
 /** Every installed module's health, or one module's (`packages.read`), in the order of the catalog. */
 export async function listInstalledModuleHealth(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<InstalledModuleHealth[]> {
   assertCan(ctx.actor, 'packages.read')
-  const plugins = installedModules().filter(candidate => plugin === undefined || candidate.name === plugin)
-  return Promise.all(plugins.map(candidate => measure(db(ctx), ctx.cache, candidate, now)))
+  const modules = installedModules().filter(candidate => plugin === undefined || candidate.name === plugin)
+  return Promise.all(modules.map(candidate => measure(db(ctx), ctx.cache, candidate, now)))
 }
 
 /** One module's health (`packages.read`); NOT_FOUND for a module that is not installed. */
@@ -144,7 +144,7 @@ function problemLine(problem: HealthProblem): string {
     case 'errors': return `${problem.count} errors in the last two hours (see Errors)`
     case 'webhooks': return `${problem.count} webhook event${problem.count === 1 ? '' : 's'} that did not get through after six tries (send ${problem.count === 1 ? 'it' : 'them'} again under Webhooks)`
     case 'jobs': return `${problem.count} job${problem.count === 1 ? '' : 's'} that gave up after all ${problem.count === 1 ? 'its' : 'their'} tries this week (see Errors)`
-    case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the plugin itself reports a problem (its message is on the Modules page)'
+    case 'own-check': return problem.outcome === 'timeout' ? 'it did not answer when SHADE asked whether it works' : problem.outcome === 'failed' ? 'SHADE could not ask it whether it works' : 'the module itself reports a problem (its message is on the Modules page)'
   }
 }
 
@@ -156,8 +156,8 @@ function problemLine(problem: HealthProblem): string {
  */
 export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal, now = () => new Date()): Promise<string[]> {
   const isOn = host.isOn ?? isInstalledModuleOn
-  const plugins = host.plugins().filter(plugin => isOn(plugin.name))
-  await Promise.all(plugins.map(async (plugin) => {
+  const modules = host.plugins().filter(plugin => isOn(plugin.name))
+  await Promise.all(modules.map(async (plugin) => {
     if (typeof plugin.health !== 'function') return
     const result = await runCheck(plugin.health, host.contextFor(plugin.name), signal, host.timeoutMs ?? HEALTH_CHECK_TIMEOUT_MS)
     const values = { ...result, checkedAt: now() }
@@ -167,7 +167,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
   signal.throwIfAborted()
 
   const alerts: { plugin: string, line: string }[] = []
-  for (const plugin of plugins) {
+  for (const plugin of modules) {
     const at = now()
     const health = await measure(db(host), host.cache, plugin, at)
     if (!host.cache) continue
@@ -178,7 +178,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
     const stretch = await host.cache.get<{ since: number, alerted: boolean }>(unhealthyKey(plugin.name)) ?? { since: at.getTime(), alerted: false }
     const minutes = Math.floor((at.getTime() - stretch.since) / 60_000)
     if (!stretch.alerted && at.getTime() - stretch.since >= PLUGIN_UNHEALTHY_ALERT_MS) {
-      alerts.push({ plugin: plugin.name, line: `The plugin ${plugin.name} has needed attention for ${minutes} minutes: ${health.problems.map(problemLine).join('; ')}. See the plugin on the Modules page; if it lasts, contact its developer.` })
+      alerts.push({ plugin: plugin.name, line: `The module ${plugin.name} has needed attention for ${minutes} minutes: ${health.problems.map(problemLine).join('; ')}. See the module on the Modules page; if it lasts, contact its developer.` })
       stretch.alerted = true
     }
     // Kept a while past the next round: a worker that stops checking lets the stretch end by itself.

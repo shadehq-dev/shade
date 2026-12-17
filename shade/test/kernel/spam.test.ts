@@ -21,7 +21,7 @@ describe('the spam check for public routes', () => {
     expect(Input.safeParse({ name: 'Ada', website: 'x'.repeat(501) }).success).toBe(false)
   })
 
-  it('limits a route to 5 posts per IP in 10 minutes, and cannot be changed by a plugin', () => {
+  it('limits a route to 5 posts per IP in 10 minutes, and cannot be changed by a module', () => {
     expect(SPAM_CHECK_RATE_LIMIT).toEqual({ limit: 5, windowMs: 600_000, key: 'ip' })
     expect(Object.isFrozen(SPAM_CHECK_RATE_LIMIT)).toBe(true)
   })

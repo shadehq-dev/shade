@@ -58,7 +58,7 @@ describe('runProcessThread', () => {
     throw new Error('It never happened')
   }
 
-  it('runs a trusted plugin\'s process as the plugin\'s own actor until it is stopped, then ends with code 0', async () => {
+  it('runs a trusted module\'s process as the module\'s own actor until it is stopped, then ends with code 0', async () => {
     const counter = run('counter')
     // Its kv is the module's own: written through the context the thread made for it (moduleOfContext).
     await until(async () => (await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'process-probe'), eq(tables.moduleKvData.key, 'starts')))).length === 1)
@@ -73,7 +73,7 @@ describe('runProcessThread', () => {
     ])
   })
 
-  it('ends with code 1 and the error when the process throws, or when the plugin has no such process', async () => {
+  it('ends with code 1 and the error when the process throws, or when the module has no such process', async () => {
     const crash = run('crash')
     expect(await crash.exited).toBe(1)
     expect(crash.posted).toEqual([{ type: 'ready' }, { type: 'error', error: 'The probe crashed on purpose' }])
@@ -82,7 +82,7 @@ describe('runProcessThread', () => {
     expect(missing.posted).toEqual([{ type: 'error', error: 'The process-probe plugin has no process named nothing' }])
   })
 
-  it('follows the plugin switch while it runs, so hooks fired here stop reaching a plugin switched off', async () => {
+  it('follows the module switch while it runs, so hooks fired here stop reaching a module switched off', async () => {
     const { messages } = memoryCoordination()
     const counter = run('counter', messages)
     try {

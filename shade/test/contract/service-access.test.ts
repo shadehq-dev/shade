@@ -216,7 +216,7 @@ const PRINCIPALS: readonly (readonly [string, Actor])[] = [
   ['an AI team member', member('ai')],
   ...(['read', 'build', 'data', 'automation'] as const).flatMap(kind => (['admin', 'editor'] as const).map(role => [`an ${role}'s ${kind} token`, member(role, { token: { kind, actions: [] } })] as const)),
   ['an AI team member\'s MCP token', member('ai', { token: { kind: 'mcp', actions: [] } })],
-  ['a plugin acting as itself', moduleActor('sweep-probe')],
+  ['a module acting as itself', moduleActor('sweep-probe')],
   ['a program', programActor('sweep-probe', [])],
   ['core\'s own work', systemActor('sweep')]
 ]

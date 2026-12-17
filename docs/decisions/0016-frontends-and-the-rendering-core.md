@@ -13,7 +13,7 @@ became a typed node tree ([0015](0015-pages-are-typed-data.md)) rendered by one 
 0063). The old blocks and their renderers were removed on 29 October 2026.
 
 Against the old records: the own-site switch (old 0042 section 1) is gone, website editing being the official plugin
-`website` ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)); "visitors only ever get static files" (old 0003)
+`website` ([0012](0012-the-module-sdk-and-how-modules-connect.md)); "visitors only ever get static files" (old 0003)
 holds for SHADE's own site, not every frontend; the package scope is `@shadestack` (old 0074) and `cmsOrigin` is
 `adminOrigin` (`data-admin-origin`); old 0047 point 4's wait is for publishing to npm
 ([0005](0005-releases-docs-and-the-native-flake.md)); how instances run is [0004](0004-an-instance.md). **Names** (21
@@ -59,7 +59,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
      `fontFacesCss`) is `@shadestack/styles`', given again by `render` and `client/render`; it comes with the site data
      only when the website plugin is on, else the frontend styles itself
      ([website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) point 5).
-   - **A plugin's own client package** (26 November 2026; [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point
+   - **A plugin's own client package** (26 November 2026; [0012](0012-the-module-sdk-and-how-modules-connect.md) point
      29): what a frontend needs of one plugin's visitor routes without the website plugin (typed route functions,
      stores of state and actions such as a cart) is `@shadestack/<plugin>-client`, in the plugin's `client/` folder,
      published at its version. Its only run-time dependency is `@shadestack/client` as a peer (`callAccountRoute`,
@@ -79,7 +79,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
      route takes only `SHADE_REBUILD_TOKEN`, compared in constant time: Next revalidates every page (`revalidateRoute`),
      Nuxt clears Nitro's cached pages (`POST /shade-rebuild`); a prerendered SvelteKit site, like any static export, is
      rebuilt through the host's deploy hook. Core's previews of entries and releases use the same contract at a
-     frontend's *Preview address* (`readContentPreview`; [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 31).
+     frontend's *Preview address* (`readContentPreview`; [0012](0012-the-module-sdk-and-how-modules-connect.md) point 31).
    - **Astro and Nuxt wiring**: Nuxt's module registers `<ShadeTree>` and the core's stylesheet. Astro's one `shade()`
      integration takes the site's address (point 5), copies media, builds the search index (point 10), adds the CSP
      (point 6), fetches the plugins' site parts (only `head`) and writes a static host's files; it compiles every
@@ -100,7 +100,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
      `@iconify-json/lucide` (point 10) and `prismjs` (MIT, for `shade:code`) for `@shadestack/render`.
    - They live in `shade-frontend` (`frontend/`) with the starters (point 12, since 24 November 2026) and carry the
      kit's version, but for `next`, `nuxt` and `sveltekit`, which have lines of their own supporting a range of kit
-     versions ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7). `@shadestack/interactions` is
+     versions ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 7). `@shadestack/interactions` is
      published with the others. Sites link `@shadestack/render/render.css` once, beside the compiled styles.
 4. **What other systems and frontends get** (old 0041):
    - **data tokens** with grants per collection, `read` or `write`, for `/api/v1/data/collections/<slug>/…`, acting as
@@ -113,7 +113,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
      the build hooks' log); the user API's routes (forms, page views, accounts) accept every listed origin (CORS) and
      every rebuild calls each build hook. Preview and the editor stay with the site at the Preview address.
    - **Build hooks are strictly https**, with no exception, by one browser-safe rule for the form, the schema and the
-     call, and go out through the plugins' way out ([0011](0011-trusted-and-untrusted-plugins.md) point 13): every
+     call, and go out through the plugins' way out ([0011](0011-trusted-and-untrusted-modules.md) point 13): every
      resolved address public, the connection pinned to it (no second lookup), 10 seconds and 5 MB at most; a refusal
      is one sentence in English and Dutch. The site runner's plain-http `/rebuild` is the website plugin's hook with
      its own exception, never a frontend's. An http hook stored before
@@ -342,7 +342,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
 9. **The packages own, not the editor:** routing (a catch-all route, data fetching, pagination), SEO through each
    framework's head API, images, accessible widgets, escaping and the user's projection, forms, i18n routing, the
    consent gate, cache headers (`cacheHeaders`), the interactions runtime and error reporting (editor plan, "What the web
-   packages own"; built 18 November 2026; [0013](0013-capabilities-shade-gives-plugins.md)). Forms come from the forms
+   packages own"; built 18 November 2026; [0013](0013-capabilities-shade-gives-modules.md)). Forms come from the forms
    plugin's definitions: its Form starter puts a form's fields into the tree as elements, drawn the same way in every
    frontend with validation on both sides, spam protection and accessible errors; core has no forms intake. **Routing**
    is a catch-all route in the frontend's own code: `findPage` gives the published page at the route's segments (each
@@ -359,8 +359,8 @@ own addresses but not the pages that show it, and a plugin route could be cached
     MCP; Pagefind stays for static sites built with `@shadestack/astro`, since it needs no server at all.
 11. **Purging frontends' HTTP caches on publish** (built 14 November 2026, Fastly and Netlify on 17 November 2026;
     Caddy's `CDN-Cache-Control` to be built before the first release, [0002](0002-what-belongs-in-core.md) point 2).
-    Builds on point 6, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) (the rebuild target and the site's
-    builds), [0008](0008-content.md), [0013](0013-capabilities-shade-gives-plugins.md) point 18 (the cache of plugin
+    Builds on point 6, [0012](0012-the-module-sdk-and-how-modules-connect.md) (the rebuild target and the site's
+    builds), [0008](0008-content.md), [0013](0013-capabilities-shade-gives-modules.md) point 18 (the cache of plugin
     routes, which this amends) and [0007](0007-postgres-and-redis.md) point 8. A published change then shows behind a
     CDN within the burst plus the build, and a CDN may keep pages for a day; nothing changes without a CDN, or on
     Cloudflare Pages and Netlify, which serve each deploy fresh. The static hosts page and the publishing guide say when
@@ -402,7 +402,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
 12. **The frontend kit in its own repository** (built 24 November 2026), moved before the first publish, since the
     release order is public repositories, then CI, then npm with provenance (0005 point 1). Until core is on npm,
     `shade-frontend` installs and checks inside the workspace only, with no lockfile of its own. The pull request that
-    moved it also amended [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) and this record.
+    moved it also amended [0012](0012-the-module-sdk-and-how-modules-connect.md) and this record.
     1. **`shadehq-dev/shade-frontend`** (workspace `frontend/`) holds `client`, `render`, `tree`, `expressions`,
        `styles`, `interactions`, `a11y`, `astro`, `next`, `nuxt`, `sveltekit`, `cloudflare` and the starters, under
        their names under `packages/` and `starters/`. Its history starts from a copy at `shade`'s commit `934bb880`,

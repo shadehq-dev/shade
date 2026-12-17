@@ -199,7 +199,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     expect((await call(two, 'shade_mcp_b')).status).toBe(200)
   }, 60_000)
 
-  it('still limits a plugin route to what it declares, trusted or untrusted, across two containers', async () => {
+  it('still limits a module route to what it declares, trusted or untrusted, across two containers', async () => {
     const trusted: Record<string, ModuleRoute> = {
       'POST /probe/book': { method: 'POST', path: '/book', auth: 'public', rateLimit: { limit: 3, windowMs: 60_000, key: 'ip' }, handler: async () => ({ ok: true }) }
     }

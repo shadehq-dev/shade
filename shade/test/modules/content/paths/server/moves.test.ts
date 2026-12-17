@@ -55,7 +55,7 @@ describe('the paths slot (static)', () => {
   const plugin = (paths: unknown) => defineModule({ name: 'mapper', version: '0.1.0', shade: '*', description: 'Test only', paths: paths as never })
   const source = (name: string) => ({ name, covers: () => true, list: async () => [] })
 
-  it('takes address sources in the plugin\'s namespace and item paths, nothing else', () => {
+  it('takes address sources in the module\'s namespace and item paths, nothing else', () => {
     expect(() => validateModule(plugin({ addresses: [source('mapper.pages')], itemPaths: async () => null }))).not.toThrow()
     expect(() => validateModule(plugin({ addresses: [source('pages')] }))).toThrow('address source "pages" must start with "mapper."')
     expect(() => validateModule(plugin({ addresses: [{ name: 'mapper.x' }] }))).toThrow(/needs covers and list/)
@@ -282,7 +282,7 @@ describe('moved addresses', () => {
     expect(await hasPublicAddress(test, page.id)).toBe(false)
   })
 
-  it('tells the plugins where published entries moved, and remembers where they are', async () => {
+  it('tells the modules where published entries moved, and remembers where they are', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(admin(), PAGES, page.id, {})
     await deliver()
@@ -499,7 +499,7 @@ describe('moved addresses', () => {
       expect((await publicAddresses(admin(), { default: 'nl', visible: [] })).map(address => address.path)).toEqual(['/over-ons'])
     })
 
-    it('holds two plugins\' sources, the earlier one keeping a path both claim, and counts a plugin\'s only while it is on', async () => {
+    it('holds two modules\' sources, the earlier one keeping a path both claim, and counts a module\'s only while it is on', async () => {
       await loadEntryProbe(test, { plugins: [listener, other] })
       things.length = 0
       things.push(thing('t1', 'dingen/een'), thing('t2', 'gedeeld'))
@@ -553,7 +553,7 @@ describe('moved addresses', () => {
     for (const id of ['%', '_', '', `${page.id.slice(0, 8)}%`, 'not-an-id']) expect(await hasPublicAddress(test, id)).toBe(false)
   })
 
-  it('counts a plugin\'s sources only while the plugin is on', async () => {
+  it('counts a module\'s sources only while the module is on', async () => {
     expect(hasAddresses(PAGES)).toBe(true)
     expect(hasAddresses('forms')).toBe(false)
     setInstalledModuleSwitch(['entry-probe', 'listener'], ['listener'])

@@ -114,13 +114,13 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(run.out).toContain(CACHES_CLEARED)
   })
 
-  it('says plainly when Redis could not be reached to clear the plugins\' cached values, and still restores', async () => {
+  it('says plainly when Redis could not be reached to clear the modules\' cached values, and still restores', async () => {
     const bucket = await backedUp()
     await emptyDatabase({ db: other.owner })
     const run = deps(bucket, other, [], false, false)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toContain(cachesNotCleared('restore'))
-    expect(cachesNotCleared('restore')).toMatch(/^Redis could not be reached, so the plugins' cached values were not cleared: .*before the restore\. Empty Redis/)
+    expect(cachesNotCleared('restore')).toMatch(/^Redis could not be reached, so the modules' cached values were not cleared: .*before the restore\. Empty Redis/)
   })
 
   it('with --replace refuses while a worker wrote its heartbeat in the last two minutes, before it asks or empties anything', async () => {

@@ -51,7 +51,7 @@ describe('update-preview', () => {
     expect(run.lines).toContain('  0035_next: A column `next`')
   })
 
-  it('previews a release file given, as JSON with --json, and exits 2 when a plugin would be left out', async () => {
+  it('previews a release file given, as JSON with --json, and exits 2 when a module would be left out', async () => {
     const run = deps({ plan: async file => plan({ to: file.shade, ready: false, modules: [{ name: 'shop', version: '1.0.0', problem: 'works with SHADE ^0.1.0, not 0.3.0' }] }) })
     expect(await runUpdatePreview(['shade-0.3.0.release.json', '--json'], run.all)).toBe(2)
     expect(JSON.parse(run.lines.join('\n'))).toMatchObject({ to: '0.3.0', ready: false })

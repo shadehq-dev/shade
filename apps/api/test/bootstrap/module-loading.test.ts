@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { unmetContracts } from '../../src/bootstrap/module-loading.ts'
 
-describe('the plugins left out at start for a data migration not done (decision 0002 point 9.2)', () => {
+describe('the modules left out at start for a data migration not done (decision 0002 point 9.2)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -19,7 +19,7 @@ describe('the plugins left out at start for a data migration not done (decision 
     await test.owner.execute(sql.raw(`insert into drizzle.__drizzle_migrations_${plugin} (hash, created_at) values ('a', 1700000000000)`))
   }
 
-  it('names a plugin whose own data migration is not done at the version it needs', async () => {
+  it('names a module whose own data migration is not done at the version it needs', async () => {
     await migrated('ledger')
     await test.owner.insert(dataMigrationsTable).values({ id: 'ledger:prices', version: 1, state: 'done', finishedAt: new Date() })
     expect(await unmetContracts(test.db, [ledger, { name: 'plain', version: '1.0.0' }])).toEqual([
@@ -27,7 +27,7 @@ describe('the plugins left out at start for a data migration not done (decision 
     ])
   })
 
-  it('keeps a plugin whose marks are met, and a first install', async () => {
+  it('keeps a module whose marks are met, and a first install', async () => {
     expect(await unmetContracts(test.db, [ledger])).toEqual([])
     await migrated('ledger')
     await test.owner.insert(dataMigrationsTable).values({ id: 'ledger:prices', version: 2, state: 'done', finishedAt: new Date() })

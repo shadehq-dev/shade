@@ -20,8 +20,8 @@ export async function clearModuleCaches(redisUrl: string, command: string): Prom
 }
 
 /** What the command says once the values were cleared. */
-export const CACHES_CLEARED = 'The plugins\' cached values were cleared: nothing read from the old data is kept.'
+export const CACHES_CLEARED = 'The modules\' cached values were cleared: nothing read from the old data is kept.'
 
 /** What the command says when Redis could not be reached. */
 export const cachesNotCleared = (command: string): string =>
-  `Redis could not be reached, so the plugins' cached values were not cleared: until they expire (a day at most) they may show what was there before the ${command}. Empty Redis (it holds only work in flight) before starting the containers.`
+  `Redis could not be reached, so the modules' cached values were not cleared: until they expire (a day at most) they may show what was there before the ${command}. Empty Redis (it holds only work in flight) before starting the containers.`

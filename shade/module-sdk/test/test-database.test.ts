@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { testWorkers } from '../../../scripts/test-workers.mjs'
 import { moduleTestConfig, testDatabase } from '../test-database.ts'
 
-describe('a plugin\'s test database settings', () => {
+describe('a module\'s test database settings', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
   })

@@ -37,7 +37,7 @@ async function countForModule(handle: DbOrTx, plugin: string, action: string, no
 }
 
 /**
- * The errors module's immediate subscription to the refusal (decision 0018 point 6): counts a permission or a plugin
+ * The errors module's immediate subscription to the refusal (decision 0018 point 6): counts a permission or a module
  * refusal in its hour, for the surge rules. A count that cannot be kept is logged, never thrown: the refusal stands
  * either way.
  */

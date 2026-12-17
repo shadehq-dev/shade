@@ -6,7 +6,7 @@ const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_
 
 // Scaffold (module platform, Phase 3): added cases as `it.todo`, filled in when each is built. The tests above keep
 // their assertions.
-describe('the plugin platform\'s settings (decisions 0007, 0011)', () => {
+describe('the module platform\'s settings (decisions 0007, 0011)', () => {
   it('refuses to start without REDIS_URL', () => {
     expect(refusal(BASE)).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
     expect(refusal({ ...BASE, REDIS_URL: '' })).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
@@ -48,7 +48,7 @@ describe('the plugin platform\'s settings (decisions 0007, 0011)', () => {
     expect(loadConfig({ ...BASE, ...redis, SHADE_SMTP_ALLOW_INTERNAL: 'true' }).SHADE_SMTP_ALLOW_INTERNAL).toBe(true)
   })
 
-  it('reads SHADE_PROVIDER_URLS as none by default, a plugin\'s provider by <plugin>.<provider>, and refuses anything else (decision 0013 point 3)', () => {
+  it('reads SHADE_PROVIDER_URLS as none by default, a module\'s provider by <plugin>.<provider>, and refuses anything else (decision 0013 point 3)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).providerUrls).toEqual({})
     expect(loadConfig({ ...BASE, ...redis, SHADE_PROVIDER_URLS: 'shop.mollie=http://localhost:4343/v2/, shop.vies=https://proxy.example.test' }).providerUrls)

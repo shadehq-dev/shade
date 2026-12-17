@@ -71,7 +71,7 @@ export async function runImport(argv: string[], deps: ImportDeps): Promise<numbe
     deps.out(await deps.clearCaches() ? CACHES_CLEARED : cachesNotCleared('import'))
     for (const left of loaded.settingsLeft) deps.out(`Left as it was: ${left}`)
     if (loaded.modulesOn.length) deps.out(`On in the export, off here until you switch them on: ${loaded.modulesOn.join(', ')}.`)
-    deps.out('Secrets are not in an export: set the SMTP password and plugins\' secret settings (a payment key among them) again. Then build the site.')
+    deps.out('Secrets are not in an export: set the SMTP password and modules\' secret settings (a payment key among them) again. Then build the site.')
     return 0
   } catch (error) {
     if (!isShadeError(error)) throw error

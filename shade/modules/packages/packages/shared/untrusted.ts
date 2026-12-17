@@ -178,7 +178,7 @@ export const SandboxPackageFile = z.object({
   }
   unique(file.on, 'on')
   file.on.forEach((event, index) => {
-    if (event.startsWith(`${file.name}.`)) issue.addIssue({ code: 'custom', path: ['on', index], message: `${event} is an event of the plugin itself` })
+    if (event.startsWith(`${file.name}.`)) issue.addIssue({ code: 'custom', path: ['on', index], message: `${event} is an event of the module itself` })
   })
   const fields = file.settings?.fields ?? []
   unique(fields.map(field => field.name), 'settings')

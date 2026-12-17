@@ -125,7 +125,7 @@ describe('plugin switch and settings', () => {
     expect(await readModuleSettings(admin(), 'billing')).toMatchObject({ mode: 'live', days: 30 })
   })
 
-  it('switches plugins on and off in the order their requirements allow', async () => {
+  it('switches modules on and off in the order their requirements allow', async () => {
     await updateModuleSettings(admin(), 'billing', { values: { apiKey: 'key' } })
     await expect(setModuleEnabled(admin(), 'shop', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
 
@@ -148,7 +148,7 @@ describe('plugin switch and settings', () => {
       .toEqual(['packages.enable billing', 'packages.enable shop', 'packages.disable shop', 'packages.disable billing'])
   })
 
-  it('counts a plugin as off while a plugin it requires is off, and never uninstalls or removes what a plugin that is on needs (decision 0012)', async () => {
+  it('counts a module as off while a module it requires is off, and never uninstalls or removes what a module that is on needs (decision 0012)', async () => {
     await updateModuleSettings(admin(), 'billing', { values: { apiKey: 'key' } })
     await setModuleEnabled(admin(), 'billing', { enabled: true })
     await setModuleEnabled(admin(), 'shop', { enabled: true })
@@ -183,7 +183,7 @@ describe('plugin switch and settings', () => {
     await expect(setModuleEnabled(admin(), 'nope', { enabled: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('gives a plugin its settings as its fields define them: defaults filled in, addresses checked (review plugins 4)', async () => {
+  it('gives a module its settings as its fields define them: defaults filled in, addresses checked (review modules 4)', async () => {
     const own = () => getModuleSettings(forModule(admin(), 'billing'), 'billing')
     await test.owner.update(tables.modules).set({ settings: {} }).where(eq(tables.modules.name, 'billing'))
     expect(await own()).toMatchObject({ mode: 'test', days: 14, remind: false, notify: [] })

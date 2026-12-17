@@ -35,7 +35,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
      the team. A proxy in front routes the user API to it by path; dynamic features for visitors go here, never to
      `admin`.
    - **`worker`**: schedules, queued jobs, processes and other background work
-     ([0013](0013-capabilities-shade-gives-plugins.md)); it serves only the health checks. **No fallback**: a split
+     ([0013](0013-capabilities-shade-gives-modules.md)); it serves only the health checks. **No fallback**: a split
      instance runs background work on its workers only, and the template always has one. Without a worker heartbeat for
      two minutes the admin says "Background work is not running" on every screen and logs it once an hour. Several
      workers may run: each schedule's due time and each singleton process runs on one, holding a Redis lease, while a
@@ -52,7 +52,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
    connection; an operator keeps their proxy's idle timeout below it.
 4. **The worker container role is not worker threads.** Trusted plugins' thread tasks run in worker threads inside the
    process that asks, whatever its role, each with its budget and at most two at once
-   ([0013](0013-capabilities-shade-gives-plugins.md) point 21). Processes run one thread each, with a heap limit, on the
+   ([0013](0013-capabilities-shade-gives-modules.md) point 21). Processes run one thread each, with a heap limit, on the
    worker. "Worker" alone means the container role; a thread is always a worker thread.
 5. **Every client runs the same image at some version**, or natively the same release from the flake
    ([0005](0005-releases-docs-and-the-native-flake.md) points 4 to 11), with the same code, migrations, commands, roles
@@ -154,7 +154,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     in `deploy/README.md`.
 11. **Isolation stays inside the container.** Real cgroups, or a container per untrusted plugin, need privileges a
     hosted container lacks; untrusted plugins get heap caps and a watchdog instead
-    ([0011](0011-trusted-and-untrusted-plugins.md)). A client service (0006 point 2) is the admin's choice, never the
+    ([0011](0011-trusted-and-untrusted-modules.md)). A client service (0006 point 2) is the admin's choice, never the
     plugin's.
 12. **Scaling.** One instance may run several `admin`, `public` and `worker` containers behind a load balancer, with one
     Postgres primary (managed failover where offered), one Redis, and S3 for files:
@@ -259,7 +259,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     - **15.2 They are not licence keys.** Nothing is signed, calls home or names a plan or seller; whoever runs the
       server changes them, and a client who leaves ([0001](0001-what-shade-is.md) point 7) runs without any.
     - **15.3 Kv keeps its quotas.** Plugins' kv quotas and private files' size stay per plugin
-      ([0013](0013-capabilities-shade-gives-plugins.md) points 14 and 17); kv counts toward the database size, private
+      ([0013](0013-capabilities-shade-gives-modules.md) points 14 and 17); kv counts toward the database size, private
       files toward storage too.
     - **15.4 At the limit, new things are refused; nothing is ever deleted.** The refusal names the limit and says to
       ask whoever runs the server ([0003](0003-the-code-and-the-api.md) point 19). Storage refuses new uploads and

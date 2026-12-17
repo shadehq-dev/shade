@@ -26,7 +26,7 @@ const ADMIN = 'https://admin.example.test'
 const REDIRECT = `${ADMIN}/api/packages/oauth/callback`
 const OLD_SECRET = 'x'.repeat(32)
 
-describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
+describe('OAuth2 connections of a module (decision 0002 point 9.9)', () => {
   let test: TestDatabase
   let loaded: LoadedModules
   let runtime: Runtime
@@ -259,7 +259,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect(await audits('packages.oauth.refresh-failed')).toHaveLength(1)
   })
 
-  it('revokes the tokens at the provider when the plugin is uninstalled, and never backs them up', async () => {
+  it('revokes the tokens at the provider when the module is uninstalled, and never backs them up', async () => {
     await connect()
     const refresh = mock.issued[1]!
     await test.owner.update(tables.modules).set({ enabled: false }).where(eq(tables.modules.name, 'oauth-probe'))

@@ -69,7 +69,7 @@ const optional = defineModule({
   }
 })
 
-describe('the plugin route dispatcher', () => {
+describe('the module route dispatcher', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedModules
@@ -100,7 +100,7 @@ describe('the plugin route dispatcher', () => {
   const skip = (capability: string) => test.owner.update(tables.moduleCapabilities).set({ state: 'skipped', reason: 'admin' })
     .where(and(eq(tables.moduleCapabilities.module, 'dispatch-optional'), eq(tables.moduleCapabilities.capability, capability)))
 
-  it('runs the route at the plugin\'s root, and hands repeated query keys over as a list', async () => {
+  it('runs the route at the module\'s root, and hands repeated query keys over as a list', async () => {
     expect(await (await call('/dispatch-echo')).json()).toEqual({ root: true })
     expect(await (await call('/dispatch-echo/query?tag=a&tag=b&one=1')).json()).toEqual({ tag: ['a', 'b'], one: '1' })
   })
@@ -144,7 +144,7 @@ describe('the plugin route dispatcher', () => {
     expect(await raw.json()).toEqual({ raw: true })
   })
 
-  it('takes a plugin\'s routes away while its optional http capability is off, and its account routes while accounts is', async () => {
+  it('takes a module\'s routes away while its optional http capability is off, and its account routes while accounts is', async () => {
     expect(await (await call('/dispatch-optional/open')).json()).toEqual({ open: true })
     // On, an account route asks who is signed in.
     expect((await call('/dispatch-optional/mine')).status).toBe(401)

@@ -5,7 +5,7 @@ import type { ShadeModule } from '../../../kernel/modules/define.ts'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../testing/fixtures/modules/${name}`, import.meta.url))
 
-describe('development mode: plugins from folders (decision 0011)', () => {
+describe('development mode: modules from folders (decision 0011)', () => {
   it('reads SHADE_DEV_MODULES as folders relative to the repository', () => {
     expect(devModuleFolders('', '/repo')).toEqual([])
     expect(devModuleFolders(' ../shade-plugin-bookings , /abs/shop ', '/repo').map(path => path.replaceAll(String.fromCharCode(92), '/')))
@@ -19,7 +19,7 @@ describe('development mode: plugins from folders (decision 0011)', () => {
   })
 
   // Loading the folder compiles its TypeScript: about 2 seconds alone, past 5 while the whole suite runs at once.
-  it('loads a plugin from its folder, with that folder as its own', async () => {
+  it('loads a module from its folder, with that folder as its own', async () => {
     const [loaded] = await loadDevModules([fixture('dev-probe')])
     expect(loaded?.plugin.name).toBe('dev-probe')
     expect(loaded?.dir).toBe(fixture('dev-probe'))

@@ -78,7 +78,7 @@ function trustedModule(name: string): ShadeModule {
 
 function providerOf(plugin: ShadeModule, provider: string): ModuleOAuthProvider {
   const found = Object.hasOwn(plugin.oauth ?? {}, provider) ? plugin.oauth![provider] : undefined
-  if (!found) throw notFound({ key: 'packages.errors.oauthNoProvider' }, `The ${plugin.name} plugin connects to no provider "${provider}"`)
+  if (!found) throw notFound({ key: 'packages.errors.oauthNoProvider' }, `The ${plugin.name} module connects to no provider "${provider}"`)
   return found
 }
 
@@ -106,11 +106,11 @@ async function clientOf(ctx: { db: DbOrTx, vault?: Vault | undefined }, plugin: 
   const settings = await readModuleSettings(ctx, plugin)
   const clientId = settings[provider.clientId]
   if (typeof clientId !== 'string' || !clientId.trim()) {
-    throw conflict({ key: 'packages.errors.oauthNoClient', params: { plugin } }, `Set the ${plugin} plugin's client id first`)
+    throw conflict({ key: 'packages.errors.oauthNoClient', params: { plugin } }, `Set the ${plugin} module's client id first`)
   }
   const secret = provider.clientSecret === undefined ? null : settings[provider.clientSecret]
   if (provider.clientSecret !== undefined && (typeof secret !== 'string' || !secret)) {
-    throw conflict({ key: 'packages.errors.oauthNoClient', params: { plugin } }, `Set the ${plugin} plugin's client secret first`)
+    throw conflict({ key: 'packages.errors.oauthNoClient', params: { plugin } }, `Set the ${plugin} module's client secret first`)
   }
   return { clientId: clientId.trim(), clientSecret: typeof secret === 'string' ? secret : null }
 }
@@ -273,7 +273,7 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
       action: 'packages.oauth.connect',
       targetType: 'package',
       targetId: plugin.name,
-      summary: `Connected the ${plugin.name} plugin's ${pending.provider} account "${pending.account}"`,
+      summary: `Connected the ${plugin.name} module's ${pending.provider} account "${pending.account}"`,
       meta: { provider: pending.provider, account: pending.account, scope: tokens.scope }
     })
   })
@@ -309,7 +309,7 @@ export async function oauthAccounts(ctx: ServiceContext): Promise<OAuthAccount[]
 
 function callingModule(ctx: ServiceContext): string {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'packages.errors.oauthNeedsContext' }, 'OAuth2 calls are made for a plugin: give it the context SHADE gave the plugin')
+  if (!plugin) throw forbidden({ key: 'packages.errors.oauthNeedsContext' }, 'OAuth2 calls are made for a module: give it the context SHADE gave the module')
   return plugin
 }
 
@@ -380,7 +380,7 @@ export async function oauthAccessToken(ctx: ServiceContext, provider: string, ac
         action: 'packages.oauth.refresh-failed',
         targetType: 'package',
         targetId: plugin,
-        summary: `Could not refresh the ${provider} account "${account}" of the ${plugin} plugin: ${outcome.failed.reason}`,
+        summary: `Could not refresh the ${provider} account "${account}" of the ${plugin} module: ${outcome.failed.reason}`,
         meta: { provider, account, reason: outcome.failed.reason }
       })
       throw unavailable(provider)
@@ -441,7 +441,7 @@ async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string
           action: 'packages.oauth.refresh-failed',
           targetType: 'package',
           targetId: plugin,
-          summary: `The ${provider} account "${account}" of the ${plugin} plugin must be connected again: the provider refused its refresh token`,
+          summary: `The ${provider} account "${account}" of the ${plugin} module must be connected again: the provider refused its refresh token`,
           meta: { provider, account, reason: error.reason, code }
         })
       })
@@ -522,7 +522,7 @@ export async function disconnectOAuth(ctx: ServiceContext, name: string, provide
       action: 'packages.oauth.disconnect',
       targetType: 'package',
       targetId: name,
-      summary: `Disconnected the ${name} plugin's ${provider} account "${account}"`,
+      summary: `Disconnected the ${name} module's ${provider} account "${account}"`,
       meta: { provider, account }
     })
     return { found, credentials: await credentialsFor({ db: tx, vault: ctx.vault }, plugin, found) }
@@ -577,7 +577,7 @@ async function revokeWith(ctx: ServiceContext, plugin: ShadeModule, taken: reado
       action: 'packages.oauth.revoke-failed',
       targetType: 'package',
       targetId: plugin.name,
-      summary: `Could not revoke the ${plugin.name} plugin's ${grant.provider} account "${grant.account}" at the provider: ${why}`,
+      summary: `Could not revoke the ${plugin.name} module's ${grant.provider} account "${grant.account}" at the provider: ${why}`,
       meta: { provider: grant.provider, account: grant.account, why }
     })
   }

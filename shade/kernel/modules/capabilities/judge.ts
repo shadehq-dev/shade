@@ -28,7 +28,7 @@ type CapabilityVerdict
  * - otherwise active. Whether an admin left an optional one off is the instance's record (`module_capabilities`).
  * `plugin` names the module in the sentences.
  */
-export function judgeCapability(name: string, entry: ResolvedCapability, trust: ModuleTrustLevel, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT, plugin = 'The plugin'): CapabilityVerdict {
+export function judgeCapability(name: string, entry: ResolvedCapability, trust: ModuleTrustLevel, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT, plugin = 'The module'): CapabilityVerdict {
   const definition = capabilityDefinition(name)
   if (!definition || !isCapabilityName(name)) return { state: 'refused', reason: 'invalid', sentences: [`${plugin} asks for "${name}", a capability this SHADE does not know`] }
   const parsed = definition.params.safeParse(entry.params)
@@ -58,7 +58,7 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
  * Checks a declaration against the module's trust and this instance, each capability as `judgeCapability` does: the
  * sentences that refuse it (any refuses the install), what is skipped and why, and what is active.
  */
-export function validateCapabilities(resolved: ResolvedCapabilities, trust: ModuleTrustLevel, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT, plugin = 'The plugin'): CapabilityValidation {
+export function validateCapabilities(resolved: ResolvedCapabilities, trust: ModuleTrustLevel, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT, plugin = 'The module'): CapabilityValidation {
   const result: CapabilityValidation = { refused: [], skipped: [], active: [] }
   for (const [name, entry] of Object.entries(resolved) as [CapabilityName, ResolvedCapability | undefined][]) {
     if (!entry) continue
@@ -97,13 +97,13 @@ export function untrustedPartProblems(plugin: ShadeModule, parts: readonly strin
     const alone: ShadeModule = { name: plugin.name, version: plugin.version, description: plugin.description, ...Object.fromEntries(Object.entries(plugin).filter(([part]) => part === key)) }
     const needed = lineParts.has(key) ? Object.entries(derivedCapabilities(alone)) : []
     if (!needed.length && key !== 'server') {
-      problems.push(`an untrusted plugin may not have ${key}: it needs no capability an untrusted plugin may have`)
+      problems.push(`an untrusted module may not have ${key}: it needs no capability an untrusted module may have`)
       continue
     }
     // Trust only: a part's lines, never parameters (those are the declaration's, judged by `capabilityProblems`).
     for (const [name, entry] of needed) {
       const untrusted = capabilityDefinition(name)?.untrusted
-      if (untrusted === false) problems.push(`${key} needs the ${name} capability, which needs a trusted plugin`)
+      if (untrusted === false) problems.push(`${key} needs the ${name} capability, which needs a trusted module`)
       else if (typeof untrusted === 'function') problems.push(...untrusted(entry!.params as never, entry!.lines).map(problem => `${key}: ${problem}`))
     }
   }
@@ -137,9 +137,9 @@ export function dataProblems(plugin: ShadeModule, resolved: ResolvedCapabilities
     const entry = resolved[name]
     const data = entry ? capabilityDefinition(name)?.data?.(entry.params as never) : undefined
     if (!data) continue
-    if (data.personal !== 'none' && !data.retention) problems.push(`capabilities.${name}.data keeps something about a person: name one of the plugin's own retention kinds`)
-    if (data.retention && !kinds.has(data.retention)) problems.push(`capabilities.${name}.data.retention "${data.retention}" is not one of the plugin's own retention kinds`)
-    if (data.personal === 'person' && !sources.has(name)) problems.push(`capabilities.${name}.data keeps personal data: the plugin's personalData needs a source named "${name}"`)
+    if (data.personal !== 'none' && !data.retention) problems.push(`capabilities.${name}.data keeps something about a person: name one of the module's own retention kinds`)
+    if (data.retention && !kinds.has(data.retention)) problems.push(`capabilities.${name}.data.retention "${data.retention}" is not one of the module's own retention kinds`)
+    if (data.personal === 'person' && !sources.has(name)) problems.push(`capabilities.${name}.data keeps personal data: the module's personalData needs a source named "${name}"`)
   }
   return problems
 }

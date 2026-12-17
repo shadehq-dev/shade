@@ -106,7 +106,7 @@ describe('core previews (C14)', () => {
     expect((await listAudit(system(), { action: 'content.preview.revoke' })).total).toBe(1)
   })
 
-  it('previews a plugin\'s version set, read from the plugin as the link\'s maker at every read (E4 point 4)', async () => {
+  it('previews a module\'s version set, read from the module as the link\'s maker at every read (E4 point 4)', async () => {
     const live = await createEntry(eva, POSTS, { data: { title: 'Old news', slug: 'old', date: '2026-11-01' } })
     await publishEntry(eva, POSTS, live.id, {})
     const coming = await createEntry(eva, POSTS, { data: { title: 'Coming soon', slug: 'coming', date: '2026-12-01' } })
@@ -152,7 +152,7 @@ describe('core previews (C14)', () => {
     await expect(createSetPreview(forModule(reader(), 'entry-probe'), { subject: 'winter' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('lets a set\'s share be revoked by its maker, or through its plugin\'s context, never by another plugin or member (E4 point 4)', async () => {
+  it('lets a set\'s share be revoked by its maker, or through its module\'s context, never by another plugin or member (E4 point 4)', async () => {
     const post = await createEntry(eva, POSTS, { data: { title: 'In a set', slug: 'in-set', date: '2026-12-01' } })
     await loadEntryProbe(test, { extend: { previewSets: async () => ({ name: 'Set', items: [{ collection: POSTS, id: post.id, action: 'publish', versionId: null }] }) } })
     const share = async () => (await createSetPreview(forModule(eva, 'entry-probe'), { subject: 'set', shareHours: 1 })).share!
@@ -172,7 +172,7 @@ describe('core previews (C14)', () => {
     expect(revokes.map(entry => [entry.targetType, entry.targetId])).toEqual([['entry-probe', 'set'], ['entry-probe', 'set']])
   })
 
-  it('makes links for a person signed in: an admin, an editor, a custom role; never the AI, a token, a plugin or core\'s own work', async () => {
+  it('makes links for a person signed in: an admin, an editor, a custom role; never the AI, a token, a module or core\'s own work', async () => {
     const post = await createEntry(eva, POSTS, { data: { title: 'Who may show it', slug: 'who', date: '2026-12-01' } })
     const make = (actor: ServiceContext['actor']) => createEntryPreview(context(actor), POSTS, post.id, {}).then(() => 'made', (error: { code?: string }) => error.code)
     setCustomRoles([{ key: 'previewer', actions: ['content.read', `collections.${POSTS}.read`] }])
@@ -201,7 +201,7 @@ describe('core previews (C14)', () => {
     await expect(createEntryPreview(reader(), POSTS, post.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('gives a plugin a link of its own record at the preview route of a frontend, its own token read back by it only', async () => {
+  it('gives a module a link of its own record at the preview route of a frontend, its own token read back by it only', async () => {
     const pages = forModule(eva, 'pages-probe')
     const link = await previewLinkFor(pages, { subject: 'page-1', versionId: '1c6f7f6e-4d2b-4d8b-8b2f-3e5c9f2d1b22' })
     expect(link.url.startsWith('https://blog.example.org/preview?token=')).toBe(true)

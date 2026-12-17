@@ -30,7 +30,7 @@ export async function generateModuleEntities(dir: string): Promise<{ file: strin
   const entry = join(dir, 'module.ts')
   if (!existsSync(entry)) throw new Error(`No module.ts in ${dir}`)
   const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadeModule & { entities?: readonly EntityDeclaration[] } }).default
-  if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (defineModule)`)
+  if (!plugin?.name) throw new Error(`${entry} has no module as its default export (defineModule)`)
   const entities = plugin.entities ?? []
   // A declaration names only its own module's tables: the module that declares it is the one that owns them.
   for (const entity of entities) {
@@ -38,7 +38,7 @@ export async function generateModuleEntities(dir: string): Promise<{ file: strin
   }
   validateEntities(entities)
   writeFileSync(file, entities.length
-    ? renderEntityTables(entities.map(planEntity), { module: plugin.name, command: 'shade-module entities', for: 'plugin' })
+    ? renderEntityTables(entities.map(planEntity), { module: plugin.name, command: 'shade-module entities', for: 'module' })
     : EMPTY)
   return { file, entities: entities.length }
 }

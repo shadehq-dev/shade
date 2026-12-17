@@ -96,7 +96,7 @@ describe('MCP tool surface (static)', () => {
     }
   })
 
-  it('never lets MCP publish or delete entries of any collection, a plugin\'s too', () => {
+  it('never lets MCP publish or delete entries of any collection, a module\'s too', () => {
     expect(isMcpForbidden('collections.posts.publish')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.publish')).toBe(true)
     expect(isMcpForbidden('collections.shop-items.delete')).toBe(true)
@@ -146,13 +146,13 @@ describe('MCP server (creation)', () => {
 const shelfTools = defineModule({
   name: 'shelf-tools',
   version: '0.1.0',
-  description: 'Test only: an MCP tool of a plugin',
+  description: 'Test only: an MCP tool of a module',
   permissions: { actions: { 'shelf-tools.items.read': [] } as never, grants: { ai: ['shelf-tools.items.read'] as never[] } },
   mcp: { tools: [
     { spec: defineTool({ name: 'shelf_tools_count', description: 'Counts the shelf', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async () => ({ count: 3 }) }) as McpToolSpec, exposure: 'safe-for-ai' },
     // Whose context it runs in, and a reach into another module's collection that lets the AI delete over MCP.
     { spec: defineTool({ name: 'shelf_tools_whose', description: 'Says whose context it has', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async ctx => ({ plugin: moduleOfContext(ctx) }) }) as McpToolSpec, exposure: 'safe-for-ai' },
-    { spec: defineTool({ name: 'shelf_tools_take_note', description: 'Deletes another plugin\'s note', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({ id: z.string() }), handler: async (ctx, input: { id: string }) => deleteEntry(ctx, NOTES, input.id) }) as McpToolSpec, exposure: 'safe-for-ai' }
+    { spec: defineTool({ name: 'shelf_tools_take_note', description: 'Deletes another module\'s note', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({ id: z.string() }), handler: async (ctx, input: { id: string }) => deleteEntry(ctx, NOTES, input.id) }) as McpToolSpec, exposure: 'safe-for-ai' }
   ] }
 })
 
@@ -404,7 +404,7 @@ describe('MCP tools (runtime)', () => {
       expect(JSON.parse((await callTool('shelf_tools_whose')).content[0]!.text)).toEqual({ plugin: 'shelf-tools' })
       // Another module's collection that lets the AI delete over MCP is not this tool's to delete from.
       const note = await createEntry(admin(), NOTES, { data: { title: 'Kept' } })
-      expect((await callTool('shelf_tools_take_note', { id: note.id })).content[0]!.text).toMatch(/^FORBIDDEN.*Only the plugin that owns this collection deletes its entries for the AI/)
+      expect((await callTool('shelf_tools_take_note', { id: note.id })).content[0]!.text).toMatch(/^FORBIDDEN.*Only the module that owns this collection deletes its entries for the AI/)
       expect((await getEntry(admin(), NOTES, note.id)).id).toBe(note.id)
       for (const name of ['list_collections', 'shelf_tools_count']) {
         contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI', token: { kind: 'mcp', actions: [] } }, 'mcp')

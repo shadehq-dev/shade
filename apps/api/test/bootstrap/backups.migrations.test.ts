@@ -16,7 +16,7 @@ describe('the migrations a backup records (decision 0007 point 9)', () => {
     await test.drop()
   })
 
-  it('are core\'s tags from the image\'s journal and each plugin\'s history, as applied', async () => {
+  it('are core\'s tags from the image\'s journal and each module\'s history, as applied', async () => {
     const journal = await readJournal(MIGRATIONS)
     expect((await appliedMigrations(test.db, MIGRATIONS)).core).toEqual(journal.map(entry => entry.tag))
     await test.owner.execute(sql`create table drizzle.__drizzle_migrations_shop (id serial primary key, hash text not null, created_at bigint)`)

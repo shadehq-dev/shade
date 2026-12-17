@@ -5,7 +5,7 @@ import probe, { invoicesOf, keepInvoice } from '../../../../testing/fixtures/mod
 
 /* The `files-probe` fixture (decision 0002 point 2): a module's private files through the public SDK. */
 
-describe('files-probe: files a plugin keeps', () => {
+describe('files-probe: files a module keeps', () => {
   let instance: TestInstance
   beforeAll(async () => {
     instance = await testInstance([probe])

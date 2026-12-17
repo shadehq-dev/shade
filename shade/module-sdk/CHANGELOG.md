@@ -1,6 +1,6 @@
-# Changelog of the plugin SDK
+# Changelog of the module SDK
 
-What each SHADE version added to the plugin SDK's contract, marked experimental, deprecated or removed (decision
+What each SHADE version added to the module SDK's contract, marked experimental, deprecated or removed (decision
 0012): the names of `@shadestack/module-sdk`'s entry points, the manifest's parts and the admin host's imports and
 components. An experimental name may change in a minor version. Written from `contract.json` by
 `pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.

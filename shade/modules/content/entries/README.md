@@ -49,6 +49,6 @@ Related code elsewhere: `apps/api/src/http/controllers/collections.ts`, `content
 - [0008 Content](../../../../docs/decisions/0008-content.md): collections, drafts and versions, languages, the trash.
 - [0014 One event bus and realtime](../../../../docs/decisions/0014-one-event-bus-and-realtime.md): the entry events.
 - [0010 Permissions](../../../../docs/decisions/0010-permissions.md): collection actions, field rules, entry limits.
-- [0012 The plugin SDK and how plugins connect](../../../../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md): modules' collections and checks.
+- [0012 The plugin SDK and how plugins connect](../../../../docs/decisions/0012-the-module-sdk-and-how-modules-connect.md): modules' collections and checks.
 - [0007 Postgres and Redis](../../../../docs/decisions/0007-postgres-and-redis.md): export and import.
 - [0019 Kernel, modules and flavours](../../../../docs/decisions/0019-kernel-modules-and-flavours.md): the content module's permissions and the scoped handle.

@@ -144,7 +144,7 @@ export class ModuleWebSocket extends EventTarget {
  * or ends with an `error` and a close event.
  */
 export async function moduleSocket(ctx: ServiceContext, url: string | URL, options: ModuleWebSocketOptions = {}): Promise<ModuleWebSocket> {
-  if (!ctx.connections) throw forbidden({ key: 'packages.errors.socketNeedsConnections' }, 'moduleSocket opens a socket for a plugin\'s process: only a process\'s context has connections')
+  if (!ctx.connections) throw forbidden({ key: 'packages.errors.socketNeedsConnections' }, 'moduleSocket opens a socket for a module\'s process: only a process\'s context has connections')
   const socket = new ModuleWebSocket(String(url))
   const connection = await ctx.connections.open(url, {
     reconnect: false,

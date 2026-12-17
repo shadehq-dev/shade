@@ -87,7 +87,7 @@ describe('Scheduler', () => {
     expect(ran).toHaveLength(5)
   })
 
-  it('says how each run ended, for the plugin\'s health, and not the due times it skipped', async () => {
+  it('says how each run ended, for the module\'s health, and not the due times it skipped', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const onRun = vi.fn()
@@ -123,7 +123,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('runs each schedule in a span of its own trace, with the schedule and the plugin (decision 0018 point 11.3)', async () => {
+  it('runs each schedule in a span of its own trace, with the schedule and the module (decision 0018 point 11.3)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const recording = recordSpans()
@@ -186,7 +186,7 @@ describe('Scheduler', () => {
     await Promise.all([a.scheduler.stop(), b.scheduler.stop()])
   })
 
-  it('skips schedules of plugins that are off', async () => {
+  it('skips schedules of modules that are off', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const on = new Set<string>()
@@ -244,7 +244,7 @@ describe('Scheduler', () => {
     }
   })
 
-  it('skips every due time in maintenance mode, core\'s and the plugins\', without catching up (decision 0004 point 14.8)', async () => {
+  it('skips every due time in maintenance mode, core\'s and the modules\', without catching up (decision 0004 point 14.8)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const core = vi.fn(async () => {})
@@ -315,7 +315,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('hands a plugin\'s schedule its own actor whatever the context factory gives, and core\'s schedules the factory\'s (decision 0011)', async () => {
+  it('hands a module\'s schedule its own actor whatever the context factory gives, and core\'s schedules the factory\'s (decision 0011)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const { db } = fakeDatabase()

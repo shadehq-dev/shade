@@ -169,7 +169,7 @@ export async function lockKey(ctx: ServiceContext, key: string): Promise<void> {
 export function actAsModule<C extends ServiceContext>(ctx: C): C {
   const plugin = moduleOfContext(ctx)
   if (!plugin || ctx.plugin !== plugin) {
-    throw new Error('actAsModule needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+    throw new Error('actAsModule needs the context SHADE gave the module’s code, unchanged: not a copy, and not another ctx.plugin')
   }
   return asModule(ctx, plugin)
 }
@@ -344,7 +344,7 @@ export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: 
  */
 export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null, query?: { page?: number, perPage?: number }): Promise<Paginated<{ id: string, email: string, name: string }>> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'common.errors.forbidden' }, 'accountsWithRole needs the context SHADE gave the plugin\u2019s code')
+  if (!plugin) throw forbidden({ key: 'common.errors.forbidden' }, 'accountsWithRole needs the context SHADE gave the module\u2019s code')
   return accountsHoldingRole(ctx, plugin, role, scope ?? null, query)
 }
 
@@ -401,7 +401,7 @@ export function inScope(column: PgColumn, account: Pick<ModuleAccount, 'id' | 'r
  */
 export async function assignAccountRole(ctx: ServiceContext, by: Pick<ModuleAccount, 'id'> | null | undefined, change: { account: { id: string } | { email: string }, role: string, scope?: string | null, take?: boolean }): Promise<{ changed: boolean }> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin || ctx.plugin !== plugin) throw new Error('assignAccountRole needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+  if (!plugin || ctx.plugin !== plugin) throw new Error('assignAccountRole needs the context SHADE gave the module’s code, unchanged: not a copy, and not another ctx.plugin')
   if (!by || typeof by.id !== 'string' || !by.id) throw forbidden({ key: 'accounts.errors.signedInOnly' }, 'Only a signed-in account gives roles')
   return assignAccountRoleAs(ctx, plugin, by.id, change)
 }
@@ -476,7 +476,7 @@ export const readSiteSettings = handleFirst(siteSettings)
  */
 export async function messages(ctx: ServiceContext, language: string | null | undefined, options: { plugin?: string } = {}): Promise<Messages> {
   const owner = options.plugin ?? moduleOfContext(ctx)
-  if (!owner) throw new Error('Texts are a plugin\'s own: call it on a plugin\'s context, or name the plugin')
+  if (!owner) throw new Error('Texts are a module\'s own: call it on a module\'s context, or name the module')
   const site = await siteSettings(ctx)
   return messagesFrom(moduleCatalogue(owner), language ?? site.languages.default, site.languages.default, owner)
 }
@@ -486,7 +486,7 @@ export async function messages(ctx: ServiceContext, language: string | null | un
  */
 export async function textsIn(ctx: ServiceContext, key: string, options: { languages?: readonly string[], plugin?: string } = {}): Promise<Record<string, string>> {
   const owner = options.plugin ?? moduleOfContext(ctx)
-  if (!owner) throw new Error('Texts are a plugin\'s own: call it on a plugin\'s context, or name the plugin')
+  if (!owner) throw new Error('Texts are a module\'s own: call it on a module\'s context, or name the module')
   const site = await siteSettings(ctx)
   const languages = options.languages ?? [site.languages.default, ...site.languages.others.map(other => other.code)]
   return catalogueTextsIn(moduleCatalogue(owner), key, languages, site.languages.default, owner)

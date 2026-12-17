@@ -125,7 +125,7 @@ describe('validateCollections', () => {
       { kind: 'json', name: 'typed', label: 'x', check: 'cards-plugin:card', valueType: { name: 'Card; import x', from: 'x' } }
     ])])
     expect(message).not.toContain('field "good"')
-    expect(message).toContain('field "nameless": check must name a plugin\'s field check, as <plugin>:<name>')
+    expect(message).toContain('field "nameless": check must name a module\'s field check, as <plugin>:<name>')
     expect(message).toContain('field "demanding": required has no effect on a json field')
     expect(message).toContain('field "demanding": a json field has no defaultValue')
     expect(message).toContain('field "typed": valueType is { name, from }')

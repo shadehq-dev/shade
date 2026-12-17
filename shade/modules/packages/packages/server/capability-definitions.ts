@@ -32,7 +32,7 @@ registerCapability<NoParams>({
   // Untrusted modules: public and session routes only (decision 0009; 0011 unchanged).
   untrusted: (_params, lines) => {
     const closed = lines.filter(line => / \((account|account: .+|token)\)$/.test(line))
-    return closed.length ? [`account and token routes need a trusted plugin: ${closed.join(', ')}`] : []
+    return closed.length ? [`account and token routes need a trusted module: ${closed.join(', ')}`] : []
   },
   params: NoCapabilityParams,
   lines: linesWith('http'),
@@ -80,9 +80,9 @@ registerCapability<NetworkParams>({
   untrusted: (params) => {
     const problems: string[] = []
     const wildcards = (params.hosts ?? []).filter(host => host.startsWith('*.'))
-    if (wildcards.length) problems.push(`hosts with a wildcard need a trusted plugin: ${wildcards.join(', ')}`)
-    if (params.fromSettings?.length) problems.push('hosts from settings need a trusted plugin')
-    if (params.streams?.length) problems.push(`streams need a trusted plugin: ${params.streams.join(', ')}`)
+    if (wildcards.length) problems.push(`hosts with a wildcard need a trusted module: ${wildcards.join(', ')}`)
+    if (params.fromSettings?.length) problems.push('hosts from settings need a trusted module')
+    if (params.streams?.length) problems.push(`streams need a trusted module: ${params.streams.join(', ')}`)
     return problems
   },
   params: NetworkParamsSchema,

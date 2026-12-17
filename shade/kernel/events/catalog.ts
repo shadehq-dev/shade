@@ -61,7 +61,7 @@ export interface EventDeclaration {
   immediateOnly?: true
   /**
    * Only core's own subscribers hear it: no module or plugin may subscribe (the manifest part `on` refuses it, and
-   * `subscribe` refuses a plugin's subscription), and no webhook, which it has no external view for anyway (decision
+   * `subscribe` refuses a module's subscription), and no webhook, which it has no external view for anyway (decision
    * 0018 point 6: `kernel.refusal.recorded`, the security signal, is never heard outside core).
    */
   coreOnly?: true
@@ -94,7 +94,7 @@ export interface EventDeclaration {
 /** A core feature's event: declared once, at import, by the feature it belongs to (`source`). */
 const coreEvents = createRegistry<EventDeclaration>('event', 'refuse')
 /** The modules' events, from the manifest part `emits`; forgotten when the catalog loads again. */
-const moduleEvents = createRegistry<EventDeclaration>('event of a plugin')
+const moduleEvents = createRegistry<EventDeclaration>('event of a module')
 
 /** What a part above an event's source adds to its external view (paths: an entry's address), by event name prefix. */
 const externalExtensions: { prefix: string, extend: (ctx: ServiceContext, event: ShadeEvent, data: Record<string, unknown>) => Promise<Record<string, unknown>> }[] = []

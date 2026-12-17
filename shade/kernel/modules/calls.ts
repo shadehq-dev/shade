@@ -52,7 +52,7 @@ const CALL_NAME = /^[a-z][a-zA-Z0-9]{0,63}$/
 export function providesShapeProblems(plugin: { provides?: unknown, sandbox?: unknown }): string[] {
   const provides = plugin.provides
   if (provides === undefined) return []
-  if (plugin.sandbox !== undefined) return ['an untrusted plugin offers no calls (provides; decision 0012 point 25)']
+  if (plugin.sandbox !== undefined) return ['an untrusted module offers no calls (provides; decision 0012 point 25)']
   if (!provides || typeof provides !== 'object' || Array.isArray(provides)) return ['provides must be { <call>: { input, answer, handler } }']
   const problems: string[] = []
   for (const [name, call] of Object.entries(provides as Record<string, unknown>)) {

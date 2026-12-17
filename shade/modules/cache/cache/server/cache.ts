@@ -184,7 +184,7 @@ function warn(plugin: string | null, message: string, error: unknown): void {
  * parameters give the quotas; the check holds for this handle, so take one per request or run.
  */
 export function moduleCache(ctx: ServiceContext): ModuleCache {
-  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'cache.errors.modulesOwn' }, 'The cache is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'cache.errors.modulesOwn' }, 'The cache is a module\'s own: use the context SHADE gave the module\'s code'))
   const port = ctx.cache
   let checked: Promise<CacheLimits> | undefined
   const check = () => (checked ??= requireCapability(ctx, 'cache').then(limitsOf))
@@ -198,7 +198,7 @@ export function moduleCache(ctx: ServiceContext): ModuleCache {
       await settleContentClears(port)
       return await work(port)
     } catch (error) {
-      warn(plugin, 'The plugin cache could not reach Redis: read as a miss', error)
+      warn(plugin, 'The module cache could not reach Redis: read as a miss', error)
       return fallback
     }
   }
@@ -296,7 +296,7 @@ export async function clearContentTags(ctx: Pick<ServiceContext, 'cache'>, tags:
     await Promise.all(tags.map(tag => bump(port, tagKey('', tag))))
   } catch (error) {
     owing.add(port)
-    warn(null, `The plugin cache's content tags could not be cleared (${tags.join(', ')}): every cached value is cleared once Redis answers again`, error)
+    warn(null, `The module cache's content tags could not be cleared (${tags.join(', ')}): every cached value is cleared once Redis answers again`, error)
   }
 }
 

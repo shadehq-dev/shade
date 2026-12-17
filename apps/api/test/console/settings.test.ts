@@ -17,7 +17,7 @@ describe('parseSettingsArgs', () => {
   })
 
   it.each([
-    [['plugins', 'enable', 'website'], /usage/],
+    [['modules', 'enable', 'website'], /usage/],
     [['email', 'smtp', '--host', 'localhost'], /required/],
     [[...SMTP.slice(0, 4), '--port', 'abc', ...SMTP.slice(6)], /--port is a number/],
     [[...SMTP, '--password', 'visible-in-history'], /usage/]

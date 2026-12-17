@@ -227,7 +227,7 @@ async function realtimeAnswer(c: Context<AppEnv>, { match: { plugin }, request, 
   if (declared?.realtime?.need === 'optional' && !await capabilityActive(c.var.runtime, plugin, 'realtime')) return null
   const topic = topicOf(request)
   if (topic === null || topic === undefined) return null
-  if (typeof topic !== 'string' || !REALTIME_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a realtime topic that is not 1 to 200 letters, digits and :._-`)
+  if (typeof topic !== 'string' || !REALTIME_TOPIC.test(topic)) throw new Error(`The module route ${limitName} gave a realtime topic that is not 1 to 200 letters, digits and :._-`)
   return realtimeStream(c, realtimeChannel(plugin, topic), request.ip ?? 'unknown')
 }
 
@@ -248,7 +248,7 @@ export function requireAccountAbility(account: ModuleAccount, route: Pick<Module
  */
 function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unknown {
   const parsed = schema.safeParse(answer)
-  if (!parsed.success) throw new Error(`The plugin route ${route} answered what it doesn't declare (${parsed.error.issues.map(issue => issue.path.join('.') || 'the answer').join(', ')})`)
+  if (!parsed.success) throw new Error(`The module route ${route} answered what it doesn't declare (${parsed.error.issues.map(issue => issue.path.join('.') || 'the answer').join(', ')})`)
   return parsed.data
 }
 

@@ -34,7 +34,7 @@ const ENV = {
   SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
 }
 
-describe('the backup before migrations, core\'s and the plugins\' (decisions 0004 point 6, 0007 point 9.5)', () => {
+describe('the backup before migrations, core\'s and the modules\' (decisions 0004 point 6, 0007 point 9.5)', () => {
   let test: TestDatabase
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
   const context = (): ServiceContext => registerServicePortsFor({ db: test.db, log, trace, actor: system, via: 'cli' }, { rebuild: { request: () => {}, flush: async () => {} } })
@@ -110,7 +110,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     )
   })
 
-  it('takes one before plugins\' migrations when core has none pending, named for them', async () => {
+  it('takes one before modules\' migrations when core has none pending, named for them', async () => {
     await moduleRan('__drizzle_migrations_shop')
     const { bucket, options: engine } = options()
     await backupBefore(loadConfig(ENV), { core: [], modules: { shop: ['0001_x'] } }, engine)
@@ -119,13 +119,13 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     expect(folders[0]).toMatch(/^backup-\d{8}T\d{6}Z-modules$/)
   })
 
-  it('takes none for plugins none of whose migrations ran yet: new installs have nothing to keep', async () => {
+  it('takes none for modules none of whose migrations ran yet: new installs have nothing to keep', async () => {
     const { bucket, options: engine } = options()
     await backupBefore(loadConfig(ENV), { core: [], modules: { shop: ['0000_shop'] } }, engine)
     expect(bucket.objects.size).toBe(0)
   })
 
-  it('takes one per start: the backup before core\'s migrations already holds what the plugins\' would change', async () => {
+  it('takes one per start: the backup before core\'s migrations already holds what the modules\' would change', async () => {
     await oneBehind()
     await moduleRan('__drizzle_migrations_shop')
     const { bucket, options: engine } = options()

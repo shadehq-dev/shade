@@ -129,7 +129,7 @@ defineEvent({
 })
 
 // The refusal's surge counts on the bus (decision 0018 point 6, RS4d): the kernel's `recordRefusal` emits
-// `kernel.refusal.recorded`, and the refusal subscriber counts a permission or a plugin refusal in its hour here.
+// `kernel.refusal.recorded`, and the refusal subscriber counts a permission or a module refusal in its hour here.
 subscribeRefusals()
 
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
@@ -233,7 +233,7 @@ export async function reportModulePartError(
     const [recent] = await db(ctx).select({ value: count() }).from(errorLog)
       .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'package:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
-      const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
+      const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of modules' admin parts in an hour: later ones are counted here` }
       await recordError(ctx, { source: 'api', scope: 'module-parts overflow', error: overflow }, now)
       return
     }

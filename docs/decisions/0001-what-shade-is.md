@@ -9,7 +9,7 @@ The records describe SHADE as it is and as it is going. Read these first:
 - [0004](0004-an-instance.md): an instance, its container roles, and how it is updated.
 - [0007](0007-postgres-and-redis.md): what goes in Postgres and what in Redis.
 - [0003](0003-the-code-and-the-api.md): how the code is laid out, and the API.
-- [0011](0011-trusted-and-untrusted-plugins.md): how plugins arrive and how far they are trusted.
+- [0011](0011-trusted-and-untrusted-modules.md): how plugins arrive and how far they are trusted.
 - [0002](0002-what-belongs-in-core.md): what belongs in core; new core work follows its batches.
 
 Some points describe direction that is not built yet. They say so plainly with "(to be built)" or "(when a client
@@ -50,7 +50,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
    plugins it needs, optionally one plugin of its own, and a frontend of its own, which hold only what is specific to
    it; everything else stays SHADE's.
 2. **Website editing is one optional plugin, not what SHADE is**: the official plugin `website`, installed for clients
-   with a site ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). A client without a site never sees it.
+   with a site ([0012](0012-the-module-sdk-and-how-modules-connect.md)). A client without a site never sees it.
 3. **Core holds only what every plugin and system relies on**, and nothing only one kind of client needs (old 0043
    points 1 and 2): the kernel (was `platform/`: database, service context, permissions, hooks, errors, the vault,
    the plugin loader); the team's sign-in (Better Auth, two-factor, passkeys), roles and custom roles, API tokens, and
@@ -58,12 +58,12 @@ audience, and settled the one-liner, the description, the "Our approach" text an
    entries, media, languages, versions, scheduled publish, reviews and releases ([0008](0008-content.md)); the audit
    log, settings, privacy and retention, consent, AI access (MCP); and the capabilities plugins build on, with their
    providers in foundation: email, payments, kv, the queue, processes, live updates, notify, private files and outgoing
-   webhooks ([0011](0011-trusted-and-untrusted-plugins.md), [0013](0013-capabilities-shade-gives-plugins.md)). They
+   webhooks ([0011](0011-trusted-and-untrusted-modules.md), [0013](0013-capabilities-shade-gives-modules.md)). They
    stay in core so a plugin can count on them; no plugin depends on another for them. A plugin that needs a container
    names the client program it requires (the `programs` capability, [0006](0006-programs-and-shade-desk.md) point 2);
    there are no side containers ([0002](0002-what-belongs-in-core.md) point 9.4).
-4. **A fresh instance has no plugins.** Official plugins (website, analytics, commerce, appointments) and client plugins
-   are installed per instance ([0011](0011-trusted-and-untrusted-plugins.md)).
+4. **A fresh instance has no installed modules.** Official modules (website, analytics, commerce, appointments) and a
+   client's own modules are installed per instance ([0011](0011-trusted-and-untrusted-modules.md)).
 5. **Plugins are for features a client switches on as a whole** (old 0025): a shop, appointments, a website, the
    client's own system. A small thing every client could use belongs in core or in a capability.
 6. **The HTTP API is the product.** Any frontend uses SHADE over the versioned API; SHADE's own site is one consumer of
@@ -107,7 +107,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
    - The words for SHADE's own parts are the glossary's: one word per concept, the same in the records, the docs, the
      admin and the code.
 10. **SHADE needs no outside service to run.** Every outside call is the business's choice: declared, off by default,
-    made through the kernel's outbound path with a circuit breaker ([0011](0011-trusted-and-untrusted-plugins.md) point
+    made through the kernel's outbound path with a circuit breaker ([0011](0011-trusted-and-untrusted-modules.md) point
     13, [0018](0018-errors-alerts-and-security-testing.md) point 13), and sent to the EU or the client's own servers
     unless the docs name the transfer ([0017](0017-privacy-and-the-european-market.md) point 3). A host outside the EU
     is the business's named choice, never a default.
@@ -123,7 +123,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
     3. The instance runs from the image or the flake, frontends anywhere, the instance never on a third-party edge
        ([0004](0004-an-instance.md) point 1).
     4. One mechanism per concern: one permission model, one event bus, one capabilities declaration, one outbound path
-       ([0010](0010-permissions.md), [0014](0014-one-event-bus-and-realtime.md), [0011](0011-trusted-and-untrusted-plugins.md)).
+       ([0010](0010-permissions.md), [0014](0014-one-event-bus-and-realtime.md), [0011](0011-trusted-and-untrusted-modules.md)).
     5. Refusals tell the caller nothing and record why: the caller gets a plain refusal, the reason goes to the audit or
        error log ([0018](0018-errors-alerts-and-security-testing.md)).
     6. Personal data by construction: whatever keeps it registers it, with a retention period, so it can be found,
@@ -136,10 +136,10 @@ audience, and settled the one-liner, the description, the "Our approach" text an
     11. First users use the public SDK only ([0002](0002-what-belongs-in-core.md) point 2).
     12. Optional means removable, except the guarantees and the business layer ([0002](0002-what-belongs-in-core.md) point 5).
     13. Plugins stay apart: no plugin imports another's server code or tables; they connect through contributions,
-        events, `requires` calls and core's shared parts ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 23).
-    14. Core never knows a plugin, and a provider is named only in its driver ([0011](0011-trusted-and-untrusted-plugins.md) point 3).
+        events, `requires` calls and core's shared parts ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 23).
+    14. Core never knows a plugin, and a provider is named only in its driver ([0011](0011-trusted-and-untrusted-modules.md) point 3).
     15. Releases only add, from 0.1.0; before it nothing is live ([0004](0004-an-instance.md) point 6).
-    16. Experimental covers the SDK's shape, never stored data ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6).
+    16. Experimental covers the SDK's shape, never stored data ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 6).
 12. **SHADE is a project in its own right**: see point 1.
 13. **SHADE is for businesses and organisations**: see point 8.
    - 13.1. Who sets SHADE up, the second audience: see point 8.
@@ -259,8 +259,8 @@ Most rules that keep this record true are checked in other records.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Core growing a website part again | The architecture test refuses parts named `pages`, `layout`, `theme`, `redirects`, `deploys` ([0003](0003-the-code-and-the-api.md), [0012](0012-the-plugin-sdk-and-how-plugins-connect.md)) | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none" |
-| Core naming or coming to depend on a plugin, so it stops being optional | The installed-module names rule ([0011](0011-trusted-and-untrusted-plugins.md)) | `test/scripts/installed-module-names.test.ts`: "finds no plugin’s name in core’s other files" |
+| Core growing a website part again | The architecture test refuses parts named `pages`, `layout`, `theme`, `redirects`, `deploys` ([0003](0003-the-code-and-the-api.md), [0012](0012-the-module-sdk-and-how-modules-connect.md)) | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none" |
+| Core naming or coming to depend on a plugin, so it stops being optional | The installed-module names rule ([0011](0011-trusted-and-untrusted-modules.md)) | `test/scripts/installed-module-names.test.ts`: "finds no plugin’s name in core’s other files" |
 | A business unable to leave | The backup handed over, the readable export, the image and packages ([0007](0007-postgres-and-redis.md) points 9 to 11); the licence ([0005](0005-releases-docs-and-the-native-flake.md)) | `apps/api/test/console/restore.test.ts`: "copies the latest backup as it is, encrypted, with a README, and prints no secret"; `shade/test/features/instance-export/server/export.test.ts`: "streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte" |
 | A package ships under another licence, or without `LICENSE` and `NOTICE` | The release script refuses it | `test/scripts/release-packages.test.ts`: "finds every package Apache-2.0 under the repository's LICENSE and NOTICE, and refuses another field or file" |
 | An instance trusts RG Digital's key without its operator choosing it | No key is trusted by default; the operator sets `SHADE_TRUSTED_MODULE_KEYS` | To be built (the default is empty in `apps/api/src/config.ts`; no test pins it) |

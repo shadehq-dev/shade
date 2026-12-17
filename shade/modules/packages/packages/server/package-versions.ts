@@ -131,7 +131,7 @@ async function keptProblem(db: Database, kept: PreviousRow, installed: Installed
   }
   const carried = new Set(packageJournal(checked.pkg).map(entry => entry.when))
   const unknown = [...await appliedStamps(db, moduleMigrationsTable(kept.name))].filter(stamp => !carried.has(stamp))
-  if (unknown.length) return `${installed.version} changed the plugin's tables in ${unknown.length === 1 ? 'a migration' : `${unknown.length} migrations`} ${kept.version} doesn't have`
+  if (unknown.length) return `${installed.version} changed the module's tables in ${unknown.length === 1 ? 'a migration' : `${unknown.length} migrations`} ${kept.version} doesn't have`
   const ran = await moduleDataMigrationsRunSince(db, kept.name, installed.updatedAt)
   if (ran.length) return `${installed.version} reshaped stored data since it was installed (${ran.join(', ')})`
   return null
@@ -178,7 +178,7 @@ function restoresExactly(kept: PreviousRow, pkg: ModulePackageFile): boolean {
 async function rowsOf(db: DbOrTx, name: string): Promise<{ kept: PreviousRow, installed: InstalledRow }> {
   const [kept] = await db.select().from(modulePreviousPackages).where(eq(modulePreviousPackages.name, name))
   const [installed] = await db.select().from(modulePackages).where(eq(modulePackages.name, name))
-  if (!kept || !installed) throw notFound({ key: 'packages.errors.keptNotFound' }, 'No kept version of this plugin')
+  if (!kept || !installed) throw notFound({ key: 'packages.errors.keptNotFound' }, 'No kept version of this module')
   return { kept, installed }
 }
 
@@ -213,7 +213,7 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
   const { accepted } = parseInput(SwitchKeptPackageInput, input)
   const before = await rowsOf(db(ctx), name)
   const problem = await keptProblem(db(ctx), before.kept, before.installed, settings)
-  if (problem) throw conflict({ key: 'packages.errors.keptRefused', params: { plugin: name, version: before.kept.version, problem } }, `The ${name} plugin can't switch to ${before.kept.version}: ${problem}`)
+  if (problem) throw conflict({ key: 'packages.errors.keptRefused', params: { plugin: name, version: before.kept.version, problem } }, `The ${name} module can't switch to ${before.kept.version}: ${problem}`)
   const pkg = ModulePackageFile.parse(before.kept.package)
   const direction = directionOf(before.kept.version, before.installed.version)
   return inTransaction(ctx, async (inTx) => {
@@ -222,7 +222,7 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
     // What was checked is still what is stored: another switch or an update meanwhile is refused, to be looked at again.
     const { kept, installed } = await rowsOf(tx, name)
     if (kept.version !== before.kept.version || installed.version !== before.installed.version || installed.updatedAt.getTime() !== before.installed.updatedAt.getTime()) {
-      throw conflict({ key: 'packages.errors.keptChanged' }, 'The plugin changed meanwhile: look at it again')
+      throw conflict({ key: 'packages.errors.keptChanged' }, 'The module changed meanwhile: look at it again')
     }
     const restores = restoresExactly(kept, pkg)
     // Without the states as they were, the consent screen's answer, checked against the installed version.

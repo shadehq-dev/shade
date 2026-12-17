@@ -9,7 +9,7 @@ export default defineModule({
   name: 'cache-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with a cache.',
+  description: 'Test only: a module with a cache.',
   capabilities: { cache: {} }
 })
 

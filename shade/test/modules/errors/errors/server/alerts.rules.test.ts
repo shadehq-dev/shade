@@ -17,7 +17,7 @@ describe('the security alerts\' rules', () => {
     expect(() => registerAlertRule({ ...rule, name: 'Not A Name' })).toThrow('Invalid alert rule name')
   })
 
-  it('take a plugin\'s rules as <plugin>:<name>, a burst of its own audit action, and forget them when the plugins load again', async () => {
+  it('take a module\'s rules as <plugin>:<name>, a burst of its own audit action, and forget them when the modules load again', async () => {
     const modulesDir = fileURLToPath(new URL('../../../../testing/fixtures/modules', import.meta.url))
     const rule = { name: 'webhook-refused', title: { en: 'Refused', nl: 'Geweigerd' }, help: { en: 'Many', nl: 'Veel' }, burst: { action: 'alert-probe.webhook-refused', count: 5, windowMinutes: 15 } }
     const plugin: ShadeModule = { name: 'alert-probe', version: '1.0.0', description: 'Alerts', alerts: { rules: [rule] } }

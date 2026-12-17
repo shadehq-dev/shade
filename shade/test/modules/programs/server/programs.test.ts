@@ -106,7 +106,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
     await test.drop()
   })
 
-  it('stays with admins: never a custom role\'s, a plugin\'s, a program\'s, MCP\'s or the system\'s', async () => {
+  it('stays with admins: never a custom role\'s, a module\'s, a program\'s, MCP\'s or the system\'s', async () => {
     for (const action of ['programs.read', 'programs.manage'] as const) {
       expect(isAssignable(action)).toBe(false)
       expect(!mayHold('program', action)).toBe(true)

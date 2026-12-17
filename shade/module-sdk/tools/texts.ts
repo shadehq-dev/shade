@@ -161,7 +161,7 @@ export function checkModuleTexts(plugin: ShadeModule, dir: string): string[] {
   const namespace = plugin.name.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
   const keyed = serverMessageKeys([dir])
   for (const key of keyed) {
-    if (!key.startsWith(`${namespace}.`)) problems.push(`the error key ${key} is not the plugin's own: start it with ${namespace}.`)
+    if (!key.startsWith(`${namespace}.`)) problems.push(`the error key ${key} is not the module's own: start it with ${namespace}.`)
     else if (!enKeys.includes(key)) problems.push(`en.json lacks ${key} (an error's key)`)
   }
 

@@ -3,7 +3,7 @@ import { topBarProblems } from '../../tools/admin.ts'
 
 const bar = '<UDashboardPanel id="orders"><template #header><AdminTopBar :title="title" /></template></UDashboardPanel>'
 
-describe('the top bar of a plugin\'s admin pages', () => {
+describe('the top bar of a module\'s admin pages', () => {
   it('passes pages that start with the admin\'s top bar, and full-screen pages with their own header', () => {
     expect(topBarProblems([{ file: 'admin/Orders.vue' }, { file: 'admin/Editor.vue', fullScreen: true }], {
       'admin/Orders.vue': bar,

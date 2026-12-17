@@ -156,7 +156,7 @@ describe('a call through a breaker (decision 0018 point 13)', () => {
     await expect(throughBreaker('webhooks', 'https://hooks.example.com/x', answering, { timeoutMs: 10_000 })).resolves.toBeInstanceOf(Response)
   })
 
-  it('gives a plugin\'s breakers a group of at most 50 keys', async () => {
+  it('gives a module\'s breakers a group of at most 50 keys', async () => {
     const recorded: unknown[] = []
     const breakers = memoryBreakers()
     useBreakers({ ...breakers, record: async (key, outcome) => {

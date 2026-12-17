@@ -62,7 +62,7 @@ export function defineLifecycle<S extends string, T extends LifecycleTable>(tabl
     },
     async move(ctx, where, to, options = {}) {
       const plugin = moduleOfContext(ctx)
-      if (!plugin) throw new Error('A lifecycle move runs in the context of the plugin whose table it moves a row of')
+      if (!plugin) throw new Error('A lifecycle move runs in the context of the module whose table it moves a row of')
       const db = installedModuleDb(ctx.db, plugin)
       if (!(db instanceof PgTransaction)) throw new Error('A lifecycle move needs a transaction (inTransaction, or withDb on one): its audit entry and event go with it')
       const sources = sourcesOf(to)

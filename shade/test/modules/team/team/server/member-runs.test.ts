@@ -60,7 +60,7 @@ describe('member runs (decision 0010 point 11)', () => {
     await expect(actAsTeamMember(job(), run)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunInactive' })
   })
 
-  it('starts nothing for an id not from a session request: a job, a made-up context, another plugin\'s request', async () => {
+  it('starts nothing for an id not from a session request: a job, a made-up context, another module\'s request', async () => {
     await expect(startMemberRun(job())).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunSessionOnly' })
     // A context the module made up, acting as the member: no session request recorded it.
     await expect(startMemberRun(forModule(base({ id: member.id, role: 'editor', name: 'Eva' }), 'shop'))).rejects.toMatchObject({ key: 'team.errors.memberRunSessionOnly' })
@@ -75,15 +75,15 @@ describe('member runs (decision 0010 point 11)', () => {
     expect(await test.owner.select().from(tables.teamMemberRuns)).toHaveLength(1)
   })
 
-  it('refuses an untrusted plugin, and a context SHADE did not make for a plugin', async () => {
+  it('refuses an untrusted module, and a context SHADE did not make for a module', async () => {
     const run = await startMemberRun(session())
     setUntrustedModules([defineModule({ name: 'shadow', version: '0.1.0', shade: '*', description: 'Untrusted' })])
     await expect(startMemberRun(session('shadow'))).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunUntrusted' })
     await expect(actAsTeamMember(job('shadow'), run)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunUntrusted' })
-    await expect(actAsTeamMember(base(null), run)).rejects.toThrow('actAsTeamMember needs the context SHADE gave the plugin’s code: not one made up')
+    await expect(actAsTeamMember(base(null), run)).rejects.toThrow('actAsTeamMember needs the context SHADE gave the module’s code: not one made up')
   })
 
-  it('forgets a plugin\'s runs when it is uninstalled, and a member\'s when they are deleted', async () => {
+  it('forgets a module\'s runs when it is uninstalled, and a member\'s when they are deleted', async () => {
     await startMemberRun(session('shop'))
     await startMemberRun(session('blog'))
     const forget = moduleOwnedData().find(data => data.key === 'member-runs')!

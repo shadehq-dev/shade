@@ -16,7 +16,7 @@ registerCapability<Record<string, never>>({
   // Untrusted modules: updates only; a socket carries data, so it needs a trusted module.
   untrusted: (_params, lines) => {
     const sockets = lines.filter(line => line.startsWith('socket '))
-    return sockets.length ? [`sockets need a trusted plugin: ${sockets.join(', ')}`] : []
+    return sockets.length ? [`sockets need a trusted module: ${sockets.join(', ')}`] : []
   },
   params: z.strictObject({}),
   lines: linesWith('realtime'),

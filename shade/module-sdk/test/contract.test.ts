@@ -25,7 +25,7 @@ describe('the SDK’s contract', () => {
 
   it('refuses a name it doesn’t list, one listed of another kind, and one removed or renamed without a deprecation', () => {
     expect(contractProblems(contract(), actual({ listEntries: 'value', getEntry: 'value' }), '0.1.0')).toEqual([`${SERVER}: getEntry is not in the contract; add it with since: "0.1.0"`])
-    expect(contractProblems(contract(), actual({ listEntries: 'type' }), '0.1.0')).toEqual([`${SERVER}: listEntries is a type, the contract says value: changing it breaks plugins`])
+    expect(contractProblems(contract(), actual({ listEntries: 'type' }), '0.1.0')).toEqual([`${SERVER}: listEntries is a type, the contract says value: changing it breaks modules`])
     // Renamed: the new name is new, the old one gone without a deprecation.
     expect(contractProblems(contract({ findEntries: { since: '0.1.0', kind: 'value' } }), actual({ findEntries: 'value' }), '0.1.0'))
       .toEqual([`${SERVER}: listEntries is gone without a deprecation: deprecate it first (deprecated: { in, use }) and keep it for at least one minor version`])
@@ -88,12 +88,12 @@ describe('the SDK’s contract', () => {
     // Deprecated in 0.1.0 and removed in 0.2.0, with 0.1.0 never released: no module author saw the warning.
     const unshipped = contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0' }, removed: '0.2.0' } })
     expect(contractProblems(unshipped, actual({}), '0.2.0'))
-      .toEqual([`${SERVER}: listEntries was removed in 0.2.0, but 0.1.0, which deprecated it, was never released: plugin authors must have had a release with the warning first`])
+      .toEqual([`${SERVER}: listEntries was removed in 0.2.0, but 0.1.0, which deprecated it, was never released: module authors must have had a release with the warning first`])
     expect(contractProblems({ ...unshipped, releases: { '0.1.0': { date: '2026-11-02', notes: [] } } }, actual({}), '0.2.0')).toEqual([])
   })
 })
 
-describe('deprecated names a plugin uses', () => {
+describe('deprecated names a module uses', () => {
   const deprecated = contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.2.0', use: 'findEntries', note: 'It reads drafts too.' } }, findEntries: { since: '0.2.0', kind: 'value' } })
 
   it('finds the names a bundled plugin imports from the SDK, renamed or not', () => {
@@ -108,11 +108,11 @@ describe('deprecated names a plugin uses', () => {
     expect(sdkImportsOf(code)).toEqual({ [SERVER]: ['defineModule', 'getEntry', 'listEntries'], '@shadestack/module-sdk/shared': ['defineBlock'] })
   })
 
-  it('says which are deprecated, with a warning naming the plugin, what to use and until when it keeps working', () => {
+  it('says which are deprecated, with a warning naming the module, what to use and until when it keeps working', () => {
     const uses = deprecatedUses({ [SERVER]: ['findEntries', 'listEntries'], manifest: ['name'] }, deprecated)
     expect(uses).toEqual([{ entry: SERVER, name: 'listEntries', in: '0.2.0', use: 'findEntries', note: 'It reads drafts too.' }])
-    expect(deprecationWarning('shop', uses[0]!)).toBe('The shop plugin uses listEntries from @shadestack/module-sdk/server, deprecated since SHADE 0.2.0; use findEntries instead. It keeps working until at least SHADE 0.3.0. It reads drafts too.')
-    expect(deprecationWarning('shop', { entry: 'manifest', name: 'requires', in: '1.2.0' })).toBe('The shop plugin uses the manifest part "requires", deprecated since SHADE 1.2.0. It keeps working until at least SHADE 2.0.0.')
+    expect(deprecationWarning('shop', uses[0]!)).toBe('The shop module uses listEntries from @shadestack/module-sdk/server, deprecated since SHADE 0.2.0; use findEntries instead. It keeps working until at least SHADE 0.3.0. It reads drafts too.')
+    expect(deprecationWarning('shop', { entry: 'manifest', name: 'requires', in: '1.2.0' })).toBe('The shop module uses the manifest part "requires", deprecated since SHADE 1.2.0. It keeps working until at least SHADE 2.0.0.')
   })
 })
 
@@ -129,16 +129,16 @@ describe('experimental manifest parts (decision 0012 point 6)', () => {
     releases: { '0.1.0': { date: '2026-11-20', notes: [] } }
   }
 
-  it('names the experimental parts a plugin sets, and only those it sets and SHADE still has', () => {
+  it('names the experimental parts a module sets, and only those it sets and SHADE still has', () => {
     expect(experimentalPartsOf({ name: 'shop', forms: {}, consent: {}, sandbox: {}, alerts: undefined }, contract)).toEqual(['consent', 'forms'])
     expect(experimentalPartsOf({ name: 'shop', forms: undefined }, contract)).toEqual([])
   })
 
-  it('gives one notice per plugin, naming it and its experimental parts, and none for a plugin that sets none', () => {
+  it('gives one notice per plugin, naming it and its experimental parts, and none for a module that sets none', () => {
     const withForms = { name: 'shop', forms: {} }
     const withBoth = { name: 'shop', forms: {}, consent: {} }
-    expect(experimentalNoticeOf(withForms, contract)).toBe('The shop plugin uses the experimental manifest part "forms". It may change in a minor version of SHADE.')
-    expect(experimentalNoticeOf(withBoth, contract)).toBe('The shop plugin uses the experimental manifest parts "consent", "forms". They may change in a minor version of SHADE.')
+    expect(experimentalNoticeOf(withForms, contract)).toBe('The shop module uses the experimental manifest part "forms". It may change in a minor version of SHADE.')
+    expect(experimentalNoticeOf(withBoth, contract)).toBe('The shop module uses the experimental manifest parts "consent", "forms". They may change in a minor version of SHADE.')
     expect(experimentalNoticeOf({ name: 'shop' }, contract)).toBeNull()
   })
 
@@ -149,7 +149,7 @@ describe('experimental manifest parts (decision 0012 point 6)', () => {
     })
     expect(contractProblems(gone(true), { manifest: {} }, '1.2.0')).toEqual([])
     expect(earliestRemoval('1.1.0', true)).toBe('1.2.0')
-    expect(deprecationWarning('shop', { entry: 'manifest', name: 'forms', in: '1.1.0', experimental: true })).toBe('The shop plugin uses the manifest part "forms", deprecated since SHADE 1.1.0. It keeps working until at least SHADE 1.2.0.')
+    expect(deprecationWarning('shop', { entry: 'manifest', name: 'forms', in: '1.1.0', experimental: true })).toBe('The shop module uses the manifest part "forms", deprecated since SHADE 1.1.0. It keeps working until at least SHADE 1.2.0.')
     expect(contractProblems(gone(false), { manifest: {} }, '1.2.0')).toEqual([
       'manifest: forms was removed in 1.2.0, before 2.0.0: a deprecated name keeps working for at least one minor version',
       'manifest: forms was removed in 1.2.0: from SHADE 1.0 a name is removed only in a major version'

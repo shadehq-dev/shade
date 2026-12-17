@@ -10,7 +10,7 @@ import probe from '../../testing/fixtures/modules/subscribe-probe/module.ts'
 
 /* The `subscribe-probe` fixture (decision 0002 point 2): a module hearing core's events through the public SDK. */
 
-describe('subscribe-probe: a plugin that hears the entries', () => {
+describe('subscribe-probe: a module that hears the entries', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

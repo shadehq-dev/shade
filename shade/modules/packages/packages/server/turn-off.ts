@@ -70,7 +70,7 @@ async function guardsOf(ctx: ServiceContext, plugin: ShadeModule): Promise<Modul
   } catch (error) {
     // A guard that fails must not let the module be switched off unchecked.
     log.error(`${plugin.name} guards failed`, { error })
-    return [{ level: 'block', message: `The ${plugin.name} plugin could not check its open business. Try again later.` }]
+    return [{ level: 'block', message: `The ${plugin.name} module could not check its open business. Try again later.` }]
   }
 }
 
@@ -165,7 +165,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
 export async function exportModuleData(ctx: ServiceContext, name: string): Promise<{ data: Record<string, unknown>, rows: number }> {
   assertCan(ctx.actor, 'packages.manage')
   const result = await collectModuleData(ctx, moduleNamed(name))
-  await recordAuditAlone(ctx, ctx, { action: 'packages.export', targetType: 'package', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
+  await recordAuditAlone(ctx, ctx, { action: 'packages.export', targetType: 'package', targetId: name, summary: `Exported the data of the ${name} module`, meta: { rows: result.rows } })
   return result
 }
 
@@ -231,7 +231,7 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
   assertCan(ctx.actor, 'packages.manage')
   const { confirm } = parseInput(UninstallModuleInput, input)
   const plugin = moduleNamed(name)
-  if (plugin.sandbox) throw conflict({ key: 'packages.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted plugin: remove it instead`)
+  if (plugin.sandbox) throw conflict({ key: 'packages.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted module: remove it instead`)
   if (confirm !== name) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const done = await inTransaction(ctx, async (txCtx) => {
@@ -239,7 +239,7 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
     await advisoryLock(tx, 'packages')
     const rows = await tx.select().from(modulesTable)
     const row = rows.find(candidate => candidate.name === name)
-    if (row?.enabled) throw conflict({ key: 'packages.errors.switchOffFirst', params: { plugin: name } }, `Switch the ${name} plugin off before uninstalling it`)
+    if (row?.enabled) throw conflict({ key: 'packages.errors.switchOffFirst', params: { plugin: name } }, `Switch the ${name} module off before uninstalling it`)
     // Modules that build on it (decision 0012) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
     if (dependents.length) throw conflict({ key: 'packages.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
@@ -271,7 +271,7 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
       action: 'packages.uninstall',
       targetType: 'package',
       targetId: name,
-      summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
+      summary: `Uninstalled the ${name} module (${backup.rows} rows backed up)`,
       meta: { backupId: saved!.id, rows: backup.rows, ...forgotten }
     })
     return { summary: summaryOf(saved!), revoke: oauth.revoke }

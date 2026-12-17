@@ -41,7 +41,7 @@ const shop = (name: string): ShadeModule => ({
   }
 })
 
-describe('managing a plugin\'s team members', () => {
+describe('managing a module\'s team members', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
 
@@ -99,7 +99,7 @@ describe('managing a plugin\'s team members', () => {
     await expect(listTeamMembers(ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Mia', customRole: 'my-shop.manager', token: { kind: 'automation', actions: ['my-shop.orders.read'] } }), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('invites a member into a role it manages, with the same invitation as an admin\'s, audited with the plugin', async () => {
+  it('invites a member into a role it manages, with the same invitation as an admin\'s, audited with the module', async () => {
     await emailOn()
     const { as } = await manager()
     const carl = await createTeamMember(as, { email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'my-shop.clerk', invite: true })
@@ -122,7 +122,7 @@ describe('managing a plugin\'s team members', () => {
     expect((await test.owner.select().from(tables.teamMembers)).map(row => row.email)).toEqual(['mia@example.test'])
   })
 
-  it('refuses giving a role outside the list: core\'s roles, an admin\'s role, another plugin\'s, none', async () => {
+  it('refuses giving a role outside the list: core\'s roles, an admin\'s role, another module\'s, none', async () => {
     await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: [] })
     await loadCustomRoles(test)
     const { as } = await manager()
@@ -133,8 +133,8 @@ describe('managing a plugin\'s team members', () => {
       ['editor defaults', { customRole: null }],
       ['an admin\'s role', { customRole: 'office' }],
       ['a role it does not manage', { customRole: 'my-shop.auditor' }],
-      ['another plugin\'s role', { customRole: 'other-shop.clerk' }],
-      ['another plugin\'s managing role', { customRole: 'other-shop.manager' }],
+      ['another module\'s role', { customRole: 'other-shop.clerk' }],
+      ['another module\'s managing role', { customRole: 'other-shop.manager' }],
       ['the email', { email: 'evil@example.test' }],
       ['the name', { name: 'Someone else' }]
     ]
@@ -144,7 +144,7 @@ describe('managing a plugin\'s team members', () => {
       ['an AI account', { role: 'ai' as const }],
       ['an editor with the defaults', { role: 'editor' as const }],
       ['an admin\'s role', { role: 'editor' as const, customRole: 'office' }],
-      ['another plugin\'s role', { role: 'editor' as const, customRole: 'other-shop.clerk' }],
+      ['another module\'s role', { role: 'editor' as const, customRole: 'other-shop.clerk' }],
       ['a role it does not manage', { role: 'editor' as const, customRole: 'my-shop.auditor' }]
     ] as const) {
       await expect(createTeamMember(as, { email: 'new@example.test', name: 'New', ...input }), what).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -177,7 +177,7 @@ describe('managing a plugin\'s team members', () => {
     expect((await test.owner.select().from(tables.teamMembers)).filter(row => row.active)).toHaveLength(6)
   })
 
-  it('answers an unknown or malformed id as one outside the list, lets the form send back what it read, and audits with the plugin', async () => {
+  it('answers an unknown or malformed id as one outside the list, lets the form send back what it read, and audits with the module', async () => {
     const { as } = await manager()
     const carl = await member('carl@example.test', 'my-shop.clerk')
     for (const id of ['not-a-uuid', '00000000-0000-4000-8000-000000000001']) {

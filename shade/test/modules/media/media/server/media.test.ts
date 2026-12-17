@@ -202,7 +202,7 @@ describe('media service', () => {
     await expectCode(replaceMedia(admin(), media.id, { filename: 'y.svg', data: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script/></svg>') }), 'VALIDATION')
   })
 
-  it('keeps WOFF2 web fonts, which may not be deleted while a plugin uses them', async () => {
+  it('keeps WOFF2 web fonts, which may not be deleted while a module uses them', async () => {
     // A stand-in with the WOFF2 signature: the library recognises fonts by it, like PDFs by theirs.
     const woff2 = new Uint8Array(64)
     woff2.set([0x77, 0x4F, 0x46, 0x32])

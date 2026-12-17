@@ -10,7 +10,7 @@ export default defineModule({
   name: 'event-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with an event for webhooks.',
+  description: 'Test only: a module with an event for webhooks.',
   // What it may do (decision 0011): its route, the webhook event, a kind of channel message, and email, optional, for
   // the Modules page's switch.
   capabilities: { http: {}, email: { need: 'optional' }, webhooks: {}, channels: { kinds: { lead: 'A lead came in' } } },

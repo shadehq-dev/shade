@@ -84,7 +84,7 @@ export async function loadInstalledAndDevModules(
   // 6.1): installing refused it, so this is a development folder or a package stored before. Before its migrations run.
   const contracted = new Set<string>()
   for (const { plugin, problem } of await unmetContracts(db, withDev.plugins)) {
-    await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} plugin was not loaded: ${problem}`)
+    await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} module was not loaded: ${problem}`)
     unmet.push({ name: plugin.name, version: plugin.version, reason: 'contract', detail: problem })
     contracted.add(plugin.name)
   }
@@ -92,7 +92,7 @@ export async function loadInstalledAndDevModules(
   // too (decision 0012), so the rest still start; the loader would refuse the whole set.
   const met = withRequirementsMet(withDev.plugins.filter(plugin => !contracted.has(plugin.name)))
   for (const { plugin, problem } of met.leftOut) {
-    await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} plugin was not loaded: ${problem}`)
+    await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} module was not loaded: ${problem}`)
     unmet.push({ name: plugin.name, version: plugin.version, reason: 'requires', detail: problem })
   }
   const running = installed.filter(({ plugin }) => !unmet.some(entry => entry.name === plugin.name))

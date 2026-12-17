@@ -13,7 +13,7 @@ import { newUsed, quote, renderTable, section, tablesOf } from './render.ts'
 const camel = propertyName
 
 /** Core's tables a module's entity file may reference, from the SDK's `collectionReferences` (decision 0012). */
-const PLUGIN_CORE_TABLES: ReadonlySet<string> = new Set(['media'])
+const MODULE_CORE_TABLES: ReadonlySet<string> = new Set(['media'])
 
 const LOOKUP_COMMENT = `/**
  * Tables per entity name. \`children\` is keyed by field path (\`items\`, \`items.children\`). Used by the
@@ -26,7 +26,7 @@ export interface RenderEntityOptions {
   /** The command that regenerates the file, named in the header: `pnpm db:entities` (core) or `shade-module entities`. */
   command: string
   /** `core`'s own file, or a module's (`shade-module entities`). */
-  for?: 'core' | 'plugin'
+  for?: 'core' | 'module'
   /**
    * Core tables the file may reference, with the import path of each as seen from the generated file (core's own
    * file). A module's file takes core's tables from the SDK's `collectionReferences` (media only): a declaration
@@ -45,8 +45,8 @@ export interface RenderEntityOptions {
  * output.
  */
 export function renderEntityTables(plans: readonly EntityPlan[], options: RenderEntityOptions): string {
-  const plugin = options.for === 'plugin'
-  const coreTablePaths = plugin ? Object.fromEntries([...PLUGIN_CORE_TABLES].map(name => [name, ''])) : (options.coreTablePaths ?? {})
+  const isModule = options.for === 'module'
+  const coreTablePaths = isModule ? Object.fromEntries([...MODULE_CORE_TABLES].map(name => [name, ''])) : (options.coreTablePaths ?? {})
   // A reference must point at a table this file generates (the declaration's own module) or at a core table.
   // Only data columns are checked: system columns (created_by, parent_id, …) reference through the helpers.
   const generated = new Set<string>()
@@ -74,12 +74,12 @@ export function renderEntityTables(plans: readonly EntityPlan[], options: Render
 
   const imports: string[] = []
   const typesByPath = new Map<string, string[]>()
-  const tsTypes = plugin ? '@shadestack/module-sdk/shared' : (options.tsTypePath ?? '../../../fields')
+  const tsTypes = isModule ? '@shadestack/module-sdk/shared' : (options.tsTypePath ?? '../../../fields')
   for (const name of [...used.tsTypes.keys()].sort()) typesByPath.set(tsTypes, [...typesByPath.get(tsTypes) ?? [], name])
   for (const [path, names] of [...typesByPath].sort()) imports.push(`import type { ${names.join(', ')} } from '${path}'`)
   if (used.sql) imports.push(`import { sql } from 'drizzle-orm'`)
   if (plans.length) imports.push(`import { ${[...used.pgCore].sort().join(', ')}, type AnyPgColumn } from 'drizzle-orm/pg-core'`)
-  if (plugin) {
+  if (isModule) {
     const names = [...used.helpers, ...(used.coreTables.size ? ['collectionReferences'] : [])].sort()
     if (names.length) imports.push(`import {\n${names.map(name => `  ${name}`).join(',\n')}\n} from '@shadestack/module-sdk/server'`)
     if (used.coreTables.size) imports.push('', `const { ${[...used.coreTables].sort().join(', ')} } = collectionReferences`)

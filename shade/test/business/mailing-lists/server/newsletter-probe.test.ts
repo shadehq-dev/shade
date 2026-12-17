@@ -30,7 +30,7 @@ const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.conta
 
 const fixtures = fileURLToPath(new URL('../../../testing/fixtures/modules', import.meta.url))
 
-describe('newsletter-probe: a plugin\'s mailing list through the public SDK', () => {
+describe('newsletter-probe: a module\'s mailing list through the public SDK', () => {
   let test: TestDatabase
   let routes: ModuleRoute[]
   let sent: Parameters<EmailDriver['send']>[0][]

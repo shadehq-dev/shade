@@ -71,7 +71,7 @@ describe('consent for a site head part (decision 0002 point 9.3)', () => {
     expect(hasSiteHead(folder(null))).toBe(false)
   })
 
-  it('asks a plugin with categories and a head part to name the category that gates it (consent.head)', () => {
+  it('asks a module with categories and a head part to name the category that gates it (consent.head)', () => {
     const dir = folder('export const head = null\n')
     const categories = { allowedSources: sources, consent: { categories: [video] } }
     expect(folderProblems(plugin(categories), dir)).toEqual(['its site part has a head part: name the consent category that gates it (consent.head)'])
@@ -114,7 +114,7 @@ describe('consent an owner may choose to ask for (decision 0017 point 7, batch B
     expect(derivedCapabilities(asking(() => false)).consent?.lines).toEqual(['asks for consent instead while its settings say so', 'category statistics', 'exempt: Counts page views here, no cookies.'])
   })
 
-  it('applies the categories only while the plugin asks, and when asking fails', async () => {
+  it('applies the categories only while the module asks, and when asking fails', async () => {
     const answers: unknown[] = [false]
     const ask = () => {
       const answer = answers[0]

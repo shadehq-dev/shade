@@ -120,9 +120,9 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       const name = queue.shift()!
       if (plugins.some(plugin => plugin.name === name)) continue
       const entry = entries.get(name)
-      if (!entry) throw new Error(`The ${name} plugin is not among the plugins this worker loaded`)
+      if (!entry) throw new Error(`The ${name} module is not among the modules this worker loaded`)
       const plugin = ((await import(pathToFileURL(entry.entry).href)) as { default?: ShadeModule }).default
-      if (!plugin || plugin.name !== name) throw new Error(`${entry.entry} is not the ${name} plugin`)
+      if (!plugin || plugin.name !== name) throw new Error(`${entry.entry} is not the ${name} module`)
       plugins.push(plugin)
       queue.push(...Object.keys(requiredModules(plugin)))
     }

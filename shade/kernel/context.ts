@@ -329,7 +329,7 @@ export function moduleOfContext(ctx: object): string | null {
  */
 export function requireModuleOfContext(ctx: object, what: string): string {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw new Error(`${what} needs the context SHADE gave the plugin’s code: not one made up`)
+  if (!plugin) throw new Error(`${what} needs the context SHADE gave the module’s code: not one made up`)
   return plugin
 }
 
@@ -546,7 +546,7 @@ export function requestAccountOf(ctx: object): string | null {
  */
 export function accountRouteContext<C extends ServiceContext>(ctx: C, account: { id: string }): C {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw new Error('accountRouteContext needs a context made for a plugin: accountRouteContext(moduleContext(ctx, name), account)')
+  if (!plugin) throw new Error('accountRouteContext needs a context made for a module: accountRouteContext(moduleContext(ctx, name), account)')
   return bindRequestAccount(Object.create(ctx) as C, account.id, plugin)
 }
 
@@ -583,7 +583,7 @@ export function requestMemberOf(ctx: object): string | null {
  */
 export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw new Error('sessionRouteContext needs a context made for a plugin: sessionRouteContext(moduleContext(ctx, name))')
+  if (!plugin) throw new Error('sessionRouteContext needs a context made for a module: sessionRouteContext(moduleContext(ctx, name))')
   const member = teamMemberIdOf(ctx)
   if (!member) throw new Error('sessionRouteContext needs a context acting as a team member')
   return bindRequestMember(Object.create(ctx) as C, member, plugin)

@@ -20,7 +20,7 @@ import { pagesProbe } from '../../../../testing/fixtures/modules/pages-probe/pac
 
 const noSandbox = { route: async () => new Response('{}'), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
 
-describe('pages-probe: an untrusted plugin\'s admin page', () => {
+describe('pages-probe: an untrusted module\'s admin page', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   beforeAll(async () => {
@@ -34,7 +34,7 @@ describe('pages-probe: an untrusted plugin\'s admin page', () => {
   })
   const admin = (): ServiceContext => testContext(test.db, { actor: testActor('admin'), vault })
 
-  it('saves what an editor sets on its page into the plugin\'s own kv, where its code reads it', async () => {
+  it('saves what an editor sets on its page into the module\'s own kv, where its code reads it', async () => {
     await updateUntrustedModuleSettings(admin(), { allowUntrusted: true })
     await installSandboxPackage(admin(), { file: pagesProbe, confirm: 'pages-probe' })
     setUntrustedModules((await listUntrustedModuleRows(test)).map(row => untrustedModuleOf(row, noSandbox)))

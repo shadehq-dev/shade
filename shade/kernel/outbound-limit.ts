@@ -31,7 +31,7 @@ const CALLS = 'outbound'
 const THROTTLED = 'outbound-throttled'
 
 const LABELS = { owner: { max: 64 }, host: { max: 50 } } as const
-const throttledTotal = metrics.counter({ name: 'shade_outbound_throttled_total', help: 'Calls out not made because the plugin was over its limit for the host, by owner and host (decision 0011 point 13).', labels: LABELS })
+const throttledTotal = metrics.counter({ name: 'shade_outbound_throttled_total', help: 'Calls out not made because the module was over its limit for the host, by owner and host (decision 0011 point 13).', labels: LABELS })
 
 let shared: Counters | null = null
 let fallback: Counters = memoryCoordination().counters
@@ -82,7 +82,7 @@ export async function countOutboundCall(owner: string, target: string | URL, lim
   if (hit.allowed) return
   await step(counters => counters.hit(`${THROTTLED}:${key}`, { limit: Number.MAX_SAFE_INTEGER, windowMs: OUTBOUND_THROTTLED_WINDOW_MS }))
   throttledTotal.inc({ owner, host })
-  throw new OutboundFailure('throttled', host, `The ${plugin} plugin made more than ${limit} calls to ${host} in a minute; SHADE does not send more until ${clockTime(hit.resetAt)}`, hit.resetAt)
+  throw new OutboundFailure('throttled', host, `The ${plugin} module made more than ${limit} calls to ${host} in a minute; SHADE does not send more until ${clockTime(hit.resetAt)}`, hit.resetAt)
 }
 
 /** What the Modules page shows for one module and host: calls in the last window, throttled calls in the last hour. */

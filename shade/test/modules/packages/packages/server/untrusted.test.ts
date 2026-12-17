@@ -71,12 +71,12 @@ const file = (changes: Record<string, unknown> = {}) => ({
 
 const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
 
-describe('the plugin file', () => {
+describe('the module file', () => {
   it('accepts a complete file', () => {
     expect(SandboxPackageFile.safeParse(file()).success).toBe(true)
   })
 
-  it('refuses what a sandboxed plugin may not have', () => {
+  it('refuses what a sandboxed module may not have', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
     expect(issues({ routes: [{ method: 'GET', path: '/x', auth: 'public' }] })).toContain('A public route needs a rate limit')
     // Its declaration is required, names only capabilities this SHADE knows, and lists its hosts itself.
@@ -92,7 +92,7 @@ describe('the plugin file', () => {
   it('reads format version 2 only, which hears events in on (decision 0014)', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
     expect(issues({ on: ['entries.entry.published'] })).toEqual([])
-    expect(issues({ on: ['weather.forecast.changed'] })).toContain('weather.forecast.changed is an event of the plugin itself')
+    expect(issues({ on: ['weather.forecast.changed'] })).toContain('weather.forecast.changed is an event of the module itself')
     expect(issues({ on: ['published'] }).length).toBeGreaterThan(0)
     // Version 1, with its hooks, is gone (batch K2): a file without version 2 is refused, saying so.
     const refused = 'Only a sandbox package of formatVersion 2 is read: build it again, with the events it hears in on'
@@ -141,7 +141,7 @@ describe('a sandbox package\'s schedules (decision 0011 point 20)', () => {
   })
 })
 
-describe('uploaded plugins', () => {
+describe('uploaded modules', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   const keys = generateModuleKeys()
@@ -192,7 +192,7 @@ describe('uploaded plugins', () => {
     expect(audit.map(entry => entry.action)).toContain('packages.untrusted')
   })
 
-  it('refuses an untrusted install in flight when untrusted plugins stop being allowed meanwhile (the concurrency pass)', async () => {
+  it('refuses an untrusted install in flight when untrusted modules stop being allowed meanwhile (the concurrency pass)', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     // An admin unchecks it, waiting for the modules' lock; an install checks the setting (still allowed) and waits behind.
     const lock = await holdLock(test.db, 'packages')
@@ -288,7 +288,7 @@ describe('uploaded plugins', () => {
     await expect(getUntrustedModulePage(as('editor'), 'weather', 'stations')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0011)', async () => {
+  it('installs a module signed with a trusted key while uploads are off, and warns when an update loses it (decision 0011)', async () => {
     expect(await getUntrustedModuleSettings(as())).toEqual({ allowUntrusted: false, trustedKeys: ['rg-digital'] })
     const signed = signModuleFile(file(), keys.privateKeyPem, 'rg-digital')
     await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -359,7 +359,7 @@ describe('uploaded plugins', () => {
     expect(row).toMatchObject({ version: '2.0.0' })
   })
 
-  it('refuses the name of a built-in plugin', async () => {
+  it('refuses the name of a built-in module', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await expect(checkSandboxPackage(as(), file({ name: 'billing' }))).rejects.toMatchObject({ code: 'VALIDATION' })
   })
@@ -371,7 +371,7 @@ describe('uploaded plugins', () => {
     }
   })
 
-  it('lets the plugin call only what it was given', async () => {
+  it('lets the module call only what it was given', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
@@ -400,7 +400,7 @@ describe('uploaded plugins', () => {
     expect(exported).toEqual({ plugin: 'weather', version: '1.0.0', data: { last: { temp: 12 }, lastCity: 'Utrecht' } })
   })
 
-  it('gives an untrusted plugin realtime updates of its routes, and notifications to the admins only (decision 0011 point 21)', async () => {
+  it('gives an untrusted module realtime updates of its routes, and notifications to the admins only (decision 0011 point 21)', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     const limit = { limit: 60, windowMs: 60_000 }
     // A realtime topic only on a GET route, from the route's own :params, never cached.
@@ -449,7 +449,7 @@ describe('uploaded plugins', () => {
     await test.owner.delete(tables.teamMembers)
   })
 
-  it('refuses realtime and notify calls to an untrusted plugin without the capabilities', async () => {
+  it('refuses realtime and notify calls to an untrusted module without the capabilities', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
@@ -459,7 +459,7 @@ describe('uploaded plugins', () => {
     await expect(sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('reads a plugin\'s read models by their path under that plugin\'s prefix, with content:read, JSON only', async () => {
+  it('reads a module\'s read models by their path under that module\'s prefix, with content:read, JSON only', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file({ capabilities: declared({ content: {} }) }), confirm: 'weather' })
     await test.owner.insert(tables.modules).values({ name: 'billing', enabled: true })
@@ -491,12 +491,12 @@ describe('uploaded plugins', () => {
     expect(installedModules().map(plugin => plugin.name)).toEqual(['billing'])
   })
 
-  it('answers no bridge call of a plugin that is off, though its sandbox has not stopped it yet (decision 0011)', async () => {
+  it('answers no bridge call of a module that is off, though its sandbox has not stopped it yet (decision 0011)', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     const bridge = { db: test.db, vault } as never
-    await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather plugin is switched off' })
+    await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather module is switched off' })
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual([])
     const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'weather'))
@@ -511,7 +511,7 @@ describe('uploaded plugins', () => {
     await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.module, 'weather'))
     try {
       await test.owner.insert(tables.modulePackages).values({ name: 'weather', version: '2.0.0', package: {}, signedBy: 'rg-digital' })
-      await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'VALIDATION', message: '"weather" is the name of a trusted plugin' })
+      await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'VALIDATION', message: '"weather" is the name of a trusted module' })
       await expect(installSandboxPackage(as(), { file: file(), confirm: 'weather' })).rejects.toMatchObject({ code: 'VALIDATION' })
       await test.owner.delete(tables.modulePackages)
       await test.owner.insert(tables.modulePackagePending).values({ name: 'weather', version: '2.0.0', package: {}, hash: 'h' })

@@ -75,7 +75,7 @@ describe('rotating APP_SECRET', () => {
     })
   }
 
-  it('seals core\'s stores and the plugins\' own values again, once, and audits it as the system', async () => {
+  it('seals core\'s stores and the modules\' own values again, once, and audits it as the system', async () => {
     await sealedWithTheOldKey()
     const fleet = await moduleWithItsOwnTable()
     const broken = defineModule({ name: 'probe-broken', version: '1.0.0', description: 'Fails to seal again', onSecretsRotated: async () => {

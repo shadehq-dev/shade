@@ -53,7 +53,7 @@ const BATCH = 50
 
 /** The module whose context this is, with the `notify` capability, and the notification methods it declares. */
 async function checkedWith(ctx: ServiceContext): Promise<{ plugin: string, declared: string[] }> {
-  const { plugin, params } = await requireModuleCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.modulesOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { plugin, params } = await requireModuleCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.modulesOwn' }, 'Notifications are a module\'s own: use the context SHADE gave the module\'s code'))
   return { plugin, declared: declaredMethods(params) }
 }
 
@@ -199,10 +199,10 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
   const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
   let went: { methods: string[], note: string | null }
   try {
-    if (!isInstalledModuleOn(row.module)) throw new Skipped('The plugin is off')
+    if (!isInstalledModuleOn(row.module)) throw new Skipped('The module is off')
     // Only the capability's own refusal skips it; a check that fails otherwise (the database) is tried again.
     const params = await requireCapability(asModule(ctx, row.module), 'notify').catch((error: unknown) => {
-      throw refusedAction(error) === 'capability.notify' ? new Skipped('The plugin no longer has the notify capability') : error
+      throw refusedAction(error) === 'capability.notify' ? new Skipped('The module no longer has the notify capability') : error
     })
     // Routed when it goes, not when it was planned: the person's choice and the providers as they are now.
     const { legs, fellBack } = await routeFor(ctx, { email: row.recipient }, declaredMethods(params))

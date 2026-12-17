@@ -73,7 +73,7 @@ describe('the one install screen\'s consent', () => {
     expect(packageInstallConsent({ ...summary, official: true, signedBy: 'main' }, 'package').signer).toEqual({ status: 'official', key: 'main' })
   })
 
-  it('reads a sandbox package as untrusted, with who signed it and nothing a trusted plugin has', () => {
+  it('reads a sandbox package as untrusted, with who signed it and nothing a trusted module has', () => {
     expect(sandboxInstallConsent(sandbox)).toMatchObject({
       path: 'sandbox',
       author: 'Ann',

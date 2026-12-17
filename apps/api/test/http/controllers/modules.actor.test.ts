@@ -25,7 +25,7 @@ import { signUpAccount } from '../../testing/auth.ts'
 const SITE = 'https://www.example.test'
 const fixtures = fileURLToPath(new URL('../../../../../shade/test/testing/fixtures/modules', import.meta.url))
 
-describe('a plugin acting as itself (decision 0011)', () => {
+describe('a module acting as itself (decision 0011)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedModules
@@ -57,15 +57,15 @@ describe('a plugin acting as itself (decision 0011)', () => {
 
   const latestAudit = async () => (await test.owner.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt)).limit(1))[0]
 
-  it('runs a public route as the plugin’s own actor, not as nobody and not as an admin', async () => {
+  it('runs a public route as the module’s own actor, not as nobody and not as an admin', async () => {
     const res = await call(createApp(runtime()), 'GET', '/content-probe/posts')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ total: 0, actor: { id: SYSTEM_ACTOR_ID, role: 'package', name: 'package:content-probe', plugin: 'content-probe' } })
   })
 
-  it('lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)', async () => {
+  it('lets it write what its uses list, audited with the module’s name, and refuses what they do not (403)', async () => {
     const api = createApp(runtime())
-    const created = await call(api, 'POST', '/content-probe/posts', { body: { title: 'Hello from a plugin' } })
+    const created = await call(api, 'POST', '/content-probe/posts', { body: { title: 'Hello from a module' } })
     expect(created.status).toBe(200)
     const { id } = await created.json() as { id: string }
     expect(await latestAudit()).toMatchObject({ action: 'collections.entry-probe-posts.create', targetId: id, actorId: null, actorName: 'package:content-probe', actorModule: 'content-probe', via: 'api' })
@@ -78,7 +78,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
     expect((await call(api, 'POST', '/content-probe/posts', { body: { title: '' } })).status).toBe(422)
   })
 
-  it('runs a user route as the plugin’s actor too; the user is still no actor', async () => {
+  it('runs a user route as the module’s actor too; the user is still no actor', async () => {
     const api = createApp(runtime())
     await test.owner.delete(tables.accounts)
     await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
@@ -89,7 +89,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
     expect(await res.json()).toMatchObject({ actor: moduleActor('content-probe') })
   })
 
-  it('runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list', async () => {
+  it('runs its job as the module’s actor though the API hands jobs the system admin, so a job may not do more than uses list', async () => {
     const value = runtime()
     // What the API's runtime gives every job (core's need the system admin).
     const factory = (): ServiceContext => ({ ...baseContext(value, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'job' } })

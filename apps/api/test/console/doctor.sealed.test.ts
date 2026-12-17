@@ -25,7 +25,7 @@ describe('the doctor\'s sealed-values check, on the database', () => {
     webhooks: await test.owner.select().from(webhookEndpoints).orderBy(webhookEndpoints.id)
   })
 
-  it('opens plugins\', providers\' and webhooks\' sealed values with APP_SECRET and APP_SECRET_PREVIOUS, and writes nothing', async () => {
+  it('opens modules\', providers\' and webhooks\' sealed values with APP_SECRET and APP_SECRET_PREVIOUS, and writes nothing', async () => {
     await test.owner.insert(modules).values({ name: 'shop', secrets: { apiKey: current.seal('k1'), webhookSecret: old.seal('k2') } })
     await test.owner.insert(modules).values({ name: 'plain' })
     await test.owner.insert(providerSettings).values({ name: 'email', settings: {}, secrets: { password: current.seal('smtp') } })

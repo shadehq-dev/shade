@@ -46,7 +46,7 @@ export function jsonTextIn(ctx: ServiceContext, language: string): JsonText {
     const name = field.check.slice(plugin.length + 1)
     const outcome = await runThreadTask(forModule(ctx, plugin), searchTextTask(name), { value, language }, { timeoutMs: SEARCH_TEXT_TIMEOUT_MS, memoryMb: SEARCH_TEXT_MEMORY_MB })
     if (outcome.status === 'done') return typeof outcome.result === 'string' ? outcome.result : null
-    log.warn('A plugin\'s search text failed: the field is left out of the index', { plugin, check: field.check, outcome: outcome.status })
+    log.warn('A module\'s search text failed: the field is left out of the index', { plugin, check: field.check, outcome: outcome.status })
     return null
   }
 }

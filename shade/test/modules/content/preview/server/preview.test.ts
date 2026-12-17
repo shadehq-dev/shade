@@ -54,7 +54,7 @@ describe('preview tokens', () => {
   })
 
   // Decision 0012, threat model: preview tokens used by another module.
-  it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
+  it('gives a token back only to the module that issued it, and only to code SHADE called as that module', () => {
     const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
     const pages = forModule(base, 'pages-probe')
     const other = forModule(base, 'other-probe')
@@ -64,8 +64,8 @@ describe('preview tokens', () => {
     expect(readPreviewToken(other, token)).toBeNull()
     expect(readPreviewToken(pages, createPreviewToken(other, { subject: PAGE, versionId: VERSION }).token)).toBeNull()
     // A context SHADE did not make for a module (core's own, or a copy with `plugin` set by hand) issues nothing.
-    expect(() => createPreviewToken(base, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
-    expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
+    expect(() => createPreviewToken(base, { subject: PAGE, versionId: VERSION })).toThrow(/module/)
+    expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/module/)
     // Without anyone signed in there is no preview to show.
     expect(() => createPreviewToken(forModule({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
     // A role without content.read gets no token either (codebase review F4).

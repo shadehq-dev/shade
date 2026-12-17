@@ -20,10 +20,10 @@ import { testActor, testContext } from '../../../../testing/context.ts'
  */
 
 describe('the publishPrechecks slot (static)', () => {
-  it('takes prechecks on the plugin\'s own collections only, as functions', () => {
+  it('takes prechecks on the module\'s own collections only, as functions', () => {
     const precheck: PublishPrecheck = async () => null
     const plugin = (publishPrechecks: unknown) => defineModule({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only', publishPrechecks: publishPrechecks as never })
-    expect(() => validateModule(plugin({ forms: precheck }))).toThrow('publish precheck on "forms" must be on one of the plugin\'s own collections')
+    expect(() => validateModule(plugin({ forms: precheck }))).toThrow('publish precheck on "forms" must be on one of the module\'s own collections')
     expect(() => validateModule({ ...plugin({}), collections: [{ slug: 'checker-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'checker-items': {} } } as never, publishPrechecks: { 'checker-items': 'no' } as never }))
       .toThrow('publish precheck on "checker-items" must be a function (entry, ctx)')
   })
@@ -93,7 +93,7 @@ describe('publish prechecks', () => {
     return gate
   }
 
-  it('runs before the publish\'s transaction, on the version being published, as the plugin\'s code, and hands its result to the check', async () => {
+  it('runs before the publish\'s transaction, on the version being published, as the module\'s code, and hands its result to the check', async () => {
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(context('Dee'), PAGES, page.id, {})
     // The page's row is free while it runs: no transaction of the publish's holds it.

@@ -9,7 +9,7 @@ export default defineModule({
   name: 'rebuild-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin that rebuilds.',
+  description: 'Test only: a module that rebuilds.',
   uses: ['rebuild.request'],
   capabilities: {
     rebuild: {},

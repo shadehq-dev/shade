@@ -33,7 +33,7 @@ export async function requireCapability(ctx: ServiceContext, capability: Capabil
   const feature = capabilityDefinition(capability)?.feature
   if (feature) assertPartOn(feature)
   if (capabilityCheck) return capabilityCheck(ctx, capability)
-  if (moduleOfContext(ctx)) throw new Error(`No capability check is installed, so the ${capability} capability can't be checked: load the plugin manager's capabilities (shade/exports/core)`)
+  if (moduleOfContext(ctx)) throw new Error(`No capability check is installed, so the ${capability} capability can't be checked: load the packages module's capabilities (shade/exports/core)`)
   return null
 }
 

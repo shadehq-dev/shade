@@ -72,7 +72,7 @@ async function confirmWithPasskey(memberId: string, verify: () => Promise<unknow
  * declarations name them instead of spelling out what they reach (the passkey module's WebAuthn types, from a package
  * core doesn't depend on). Nothing outside this file sees it: auth-loader.ts hands out an opaque handle.
  */
-type TeamAuthConfig = Omit<BetterAuthOptions, 'plugins'> & {
+type TeamAuthConfig = Omit<BetterAuthOptions, 'modules'> & {
   plugins: [ReturnType<typeof twoFactor>, ReturnType<typeof passkey>, ReturnType<typeof genericOAuth>, BetterAuthPlugin]
 }
 

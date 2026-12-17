@@ -92,12 +92,12 @@ const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new 
  * table that refers to accounts through another column too (core erases the rows only by this one).
  */
 function profileProblems(plugin: { name: string, accounts?: unknown, db?: { tables?: Record<string, PgTable> } }, profile: unknown): string[] {
-  const shape = 'accounts.profile must be { table, column }: the SQL name of one of the plugin\'s tables and its column referring to the account'
+  const shape = 'accounts.profile must be { table, column }: the SQL name of one of the module\'s tables and its column referring to the account'
   if (!isPlainObject(profile) || Object.keys(profile).some(key => key !== 'table' && key !== 'column')) return [shape]
   const read = accountProfileOf(plugin)
   if (!read) return [shape]
   const table = tablesOf(plugin).get(read.table)
-  if (!table) return [`accounts.profile: "${read.table.slice(0, 80)}" is not one of the plugin's own tables (db.tables)`]
+  if (!table) return [`accounts.profile: "${read.table.slice(0, 80)}" is not one of the module's own tables (db.tables)`]
   const column = columnNamed(table, read.column)
   if (!column) return [`accounts.profile: the table ${read.table} has no column "${read.column.slice(0, 80)}"`]
   const config = getTableConfig(table)
@@ -156,7 +156,7 @@ function roleShapeProblems(plugin: ManifestModule, declared: unknown): string[] 
       problems.push(...listProblems(`account role "${name}": accounts.roles.give`, grant.roles, isAccountRoleName, ACCOUNT_ROLE_LIMITS.links))
     }
     problems.push(...listProblems(`account role "${name}": includes`, role.includes, isAccountRoleName, ACCOUNT_ROLE_LIMITS.links))
-    if (role.scope !== undefined && (typeof role.scope !== 'string' || !isAccountRoleName(role.scope))) problems.push(`account role "${name}": scope must name one of the plugin's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations), or be 'organisation'`)
+    if (role.scope !== undefined && (typeof role.scope !== 'string' || !isAccountRoleName(role.scope))) problems.push(`account role "${name}": scope must name one of the module's tables without its prefix ("locations" for ${snakeName(plugin.name)}_locations), or be 'organisation'`)
     // Who in an organisation gives it (decision 0009 point 25): only for a role per organisation.
     if (role.givenByRank !== undefined) {
       if (!ORGANISATION_GIVER_RANKS.some(rank => rank === role.givenByRank)) problems.push(`account role "${name}": givenByRank is 'owner' or 'manager'`)
@@ -174,13 +174,13 @@ function roleLinkProblems(plugin: ManifestModule, roles: AccountRoles): string[]
     const role = roles[name]!
     for (const included of role.includes) {
       if (included === name) problems.push(`account role "${name}" includes itself`)
-      else if (!Object.hasOwn(roles, included)) problems.push(`account role "${name}" includes "${included}", which the plugin does not declare (a role includes only the plugin's own roles)`)
+      else if (!Object.hasOwn(roles, included)) problems.push(`account role "${name}" includes "${included}", which the module does not declare (a role includes only the module's own roles)`)
     }
     // Core's own scope kind (decision 0009 point 25): an organisation, kept by core, not one of the module's tables.
     if (role.scope && role.scope !== ORGANISATION_SCOPE) {
       const tableName = `${snakeName(plugin.name)}_${role.scope}`
       const table = tables.get(tableName)
-      if (!table) problems.push(`account role "${name}": scope "${role.scope}" is not one of the plugin's own tables (${tableName} in db.tables)`)
+      if (!table) problems.push(`account role "${name}": scope "${role.scope}" is not one of the module's own tables (${tableName} in db.tables)`)
       else if (!(Object.values(getTableColumns(table)) as PgColumn[]).some(column => column.name === 'id')) problems.push(`account role "${name}": the scope table ${tableName} has no "id" column`)
     }
   }
@@ -240,7 +240,7 @@ function givesProblems(roles: AccountRoles): string[] {
     const role = roles[name]!
     const below = new Set(includedAccountRoles(roles, name))
     for (const given of role.gives) {
-      if (!Object.hasOwn(roles, given)) problems.push(`account role "${name}" can give "${given}", which the plugin does not declare`)
+      if (!Object.hasOwn(roles, given)) problems.push(`account role "${name}" can give "${given}", which the module does not declare`)
       else if (given === name) problems.push(`account role "${name}" can give itself: a role's members may only give roles below their own`)
       else if (!below.has(given)) problems.push(`account role "${name}" can give "${given}", which is not below it: a role gives only roles it includes (directly or through others), never one at its own level or above`)
       else if (role.scope && roles[given]!.scope !== role.scope) problems.push(`account role "${name}" is given per ${role.scope}, so it can only give roles given per ${role.scope}, not "${given}"`)
@@ -256,7 +256,7 @@ function routeAbilityProblems(plugin: ManifestModule): string[] {
   const given = new Set(Object.keys(own).flatMap(name => accountRoleAbilities(own, name)))
   for (const route of plugin.server?.routes ?? []) {
     const ref = abilityRef(routeAccountAbility(route))
-    if (ref && !ref.plugin && !given.has(ref.ability)) problems.push(`route ${route.method} ${route.path} needs the ability "${ref.ability}", which none of the plugin's account roles gives`)
+    if (ref && !ref.plugin && !given.has(ref.ability)) problems.push(`route ${route.method} ${route.path} needs the ability "${ref.ability}", which none of the module's account roles gives`)
   }
   return problems
 }
@@ -264,7 +264,7 @@ function routeAbilityProblems(plugin: ManifestModule): string[] {
 /** `shares.accountRoles` naming a role the module does not have. */
 function sharedRoleProblems(plugin: ManifestModule): string[] {
   const own = accountRolesOf(plugin)
-  return sharedAccountRolesOf(plugin).filter(name => !Object.hasOwn(own, name)).map(name => `shares.accountRoles: "${name}" is not one of the plugin's own account roles`)
+  return sharedAccountRolesOf(plugin).filter(name => !Object.hasOwn(own, name)).map(name => `shares.accountRoles: "${name}" is not one of the module's own account roles`)
 }
 
 /**

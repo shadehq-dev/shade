@@ -17,7 +17,7 @@ import { createBridge, egressVerdict } from '../../src/sandbox/bridge.ts'
  */
 
 describe('egressVerdict', () => {
-  it('allows only a declared host, over https, on the default port; no wildcards for untrusted plugins', () => {
+  it('allows only a declared host, over https, on the default port; no wildcards for untrusted modules', () => {
     const hosts = ['api.example.test']
     expect(egressVerdict(new URL('https://api.example.test/x'), hosts)).toEqual({ allow: true })
     expect(egressVerdict(new URL('http://api.example.test/x'), hosts)).toEqual({ allow: false, reason: 'scheme' })
@@ -98,7 +98,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('answers 429 with when to try again once the plugin is over its limit for a host, and sends nothing more (decision 0011 point 13)', async () => {
+  it('answers 429 with when to try again once the module is over its limit for a host, and sends nothing more (decision 0011 point 13)', async () => {
     await test.owner.insert(tables.moduleOutboundLimits).values({ module: 'counter', callsPerMinute: 2 })
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
@@ -112,7 +112,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('answers SHADE’s own failure on a call with 503, never as the plugin’s mistake (a 4xx)', async () => {
+  it('answers SHADE’s own failure on a call with 503, never as the module’s mistake (a 4xx)', async () => {
     const broken = createBridge({
       // Postgres away: every query throws.
       ctx: { db: { select: () => { throw new Error('connection refused') } }, counters } as never,
@@ -130,11 +130,11 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     expect(sent).toEqual(['https://api.example.test/ok'])
   })
 
-  it('refuses an undeclared host, http and other ports, counted for the plugin', async () => {
+  it('refuses an undeclared host, http and other ports, counted for the module', async () => {
     for (const target of ['https://evil.example.test/', 'http://api.example.test/ok', 'https://api.example.test:8443/ok']) {
       expect((await egress(target)).status, target).toBe(403)
     }
-    expect(await message(await egress('https://evil.example.test/steal'))).toBe('The counter plugin does not have the network capability for https://evil.example.test (not a declared host)')
+    expect(await message(await egress('https://evil.example.test/steal'))).toBe('The counter module does not have the network capability for https://evil.example.test (not a declared host)')
     expect(sent).toEqual([])
     expect(await refusals()).toBe(4)
   })
@@ -144,7 +144,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
       resolveTo = () => inside
       const answer = await egress('https://api.example.test/ok')
       expect(answer.status, inside.join()).toBe(403)
-      expect(await message(answer)).toBe('The counter plugin does not have the network capability for https://api.example.test (it points into the server\'s own network)')
+      expect(await message(answer)).toBe('The counter module does not have the network capability for https://api.example.test (it points into the server\'s own network)')
     }
     expect(sent).toEqual([])
     expect(await refusals()).toBe(8)
@@ -201,7 +201,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
    * since the rate-limits pull request (module platform design §7.1 item 13), so it holds across every container
    * rather than in each process. Two bridges on one Valkey stand for two containers.
    */
-  it('limits an untrusted plugin to 600 calls a minute across containers, on one Valkey', async () => {
+  it('limits an untrusted module to 600 calls a minute across containers, on one Valkey', async () => {
     const redis = testRedis()
     try {
       const [one, two] = [redis.connect('container-a'), redis.connect('container-b')]

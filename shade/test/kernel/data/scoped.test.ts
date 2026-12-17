@@ -248,7 +248,7 @@ describe('the scoped database handle', () => {
 
   it('refuses a tenant other than the one, and an owner that is no module or plugin', () => {
     expect(() => scopedDb(test.db, { owner: 'content', tenant: 'other' })).toThrow('unknown tenant "other"')
-    expect(() => scopedDb(test.db, { owner: 'Content; reset role', tenant: MAIN_TENANT })).toThrow('no module\'s or plugin\'s name')
+    expect(() => scopedDb(test.db, { owner: 'Content; reset role', tenant: MAIN_TENANT })).toThrow('no module\'s or module\'s name')
   })
 
   it('hides the client and refuses statements once its transaction is over', async () => {
@@ -298,7 +298,7 @@ describe('the scoped database handle', () => {
     expect(await notes()).toEqual(['mine'])
   })
 
-  it('runs a callback a module registers as that module, and one a plugin registers as the plugin, whoever calls it', async () => {
+  it('runs a callback a module registers as that module, and one a module registers as the module, whoever calls it', async () => {
     const seen: string[] = []
     const fromContent = moduleData('content').own(async (db: DbOrTx) => void seen.push(String(await owner(db))))
     const fromShop = moduleCallback('shop', async (db: DbOrTx) => void seen.push(String(await owner(db))))

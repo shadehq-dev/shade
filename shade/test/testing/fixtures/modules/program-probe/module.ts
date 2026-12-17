@@ -9,7 +9,7 @@ export default defineModule({
   name: 'program-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin that calls a program.',
+  description: 'Test only: a module that calls a program.',
   capabilities: { programs: { names: ['price-model'] } }
 })
 

@@ -48,8 +48,8 @@ export function contributionShapeProblems(plugin: Pick<ShadeModule, 'name' | 'co
     if (!contributes || typeof contributes !== 'object' || Array.isArray(contributes)) problems.push('contributes must be { <plugin>: { <key>: data } }')
     else {
       for (const [receiver, given] of Object.entries(contributes)) {
-        if (!NAME.test(receiver)) problems.push(`contributes names "${receiver}", which is not a plugin name`)
-        else if (receiver === plugin.name) problems.push('a plugin contributes to other plugins, not to itself')
+        if (!NAME.test(receiver)) problems.push(`contributes names "${receiver}", which is not a module name`)
+        else if (receiver === plugin.name) problems.push('a module contributes to other plugins, not to itself')
         if (!given || typeof given !== 'object' || Array.isArray(given)) {
           problems.push(`contributes.${receiver} must be { <key>: data }`)
           continue
@@ -63,7 +63,7 @@ export function contributionShapeProblems(plugin: Pick<ShadeModule, 'name' | 'co
     }
   }
   if (accepts !== undefined) {
-    if (plugin.sandbox) problems.push('only trusted plugins accept contributions')
+    if (plugin.sandbox) problems.push('only trusted modules accept contributions')
     else if (!accepts || typeof accepts !== 'object' || Array.isArray(accepts)) problems.push('accepts must be { <key>: schema }')
     else {
       for (const [key, schema] of Object.entries(accepts)) {

@@ -63,7 +63,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(await switchInStagedPackages(ctx())).toEqual({ switched: [], dropped: [] })
     })
 
-    it('is refused for a plugin that is not installed: it is installed once SHADE runs a version it fits', async () => {
+    it('is refused for a module that is not installed: it is installed once SHADE runs a version it fits', async () => {
       await expect(installModulePackage(ctx(), signed({ shade: '^99.0.0' }), trusting(http))).rejects.toMatchObject({ code: 'VALIDATION' })
       expect(await test.owner.$count(tables.moduleStagedPackages)).toBe(0)
     })
@@ -95,7 +95,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(await test.owner.$count(tables.moduleStagedPackages)).toBe(0)
     })
 
-    it('goes when the plugin is updated or removed meanwhile: it was agreed to against the version replaced', async () => {
+    it('goes when the module is updated or removed meanwhile: it was agreed to against the version replaced', async () => {
       await installModulePackage(ctx(), signed(), trusting(http))
       await installModulePackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting())
       await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())
@@ -122,7 +122,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(audit.at(-1)).toMatchObject({ summary: 'Installed the dev-probe-helper package 1.0.0 (trusted, signed by rg-digital)', meta: { with: ['dev-probe'] } })
     })
 
-    it('stores all or none: one without consent stores nothing, and two of one plugin are refused', async () => {
+    it('stores all or none: one without consent stores nothing, and two of one module are refused', async () => {
       await installModulePackage(ctx(), signed(), trusting(http))
       await expect(installModulePackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper() }] })).rejects.toMatchObject({ code: 'VALIDATION' })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
@@ -138,7 +138,7 @@ describe('plugin updates (batch UP2)', () => {
       await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())
     }
 
-    it('reads the plugin again in the request that switches it, which kept what it read before (decision 0019 point 8.3)', async () => {
+    it('reads the module again in the request that switches it, which kept what it read before (decision 0019 point 8.3)', async () => {
       await updated()
       const request = openStep(ctx())
       const probe = asModule(request, 'dev-probe')
@@ -170,7 +170,7 @@ describe('plugin updates (batch UP2)', () => {
       await test.owner.execute(sql`create schema if not exists drizzle`)
       await test.owner.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
       await test.owner.execute(sql`insert into drizzle.__drizzle_migrations_dev_probe (hash, created_at) values ('x', 1700000000000)`)
-      const problem = 'The dev-probe plugin can\'t switch to 0.0.1: 0.0.2 changed the plugin\'s tables in a migration 0.0.1 doesn\'t have'
+      const problem = 'The dev-probe module can\'t switch to 0.0.1: 0.0.2 changed the module\'s tables in a migration 0.0.1 doesn\'t have'
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: problem })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
       // A kept package that carries that migration fits.
@@ -178,7 +178,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(packageJournal(signed({ files: { ...pkg.files, ...journal } }))).toEqual([{ tag: '0000_x', when: 1700000000000 }])
     })
 
-    it('refuses once a data migration of the plugin ran since the installed version was', async () => {
+    it('refuses once a data migration of the module ran since the installed version was', async () => {
       await updated()
       await test.owner.insert(tables.dataMigrationsTable).values({ id: 'dev-probe:reshape', version: 1, state: 'done', batches: 2, finishedAt: new Date() })
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('reshaped stored data since it was installed (dev-probe:reshape)') })

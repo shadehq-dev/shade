@@ -30,7 +30,7 @@ const isShortKey = (key: string): boolean => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.tes
 
 /** The problem with a short key, or null. `what` names it: `retention kind "x"`. */
 export function shortKeyProblem(what: string, key: string): string | null {
-  return isShortKey(key) ? null : `${what} "${key}" must be a short key (lowercase letters, digits and dashes), without the plugin's name`
+  return isShortKey(key) ? null : `${what} "${key}" must be a short key (lowercase letters, digits and dashes), without the module's name`
 }
 
 /**

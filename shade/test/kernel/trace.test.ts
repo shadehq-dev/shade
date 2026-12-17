@@ -77,7 +77,7 @@ describe('spans through the port', () => {
     expect(recording.spans[0]!.failed).toBe(true)
   })
 
-  it('runs ctx.trace in a child span with the plugin set, and scrubs what a plugin gives', async () => {
+  it('runs ctx.trace in a child span with the module set, and scrubs what a module gives', async () => {
     recording = recordSpans()
     const result = await traceFor('shop')('price check for eva@example.org', async () => 7, {
       items: 3,

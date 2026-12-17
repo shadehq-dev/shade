@@ -40,20 +40,20 @@ describe('the create-token command', () => {
   let dir: string
   const out: string[] = []
   const err: string[] = []
-  let plugins = async () => ({ leftOut: [] as string[] })
+  let modules = async () => ({ leftOut: [] as string[] })
   beforeEach(async () => {
     test = await createTestDatabase()
     dir = mkdtempSync(join(tmpdir(), 'create-token-'))
     out.length = 0
     err.length = 0
-    plugins = async () => ({ leftOut: [] })
+    modules = async () => ({ leftOut: [] })
   })
   afterEach(async () => {
     await loadModules([], { db: test.db, migrate: false })
     rmSync(dir, { recursive: true, force: true })
     await test.drop()
   })
-  const run = (argv: string[]) => runCreateToken(argv, databaseDeps(test.db, () => plugins(), { out: line => void out.push(line), err: line => void err.push(line) }))
+  const run = (argv: string[]) => runCreateToken(argv, databaseDeps(test.db, () => modules(), { out: line => void out.push(line), err: line => void err.push(line) }))
   const member = (role: 'admin' | 'editor' | 'ai', email: string) =>
     createTeamMember(consoleContext(test.db, 'test'), { email, name: email, role, ...(role === 'ai' ? {} : { password: 'a long enough password' }) })
 
@@ -113,14 +113,14 @@ describe('the create-token command', () => {
     expect(err.at(-1)).toBe('No team member has the email nobody@example.org')
   })
 
-  it('loads the plugins first, so an automation token can hold a plugin\'s actions', async () => {
+  it('loads the modules first, so an automation token can hold a module\'s actions', async () => {
     await member('admin', 'admin@example.org')
     const shop = defineModule({ name: 'token-shop', version: '1.0.0', description: 'A shop for the token test', permissions: { actions: { 'token-shop.orders.read': [] } } })
     const seed = ['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Seed', '--expires', '2099-01-01', '--action', 'token-shop.orders.read', '--stdout']
     expect(await run(seed)).toBe(1)
     expect(err.join('\n')).toMatch(/Not allowed for an automation token: token-shop\.orders\.read/)
 
-    plugins = async () => {
+    modules = async () => {
       await loadModules([shop], { db: test.db, migrate: false })
       return { leftOut: [] }
     }
@@ -129,7 +129,7 @@ describe('the create-token command', () => {
     expect(token).toMatchObject({ actions: ['token-shop.orders.read'] })
 
     // A module that could not be loaded is named.
-    plugins = async () => ({ leftOut: ['website'] })
+    modules = async () => ({ leftOut: ['website'] })
     await run(['--email', 'admin@example.org', '--kind', 'build', '--name', 'Site', '--stdout'])
     expect(err.at(-1)).toMatch(/^Not loaded: website/)
   })

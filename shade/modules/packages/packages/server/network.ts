@@ -136,7 +136,7 @@ export function networkVerdict(url: URL, hop: number, rules: { hosts: readonly s
  */
 export async function moduleFetch(ctx: ServiceContext, url: string | URL, init: ModuleFetchInit = {}): Promise<Response> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'packages.errors.fetchNeedsContext' }, 'moduleFetch calls out for a plugin: give it the context SHADE gave the plugin')
+  if (!plugin) throw forbidden({ key: 'packages.errors.fetchNeedsContext' }, 'moduleFetch calls out for a module: give it the context SHADE gave the module')
   // The capability and the limits are read together, once (decision 0019 point 8.3), in the request's step or a step of this call.
   const once = inStep(ctx)
   let params: NetworkParams

@@ -18,10 +18,10 @@ import { testActor, testContext } from '../../../../testing/context.ts'
  */
 
 describe('the saveChecks slot (static)', () => {
-  it('takes checks on the plugin\'s own collections only', () => {
+  it('takes checks on the module\'s own collections only', () => {
     const check: SaveCheck = async () => []
     const plugin = (saveChecks: unknown) => defineModule({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only', saveChecks: saveChecks as never })
-    expect(() => validateModule(plugin({ forms: check }))).toThrow('save check on "forms" must be on one of the plugin\'s own collections')
+    expect(() => validateModule(plugin({ forms: check }))).toThrow('save check on "forms" must be on one of the module\'s own collections')
     expect(() => validateModule({ ...plugin({}), collections: [{ slug: 'checker-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'checker-items': {} } } as never, saveChecks: { 'checker-items': 'no' } as never }))
       .toThrow('save check on "checker-items" must be a function (tx, entry, ctx)')
   })
@@ -75,7 +75,7 @@ describe('save checks', () => {
     expect(seen).toHaveLength(4)
   })
 
-  it('runs a publish check as its plugin\'s code too, with the caller\'s actor, from core\'s context', async () => {
+  it('runs a publish check as its module\'s code too, with the caller\'s actor, from core\'s context', async () => {
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(context('Dee'), PAGES, page.id, {})
     expect(published).toEqual([{ id: page.id, actor: 'Dee', plugin: 'entry-probe' }])

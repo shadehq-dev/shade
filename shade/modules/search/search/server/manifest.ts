@@ -27,7 +27,7 @@ registerManifestPart({
     }
     for (const [name, text] of Object.entries(texts)) {
       if (typeof text !== 'function') problems.push(`searchText "${name}" must be a function (value, { language }) => string`)
-      else if (!Object.hasOwn(plugin.fieldChecks ?? {}, name)) problems.push(`searchText "${name}" is not one of the plugin's fieldChecks`)
+      else if (!Object.hasOwn(plugin.fieldChecks ?? {}, name)) problems.push(`searchText "${name}" is not one of the module's fieldChecks`)
     }
   },
   reset: () => {

@@ -192,7 +192,7 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
  * Emits an immediate-only event (`immediateOnly`), outside any transaction and in the emitting process, for what has
  * no change to commit with (decision 0018 point 6: a refusal, `kernel.refusal.recorded`). The event is never written to
  * `events`, never durable, never heard by a webhook, never part of a chain, and when its declaration is `coreOnly`
- * never heard by a plugin either. Its immediate subscribers run here, in registration order, before it returns; one
+ * never heard by a module either. Its immediate subscribers run here, in registration order, before it returns; one
  * that fails is logged, never thrown. Refused (an error: a mistake in the code that emits) for an event nobody
  * declares, one that is not immediate-only, data that doesn't fit its declaration or is over 64 KB, and while another
  * event is being handled (a chain).
@@ -242,9 +242,9 @@ export async function emitImmediate(ctx: ServiceContext, name: string, subject: 
  */
 export async function emit(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'events.errors.modulesOwn' }, 'emit is for a plugin\'s own events: use the context SHADE gave the plugin\'s code')
+  if (!plugin) throw forbidden({ key: 'events.errors.modulesOwn' }, 'emit is for a module\'s own events: use the context SHADE gave the module\'s code')
   const full = `${plugin}.${name}`
-  if (eventDeclaration(full)?.source !== plugin) throw new Error(`The ${plugin} plugin does not declare the event ${name} in emits`)
+  if (eventDeclaration(full)?.source !== plugin) throw new Error(`The ${plugin} module does not declare the event ${name} in emits`)
   // Its deliveries count toward the instance's queued-jobs limit (decision 0014 point 8, decision 0004 point 15): a
   // module's event that would queue one more is refused, as its own jobs are; core's own work goes on.
   const deliveries = subscribersOf(full).filter(subscriber => subscriber.delivery === 'durable').length

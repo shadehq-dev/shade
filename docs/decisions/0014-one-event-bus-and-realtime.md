@@ -122,7 +122,7 @@ webhooks at all.
       after five minutes, is pinged every 25 seconds, and one address keeps at most ten open per container.
     - The capability's update lines are the routes with realtime, worded apart from its sockets on the consent. It is
       for both kinds of plugin: an untrusted plugin's public `GET` route may name a topic (never cached) and it sends
-      updates through the bridge, rate limited per plugin ([0011](0011-trusted-and-untrusted-plugins.md) point 21).
+      updates through the bridge, rate limited per plugin ([0011](0011-trusted-and-untrusted-modules.md) point 21).
       The feature can be switched off.
     - Realtime updates on team members' screens (built 14 November 2026, the entry editor's "who else has this open"
       first): the admin's editor listens to a stream of its own at the same origin, with the session cookie, on a team
@@ -138,7 +138,7 @@ webhooks at all.
 12. **Events between plugins** (built 4 November 2026, trusted plugins first). A plugin hears another plugin's changes
     without either knowing the other's code: the shop's order events reach a loyalty or bookkeeping plugin. A listener
     is always optional: while the sender is off or not installed it hears nothing. A plugin that can't work without the
-    sender says so with `requires` ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)); an event is never
+    sender says so with `requires` ([0012](0012-the-module-sdk-and-how-modules-connect.md)); an event is never
     required on its own.
     - **12.1 A plugin's declared webhook events are its events for other plugins too.** The `webhooks` capability's
       `events` (0013 point 16) already names each event with what it means; a separate declaration would only repeat
@@ -148,7 +148,7 @@ webhooks at all.
       lines are the events it hears ("hears commerce.order.paid"), so the consent says what it learns of another
       plugin's changes; a new event asks again. It may be optional. Trusted plugins only.
       (to be built) Untrusted plugins listen later, with the sandbox called as for their schedules
-      ([0011](0011-trusted-and-untrusted-plugins.md) point 20), when an untrusted plugin needs it.
+      ([0011](0011-trusted-and-untrusted-modules.md) point 20), when an untrusted plugin needs it.
     - **12.3 Delivery goes through the event bus** (point 4): the event is written in the change's transaction, and
       each listener's delivery is a job of its own queue written with it, run after the commit: a listener never sees a
       change that rolled back, never slows the change down, and is retried with backoff when it throws (five retries,
@@ -193,13 +193,13 @@ webhooks at all.
     - **13.5 Not for untrusted plugins**: the sandbox has no processes; an untrusted plugin keeps request-and-answer
       calls only.
     - **13.6 A standard socket, `pluginSocket(ctx, url)`** (1 December 2026; experimental, like point 13 of
-      [0011](0011-trusted-and-untrusted-plugins.md), until a second plugin uses sockets): a WebSocket in the standard's shape
+      [0011](0011-trusted-and-untrusted-modules.md), until a second plugin uses sockets): a WebSocket in the standard's shape
       (`readyState`, `send`, `close(code)`, `onopen`, `onmessage`, `onerror`, `onclose`) over `ctx.connections`, for
       libraries that expect one (a gateway client). Everything in 13.1 to 13.4 holds, since it is one of those connections:
       the same `streams` declaration, address checks and pinning, 1 MB a message, and the cap of 8 per plugin. It does not
       reconnect: it ends with a close event, and a library that wants another opens another, which is checked again. A
       failed attempt is an `error` event and a close event with code 1006. **Every attempt to connect, a connection's
-      first and each reconnect, counts against the plugin's 120 a minute for the host** ([0011](0011-trusted-and-untrusted-plugins.md)
+      first and each reconnect, counts against the plugin's 120 a minute for the host** ([0011](0011-trusted-and-untrusted-modules.md)
       point 13), so a reconnect loop is refused at once and not queued; at the first attempt the plugin's `open` throws
       `OutboundFailure` (`throttled`), at a reconnect the attempt fails and is tried again after the backoff. A close
       frame carries the code the plugin gives (1000, or 3000 to 4999), so a gateway keeps a session it means to resume.
@@ -229,7 +229,7 @@ webhooks at all.
       sockets, under `accounts`), and says in a sentence of its own, apart from the routes' updates, that the plugin
       keeps two-way connections with visitors. An untrusted plugin keeps the updates' "ask again" only: socket
       messages carry data, which is why realtime's updates could open to the sandbox
-      ([0011](0011-trusted-and-untrusted-plugins.md) point 21.1) and this can't; a `realtime` part is refused for an
+      ([0011](0011-trusted-and-untrusted-modules.md) point 21.1) and this can't; a `realtime` part is refused for an
       untrusted plugin at load, and a sandbox package has no such key.
     - 15.2. **The upgrade is checked like a call.** It passes the API's own middleware and then, in order: the socket,
       plugin, feature and capability; the page's origin against the site's and the other frontends' (none sent is
@@ -258,7 +258,7 @@ webhooks at all.
       on in the upgrade's answer.
     - 15.6. **The islands' actions and state** (built under [0002](0002-what-belongs-in-core.md), 17 November
       2026, experimental until a second, different plugin gives islands a socket; appointments' Free times, live is the
-      first account): the website plugin's engine, not core's ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)),
+      first account): the website plugin's engine, not core's ([0012](0012-the-module-sdk-and-how-modules-connect.md)),
       its code loaded only by a page whose island listens.
       - A socket state holds what the island hears (its status, the messages heard and the last one's type). The page is
         rendered with it closed, so without JavaScript the server-rendered state stays as it was; nothing listens until

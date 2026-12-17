@@ -82,14 +82,14 @@ registerManifestPart({
       if (!collection.templates && collection.admin?.editor !== 'visual') continue
       const owned = (isList(collection.fields) ? collection.fields : []).some(field => field.kind === 'json' && field.check.startsWith(`${plugin.name}:`) && Object.hasOwn(plugin.fieldChecks ?? {}, field.check.slice(plugin.name.length + 1)))
       if (owned) continue
-      if (collection.templates) problems.push(`collection "${collection.slug}": templates need a json field checked by one of the plugin's own fieldChecks`)
-      if (collection.admin?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the plugin's own fieldChecks`)
+      if (collection.templates) problems.push(`collection "${collection.slug}": templates need a json field checked by one of the module's own fieldChecks`)
+      if (collection.admin?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the module's own fieldChecks`)
     }
     // What it shares with the modules that require it (decision 0012): its own collections only.
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const shared = plugin.shares?.collections
     for (const slug of Array.isArray(shared) ? shared : []) {
-      if (typeof slug === 'string' && !own.has(slug)) problems.push(`shares.collections: "${slug}" is not one of the plugin's own collections`)
+      if (typeof slug === 'string' && !own.has(slug)) problems.push(`shares.collections: "${slug}" is not one of the module's own collections`)
     }
     // Tables only for the module's own collections: registering another's would throw halfway through a load.
     for (const slug of Object.keys(plugin.db?.collectionTables ?? {})) {
@@ -122,7 +122,7 @@ registerManifestPart({
   validate: (plugin, problems) => {
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     for (const collection of Object.keys(plugin.publishChecks ?? {})) {
-      if (!own.has(collection)) problems.push(`publish check on "${collection}" must be on one of the plugin's own collections`)
+      if (!own.has(collection)) problems.push(`publish check on "${collection}" must be on one of the module's own collections`)
     }
   },
   reset: () => {
@@ -142,7 +142,7 @@ registerManifestPart({
   validate: (plugin, problems) => {
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     for (const [collection, precheck] of Object.entries(plugin.publishPrechecks ?? {})) {
-      if (!own.has(collection)) problems.push(`publish precheck on "${collection}" must be on one of the plugin's own collections`)
+      if (!own.has(collection)) problems.push(`publish precheck on "${collection}" must be on one of the module's own collections`)
       if (typeof precheck !== 'function') problems.push(`publish precheck on "${collection}" must be a function (entry, ctx)`)
     }
   },
@@ -163,7 +163,7 @@ registerManifestPart({
   validate: (plugin, problems) => {
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     for (const [collection, check] of Object.entries(plugin.saveChecks ?? {})) {
-      if (!own.has(collection)) problems.push(`save check on "${collection}" must be on one of the plugin's own collections`)
+      if (!own.has(collection)) problems.push(`save check on "${collection}" must be on one of the module's own collections`)
       if (typeof check !== 'function') problems.push(`save check on "${collection}" must be a function (tx, entry, ctx)`)
     }
   },
@@ -222,10 +222,10 @@ registerManifestPart({
     const kept: unknown = plugin.keptVersions
     if (kept === undefined) return
     if (!isPlainObject(kept) || typeof kept.versions !== 'function') problems.push('keptVersions must be { tables, versions }, versions a function (db, collection, entryId?)')
-    else if (!Array.isArray(kept.tables) || !kept.tables.every(isTable)) problems.push('keptVersions.tables must be a list of the plugin\'s own tables')
+    else if (!Array.isArray(kept.tables) || !kept.tables.every(isTable)) problems.push('keptVersions.tables must be a list of the module\'s own tables')
     else {
       const own = new Set(Object.values(plugin.db?.tables ?? {}).filter(isTable))
-      for (const table of kept.tables as Table[]) if (!own.has(table)) problems.push(`keptVersions.tables names ${getTableName(table)}, which is not one of the plugin's db.tables`)
+      for (const table of kept.tables as Table[]) if (!own.has(table)) problems.push(`keptVersions.tables names ${getTableName(table)}, which is not one of the module's db.tables`)
     }
   },
   reset: () => {

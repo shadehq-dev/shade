@@ -15,13 +15,13 @@ import { sdkEntryFiles } from '../tools/exports.ts'
  * name is added there with `since`; a name is removed or renamed only after a deprecation, at least one minor version
  * later (from 1.0: in a major version). The changelog is written from the contract (`pnpm sdk:changelog`).
  */
-describe('the plugin SDK’s contract (decision 0012)', () => {
+describe('the module SDK’s contract (decision 0012)', () => {
   // TypeScript reads every entry point, with core behind it: slower than the 5 seconds a test gets by default.
   it('is kept: every name the SDK, the manifest and the admin host offer is listed, and none went without a deprecation', () => {
     expect(contractProblems(SDK_CONTRACT, actualContractNames(), SHADE_VERSION)).toEqual([])
   }, 60_000)
 
-  it('offers exactly the entry points the contract lists: package.json’s exports are what plugins import', () => {
+  it('offers exactly the entry points the contract lists: package.json’s exports are what modules import', () => {
     const promised = Object.entries(SDK_CONTRACT.entries).filter(([entry, names]) => entry.startsWith('@shadestack/module-sdk/') && Object.values(names).some(name => !name.removed)).map(([entry]) => entry)
     expect(Object.keys(sdkEntryFiles()).sort()).toEqual(promised.sort())
   })
@@ -44,7 +44,7 @@ describe('the plugin SDK’s contract (decision 0012)', () => {
   })
 })
 
-describe('core’s fixture plugins, written like any plugin', () => {
+describe('core’s fixture modules, written like any plugin', () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
   const modulesDir = join(root, 'test', 'testing', 'fixtures', 'modules')
   const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

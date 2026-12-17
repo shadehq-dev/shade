@@ -35,7 +35,7 @@ const errorText = (error: unknown, fallback: string) => (error instanceof Error 
 export async function runThreadTask(ctx: ServiceContext, task: string, input: unknown, options: { timeoutMs: number, memoryMb?: number }): Promise<ThreadTaskResult> {
   const plugin = requireModuleOfContext(ctx, 'runThreadTask')
   const run = loadedThreadTask(plugin, task)
-  if (!run) throw new Error(`The ${plugin} plugin has no thread task named ${task} (a trusted plugin's manifest lists them in threadTasks)`)
+  if (!run) throw new Error(`The ${plugin} module has no thread task named ${task} (a trusted module's manifest lists them in threadTasks)`)
   const { timeoutMs, memoryMb = THREAD_TASK_MEMORY_MB } = options
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > THREAD_TASK_MAX_TIMEOUT_MS) throw new Error(`A thread task's timeoutMs is a whole number from 1 to ${THREAD_TASK_MAX_TIMEOUT_MS}`)
   if (!Number.isInteger(memoryMb) || memoryMb < THREAD_TASK_MIN_MEMORY_MB || memoryMb > THREAD_TASK_MAX_MEMORY_MB) throw new Error(`A thread task's memoryMb is a whole number from ${THREAD_TASK_MIN_MEMORY_MB} to ${THREAD_TASK_MAX_MEMORY_MB}`)

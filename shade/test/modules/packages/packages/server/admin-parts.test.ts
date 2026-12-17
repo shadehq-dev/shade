@@ -48,7 +48,7 @@ const section = { id: 'general', label: 'General', file: 'admin/Settings.vue' }
 afterEach(() => resetPermissions())
 
 describe('the admin slot (decision 0012)', () => {
-  it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
+  it('takes widgets, panels, settings sections and a sidebar group of the module’s own', () => {
     expect(() => validateModule(withAdmin({
       widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'wide' }],
       panels: [panel, { ...panel, id: 'more', requires: 'collections.slot-test-notes.update', collections: ['slot-test-notes'] }],
@@ -59,7 +59,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(slotProbe)).not.toThrow()
   })
 
-  it('takes panels on the People screen’s contacts, each with an action the plugin has, once each (decision 0002 point 24.5)', () => {
+  it('takes panels on the People screen’s contacts, each with an action the module has, once each (decision 0002 point 24.5)', () => {
     const contactPanel = { id: 'orders', label: 'Orders', file: 'admin/ContactOrders.vue', requires: 'slot-test.read' }
     expect(() => validateModule(withAdmin({ contactPanels: [contactPanel] }))).not.toThrow()
     expect(adminPlacesOf({ contactPanels: [contactPanel] } as ModuleAdmin)).toEqual({ contactPanels: ['orders'] })
@@ -69,7 +69,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withAdmin({ contactPanels: [{ ...contactPanel, collections: ['slot-test-notes'] }] }))).toThrow(/Unrecognized key: "collections"/)
   })
 
-  it('takes panels on the Organisations screen\'s organisations, each with an action the plugin has, once each (decision 0009 point 28)', () => {
+  it('takes panels on the Organisations screen\'s organisations, each with an action the module has, once each (decision 0009 point 28)', () => {
     const panel = { id: 'orders', label: 'Orders', file: 'admin/OrganisationOrders.vue', requires: 'slot-test.read' }
     expect(() => validateModule(withAdmin({ organisationPanels: [panel] }))).not.toThrow()
     expect(adminPlacesOf({ organisationPanels: [panel] } as ModuleAdmin)).toEqual({ organisationPanels: ['orders'] })
@@ -78,7 +78,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withAdmin({ organisationPanels: [panel, panel] }))).toThrow(/organisation panel "orders" is declared twice/)
   })
 
-  it('takes buttons on every collection’s list, each a link to one of the plugin’s own pages (batch E5)', () => {
+  it('takes buttons on every collection’s list, each a link to one of the module’s own pages (batch E5)', () => {
     const action = { label: 'Import', icon: 'i-lucide-file-up', to: '/modules/slot-test/import' }
     expect(() => validateModule(withAdmin({ listActions: [action] }))).not.toThrow()
     expect(adminPartsView({ listActions: [action] } as ModuleAdmin, file => file, false).listActions).toEqual([action])
@@ -127,7 +127,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withAdmin({ sidebar: { group: { label: 'X', colour: 'red' }, entries: [] } }))).toThrow(/admin\.sidebar/)
   })
 
-  it('refuses a settings section with requires: plugin configuration is for admins only, whatever the plugin says', () => {
+  it('refuses a settings section with requires: plugin configuration is for admins only, whatever the module says', () => {
     expect(() => validateModule(withAdmin({ settings: [{ ...section, requires: 'content.read' }] }))).toThrow(/admin\.settings\.0: Unrecognized key: "requires"/)
   })
 
@@ -138,30 +138,30 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withAdmin({ panels: [openPanel] }))).toThrow(/admin\.panels\.0\.requires/)
   })
 
-  it('refuses ids that are not kebab-case or come twice, sizes it does not know, and files outside the plugin’s folder', () => {
+  it('refuses ids that are not kebab-case or come twice, sizes it does not know, and files outside the module’s folder', () => {
     expect(() => validateModule(withAdmin({ widgets: [{ ...widget, id: 'My Widget' }] }))).toThrow(/admin\.widgets\.0\.id: must be kebab-case/)
     expect(() => validateModule(withAdmin({ widgets: [widget, widget] }))).toThrow(/widget "counts" is declared twice/)
     expect(() => validateModule(withAdmin({ settings: [section, section] }))).toThrow(/settings section "general" is declared twice/)
     expect(() => validateModule(withAdmin({ widgets: [{ ...widget, size: 'huge' }] }))).toThrow(/admin\.widgets\.0\.size/)
     for (const file of ['../other/Widget.vue', '/etc/Widget.vue', 'admin/../../Widget.vue', 'admin/Widget.ts', 'admin\\Widget.vue']) {
-      expect(() => validateModule(withAdmin({ widgets: [{ ...widget, file }] })), file).toThrow(/must be a \.vue file inside the plugin's folder/)
+      expect(() => validateModule(withAdmin({ widgets: [{ ...widget, file }] })), file).toThrow(/must be a \.vue file inside the module's folder/)
     }
     expect(() => validateModule(withAdmin({ widgets: [{ ...widget, file: './admin/Counts.vue' }] }))).not.toThrow()
   })
 
   it('refuses requires that are another plugin’s, undeclared, or unknown to SHADE', () => {
-    expect(() => validateModule(withAdmin({ widgets: [{ ...widget, requires: 'slot-test.manage' }] }))).toThrow(/widget "counts": "slot-test.manage" is not one of the plugin's own actions/)
+    expect(() => validateModule(withAdmin({ widgets: [{ ...widget, requires: 'slot-test.manage' }] }))).toThrow(/widget "counts": "slot-test.manage" is not one of the module's own actions/)
     expect(() => validateModule(withAdmin({ widgets: [{ ...widget, requires: 'other-plugin.read' }] }))).toThrow(/widget "counts": "other-plugin.read" is neither/)
     expect(() => validateModule(withAdmin({ panels: [{ ...panel, requires: 'collections.other-items.read' }] }))).toThrow(/panel "facts": "collections.other-items.read" is neither/)
     expect(() => validateModule(withAdmin({ panels: [{ ...panel, requires: 'collections.slot-test-notes.approve' }] }))).toThrow(/is neither/)
     expect(() => validateModule(withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/modules/slot-test/home', requires: 'nothing' }] }))).toThrow(/sidebar entry "Home": "nothing" is neither/)
   })
 
-  it('puts panels only beside core’s collections and the plugin’s own', () => {
+  it('puts panels only beside core’s collections and the module’s own', () => {
     expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: [] }] }))).toThrow(/admin\.panels\.0\.collections/)
-    expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: ['other-items'] }] }))).toThrow(/panel "facts": "other-items" is not one of core's collections or the plugin's own/)
+    expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: ['other-items'] }] }))).toThrow(/panel "facts": "other-items" is not one of core's collections or the module's own/)
     // Another module's collection (a shop's items) is that module's to put panels beside.
-    expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: ['shop-items'] }] }))).toThrow(/panel "facts": "shop-items" is not one of core's collections or the plugin's own/)
+    expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: ['shop-items'] }] }))).toThrow(/panel "facts": "shop-items" is not one of core's collections or the module's own/)
     expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: ['slot-test-notes', 'slot-test-notes'] }] }))).toThrow(/collection of panel "facts" "slot-test-notes" is declared twice/)
     const own = { collections: [{ slug: 'slot-test-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-items': {} } } }
     expect(() => validateModule(withAdmin({ panels: [{ ...panel, collections: ['slot-test-items'], requires: 'collections.slot-test-items.read' }] }, own))).not.toThrow()
@@ -174,7 +174,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(adminPartsView({ panels: [everywhere] } as ModuleAdmin, file => file, false).panels[0]!.collections).toEqual([])
   })
 
-  it('keeps pages and sidebar entries under the plugin’s own paths', () => {
+  it('keeps pages and sidebar entries under the module’s own paths', () => {
     expect(() => validateModule(withAdmin({ pages: [{ path: '/orders', file: 'admin/Orders.vue' }] }))).toThrow(/admin page "\/orders"/)
     expect(() => validateModule(withAdmin({ sidebar: { group: { label: 'X' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/team', requires: 'slot-test.read' }] } })))
       .toThrow(/sidebar entry "Home" must link under \/modules\/slot-test\//)
@@ -193,7 +193,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withAdmin({ pages: [{ path: '/modules/slot-test/edit', file: 'admin/Edit.vue', fullScreen: true }] }))).not.toThrow()
     expect(() => validateModule(withAdmin({ pages: [{ path: '/modules/slot-test/edit', file: 'admin/Edit.vue', fullScreen: 'yes' as never }] }))).toThrow()
     const badge = (path: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/modules/slot-test/home', requires: 'slot-test.read', badge: path }] })
-    expect(() => validateModule(badge('/../../accounts/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the plugin's routes/)
+    expect(() => validateModule(badge('/../../accounts/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the module's routes/)
     expect(() => validateModule(badge('unread-count'))).toThrow(/the badge of sidebar entry "Home"/)
     expect(() => validateModule(badge('/messages/unread-count'))).not.toThrow()
   })
@@ -214,8 +214,8 @@ describe('the admin slot (decision 0012)', () => {
   it('checks an inbox source’s routes, link, action and id', () => {
     const source = { id: 'messages', label: 'Messages', icon: 'i-lucide-mail', requires: 'slot-test.read', count: '/messages/unread-count', items: '/messages/inbox', to: '/modules/slot-test/messages' }
     expect(() => validateModule(withAdmin({ inbox: [source] }))).not.toThrow()
-    expect(() => validateModule(withAdmin({ inbox: [{ ...source, count: '/../../accounts/me' }] }))).toThrow(/the count of inbox source "messages" must be a path of one of the plugin's routes/)
-    expect(() => validateModule(withAdmin({ inbox: [{ ...source, items: 'inbox' }] }))).toThrow(/the items of inbox source "messages" must be a path of one of the plugin's routes/)
+    expect(() => validateModule(withAdmin({ inbox: [{ ...source, count: '/../../accounts/me' }] }))).toThrow(/the count of inbox source "messages" must be a path of one of the module's routes/)
+    expect(() => validateModule(withAdmin({ inbox: [{ ...source, items: 'inbox' }] }))).toThrow(/the items of inbox source "messages" must be a path of one of the module's routes/)
     expect(() => validateModule(withAdmin({ inbox: [{ ...source, to: '/accounts' }] }))).toThrow(/inbox source "messages" must link under \/modules\/slot-test\//)
     expect(() => validateModule(withAdmin({ inbox: [{ ...source, requires: 'other.read' }] }))).toThrow(/inbox source "messages": "other.read" is neither/)
     expect(() => validateModule(withAdmin({ inbox: [source, source] }))).toThrow(/inbox source "messages"/)
@@ -241,7 +241,7 @@ describe('the admin slot (decision 0012)', () => {
   it('checks a search source’s route, action and id', () => {
     const source = { id: 'messages', label: 'Messages', icon: 'i-lucide-mail', requires: 'slot-test.read', route: '/messages/search' }
     expect(() => validateModule(withAdmin({ search: [source] }))).not.toThrow()
-    expect(() => validateModule(withAdmin({ search: [{ ...source, route: '/../../accounts' }] }))).toThrow(/the route of search source "messages" must be a path of one of the plugin's routes/)
+    expect(() => validateModule(withAdmin({ search: [{ ...source, route: '/../../accounts' }] }))).toThrow(/the route of search source "messages" must be a path of one of the module's routes/)
     expect(() => validateModule(withAdmin({ search: [{ ...source, requires: 'other.read' }] }))).toThrow(/search source "messages": "other.read" is neither/)
     expect(() => validateModule(withAdmin({ search: [source, source] }))).toThrow(/search source "messages"/)
     expect(() => validateModule(withAdmin({ search: [{ ...source, to: '/modules/slot-test/messages' } as never] }))).toThrow(/admin\.search/)
@@ -270,9 +270,9 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(named('slot-test-a', 'slot-test-a'))).toThrow(/page name/)
   })
 
-  it('reads the plugin’s admin texts from a folder inside its own', () => {
+  it('reads the module’s admin texts from a folder inside its own', () => {
     for (const locales of ['../other/locales', '/etc/locales', 'admin/../../locales', '..', 'admin\\locales', 'C:/locales']) {
-      expect(() => validateModule(withAdmin({ locales })), locales).toThrow(/admin\.locales: must be a folder inside the plugin's folder/)
+      expect(() => validateModule(withAdmin({ locales })), locales).toThrow(/admin\.locales: must be a folder inside the module's folder/)
     }
     for (const locales of ['admin/locales', './admin/locales', 'src/admin/locales/']) expect(() => validateModule(withAdmin({ locales })), locales).not.toThrow()
   })
@@ -284,10 +284,10 @@ describe('the admin slot (decision 0012)', () => {
     expect(moduleHasAdminPart('slot-test', 'widget', 'counts')).toBe(false)
   })
 
-  it('leaves admin parts to plugins with full access: an uploaded plugin may not have them', () => {
+  it('leaves admin parts to modules with full access: an uploaded plugin may not have them', () => {
     const uploaded = { name: 'uploaded-slots', version: '1.0.0', description: 'Test' }
     for (const admin of [{ widgets: [widget] }, { panels: [panel] }, { settings: [section] }, { sidebar: { group: { label: 'X' }, entries: [] } }]) {
-      expect(() => setUntrustedModules([{ ...uploaded, admin } as ShadeModule]), Object.keys(admin)[0]).toThrow(/an untrusted plugin may not have admin|admin needs the adminPlaces capability, which needs a trusted plugin/)
+      expect(() => setUntrustedModules([{ ...uploaded, admin } as ShadeModule]), Object.keys(admin)[0]).toThrow(/an untrusted module may not have admin|admin needs the adminPlaces capability, which needs a trusted module/)
     }
     setUntrustedModules([])
   })
@@ -299,7 +299,7 @@ describe('the admin slot (decision 0012)', () => {
 })
 
 describe('the admin parts the server knows of', () => {
-  it('knows the loaded plugins’ widgets, panels and settings sections, and nothing else', async () => {
+  it('knows the loaded modules’ widgets, panels and settings sections, and nothing else', async () => {
     await loadModules([slotProbe], { db: unusedDb, migrate: false })
     expect(moduleHasAdminPart('slot-probe', 'widget', 'broken')).toBe(true)
     expect(moduleHasAdminPart('slot-probe', 'panel', 'facts')).toBe(true)
@@ -349,7 +349,7 @@ describe('the admin parts the server knows of', () => {
     await loadModules([], { db: unusedDb, migrate: false })
   })
 
-  it('gives a plugin without a group of its own none, and every part a default size', () => {
+  it('gives a module without a group of its own none, and every part a default size', () => {
     expect(adminPartsView({ sidebar: [], widgets: [widget] as never }, file => file, true)).toEqual({
       sidebarGroup: null,
       // A module's defaults (decision 0012 point 22): every size, in the default layout, no settings.
@@ -377,7 +377,7 @@ describe('frames in the admin (the adminFrames slot, decision 0012)', () => {
     setInstalledModuleSwitch([], [])
   })
 
-  it('takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins', async () => {
+  it('takes the origins that the modules that are on name, asked as each plugin, and only http(s) origins', async () => {
     const asked: (string | null)[] = []
     await loadModules([
       plugin('framer', async (own: ServiceContext) => {

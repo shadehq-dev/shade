@@ -19,15 +19,15 @@ const data = (task: string, extra: Partial<TaskThreadData> = {}): TaskThreadData
 })
 
 describe('runTaskThread', () => {
-  it('imports the plugin\'s entry and answers with what its task returned', async () => {
+  it('imports the module\'s entry and answers with what its task returned', async () => {
     expect(await runTaskThread(data('double'))).toEqual({ type: 'thread-task-result', result: { doubled: 8 } })
   })
 
-  it('answers with why it failed: the task threw, the manifest has no such task, the plugin isn\'t one the API loaded', async () => {
+  it('answers with why it failed: the task threw, the manifest has no such task, the module isn\'t one the API loaded', async () => {
     expect(await runTaskThread(data('fail'))).toEqual({ type: 'thread-task-error', error: 'The task failed on purpose' })
     expect(await runTaskThread(data('missing'))).toEqual({ type: 'thread-task-error', error: 'The task-probe plugin has no thread task named missing' })
     // Only the modules the API loaded at start, the trusted ones, are there to load.
-    expect(await runTaskThread(data('double', { plugin: 'other' }))).toEqual({ type: 'thread-task-error', error: 'The other plugin is not among the plugins this API loaded' })
+    expect(await runTaskThread(data('double', { plugin: 'other' }))).toEqual({ type: 'thread-task-error', error: 'The other module is not among the modules this API loaded' })
     // An entry that is another module's.
     expect(await runTaskThread(data('double', { plugins: [{ name: 'task-probe', dir: fixture, entry: `${fixture}/../process-probe/module.ts` }] })))
       .toMatchObject({ type: 'thread-task-error', error: expect.stringContaining('is not the task-probe plugin') })

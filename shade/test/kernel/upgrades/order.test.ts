@@ -17,17 +17,17 @@ describe('upgradeInOrder (decision 0004 point 6)', () => {
       }, taken: () => 'backup-x-from-0063' },
       migrateCore: step('core migrations', undefined),
       switchStaged: step('staged packages', undefined),
-      loadModules: step('plugins', { loaded: { name: 'loaded' }, migrated: { shop: ['0001_x'] } }),
+      loadModules: step('modules', { loaded: { name: 'loaded' }, migrated: { shop: ['0001_x'] } }),
       record: async (migrations, loaded, backupId) => {
         calls.push(`record ${JSON.stringify(migrations)} ${loaded.name} ${backupId}`)
       }
     }
   }
 
-  it('backs up, migrates core, switches in the staged packages, loads the plugins (their migrations), then records what was applied', async () => {
+  it('backs up, migrates core, switches in the staged packages, loads the modules (their migrations), then records what was applied', async () => {
     const calls: string[] = []
     expect(await upgradeInOrder(steps(calls))).toEqual({ name: 'loaded' })
-    expect(calls).toEqual(['pending', 'backup 0064_x', 'core migrations', 'staged packages', 'plugins', 'record {"core":["0064_x"],"modules":{"shop":["0001_x"]}} loaded backup-x-from-0063'])
+    expect(calls).toEqual(['pending', 'backup 0064_x', 'core migrations', 'staged packages', 'modules', 'record {"core":["0064_x"],"modules":{"shop":["0001_x"]}} loaded backup-x-from-0063'])
   })
 
   it('migrates nothing when the backup fails, and records nothing when a step fails', async () => {
@@ -35,7 +35,7 @@ describe('upgradeInOrder (decision 0004 point 6)', () => {
     await expect(upgradeInOrder(steps(calls, 'backup'))).rejects.toThrow('backup failed')
     expect(calls).toEqual(['pending', 'backup 0064_x'])
     const late: string[] = []
-    await expect(upgradeInOrder(steps(late, 'plugins'))).rejects.toThrow('plugins failed')
+    await expect(upgradeInOrder(steps(late, 'modules'))).rejects.toThrow('modules failed')
     expect(late.some(call => call.startsWith('record'))).toBe(false)
   })
 })

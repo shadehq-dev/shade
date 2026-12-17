@@ -51,7 +51,7 @@ interface ModuleConnectionsOptions {
 /** The connections of the module core made `ctx` for. */
 export function moduleConnections(ctx: ServiceContext, options: ModuleConnectionsOptions = {}): ModuleConnections {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'packages.errors.fetchNeedsContext' }, 'ctx.connections is for a plugin: give it the context SHADE gave the plugin')
+  if (!plugin) throw forbidden({ key: 'packages.errors.fetchNeedsContext' }, 'ctx.connections is for a module: give it the context SHADE gave the module')
 
   const authorize = async (url: URL): Promise<OutboundVerdict> => {
     try {
@@ -80,7 +80,7 @@ export function moduleConnections(ctx: ServiceContext, options: ModuleConnection
       try {
         return await span('ctx.connections.open', { plugin, host: hostOf(url) }, () => manager.open(url, given))
       } catch (error) {
-        if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} plugin already holds ${error.limit} connections, the most it may`)
+        if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} module already holds ${error.limit} connections, the most it may`)
         if (!(error instanceof OutboundRefusal)) throw error
         await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
         throw forbidden(connectionRefusal(plugin, error.target, error.reason))

@@ -80,7 +80,7 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
     }])
   })
 
-  it('sends browser errors only when the operator allowed them, through the plugin as well', async () => {
+  it('sends browser errors only when the operator allowed them, through the module as well', async () => {
     const calls = forwarder(async () => 'sent')
     reportOutside(context(port), group({ reported: 'browser', source: 'site' }), 'new')
     await settle()
@@ -100,7 +100,7 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
     expect(sent).toEqual([])
   })
 
-  it('sends it through the port when the plugin declines, throws or times out, once each', async () => {
+  it('sends it through the port when the module declines, throws or times out, once each', async () => {
     let answer: () => Promise<ErrorForwardAnswer> = async () => 'declined'
     const calls = forwarder(() => answer())
     reportOutside(context(port), group({ id: 'declined' }), 'new')
@@ -117,7 +117,7 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
     expect(sent.map(error => error.groupId)).toEqual(['declined', 'thrown', 'slow'])
   })
 
-  it('leaves the port alone when the plugin keeps the error in the instance (amended 17 November 2026)', async () => {
+  it('leaves the port alone when the module keeps the error in the instance (amended 17 November 2026)', async () => {
     const calls = forwarder(async () => 'kept')
     reportOutside(context({ ...port, browserErrors: true }), group({ reported: 'browser', source: 'site' }), 'new')
     reportOutside(context(port), group({ id: 'sampled-out' }), 'repeat')
@@ -133,7 +133,7 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
     expect(sent).toHaveLength(1)
   })
 
-  it('sends through the port when the plugin is off or was never loaded', async () => {
+  it('sends through the port when the module is off or was never loaded', async () => {
     const calls = forwarder(async () => 'sent')
     setInstalledModuleSwitch(['forwarder'], [])
     reportOutside(context(port), group(), 'new')
@@ -147,7 +147,7 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
     expect(sent).toHaveLength(2)
   })
 
-  it('sends nothing when the plugin declines and no DSN is set', async () => {
+  it('sends nothing when the module declines and no DSN is set', async () => {
     const calls = forwarder(async () => 'declined')
     reportOutside(context({ browserErrors: false }), group(), 'new')
     await settle()
@@ -181,15 +181,15 @@ describe('the manifest part errorForwarding', () => {
 
   it('refuses two plugins that forward errors', async () => {
     const plugins = [defineModule({ name: 'fwd-a', version: '1.0.0', description: 'x', errorForwarding: forwarding }), defineModule({ name: 'fwd-b', version: '1.0.0', description: 'x', errorForwarding: forwarding })]
-    await expect(loadModules(plugins, { db: {} as never, migrate: false })).rejects.toThrow('Only one plugin may forward errors, these do: fwd-a, fwd-b')
+    await expect(loadModules(plugins, { db: {} as never, migrate: false })).rejects.toThrow('Only one module may forward errors, these do: fwd-a, fwd-b')
   })
 
-  it('refuses an untrusted plugin as a forwarder', () => {
-    expect(() => setUntrustedModules([defineModule({ name: 'fwd-c', version: '1.0.0', description: 'x', errorForwarding: forwarding })])).toThrow('an untrusted plugin may not have errorForwarding')
+  it('refuses an untrusted module as a forwarder', () => {
+    expect(() => setUntrustedModules([defineModule({ name: 'fwd-c', version: '1.0.0', description: 'x', errorForwarding: forwarding })])).toThrow('an untrusted module may not have errorForwarding')
     setUntrustedModules([])
   })
 
-  it('registers one trusted plugin\'s forwarder, and forgets it when the catalog loads again', async () => {
+  it('registers one trusted module\'s forwarder, and forgets it when the catalog loads again', async () => {
     const calls: string[] = []
     const plugin = defineModule({ name: 'fwd-a', version: '1.0.0', description: 'x', errorForwarding: {
       forward: async () => {

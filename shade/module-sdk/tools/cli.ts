@@ -90,7 +90,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
     if (command === 'init') {
       const name = positionals[0]
       if (!name) {
-        fail(`${USAGE}\ninit needs the plugin's name, in kebab-case (opening-times).`)
+        fail(`${USAGE}\ninit needs the module's name, in kebab-case (opening-times).`)
         return 1
       }
       const dir = values.out ? resolve(values.out) : resolve(`shade-module-${name}`)

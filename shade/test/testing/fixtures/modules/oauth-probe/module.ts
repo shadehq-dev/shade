@@ -26,7 +26,7 @@ export default defineModule({
   name: 'oauth-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin connecting accounts with OAuth2.',
+  description: 'Test only: a module connecting accounts with OAuth2.',
   capabilities: {
     http: {},
     network: { hosts: ['auth.oauth-probe.test', 'api.oauth-probe.test', 'oauth2.googleapis.com', 'www.googleapis.com'] }

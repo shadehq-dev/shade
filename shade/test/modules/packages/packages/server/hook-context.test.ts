@@ -73,7 +73,7 @@ const neighbour = defineModule({
   db: { tables: { neighbourRows }, migrationsFolder: 'migrations' }
 })
 
-describe('the context of a plugin\'s guards and lifecycle hooks', () => {
+describe('the context of a module\'s guards and lifecycle hooks', () => {
   let test: TestDatabase
 
   beforeAll(async () => {
@@ -96,12 +96,12 @@ describe('the context of a plugin\'s guards and lifecycle hooks', () => {
   const own = (rows: number) => ({ plugin: 'keeper', role: 'admin', own: rows, other: 0, otherWrite: expect.stringContaining('row-level security') })
   const rows = () => asOwner(test.db, 'package:keeper').select().from(keeperRows)
 
-  it('gives onEnable the plugin\'s own tables and kv', async () => {
+  it('gives onEnable the module\'s own tables and kv', async () => {
     await setModuleEnabled(admin(), 'keeper', { enabled: true })
     expect(seen.onEnable).toMatchObject(own(1))
   })
 
-  it('gives the guards the plugin\'s rows, and again inside the switch\'s transaction', async () => {
+  it('gives the guards the module\'s rows, and again inside the switch\'s transaction', async () => {
     expect((await getModuleImpact(admin(), 'keeper')).guards).toEqual([])
     // Business that comes in between the first check and the one under the switch's lock still blocks.
     let calls = 0
@@ -125,7 +125,7 @@ describe('the context of a plugin\'s guards and lifecycle hooks', () => {
     expect(seen.onDisable).toMatchObject(own(1))
   })
 
-  it('gives onUninstall the plugin\'s rows, inside the uninstall\'s transaction', async () => {
+  it('gives onUninstall the module\'s rows, inside the uninstall\'s transaction', async () => {
     await expect(uninstallModule(admin(), 'keeper', { confirm: 'keeper' })).resolves.toMatchObject({ plugin: 'keeper' })
     expect(seen.onUninstall).toMatchObject({ ...own(1), inTransaction: true })
     expect(committed).toEqual(['uninstall'])

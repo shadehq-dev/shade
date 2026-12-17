@@ -69,7 +69,7 @@ describe('moduleKv (decision 0013)', () => {
     setUntrustedModules((await listUntrustedModuleRows(test)).map(row => untrustedModuleOf(row, noSandbox)))
   }
 
-  it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0018 point 11.3)', async () => {
+  it('makes each call of a trusted module kv a span with the module, never the key or the value (decision 0018 point 11.3)', async () => {
     await load(counter())
     const recording = recordSpans()
     try {
@@ -87,7 +87,7 @@ describe('moduleKv (decision 0013)', () => {
     }
   })
 
-  it('gives a trusted plugin its own get, set, delete, list and increment, and expires a key set with ttlMs', async () => {
+  it('gives a trusted module its own get, set, delete, list and increment, and expires a key set with ttlMs', async () => {
     await load(counter())
     const kv = own()
     expect(await kv.get('missing')).toBeNull()
@@ -188,7 +188,7 @@ describe('moduleKv (decision 0013)', () => {
     // Ten new keys at once for five places: exactly five are kept, in the write's transaction.
     const results = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => (i % 2 ? kv.set(`k${i}`, i) : kv.increment(`k${i}`))))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(5)
-    expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason)).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The plugin\'s kv is full (5 keys)' })))
+    expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason)).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The module\'s kv is full (5 keys)' })))
     expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.module, 'counter'))).toBe(5)
     // The kv-keys counter kept on write says the same: five keys of the module.
     expect(await readCounter(test.db, 'counter', 'kv-keys')).toBe(5)
@@ -208,47 +208,47 @@ describe('moduleKv (decision 0013)', () => {
     await untrusted('cards', { kv: { data: keepsNothing, maxKeys: 2 } })
     await sandboxCall(bridge(), 'cards', 'kv.set', { key: 'a', value: 1 })
     await sandboxCall(bridge(), 'cards', 'kv.increment', { key: 'b' })
-    await expect(sandboxCall(bridge(), 'cards', 'kv.set', { key: 'c', value: 1 })).rejects.toMatchObject({ code: 'CONFLICT', message: 'The plugin\'s kv is full (2 keys)' })
+    await expect(sandboxCall(bridge(), 'cards', 'kv.set', { key: 'c', value: 1 })).rejects.toMatchObject({ code: 'CONFLICT', message: 'The module\'s kv is full (2 keys)' })
     await expect(sandboxCall(bridge(), 'cards', 'kv.set', { key: 'a', value: 'x'.repeat(256 * 1024) })).rejects.toMatchObject({ code: 'VALIDATION', message: 'The value is larger than 256 KB' })
   })
 
-  it('lets exactly the quota through under 16 writers on one plugin\'s kv at once (RS5h)', async () => {
+  it('lets exactly the quota through under 16 writers on one module\'s kv at once (RS5h)', async () => {
     await load(counter({ data: keepsNothing, maxKeys: 6 }))
     const kv = own()
     const results = await Promise.allSettled(Array.from({ length: 16 }, (_, i) => kv.set(`race/${i}`, i)))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(6)
     expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason))
-      .toEqual(Array.from({ length: 10 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The plugin\'s kv is full (6 keys)' })))
+      .toEqual(Array.from({ length: 10 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The module\'s kv is full (6 keys)' })))
     expect(await readCounter(test.db, 'counter', 'kv-keys')).toBe(6)
     expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.module, 'counter'))).toBe(6)
   })
 
-  it('checks the kv capability on every call, for both kinds of plugin', async () => {
+  it('checks the kv capability on every call, for both kinds of module', async () => {
     const without = defineModule({ name: 'plain', version: '1.0.0', description: 'No kv', capabilities: {} })
     const maybe = defineModule({ name: 'maybe', version: '1.0.0', description: 'kv if allowed', capabilities: { kv: { need: 'optional', data: keepsNothing } } })
     await load(without, maybe)
-    await expect(own('plain').get('x')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The plain plugin does not have the kv capability (not declared)' })
+    await expect(own('plain').get('x')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The plain module does not have the kv capability (not declared)' })
     // Optional and left off: refused until an admin switches it on, and again once switched off.
     const kv = own('maybe')
-    await expect(kv.set('x', 1)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The maybe plugin does not have the kv capability (skipped: switched off by an admin)' })
+    await expect(kv.set('x', 1)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The maybe module does not have the kv capability (skipped: switched off by an admin)' })
     await setOptionalCapability(as(), 'maybe', 'kv', { on: true })
     await kv.set('x', 1)
     expect(await kv.get('x')).toBe(1)
     await setOptionalCapability(as(), 'maybe', 'kv', { on: false })
     await expect(kv.get('x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Core's own context is no module's: kv is a module's own.
-    expect(() => moduleKv(as())).toThrow(/kv is a plugin's own/)
+    expect(() => moduleKv(as())).toThrow(/kv is a module's own/)
 
     // An untrusted module without kv in its declaration (a new sandbox package may leave it out): refused, counted.
     await untrusted('quiet', { http: {} })
     for (const method of ['kv.get', 'kv.set', 'kv.list', 'kv.delete', 'kv.increment']) {
-      await expect(sandboxCall(bridge(), 'quiet', method, { key: 'x', value: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The quiet plugin does not have the kv capability (not declared)' })
+      await expect(sandboxCall(bridge(), 'quiet', method, { key: 'x', value: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The quiet module does not have the kv capability (not declared)' })
     }
     const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'quiet'))
     expect(counted).toMatchObject({ count: 5, lastAction: 'capability.kv' })
   })
 
-  it('keeps one plugin from another\'s keys', async () => {
+  it('keeps one module from another\'s keys', async () => {
     // Two trusted modules and two untrusted ones, all writing the same key names.
     const other = defineModule({ name: 'other', version: '1.0.0', description: 'Another', capabilities: { kv: { data: keepsNothing } } })
     await load(counter(), other)
@@ -274,7 +274,7 @@ describe('moduleKv (decision 0013)', () => {
     // The module is the one core made the context for: a module's code naming another in `ctx.plugin`, or making up a
     // context of its own, never reaches another's keys.
     const counterCtx = asModule(as(), 'counter')
-    expect(() => moduleKv({ ...counterCtx, plugin: 'other' } as ServiceContext)).toThrow(/kv is a plugin's own/)
+    expect(() => moduleKv({ ...counterCtx, plugin: 'other' } as ServiceContext)).toThrow(/kv is a module's own/)
     expect(await moduleKv(Object.create(counterCtx, { plugin: { value: 'alpha' } }) as ServiceContext).get('secret')).toBe('counter')
     // The module's code run for whoever caused an event (`forModule`) has the same kv.
     expect(await moduleKv(forModule(as(), 'other')).get('secret')).toBe('other')
@@ -360,7 +360,7 @@ describe('moduleKv (decision 0013)', () => {
     await expect(purgeKvKeys(as('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('backs up a trusted plugin\'s keys when it is uninstalled, then deletes them, and nobody else\'s', async () => {
+  it('backs up a trusted module\'s keys when it is uninstalled, then deletes them, and nobody else\'s', async () => {
     const other = defineModule({ name: 'other', version: '1.0.0', description: 'Another', capabilities: { kv: { data: keepsNothing } } })
     await load(counter(), other)
     await own('counter').set('kept', { a: 1 })
@@ -372,7 +372,7 @@ describe('moduleKv (decision 0013)', () => {
     expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.module} ${row.key}`)).toEqual(['other kept'])
   })
 
-  it('backs up what an uninstall deletes, also a key written while it waited for the plugin switch (the concurrency pass)', async () => {
+  it('backs up what an uninstall deletes, also a key written while it waited for the module switch (the concurrency pass)', async () => {
     await load(counter())
     await own('counter').set('kept', 1)
     // The uninstall waits at the modules' lock; meanwhile the module (on and off again in that window) writes a key.

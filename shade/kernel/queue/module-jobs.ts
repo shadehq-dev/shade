@@ -55,7 +55,7 @@ export function setRoomCheck(check: RoomCheck | null): void {
  * write is refused, never let through.
  */
 export async function assertRoom(ctx: { db: DbOrTx }, limit: 'queued-jobs', adding = 1): Promise<void> {
-  if (!roomCheck) throw new Error('No room check is installed, so a plugin\'s write can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
+  if (!roomCheck) throw new Error('No room check is installed, so a module\'s write can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
   await roomCheck(kernelData.db(ctx), limit, adding)
 }
 
@@ -104,7 +104,7 @@ export function registerModuleJobs(plugin: ShadeModule): void {
       handle: async (ctx, data, try_) => {
         // Switched off after the job was sent: it goes back to wait, its try not counted, and the relay sends no more
         // of its jobs until the module is on again (decision 0014 point 5).
-        if (!isInstalledModuleOn(plugin.name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${plugin.name} plugin is off`)
+        if (!isInstalledModuleOn(plugin.name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${plugin.name} module is off`)
         await job.run(asModule(ctx, plugin.name), data, try_)
       },
       giveUp: async (ctx, data, error) => {
@@ -118,10 +118,10 @@ export function registerModuleJobs(plugin: ShadeModule): void {
 /** The declared job of the module whose context this is, with the `queue` capability; refused otherwise. */
 async function ownJob(ctx: ServiceContext, name: string): Promise<{ name: string }> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'queue.errors.modulesOwn' }, 'Jobs are a plugin\'s own: use the context SHADE gave the plugin\'s code')
+  if (!plugin) throw forbidden({ key: 'queue.errors.modulesOwn' }, 'Jobs are a module\'s own: use the context SHADE gave the module\'s code')
   await requireCapability(ctx, 'queue')
   const queue = moduleJobQueue(plugin, name)
-  if (!registered.includes(queue)) throw notFound(`The plugin has no job named "${name}" in its manifest's jobs`)
+  if (!registered.includes(queue)) throw notFound(`The module has no job named "${name}" in its manifest's jobs`)
   return { name: queue }
 }
 
@@ -135,7 +135,7 @@ export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, 
   await span('ctx.queue enqueue', { plugin: moduleOfContext(ctx) ?? undefined, job: name }, async () => {
     // The instance's queued-jobs limit (decision 0004 point 15): a module's new job is refused; core's own work and jobs already waiting go on.
     // Deny by default: without the limits' check (`setRoomCheck`), a module's job is refused, never let through.
-    if (!roomCheck) throw new Error('No room check is installed, so a plugin\'s job can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
+    if (!roomCheck) throw new Error('No room check is installed, so a module\'s job can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
     await roomCheck(kernelData.db(ctx), 'queued-jobs')
     await enqueue(kernelData.db(ctx), queue as never, data, options)
     await afterCommit(ctx, () => announceJobs(ctx))

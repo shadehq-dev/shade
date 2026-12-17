@@ -7,7 +7,7 @@ import { createErrorReporter, createSentrySender, SENTRY_TIMEOUT_MS, stackFrames
 const dsn = parseSentryDsn('https://0123456789abcdef@errors.example.org/7')!
 const error: ReportedError = {
   groupId: 'g1', source: 'package:notes', level: 'error', plugin: 'notes', name: 'TypeError', message: 'Cannot read properties of undefined',
-  stack: 'TypeError: Cannot read properties of undefined\n    at save (/app/plugins/notes/server.js:10:5)\n    at /app/node_modules/hono/index.js:3:9',
+  stack: 'TypeError: Cannot read properties of undefined\n    at save (/app/modules/notes/server.js:10:5)\n    at /app/node_modules/hono/index.js:3:9',
   requestId: 'req-1', version: '0.1.0', release: null, reported: 'server', occurrence: 'new'
 }
 const now = new Date('2026-11-11T10:00:00.000Z')
@@ -42,7 +42,7 @@ describe('the Sentry envelope sender (decision 0018 point 11.5)', () => {
     })
     expect(exceptionOf(event!)).toMatchObject({ type: 'TypeError', value: 'Cannot read properties of undefined' })
     // Oldest call first.
-    expect(exceptionOf(event!).stacktrace!.frames.map(frame => frame.filename)).toEqual(['/app/node_modules/hono/index.js', '/app/plugins/notes/server.js'])
+    expect(exceptionOf(event!).stacktrace!.frames.map(frame => frame.filename)).toEqual(['/app/node_modules/hono/index.js', '/app/modules/notes/server.js'])
     expect(event!.extra).toBeUndefined()
   })
 

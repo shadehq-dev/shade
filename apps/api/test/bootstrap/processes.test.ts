@@ -130,7 +130,7 @@ describe('the worker\'s processes', () => {
     }
   }
 
-  it('runs a plugin\'s processes as its switch, its capability and an admin\'s Restart say, following the plugins message', async () => {
+  it('runs a module\'s processes as its switch, its capability and an admin\'s Restart say, following the modules message', async () => {
     const one = await startWorker('w1')
     await startWorker('w2')
     // Off: nothing runs.
@@ -172,7 +172,7 @@ describe('the worker\'s processes', () => {
     await eventually(async () => expect((await listProcessStatus(admin(one), 'process-probe')).every(row => row.status === 'stopped')).toBe(true))
   })
 
-  it('records a crash in the error log as the plugin\'s, with the process as its scope', async () => {
+  it('records a crash in the error log as the module\'s, with the process as its scope', async () => {
     const worker = await startWorker('w1')
     await setModuleEnabled(admin(worker), 'process-probe', { enabled: true })
     await eventually(() => expect(live()).toContain('w1 process-probe:crash'))
@@ -195,7 +195,7 @@ describe('the worker\'s processes', () => {
 })
 
 describe('a process thread\'s config', () => {
-  it('drops the owner\'s and the backup role\'s addresses: a plugin\'s process runs as the running role (decision 0007 point 9)', () => {
+  it('drops the owner\'s and the backup role\'s addresses: a module\'s process runs as the running role (decision 0007 point 9)', () => {
     const config = loadConfig({
       DATABASE_URL: 'postgres://shade_app:app@postgres:5432/shade',
       DATABASE_OWNER_URL: 'postgres://shade:owner@postgres:5432/shade',

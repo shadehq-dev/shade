@@ -73,7 +73,7 @@ export async function moduleRead(c: Ctx) {
   const queryValues = Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values]))
   const answer = await readModuleModel(c.var.ctx, path, queryValues)
   if (!(answer instanceof Response)) return c.json(answer ?? null)
-  const named = `The ${match.plugin} plugin's read model ${match.route.path}`
+  const named = `The ${match.plugin} module's read model ${match.route.path}`
   const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
   if (!READ_CONTENT_TYPES.includes(type)) throw new Error(`${named} answered with ${type || 'no type'}`)
   const status = answer.status

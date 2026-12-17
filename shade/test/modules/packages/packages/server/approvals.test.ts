@@ -42,7 +42,7 @@ const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {})
   name: 'approve-probe',
   version,
   shade: '*',
-  description: 'A plugin to approve',
+  description: 'A module to approve',
   capabilities: {},
   uses: [],
   adminPlaces: {},
@@ -216,7 +216,7 @@ describe('the approval flow (decision 0011)', () => {
     // The screen knows before it asks anything.
     const review = await approvalReview(as(bob), ON, identityOf(bob, bobCookie), 'approve-probe')
     expect(review.factors).toEqual({ twoFactor: false, passkey: false })
-    expect(NEEDS_SECOND_FACTOR).toBe('Set up two-factor or a passkey on your account page before you approve a plugin')
+    expect(NEEDS_SECOND_FACTOR).toBe('Set up two-factor or a passkey on your account page before you approve a module')
     // His right password and any code: refused with the same words, audited.
     await expect(reauthenticateForApproval(as(bob), ON, identityOf(bob, bobCookie), { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: '123456' }))
       .rejects.toMatchObject({ code: 'FORBIDDEN', message: NEEDS_SECOND_FACTOR })
@@ -280,7 +280,7 @@ describe('the approval flow (decision 0011)', () => {
     expect((await listAudit(system(), { action: 'packages.approve-failed' })).items).toEqual([])
   })
 
-  it('records the hash, the approver and the time, audits packages.approve and raises the plugins alert', async () => {
+  it('records the hash, the approver and the time, audits packages.approve and raises the modules alert', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     const review = await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')
@@ -347,7 +347,7 @@ describe('the approval flow (decision 0011)', () => {
     expect(skipped[0]).toMatchObject({ reason: 'approval', detail: 'Approvals are switched off on this instance (SHADE_PACKAGE_APPROVAL), so a package an admin approved does not run' })
   })
 
-  it('never lets a plugin\'s own actor approve, install or revoke (packages.* is never grantable)', async () => {
+  it('never lets a module\'s own actor approve, install or revoke (packages.* is never grantable)', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     const plugin = context(moduleActor('approve-probe'))

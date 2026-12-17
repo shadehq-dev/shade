@@ -42,7 +42,7 @@ export async function start(runtime: Runtime): Promise<void> {
       },
       switchStaged: () => switchInStaged(runtime),
       loadModules: async () => {
-        log.info('loading plugins')
+        log.info('loading modules')
         const loaded = await runtime.plugins()
         return { loaded, migrated: loaded.migrated }
       },
@@ -56,7 +56,7 @@ export async function start(runtime: Runtime): Promise<void> {
     // The module packages staged for this SHADE are switched in by the admin container too (batch UP2): this one loads
     // their new versions, never the ones they replace.
     await waitForStagedPackages(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
-    log.info('loading plugins')
+    log.info('loading modules')
     await runtime.plugins()
   }
   // Every table this process uses has row-level security on, or the start stops (decision 0019 point 8.2).

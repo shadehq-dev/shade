@@ -72,7 +72,7 @@ const forger = defineModule({
   }
 })
 
-describe('account roles on plugins’ account routes (decision 0009)', () => {
+describe('account roles on modules’ account routes (decision 0009)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedModules
@@ -175,7 +175,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
     expect(await tasks(api, bob.cookie)).toBe(403)
   })
 
-  it('refuses a plugin without accounts.roles.give giving roles, its own or another plugin’s', async () => {
+  it('refuses a module without accounts.roles.give giving roles, its own or another plugin’s', async () => {
     const api = app()
     const fan = await signedIn(api, 'fan@example.test', '203.0.113.17')
     const bob = await signedIn(api, 'bob@example.test', '203.0.113.18')
@@ -225,7 +225,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
     expect(doc.paths['/api/v1/account/account-probe/roles']?.post?.security).toEqual([{ accountSession: [] }])
   })
 
-  it('shows a plugin another plugin’s roles only when it requires it and that plugin shares them', async () => {
+  it('shows a module another plugin’s roles only when it requires it and that module shares them', async () => {
     const api = app()
     const hal = await signedIn(api, 'hal@example.test', '203.0.113.19')
     const kim = await signedIn(api, 'kim@example.test', '203.0.113.20')

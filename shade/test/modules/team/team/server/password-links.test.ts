@@ -100,7 +100,7 @@ describe('password links', () => {
     await refused(before)
   })
 
-  it('announces a changed address as an event, for the plugins whose records follow it (decision 0013 point 25)', async () => {
+  it('announces a changed address as an event, for the modules whose records follow it (decision 0013 point 25)', async () => {
     await emailOn()
     const admin = await createTeamMember(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
     const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })

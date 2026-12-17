@@ -9,7 +9,7 @@ export default defineModule({
   name: 'task-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with thread tasks.',
+  description: 'Test only: a module with thread tasks.',
   threadTasks: {
     double: async input => ({ doubled: (input as { n: number }).n * 2 }),
     fail: () => {

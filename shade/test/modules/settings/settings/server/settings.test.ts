@@ -63,7 +63,7 @@ describe('site settings', () => {
     expect((await test.owner.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', timeZone: 'Europe/London' })
   })
 
-  it('no longer keeps a build hook or a Preview address: they are settings of a plugin', async () => {
+  it('no longer keeps a build hook or a Preview address: they are settings of a module', async () => {
     // Sent anyway (an old admin screen): dropped, never stored.
     await updateSettings(context(), { siteName: 'Voorbeeld', buildHookUrl: 'https://deploy.example.com/hook', previewUrl: 'https://preview.example.com' } as never)
     const settings = await getSettings(context())
@@ -121,7 +121,7 @@ describe('site settings', () => {
       })
     })
 
-    it('shares the read with a read-only transaction (the request’s, a plugin’s read model)', async () => {
+    it('shares the read with a read-only transaction (the request’s, a module’s read model)', async () => {
       await withSettingsRead(async () => {
         await readSiteSettings(test)
         const reader = scopedDb(test.db, { owner: 'package:shop', tenant: MAIN_TENANT })

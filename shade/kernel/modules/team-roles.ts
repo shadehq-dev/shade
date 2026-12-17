@@ -103,7 +103,7 @@ export function teamRoleProblems(plugin: string, roles: unknown, actions: Readon
   const problems: string[] = []
   for (const name of names) {
     const where = `permissions.roles "${name}"`
-    if (!SHORT_KEY.test(name) || name.length > 40) problems.push(`${where} must be a short key (lowercase letters, digits and dashes), without the plugin's name`)
+    if (!SHORT_KEY.test(name) || name.length > 40) problems.push(`${where} must be a short key (lowercase letters, digits and dashes), without the module's name`)
     const role = roles[name]
     if (!isRecord(role)) {
       problems.push(`${where} must be { label, description?, required?, actions? }`)
@@ -116,14 +116,14 @@ export function teamRoleProblems(plugin: string, roles: unknown, actions: Readon
     if (description !== undefined && (typeof description !== 'string' || description.length > TEAM_ROLE_LIMITS.descriptionLength)) problems.push(`${where}: description must be text of at most ${TEAM_ROLE_LIMITS.descriptionLength} characters`)
     const required = requiredOf(own(role, 'required'))
     const defaults = listOf(own(role, 'actions'))
-    if (!required) problems.push(`${where}: required must be a list of the plugin's actions, with at most one { action: 'team.roles.give', roles: [...] }`)
-    if (!defaults) problems.push(`${where}: actions must be a list of the plugin's actions`)
+    if (!required) problems.push(`${where}: required must be a list of the module's actions, with at most one { action: 'team.roles.give', roles: [...] }`)
+    if (!defaults) problems.push(`${where}: actions must be a list of the module's actions`)
     for (const [part, list] of [['required', required?.actions ?? []], ['actions', defaults ?? []]] as const) {
       for (const action of list) {
-        if (!actions.has(action)) problems.push(`${where}: "${action}" in ${part} is not one of the plugin's own actions (${plugin}.…, in permissions.actions)`)
+        if (!actions.has(action)) problems.push(`${where}: "${action}" in ${part} is not one of the module's own actions (${plugin}.…, in permissions.actions)`)
       }
     }
-    for (const other of required?.gives ?? []) if (!Object.hasOwn(roles, other)) problems.push(`${where}: "${other}" in team.roles.give is not one of the plugin's own roles`)
+    for (const other of required?.gives ?? []) if (!Object.hasOwn(roles, other)) problems.push(`${where}: "${other}" in team.roles.give is not one of the module's own roles`)
   }
   return problems
 }

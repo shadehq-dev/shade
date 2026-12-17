@@ -325,7 +325,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     expect(await test.owner.select().from(tables.queueOutbox)).toEqual([])
   })
 
-  it('never sends the jobs of a queue no longer defined (a removed plugin\'s): they wait, unsent', async () => {
+  it('never sends the jobs of a queue no longer defined (a removed module\'s): they wait, unsent', async () => {
     const ports = memoryCoordination(manualClock())
     await test.owner.insert(tables.queueOutbox).values({ queue: 'package:gone:sync', payload: {} })
     expect(await relayOutbox(test.db, ports.queue)).toBe(0)

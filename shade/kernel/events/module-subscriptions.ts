@@ -118,7 +118,7 @@ function subscribeModule(plugin: ShadeModule, from: ModuleSubscriber['from']): v
         // Not waited for, and at most once: a failure is logged, and its repair puts it right.
         void Promise.resolve()
           .then(() => wanted.handle(asModule(ctx as ServiceContext, name), event))
-          .catch((error: unknown) => ctx.log.warn('a plugin\'s immediate subscriber failed', { plugin: name, event: event.name, error }))
+          .catch((error: unknown) => ctx.log.warn('a module\'s immediate subscriber failed', { plugin: name, event: event.name, error }))
       }, { delivery: 'immediate', repair: wanted.repair!, plugin: subscriber })
       continue
     }
@@ -126,7 +126,7 @@ function subscribeModule(plugin: ShadeModule, from: ModuleSubscriber['from']): v
     const view = from === 'untrusted' ? { view: 'ids' as const } : {}
     subscribe(wanted.event, key, async (ctx, event) => {
       // Switched off after it was sent: back to wait, its try not counted (the relay sends no more meanwhile).
-      if (!isInstalledModuleOn(name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${name} plugin is off`)
+      if (!isInstalledModuleOn(name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${name} module is off`)
       const own = asModule(ctx, name)
       if (!await hearsNow(own)) return
       await wanted.handle(own, event)
@@ -142,8 +142,8 @@ registerCapability<Record<string, never>>({
   // its ids view, durably; never an event heard immediately only.
   untrusted: (_params, lines) => lines.flatMap((line) => {
     const event = line.startsWith('hears ') ? line.slice('hears '.length) : null
-    if (!event) return [`${line}: an untrusted plugin only hears events`]
-    return eventDeclaration(event)?.immediateOnly || eventDeclaration(event)?.coreOnly ? [`${event} is heard immediately only, which an untrusted plugin can't`] : []
+    if (!event) return [`${line}: an untrusted module only hears events`]
+    return eventDeclaration(event)?.immediateOnly || eventDeclaration(event)?.coreOnly ? [`${event} is heard immediately only, which an untrusted module can't`] : []
   }),
   params: z.strictObject({}),
   lines: linesWith('subscribe'),
@@ -165,7 +165,7 @@ registerManifestPart({
       }
       for (const [event, entry] of Object.entries(on)) {
         if (!EVENT_NAME.test(event)) problems.push(`on: "${event}" is not an event's full name, <source>.<thing>.<verb>`)
-        else if (event.startsWith(`${plugin.name}.`)) problems.push(`on: "${event}" is the plugin's own event; a plugin hears only core's and other plugins'`)
+        else if (event.startsWith(`${plugin.name}.`)) problems.push(`on: "${event}" is the module's own event; a module hears only core's and other modules'`)
         else if (eventDeclaration(event)?.coreOnly) problems.push(`on: "${event}" is heard by core alone: no plugin ever hears it`)
         const value = entry as { handler?: unknown, delivery?: unknown, repair?: unknown } | null
         if (eventDeclaration(event)?.immediateOnly && (typeof entry === 'function' || value?.delivery !== 'immediate')) problems.push(`on: "${event}" is heard immediately only: { handler, delivery: 'immediate', repair }`)
@@ -183,7 +183,7 @@ registerManifestPart({
       if (Object.keys(on).length && !plugin.capabilities?.subscribe) problems.push('hearing events needs the subscribe capability: capabilities: { subscribe: {} }')
     }
     const heard = Object.keys(plugin.on ?? {}).length
-    if (heard > PLUGIN_SUBSCRIPTION_MAX) problems.push(`a plugin hears at most ${PLUGIN_SUBSCRIPTION_MAX} events; this one hears ${heard}`)
+    if (heard > PLUGIN_SUBSCRIPTION_MAX) problems.push(`a module hears at most ${PLUGIN_SUBSCRIPTION_MAX} events; this one hears ${heard}`)
   },
   reset: () => forgetModuleSubscriptions('catalog'),
   register: (plugin: ShadeModule) => subscribeModule(plugin, 'catalog'),

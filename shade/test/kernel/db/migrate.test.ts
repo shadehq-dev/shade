@@ -30,7 +30,7 @@ describe('runMigrations on an earlier history', () => {
     await expect(runMigrations(test.owner, CORE)).rejects.toThrow(/earlier migration history.*Reset it/s)
   })
 
-  it('fails the same way for a plugin\'s history', async () => {
+  it('fails the same way for a module\'s history', async () => {
     const table = moduleMigrationsTable('loader-test')
     await test.owner.$client.unsafe(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`)
     await test.owner.$client.unsafe(`insert into drizzle.${table} (hash, created_at) values ('old', 1)`)

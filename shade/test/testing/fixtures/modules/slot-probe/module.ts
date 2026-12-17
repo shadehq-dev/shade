@@ -32,7 +32,7 @@ export default defineModule({
   name: 'slot-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin in every place of the admin.',
+  description: 'Test only: a module in every place of the admin.',
   // What it may do (decision 0011): what its parts need, declared.
   capabilities: { http: {}, adminPlaces: {}, teamRoles: {} },
   permissions: {

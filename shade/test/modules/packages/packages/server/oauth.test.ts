@@ -67,8 +67,8 @@ describe('the manifest part oauth', () => {
     ])
   })
 
-  it('is for trusted plugins only', () => {
-    expect(problems(plugin({ google: provider }), 'untrusted')).toContain('- an untrusted plugin may not have oauth: it needs no capability an untrusted plugin may have')
+  it('is for trusted modules only', () => {
+    expect(problems(plugin({ google: provider }), 'untrusted')).toContain('- an untrusted module may not have oauth: it needs no capability an untrusted module may have')
   })
 
   it('has one redirect address: the admin\'s, else the API\'s, with the callback path', () => {

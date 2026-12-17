@@ -105,7 +105,7 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
     await test.drop()
   })
 
-  it('stays with the admin role: never a custom role\'s, a plugin\'s, an automation token\'s or MCP\'s', async () => {
+  it('stays with the admin role: never a custom role\'s, a module\'s, an automation token\'s or MCP\'s', async () => {
     expect(can({ role: 'admin' }, 'audit.export')).toBe(true)
     expect(can({ role: 'editor' }, 'audit.export')).toBe(false)
     expect(can({ role: 'ai' }, 'audit.export')).toBe(false)

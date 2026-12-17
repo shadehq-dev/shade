@@ -160,7 +160,7 @@ async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promi
   if (await readCounter(tx, scope.plugin, 'kv-keys') < limits.maxKeys) return
   const gone = await tx.delete(t).where(and(eq(t.module, scope.plugin), lte(t.expiresAt, sql`now()`))).returning({ key: t.key })
   if (gone.length) await bumpCounter(tx, scope.plugin, 'kv-keys', -gone.length)
-  if (await readCounter(tx, scope.plugin, 'kv-keys') >= limits.maxKeys) throw conflict(`The plugin's kv is full (${limits.maxKeys} keys)`)
+  if (await readCounter(tx, scope.plugin, 'kv-keys') >= limits.maxKeys) throw conflict(`The module's kv is full (${limits.maxKeys} keys)`)
 }
 
 /** Whether a row of this exact stored key exists for another scope (an old key that looks like an account's). */
@@ -287,7 +287,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
  * to its quotas: `maxKeys` keys (CONFLICT when full) of at most `maxValueBytes` each (VALIDATION).
  */
 export function moduleKv(ctx: ServiceContext): ModuleKv {
-  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'kv.errors.modulesOwn' }, 'kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'kv.errors.modulesOwn' }, 'kv is a module\'s own: use the context SHADE gave the module\'s code'))
   const kv = scopedKv(ctx, { plugin, accountId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
   return isTracing() ? tracedKv(kv, plugin) : kv
 }

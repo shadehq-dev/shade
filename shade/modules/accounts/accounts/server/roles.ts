@@ -260,9 +260,9 @@ export async function assignAccountRoleAs(ctx: ServiceContext, plugin: string, b
   // Only the account of the request this context was made for: never a schedule, a public or session route, or an id a
   // module took from a request body (decision 0009).
   if (normalizeUuid(requestAccountOf(ctx) ?? '') !== by) throw forbidden({ key: 'accounts.errors.requestAccountOnly' }, 'Only the signed-in account of this request gives roles')
-  if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden({ key: 'accounts.errors.ownRolesOnly' }, 'A plugin gives only its own account roles')
+  if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden({ key: 'accounts.errors.ownRolesOnly' }, 'A module gives only its own account roles')
   const role = roles.get(change.role.includes(':') ? change.role : storedAccountRole(plugin, change.role))
-  if (!role || role.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role: change.role } }, `The ${plugin} plugin has no account role "${change.role}"`)
+  if (!role || role.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role: change.role } }, `The ${plugin} module has no account role "${change.role}"`)
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const target = await accountOf(tx, change.account)
@@ -509,7 +509,7 @@ export async function changeOrganisationRole(ctx: ServiceContext, by: AccountId 
  */
 export async function accountsHoldingRole(ctx: DataContext, plugin: string, role: string, scope: string | null, query?: z.input<typeof AccountRoleHoldersQuery>): Promise<Paginated<{ id: string, email: string, name: string }>> {
   const registered = roles.get(storedAccountRole(plugin, role))
-  if (!registered || registered.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role } }, `The ${plugin} plugin has no account role "${role}"`)
+  if (!registered || registered.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role } }, `The ${plugin} module has no account role "${role}"`)
   const parsed = parseInput(AccountRoleHoldersQuery, query ?? {})
   const rows = await db(ctx).select({ id: accounts.id, email: accounts.email, name: accounts.name, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable })
     .from(accountRoles).innerJoin(accounts, eq(accounts.id, accountRoles.accountId))

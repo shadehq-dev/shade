@@ -218,7 +218,7 @@ describe('row-level security', () => {
 
   // The module SDK's contactEmail, contactConfirmed and ownedByContact read `contacts` inside a module's statement: open
   // for select to a module whose tables refer to contacts, and to no other module.
-  it('lets a plugin whose tables refer to contacts read them, and refuses one whose tables do not', async () => {
+  it('lets a module whose tables refer to contacts read them, and refuses one whose tables do not', async () => {
     const all = await import('../../../exports/tables-all.ts')
     const plugin = (name: string, refers: boolean) => ({
       name,
@@ -251,7 +251,7 @@ describe('row-level security', () => {
   // The module SDK's ownedBy(column, { email }) and ownedByOrganisation read an account's id and an organisation's members
   // inside a module's statement, through two narrow views: rows for a module whose tables refer to accounts or
   // organisations, none for any other owner, and never `accounts` or `organisation_members` themselves.
-  it('shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone', async () => {
+  it('shows the narrow views of accounts to a module whose tables refer to them, and nothing else to anyone', async () => {
     const all = await import('../../../exports/tables-all.ts')
     const { notInTrash, ownedBy, ownedByOrganisation } = await import('../../../module-sdk/server.ts')
     const plugin = (name: string, refers: 'account' | 'organisation' | null) => ({
@@ -332,7 +332,7 @@ describe('row-level security', () => {
 
   // The versions' purge runs a module's keptVersions query as content inside its DELETE: content reads the tables the
   // part names, for select, and none of a module without it.
-  it('lets content read the tables a plugin names in its keptVersions, and refuses them without the declaration', async () => {
+  it('lets content read the tables a module names in its keptVersions, and refuses them without the declaration', async () => {
     const kept = pgTable('rls_kept_versions', { id: uuid('id').primaryKey() })
     const other = pgTable('rls_kept_other', { id: uuid('id').primaryKey() })
     const plugin = (declares: boolean) => ({
@@ -392,7 +392,7 @@ describe('row-level security', () => {
       expect(await as('package:probe').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
     })
 
-    it('still erases a plugin\'s rows through a cascading foreign key when their account goes', async () => {
+    it('still erases a module\'s rows through a cascading foreign key when their account goes', async () => {
       await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([])])
       await as('accounts').execute(sql`delete from rls_probe_people where id = 1`)
       expect(await test.owner.execute(sql`select id from rls_probe_notes`)).toHaveLength(0)

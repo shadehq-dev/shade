@@ -1,4 +1,4 @@
-# 0012 — The plugin SDK, where plugins appear, and how plugins connect
+# 0012 — The module SDK, where modules appear, and how modules connect
 
 **Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except, each with its first user and marked in its point: the rest of point 27's panels, point 28's tools for the plugins without them, and commerce's order status and appointments' booking in point 29. Comparing the contract with the last release's runs in the release script, a no-op until the first release (point 6). How it is built: `shade/modules/packages/packages/README.md` (the SDK, its contract and release, admin places, requirements, contributions and calls), `shade/modules/admin-shell/dashboard/README.md` (point 22) and `shade/modules/errors/errors/README.md` (point 15). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 2, 4 and 22; the body changes with the batch that builds each. Changes: [history](history/0012.md).
 
@@ -7,7 +7,7 @@ Every plugin, official or a client's own, is built on one package, `@shadestack/
 so plugins stopped importing core's files by relative path, where a refactor in core could break a plugin unseen. It
 was trimmed when it turned out to hand plugins every core table and any plugin's secrets, and became a written promise:
 a contract file, deprecations, a changelog and real versions. Plugins got places in the admin beyond their own pages.
-Trusted and untrusted plugins are [0011](0011-trusted-and-untrusted-plugins.md)'s; what this record once gave "plugins
+Trusted and untrusted plugins are [0011](0011-trusted-and-untrusted-modules.md)'s; what this record once gave "plugins
 with full access" is for trusted plugins. Publishing goes to npm under the owned `@shadestack` scope
 ([0005](0005-releases-docs-and-the-native-flake.md)); this record keeps what the SDK's package promises. The words
 (manifest, manifest parts, core and feature parts, team members, content API, `Published*`) are the glossary's;
@@ -25,10 +25,10 @@ owning a part of another.
    the template to it. Shared libraries (Vue, Nuxt UI, Zod, the database client) come from SHADE and are never bundled.
    Behind the SDK, core may change freely. Core's feature that manages plugins is the plugin manager, so "plugins" means
    the plugins themselves.
-2. **Core's tables are not in the SDK.** A plugin reaches core's data through services that check permissions,
+2. **Core's tables are not in the SDK.** A module reaches core's data through services that check permissions,
    validate, write in a transaction and audit: references to a team member (set to null on delete) and to an account
    (cascade, [0009](0009-signing-in.md)), lookups that are not about trees, the content services checking the context's
-   actor, acting as the plugin's own actor ([0011](0011-trusted-and-untrusted-plugins.md)) and the account helpers. Tests
+   actor, acting as the module's own actor ([0011](0011-trusted-and-untrusted-modules.md)) and the account helpers. Tests
    keep the tables through the testing entry, which follows core's services more loosely than the SDK does.
 3. **A plugin reads its own settings only**, for the plugin core recorded on a context it made, never for a name a
    plugin's code sets on a context of its own (FORBIDDEN otherwise). Core's own code reads any plugin's settings through
@@ -114,7 +114,7 @@ owning a part of another.
 11. **`shares`: what a plugin offers the plugins that require it.**
     - Its own collections only, whose actions a requiring plugin's `uses` may list; anything else is refused at load and
       install and left out at start. Grants go through core's content services as the plugin; the never-grantable list
-      ([0011](0011-trusted-and-untrusted-plugins.md)) still holds.
+      ([0011](0011-trusted-and-untrusted-modules.md)) still holds.
     - At install, whose collection a grant names is settled by the plugin that declares or shares it, else by the
       namespace rule over every installed plugin.
     - Account roles (`shares.accountRoles`) whose abilities a requiring plugin may check ([0009](0009-signing-in.md)).
@@ -208,7 +208,7 @@ owning a part of another.
 17. **Where a package shows is on the consent, for information.** Admin places give no data access the admin code
     didn't have, but a widget runs in every eligible team member's session. So the build writes the places into the package, covered by its signature or approval hash,
     the consent lists them under "Where it shows in the admin" and marks new ones without asking, and at
-    start a package that shows in more places than its list is left out ([0011](0011-trusted-and-untrusted-plugins.md)).
+    start a package that shows in more places than its list is left out ([0011](0011-trusted-and-untrusted-modules.md)).
 18. **A package's stylesheet applies to its own markup only.** The build puts every rule under the plugin's root
     element, which wraps its pages, parts and overlays. Global names (keyframes, fonts, registered properties) must carry
     the plugin's prefix, and any other global at-rule, `@scope` and `@import` are refused, naming the plugin and the rule;
@@ -223,7 +223,7 @@ owning a part of another.
     The testing names that went with the website may go before 0.1.0 (point 6).
 20. **Untrusted plugins get none of points 10 to 18 and 22.** No `requires`, `shares`, `uses` or `admin` part; they keep
     admin pages described with fields, for admins only, and declare their capabilities as server packages do
-    ([0011](0011-trusted-and-untrusted-plugins.md)). They may contribute (point 21), never accept.
+    ([0011](0011-trusted-and-untrusted-modules.md)). They may contribute (point 21), never accept.
 21. **Contributions: data one plugin hands another, never a requirement** (Dimitri, 29 October 2026: keep core out). A
     plugin declares data per receiver and key, plain JSON of at most 256 KB in all; a trusted receiver declares a schema
     per key it accepts and reads what it is given. Core passes it on and never knows what it is.
@@ -254,18 +254,18 @@ owning a part of another.
        default layout (yes) and settings, which the component gets as a prop; without sizes, all three.
     6. **The editor**: add, remove, move (dragging, or by keyboard), size and fill in settings from the fields' defaults; then save, save as
        default for everyone (admins), or reset.
-23. **Each plugin owns its own data and screens; no plugin owns a part of another.** It connects to others in four ways
+23. **Each module owns its own data and screens; no module owns a part of another.** It connects to others in four ways
     only, chosen in this order:
-   1. **Contributions** (point 21): neither requires the other; for what shows inside another plugin (starters, panels).
+   1. **Contributions** (point 21): neither requires the other; for what shows inside another module (starters, panels).
    2. **Events** ([0014](0014-one-event-bus-and-realtime.md)): neither requires the other; for what happens after (an
       order paid, a form sent, a booking confirmed).
    3. **Calls** (point 25): only with `requires`, where one can't do its job without the other (commerce taking a payment).
-   4. **Core's shared primitives**: what every plugin needs the same way (notify, spam checks, email templates) and the
-      business layer's facts several plugins must agree on (the contact of 0002 point 24, money, locations, time rules,
+   4. **Core's shared primitives**: what every module needs the same way (notify, spam checks, email templates) and the
+      business layer's facts several modules must agree on (the contact of 0002 point 24, money, locations, time rules,
       holds, tax, numbering, codes, fiscal records; [0002](0002-what-belongs-in-core.md)). Rentals, restaurants and
       events use those parts, never require appointments.
 
-   A giver may use the receiver's SDK to write what it contributes, as an optional peer; no plugin imports another's
+   A giver may use the receiver's SDK to write what it contributes, as an optional peer; no module imports another's
    server code or reads its tables, at build time or at run time.
 24. **Events first.** Commerce, appointments and forms integrate through events wherever nobody waits for an answer.
    The forms plugin emits `forms.submission.received`, the payments plugin `payments.payment.<status>`, and the others
@@ -321,13 +321,13 @@ owning a part of another.
       maker, audited, the token never logged. A plugin's records get a link there too (experimental); the website
       plugin's pages keep their own preview for now.
     - **a rebuild target**, run once per burst after the other frontends' hooks, as the plugin; what a target asks for
-      itself is dropped, so rebuilds can't loop. Asking for one needs the grantable rebuild action ([0011](0011-trusted-and-untrusted-plugins.md)).
+      itself is dropped, so rebuilds can't loop. Asking for one needs the grantable rebuild action ([0011](0011-trusted-and-untrusted-modules.md)).
     - **the checks of json fields**: the plugin decides a value at every save and publish, with the entry's other
       values, and may describe what changed for history, reviews and AI changes; an item template's collection needs one (a
       top-level json field checked by one of the plugin's own checks) ([0015](0015-pages-are-typed-data.md) points 8 and 9).
     - smaller parts: save checks in the save's transaction; publish prechecks before the publish's transaction (CONFLICT
       when the entry changed meanwhile); media users; admin frames; what it accepts; the plugin switch's event; a
-      collection's linkable and template options; thread tasks with a budget ([0013](0013-capabilities-shade-gives-plugins.md)
+      collection's linkable and template options; thread tasks with a budget ([0013](0013-capabilities-shade-gives-modules.md)
       point 21); the versions waiting to be published.
 33. **Core never names the plugin.** The AI's page tools, the layout and the redirects reach core through manifest
     parts and events. The architecture test refuses any part of core named for the site's structure, and the plugin
@@ -356,7 +356,7 @@ owning a part of another.
   for screen readers.
 - **Wrapping Nuxt UI's basics in SHADE components**: a layer to keep in step with Nuxt UI for no gain the theme lacks.
 - **A separate admin package of the SDK**: plugins' pages take the admin's components from the host at runtime
-  ([0011](0011-trusted-and-untrusted-plugins.md)), so a package would ship a second copy.
+  ([0011](0011-trusted-and-untrusted-modules.md)), so a package would ship a second copy.
 - **A plugin owning a part of another**: two release lines tied together, and a client without website editing would
   carry its code.
 - **An integration plugin per pair**: the number grows with every pair, each breaking when either side changes.
@@ -390,7 +390,7 @@ owning a part of another.
 | Publishing what the packages don't use (tests, `.env`, fixtures) or something broken | Staged with only the files the entry points reach; the tarball checked | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages the SDK as its folder: core through core's package at SHADE's exact version, no core file in it", "refuses an SDK tarball that holds core's files, …", "stages SHADE's own SDK without core's files …", "refuses a package that is not public, a version other than SHADE's, a dependency that is not published, …" |
 | Publishing by mistake, over plain http, or a token in a repository | `private` packages; only the script publishes, only with `--publish`, only to an https registry it is given | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names" |
 | A new plugin installing someone else's `@shadestack/module-sdk` (dependency confusion) | `init` writes the SDK from npm under the owned `@shadestack` scope, in SHADE's range, with no `.npmrc` ([0005](0005-releases-docs-and-the-native-flake.md)) | `shade/module-sdk/test/tools/template.test.ts`: "depends on the SDK from npm in the SHADE range and needs no .npmrc (decision 0005)" |
-| Using a package registry to get code onto an instance | An instance never installs from a registry: only trusted (signed or approved) packages ([0011](0011-trusted-and-untrusted-plugins.md)) | `packages.test.ts`: "installs only what a trusted key signed, …" |
+| Using a package registry to get code onto an instance | An instance never installs from a registry: only trusted (signed or approved) packages ([0011](0011-trusted-and-untrusted-modules.md)) | `packages.test.ts`: "installs only what a trusted key signed, …" |
 | An admin part SHADE doesn't check slipping through | Strict schema at every level; a bad load registers nothing | `admin-parts.test.ts`: "refuses a key it does not know, at every level …", "lists every problem at once, and a load with one bad part registers nothing" |
 | A widget or panel shown to every team member | `requires` required, and known | `admin-parts.test.ts`: "refuses a widget or panel without requires …", "refuses requires that are another plugin's, undeclared, or unknown to SHADE" |
 | A panel beside a collection its plugin was never given | Only core's collections and the plugin's own | `admin-parts.test.ts`: "puts panels only beside core's collections and the plugin's own" |
@@ -426,7 +426,7 @@ owning a part of another.
 | A contributed panel or starter shows data its viewer may not see | The receiver checks each contribution with its schema and shows panels only where its own screen shows; the giver's module reads through its own routes and actions | To be built |
 
 ## What this is not
-A sandbox. A trusted plugin runs in the API's process and can do anything it can ([0011](0011-trusted-and-untrusted-plugins.md)).
+A sandbox. A trusted plugin runs in the API's process and can do anything it can ([0011](0011-trusted-and-untrusted-modules.md)).
 The SDK and its contract keep honest code from reaching too far by accident and working across versions; they do not
 stop code that sets out to do more. A plugin's admin code runs with the team member's session; the error boundary keeps
 a failing part from breaking a screen, not a hostile one from doing what the team member may do.

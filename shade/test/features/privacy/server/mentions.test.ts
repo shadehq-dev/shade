@@ -240,7 +240,7 @@ describe('an address named in stored JSON', () => {
     expect((await test.owner.select({ kind: tables.channelDeliveries.kind }).from(tables.channelDeliveries)).map(row => row.kind)).toEqual(['b'])
   })
 
-  it('finds only the plugin backups that name the whole address, and keeps them', async () => {
+  it('finds only the module backups that name the whole address, and keeps them', async () => {
     await test.owner.insert(tables.moduleBackups).values([
       { module: 'bookings', version: '1', rows: 1, data: { bookings: [{ email: 'Ann <ann@shop.nl>' }] } },
       { module: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'joann@shop.nl' }] } }

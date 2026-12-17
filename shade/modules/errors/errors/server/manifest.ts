@@ -34,7 +34,7 @@ registerManifestPart({
   },
   validateAll: (plugins, problems) => {
     const names = plugins.filter(plugin => plugin.errorForwarding).map(plugin => plugin.name)
-    if (names.length > 1) problems.push(`Only one plugin may forward errors, these do: ${names.join(', ')}`)
+    if (names.length > 1) problems.push(`Only one module may forward errors, these do: ${names.join(', ')}`)
   },
   reset: () => {
     if (registered) unregisterErrorForwarder(registered)
@@ -93,7 +93,7 @@ registerManifestPart({
       names.add(name)
       if (textProblem(rule?.title) || textProblem(rule?.help)) problems.push(`alerts "${name}": title and help each need an English (en) and a Dutch (nl) text`)
       const burst = rule?.burst
-      if (!burst || typeof burst.action !== 'string' || !burst.action.startsWith(`${plugin.name}.`)) problems.push(`alerts "${name}": burst.action must be one of the plugin's own audit actions (${plugin.name}.…)`)
+      if (!burst || typeof burst.action !== 'string' || !burst.action.startsWith(`${plugin.name}.`)) problems.push(`alerts "${name}": burst.action must be one of the module's own audit actions (${plugin.name}.…)`)
       if (!burst || !Number.isSafeInteger(burst.count) || burst.count < 1) problems.push(`alerts "${name}": burst.count is a whole number from 1`)
       if (!burst || !Number.isSafeInteger(burst.windowMinutes) || burst.windowMinutes < 1 || burst.windowMinutes > 1440) problems.push(`alerts "${name}": burst.windowMinutes is a whole number from 1 to 1440`)
     }
@@ -111,7 +111,7 @@ registerManifestPart({
         mode: 'checked',
         title: rule.title,
         help: rule.help,
-        check: burst(action, { count, windowMs: windowMinutes * 60_000 }, total => `The ${plugin.name} plugin recorded ${total} × ${action} in the last ${windowMinutes} minutes`, 'target')
+        check: burst(action, { count, windowMs: windowMinutes * 60_000 }, total => `The ${plugin.name} module recorded ${total} × ${action} in the last ${windowMinutes} minutes`, 'target')
       })
       alertRules.push(name)
     }

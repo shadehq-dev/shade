@@ -59,7 +59,7 @@ describe('trust on the Modules page (decision 0011)', () => {
     await test.drop()
   })
 
-  it('shows the instance’s trust: its keys by name and fingerprint, approvals, untrusted plugins allowed, and how many of each kind run', async () => {
+  it('shows the instance’s trust: its keys by name and fingerprint, approvals, untrusted modules allowed, and how many of each kind run', async () => {
     const info = await instanceTrust(as(), config)
     expect(info).toEqual({
       keys: [{ name: 'rg-digital', fingerprint: keyFingerprint(keys.publicKey) }],
@@ -83,7 +83,7 @@ describe('trust on the Modules page (decision 0011)', () => {
     await expect(instanceTrust(as(null), config)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
-  it('gives each plugin its trust badge from what SHADE worked out at start, never from the plugin', async () => {
+  it('gives each plugin its trust badge from what SHADE worked out at start, never from the module', async () => {
     const byName = async (trust: Parameters<typeof listInstalledModules>[1]) => Object.fromEntries((await listInstalledModules(as(), trust)).map(plugin => [plugin.name, plugin.trust]))
     expect(await byName({ shop: { level: 'trusted', by: 'signature', key: 'rg-digital' } })).toEqual({
       shop: { level: 'trusted', by: 'signature', signedBy: 'rg-digital' },

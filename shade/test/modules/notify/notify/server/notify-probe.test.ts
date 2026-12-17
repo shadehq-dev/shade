@@ -6,7 +6,7 @@ import probe, { appointmentBooked } from '../../../../testing/fixtures/modules/n
 
 /* The `notify-probe` fixture (decision 0002 point 2): a module's planned notification through the public SDK. */
 
-describe('notify-probe: a reminder a plugin plans', () => {
+describe('notify-probe: a reminder a module plans', () => {
   let instance: TestInstance
   const sent: OutgoingEmail[] = []
   const mail = { send: async (message: OutgoingEmail) => void sent.push(message) }

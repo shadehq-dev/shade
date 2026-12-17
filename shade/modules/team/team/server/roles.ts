@@ -47,9 +47,9 @@ function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'mo
   const plugin = role?.module ?? null
   const allowed = new Set(plugin ? moduleActions(plugin) : assignable())
   const refused = chosen.filter(action => !allowed.has(action))
-  if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: plugin ? `Not one of the ${plugin} plugin's actions: ${refused.join(', ')}` : `Not allowed in a custom role: ${refused.join(', ')}` }])
+  if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: plugin ? `Not one of the ${plugin} module's actions: ${refused.join(', ')}` : `Not allowed in a custom role: ${refused.join(', ')}` }])
   const missing = (role?.required ?? []).filter(action => !chosen.includes(action))
-  if (missing.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: `The ${plugin ?? ''} plugin's role always holds these: ${missing.join(', ')}`, key: 'team.errors.requiredActions', params: { actions: missing.join(', ') } }])
+  if (missing.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: `The ${plugin ?? ''} module's role always holds these: ${missing.join(', ')}`, key: 'team.errors.requiredActions', params: { actions: missing.join(', ') } }])
   return chosen
 }
 
@@ -61,7 +61,7 @@ type CustomRoleRow = typeof teamRoles.$inferSelect
  */
 function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'module'>): void {
   const problem = role?.module && Object.keys(rules).length
-    ? `The ${role.module} plugin's role holds no collection's actions, so it has no field rules`
+    ? `The ${role.module} module's role holds no collection's actions, so it has no field rules`
     : fieldRuleProblem(rules)
   if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: problem }])
 }
@@ -72,7 +72,7 @@ function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'module'>
  */
 function checkEntryLimits(limits: EntryLimits, role?: Pick<CustomRoleRow, 'module'>): void {
   const problem = role?.module && Object.keys(limits).length
-    ? `The ${role.module} plugin's role holds no collection's actions, so it has no entry limits`
+    ? `The ${role.module} module's role holds no collection's actions, so it has no entry limits`
     : entryLimitProblem(limits)
   if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: problem }])
 }
@@ -224,7 +224,7 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     const [role] = await tx.select().from(teamRoles).where(eq(teamRoles.key, key)).for('update')
     if (!role) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     if (role.module && installedModules().some(plugin => plugin.name === role.module)) {
-      throw conflict({ key: 'team.errors.moduleRoleInstalled', params: { plugin: role.module } }, `This role belongs to the ${role.module} plugin: it goes when the plugin is removed`)
+      throw conflict({ key: 'team.errors.moduleRoleInstalled', params: { plugin: role.module } }, `This role belongs to the ${role.module} plugin: it goes when the module is removed`)
     }
     const [used] = await tx.select({ teamMembers: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
     if (used!.teamMembers > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.teamMembers } }, `${used!.teamMembers} team member(s) have this role: give them another role first`)
@@ -266,7 +266,7 @@ export async function syncModuleRoles(ctx: { db: Database }, plugins: readonly P
         if (!before) {
           const actions = sorted([...required, ...defaults])
           await tx.insert(teamRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), module: plugin.name, required, declared: defaults })
-          await recordAudit({ db: tx }, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, grants: roleGrants({ actions, gives }), required } })
+          await recordAudit({ db: tx }, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} module's role ${name}`, meta: { plugin: plugin.name, grants: roleGrants({ actions, gives }), required } })
           continue
         }
         // Newly declared defaults join; an admin's choices stay, within the module's actions.
@@ -279,7 +279,7 @@ export async function syncModuleRoles(ctx: { db: Database }, plugins: readonly P
           action: 'roles.update',
           targetType: 'role',
           targetId: key,
-          summary: `Updated the ${plugin.name} plugin's role ${before.name}`,
+          summary: `Updated the ${plugin.name} module's role ${before.name}`,
           meta: { plugin: plugin.name, added: actions.filter(action => !was.actions.includes(action)), removed: was.actions.filter(action => !actions.includes(action)), required, gives }
         })
       }
@@ -314,13 +314,13 @@ async function dropModuleRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'v
         action: 'team.manage',
         targetType: 'team-member',
         targetId: member.id,
-        summary: `Deactivated ${member.email}: the ${role.module ?? ''} plugin's role ${role.name} is gone`,
+        summary: `Deactivated ${member.email}: the ${role.module ?? ''} module's role ${role.name} is gone`,
         meta: { plugin: role.module, changes: { active: { from: member.active, to: false }, customRole: { from: role.key, to: null } } }
       })
     }
   }
   await tx.delete(teamRoles).where(eq(teamRoles.key, role.key))
-  await recordAudit({ db: tx }, ctx, { action: 'roles.delete', targetType: 'role', targetId: role.key, summary: `Removed the ${role.module ?? ''} plugin's role ${role.name}`, meta: { plugin: role.module, members: members.length } })
+  await recordAudit({ db: tx }, ctx, { action: 'roles.delete', targetType: 'role', targetId: role.key, summary: `Removed the ${role.module ?? ''} module's role ${role.name}`, meta: { plugin: role.module, members: members.length } })
   return members.length
 }
 

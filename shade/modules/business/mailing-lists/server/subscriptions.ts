@@ -39,7 +39,7 @@ const newToken = () => randomBytes(32).toString('base64url')
 /** The module a bulk call is made by; core's own code has no lists, and a module needs the `email` capability. */
 async function bulkModule(ctx: ServiceContext): Promise<string> {
   const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'mailingLists.errors.bulkModulesOnly' }, 'Lists belong to a plugin')
+  if (!plugin) throw forbidden({ key: 'mailingLists.errors.bulkModulesOnly' }, 'Lists belong to a module')
   await requireCapability(ctx, 'email')
   return plugin
 }

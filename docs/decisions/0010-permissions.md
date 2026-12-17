@@ -20,9 +20,9 @@ only because the email service checked no permission. Plugins had their own acto
 
 ## What it decides
 1. **Principals.** Everything that acts is one of six kinds: **member** (a team member, person or AI account),
-   **token** (always of a member), **plugin** (a plugin acting as itself), **program** (an approved client program),
+   **token** (always of a member), **package** (an installed module acting as itself), **program** (an approved client program),
    **system** (core's unattended work) and **account** (a visitor signed in with an account). Each request or job has exactly one;
-   running plugin code for the caller keeps the caller's, acting as the plugin uses the plugin's. The principal is the
+   running module code for the caller keeps the caller's, acting as the module uses the module's. The principal is the
    kernel's: recorded when it makes the context with the tenant it acts in, it travels with every context made from it,
    and code that makes a context over it can't change it.
 2. **A grant** is an action, optionally with **conditions**, which only narrow. Two exist, for collection actions only:
@@ -103,7 +103,7 @@ only because the email service checked no permission. Plugins had their own acto
      membership names an organisation the account belongs to and leaving it ends the membership
      ([0009](0009-signing-in.md) points 21 to 31). Who gives roles is the grant `accounts.roles.give` with
      `roles: [...]`, as `team.roles.give` is for the team.
-   - **Capabilities** ([0011](0011-trusted-and-untrusted-plugins.md)) decide what a plugin's code may reach, not which
+   - **Capabilities** ([0011](0011-trusted-and-untrusted-modules.md)) decide what a plugin's code may reach, not which
      data operations it performs: a separate layer, where trust is one property of a capability.
    - **The website plugin's editor roles** (website:0003) stay: designer and builder are its actions; node locks are
      data inside the tree, not permissions.
@@ -196,10 +196,10 @@ only because the email service checked no permission. Plugins had their own acto
     - 16.3. The email service checks a permission like every service: sending core's own mail, held by the system and
       admins. A service sending mail on a person's behalf checks its own action first, then sends as the system. A
       plugin's mail keeps its `email` capability; core's sending is never a plugin's, MCP's or a custom role's.
-    - 16.4. A plugin's own work keeps its plugin actor ([0011](0011-trusted-and-untrusted-plugins.md)); nothing here
+    - 16.4. A plugin's own work keeps its plugin actor ([0011](0011-trusted-and-untrusted-modules.md)); nothing here
       widens a plugin.
 17. **Plugin roles** (13 November 2026). A plugin may declare team roles of its own in its manifest
-    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). They are custom roles of that plugin (point 13), under
+    ([0012](0012-the-module-sdk-and-how-modules-connect.md)). They are custom roles of that plugin (point 13), under
     `<plugin>.<role>`, given to an editor like any custom role, so "not too many admins" is solved without widening a
     role.
     - 17.1. **Only the plugin's own.** Each role has a label and description, `required` actions it always holds,
@@ -315,9 +315,9 @@ only because the email service checked no permission. Plugins had their own acto
     - A manager learns whether an address has a confirmed account. Accepted: managers are the client's trusted host.
     - Every change is audited with who gave it (an account giving it through the plugin is in the entry). Giving a role
       that gives others raises the `account-roles` alert ([0018](0018-errors-alerts-and-security-testing.md)).
-26. **Plugins stay apart.** A plugin reads and gives only its own roles. One that requires another may check the
-    abilities of roles that plugin shares ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), named
-    `<plugin>:<ability>`, and never gives them. An ability of a plugin it does not require, or one no shared role gives,
+26. **Modules stay apart.** A module reads and gives only its own roles. One that requires another may check the
+    abilities of roles that module shares ([0012](0012-the-module-sdk-and-how-modules-connect.md)), named
+    `<module>:<ability>`, and never gives them. An ability of a module it does not require, or one no shared role gives,
     is refused at load and left out at start. The consent lists the shared roles on the provider and the abilities
     checked on the consumer, in English and Dutch like every consent line.
 27. **Abilities are not actions, and the two never cross.** Team members' actions are checked by `can()` (the admin,
@@ -435,7 +435,7 @@ What is left: the owner's own mailbox. Whoever reads it can confirm or reset any
 email-based sign-in; a confirmed account whose password a stranger chose needs the owner's help, and a reset ends it.
 Better Auth's limiter for the team counts per process: a second line only, SHADE's is the one that holds. The advisory
 check reads GitHub; reviewing what it finds stays a person's work. Trusted plugins and `shade-site` could import Better
-Auth or reach the accounts' auth through the API's process ([0011](0011-trusted-and-untrusted-plugins.md)); they can run
+Auth or reach the accounts' auth through the API's process ([0011](0011-trusted-and-untrusted-modules.md)); they can run
 the same import scan (`modulesIn` in `shade/test/modules/team/team/server/auth.test.ts`) in their own tests, and until they
 do their reviews check it.
 

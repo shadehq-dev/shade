@@ -9,7 +9,7 @@ import { emitImmediate } from './emit.ts'
 /*
  * Refusals on the bus (decision 0018 point 6, RS4d): a refusal is an immediate-only event outside any transaction,
  * `kernel.refusal.recorded`, emitted by the kernel's `recordRefusal` — the one recorder. It is never written to `events`,
- * never durable, never heard by a plugin or a webhook, never part of a chain. Core's immediate subscribers record it:
+ * never durable, never heard by a module or a webhook, never part of a chain. Core's immediate subscribers record it:
  * the audit module writes the entry (one for the first refusal of a subject in its window, on the counters port), the
  * errors module keeps the hour's exact count of permission and plugin refusals for the alert rules. Recording never
  * throws and never changes the answer: a subscriber that fails is logged.
@@ -72,7 +72,7 @@ export type RefusalContext = DataContext & Partial<Pick<ServiceContext, 'via' | 
 /**
  * Records a refusal on the bus (decision 0018 point 6): emits `kernel.refusal.recorded` immediately, outside any
  * transaction, and core's immediate subscribers record it — the audit entry for the first refusal of the subject in
- * its window, the hour's exact count for a permission or a plugin refusal. Never throws and never changes the answer:
+ * its window, the hour's exact count for a permission or a module refusal. Never throws and never changes the answer:
  * the refusal stands when it cannot be recorded, and the kernel's log says why. Returns whether the refusal was
  * emitted on the bus.
  */
@@ -109,9 +109,9 @@ export interface ModuleRefusal {
  */
 export async function recordModuleRefusal(ctx: ServiceContext, refusal: ModuleRefusal, now = Date.now()): Promise<boolean> {
   const plugin = ctx.plugin
-  if (!plugin) throw new Error('recordModuleRefusal records a plugin\'s refusal: call it with the context SHADE gave the plugin\'s code')
-  if (!refusal.action.startsWith(`${plugin}.`)) throw new Error(`A plugin's refusal is its own audit action: "${refusal.action}" does not start with "${plugin}."`)
-  if (!Number.isSafeInteger(refusal.windowMs) || refusal.windowMs < 60_000) throw new Error('A plugin\'s refusal window is a whole number of milliseconds, at least a minute')
+  if (!plugin) throw new Error('recordModuleRefusal records a module\'s refusal: call it with the context SHADE gave the module\'s code')
+  if (!refusal.action.startsWith(`${plugin}.`)) throw new Error(`A module's refusal is its own audit action: "${refusal.action}" does not start with "${plugin}."`)
+  if (!Number.isSafeInteger(refusal.windowMs) || refusal.windowMs < 60_000) throw new Error('A module\'s refusal window is a whole number of milliseconds, at least a minute')
   return recordRefusal(ctx, {
     kind: `plugin-${plugin}`,
     subject: `${refusal.action}:${refusal.subject}`,

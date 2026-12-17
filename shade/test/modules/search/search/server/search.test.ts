@@ -225,7 +225,7 @@ describe('search (decision 0008 point 12)', () => {
   })
 
   it('holds the entry\'s lock only for the writes: a slow plugin searchText runs before the transaction (evaluation P44)', async () => {
-    // The plugin's searchText for the page's json field waits on a gate the test holds (the SDK's type is sync; the
+    // The module's searchText for the page's json field waits on a gate the test holds (the SDK's type is sync; the
     // thread task awaits what the function gives, so a promise works at runtime).
     let started!: () => void
     const began = new Promise<void>((resolve) => {
@@ -246,7 +246,7 @@ describe('search (decision 0008 point 12)', () => {
 
     const running = indexEntry(admin(), PAGES, page.id)
     await began
-    // While the plugin's searchText is still running, the entry's advisory lock is free and nothing is written yet.
+    // While the module's searchText is still running, the entry's advisory lock is free and nothing is written yet.
     const lockKey = `shade:search.entry:${PAGES}:${page.id}`
     const [taken] = await test.owner.execute<{ taken: boolean }>(sql`select pg_try_advisory_lock(hashtext(${lockKey})) as taken`)
     expect(taken!.taken).toBe(true)

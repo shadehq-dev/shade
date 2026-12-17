@@ -61,7 +61,7 @@ describe('personal data per person', () => {
     expect(JSON.stringify(entry)).not.toContain('ann@')
   })
 
-  it('erases a plugin’s data of a user before the user account, so its erase still finds the account (review F2)', async () => {
+  it('erases a module’s data of a user before the user account, so its erase still finds the account (review F2)', async () => {
     // As a module's erase does with `ownedBy`: its rows are found through the account, which must still be there, read
     // as the module through the narrow view of accounts that a module whose tables refer to accounts reads.
     registerPersonalData({ key: 'probe.notes', label: 'x', find: async () => [], erase: async (ctx, email) => {
@@ -81,7 +81,7 @@ describe('personal data per person', () => {
 
   it('records what it erased before a source failed, and which one, then fails (review F2)', async () => {
     registerPersonalData({ key: 'probe.broken', label: 'x', find: async () => [], erase: async () => {
-      throw new Error('The plugin’s erase failed')
+      throw new Error('The module’s erase failed')
     } })
     try {
       await seed()
@@ -129,7 +129,7 @@ describe('personal data per person', () => {
     await expect(findPersonalData(ctx(), { email: 'not an address' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('finds a person in uninstalled plugins\' backups, and keeps the backup whole', async () => {
+  it('finds a person in uninstalled modules\' backups, and keeps the backup whole', async () => {
     await test.owner.insert(tables.moduleBackups).values([
       { module: 'bookings', version: '1', rows: 2, data: { bookings: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
       { module: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }

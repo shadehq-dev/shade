@@ -39,7 +39,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       try {
         listener(stage)
       } catch (error) {
-        log.error('a listener of the untrusted plugins\' reload failed', { error })
+        log.error('a listener of the untrusted modules\' reload failed', { error })
       }
     }
   }
@@ -85,7 +85,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       untrustedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
       untrustedVersion = version
     }
-    step('reading the untrusted plugins')
+    step('reading the untrusted modules')
     await refreshInstalledModuleSwitch({ db })
     step('reading the switches')
     // The worker calls off the schedules of modules switched off or removed before their sandbox stops (decision 0011 point 20).
@@ -98,11 +98,11 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       reportRecovered('sandbox')
     } catch (error) {
       step('the sync that failed (queue and starts)')
-      if (reportOnce('sandbox', 'untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error })
+      if (reportOnce('sandbox', 'untrusted modules could not start', error)) await runtime().reportError({ source: 'sandbox', error })
     }
     // ...and starts the schedules of those switched on once their sandbox runs.
     tell('synced')
-    const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
+    const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the modules', steps)
     if (warning) log.warn(warning)
   }
 
@@ -111,7 +111,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
   // then undo the one after it: the module an admin just switched on stopped again. In turn, each reads after the one
   // before it has synced.
   const reloadInTurn = oneAtATime((cause: ReloadCause | undefined, queuedMs: number) =>
-    reloadUntrusted({ action: cause?.action ?? 'the regular re-read of the plugins', steps: { ...cause?.steps, 'waiting for an earlier reload': queuedMs } }))
+    reloadUntrusted({ action: cause?.action ?? 'the regular re-read of the modules', steps: { ...cause?.steps, 'waiting for an earlier reload': queuedMs } }))
 
   return {
     reload: reloadInTurn,

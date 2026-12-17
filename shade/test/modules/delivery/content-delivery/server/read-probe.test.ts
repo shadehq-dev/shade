@@ -10,7 +10,7 @@ import probe from '../../../../testing/fixtures/modules/read-probe/module.ts'
 
 /* The `read-probe` fixture (decision 0002 point 2): a module's read model on the content API through the public SDK. */
 
-describe('read-probe: a plugin\'s read model', () => {
+describe('read-probe: a module\'s read model', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

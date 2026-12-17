@@ -47,7 +47,7 @@ const listening = (name: string) => defineModule({
 const shop = listening('shop')
 const listener = listening('listener')
 
-describe('the plugin switch as an event', () => {
+describe('the module switch as an event', () => {
   let test: TestDatabase
 
   beforeAll(async () => {
@@ -65,7 +65,7 @@ describe('the plugin switch as an event', () => {
   /** The modules' deliveries, as the worker runs them. */
   const deliver = async () => void await runQueuedJobs(admin())
 
-  it('tells the plugins about the switch, with the item pages\' redirect when switched off', async () => {
+  it('tells the modules about the switch, with the item pages\' redirect when switched off', async () => {
     await setModuleEnabled(admin(), 'listener', { enabled: true })
     await deliver()
     heard.length = 0
@@ -113,7 +113,7 @@ describe('the plugin switch as an event', () => {
     }
   })
 
-  it('checks the plugin guards again within the switch: business that came in while it waited still blocks (the concurrency pass)', async () => {
+  it('checks the module guards again within the switch: business that came in while it waited still blocks (the concurrency pass)', async () => {
     await setModuleEnabled(admin(), 'shop', { enabled: true })
     // The turn-off checks the guards, then waits for the module switch; meanwhile an appointment is booked.
     const lock = await holdLock(test.db, 'packages')
@@ -129,7 +129,7 @@ describe('the plugin switch as an event', () => {
     }
   })
 
-  it('tells the plugins that are on which settings of a plugin changed, after the save, and nothing for a save that changes none', async () => {
+  it('tells the modules that are on which settings of a module changed, after the save, and nothing for a save that changes none', async () => {
     await setModuleEnabled(admin(), 'shop', { enabled: true })
     await setModuleEnabled(admin(), 'listener', { enabled: true })
     await deliver()
@@ -144,7 +144,7 @@ describe('the plugin switch as an event', () => {
   })
 })
 
-describe('the plugin switch and the address list', () => {
+describe('the module switch and the address list', () => {
   let test: TestDatabase
   const things: PublishedAddress[] = [{ collection: 'mapper-things', id: 't1', locale: 'nl', slug: 'dingen/een', path: '/dingen/een', title: 'Ding', noindex: false, publishedAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }]
   const mapper = defineModule({

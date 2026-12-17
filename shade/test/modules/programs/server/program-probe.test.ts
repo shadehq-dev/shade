@@ -4,7 +4,7 @@ import probe, { priceOf } from '../../../testing/fixtures/modules/program-probe/
 
 /* The `program-probe` fixture (decision 0002 point 2): a client's program called through the public SDK. */
 
-describe('program-probe: a plugin that calls the client\'s program', () => {
+describe('program-probe: a module that calls the client\'s program', () => {
   let instance: TestInstance
   beforeAll(async () => {
     instance = await testInstance([probe])

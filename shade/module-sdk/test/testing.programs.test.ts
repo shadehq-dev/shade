@@ -23,7 +23,7 @@ describe('fakeProgramHost', () => {
   })
   afterAll(() => shop.close())
 
-  it('answers a plugin\'s calls with what the test chose, keeps them, and leaves the capability in charge', async () => {
+  it('answers a module\'s calls with what the test chose, keeps them, and leaves the capability in charge', async () => {
     const fake = await fakeProgramHost(shop.db, {
       'price-model': call => ({ status: 201, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: call.path, price: 12 }) }),
       'other-model': undefined

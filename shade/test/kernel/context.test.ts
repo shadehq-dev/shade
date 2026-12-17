@@ -37,7 +37,7 @@ describe('a context on a transaction', () => {
   }
   const notes = async () => (await test.owner.execute<{ text: string }>(sql`select text from notes`)).map(row => row.text)
 
-  it('keeps the plugin, and leaves the lazy parts lazy', async () => {
+  it('keeps the module, and leaves the lazy parts lazy', async () => {
     const { ctx, opened } = plugin()
     await inTransaction(ctx, async (txCtx) => {
       expect(moduleOfContext(txCtx)).toBe('shop')
@@ -109,7 +109,7 @@ describe('the handle each context gets from the kernel', () => {
     await test.drop()
   })
 
-  it('scopes the system\'s to the kernel and a plugin\'s to the plugin, in the one tenant, and records the tenant', () => {
+  it('scopes the system\'s to the kernel and a module\'s to the module, in the one tenant, and records the tenant', () => {
     const root = rootContext(test.db, 'rebuild')
     expect(scopeOf(root.db)).toEqual({ owner: 'kernel', tenant: 'main' })
     expect(principalOf(root)?.tenant).toBe('main')
@@ -120,8 +120,8 @@ describe('the handle each context gets from the kernel', () => {
   })
 })
 
-describe('systemContext over a plugin’s context', () => {
-  it('is no plugin’s: core’s own work never carries the plugin it was called in', () => {
+describe('systemContext over a module’s context', () => {
+  it('is no plugin’s: core’s own work never carries the module it was called in', () => {
     const base = { db: {}, actor: null, via: 'test' } as unknown as ServiceContext
     for (const moduleCtx of [asModule(base, 'shop'), forModule(base, 'shop')]) {
       const system = systemContext(moduleCtx, 'mail', moduleCtx.via)
@@ -138,14 +138,14 @@ describe('systemContext over a plugin’s context', () => {
 describe('requireModuleOfContext', () => {
   const base = { actor: null, via: 'test' } as unknown as ServiceContext
 
-  it('gives the plugin a context was made for, also on one derived from it', () => {
+  it('gives the module a context was made for, also on one derived from it', () => {
     const ctx = asModule(base, 'shop')
     expect(requireModuleOfContext(ctx, 'nextNumber')).toBe('shop')
     expect(requireModuleOfContext(Object.create(ctx) as ServiceContext, 'nextNumber')).toBe('shop')
   })
 
-  it('refuses the contexts core made for itself and one a plugin made up, naming what asked', () => {
-    const message = (what: string) => `${what} needs the context SHADE gave the plugin’s code: not one made up`
+  it('refuses the contexts core made for itself and one a module made up, naming what asked', () => {
+    const message = (what: string) => `${what} needs the context SHADE gave the module’s code: not one made up`
     expect(() => requireModuleOfContext(base, 'nextNumber')).toThrow(message('nextNumber'))
     expect(() => requireModuleOfContext({ ...base, plugin: 'shop' }, 'lockKey')).toThrow(message('lockKey'))
     expect(() => requireModuleOfContext(systemContext(asModule(base, 'shop'), 'sweep'), 'hold')).toThrow(message('hold'))
@@ -167,7 +167,7 @@ describe('rootContext', () => {
     expect(ctx.plugin).toBeUndefined()
   })
 
-  it('holds what the system holds and nothing a plugin or a person would', () => {
+  it('holds what the system holds and nothing a module or a person would', () => {
     const ctx = rootContext(db, 'plugin roles')
     for (const action of systemActions()) expect(can(ctx.actor, action as Action)).toBe(true)
     expect(can(ctx.actor, 'team.manage')).toBe(false)
@@ -215,14 +215,14 @@ describe('rootContext', () => {
     }
   })
 
-  it('never takes the actor, the database or a plugin from the ports', () => {
+  it('never takes the actor, the database or a module from the ports', () => {
     const ctx = rootContext(db, 'x', { actor: { id: 'a', role: 'admin', name: 'Admin' }, db: {}, plugin: 'shop' } as never)
     expect(ctx.actor?.role).toBe('system')
     expect(ctx.db).toBe(db)
     expect(moduleOfContext(ctx)).toBeNull()
   })
 
-  it('is built by the kernel as a context core made: it asks nothing of a plugin', () => {
+  it('is built by the kernel as a context core made: it asks nothing of a module', () => {
     expect(() => requireModuleOfContext(rootContext(db, 'x'), 'hold')).toThrow('hold needs the context SHADE gave')
   })
 })

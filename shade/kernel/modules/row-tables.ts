@@ -10,7 +10,7 @@ import { snakeName } from './names.ts'
 /** What the modules module does with every module's tables (decision 0011): the backup and the export read, the clean-up deletes. */
 const PLUGINS: RowOpening = { to: 'packages', verbs: ['select', 'delete'], why: 'the uninstall backup, the instance export and the clean-up on uninstall' }
 /** Content reads and writes a module's collections as it does its own (decision 0019 point 10.2). */
-const CONTENT: RowOpening = { to: 'content', verbs: ['select', 'insert', 'update', 'delete'], why: 'the plugin\'s collections are entries: content reads and writes them' }
+const CONTENT: RowOpening = { to: 'content', verbs: ['select', 'insert', 'update', 'delete'], why: 'the module\'s collections are entries: content reads and writes them' }
 /** The accounts module checks a role given for one row of a module's scope table (decision 0010 point 22). */
 const ACCOUNT_SCOPE: RowOpening = { to: 'accounts', verbs: ['select'], why: 'an account role given per row of this table is checked against it' }
 /** The accounts module finds, exports and erases an account's profile row (decision 0009 point 16). */

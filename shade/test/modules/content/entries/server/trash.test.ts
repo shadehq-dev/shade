@@ -194,7 +194,7 @@ describe('the trash (decision 0008 point 14)', () => {
     expect(rebuilds).toEqual(['delete note "Notitie"', 'untrash note "Notitie"'])
   })
 
-  it('backs up and forgets the entries of a plugin in the trash when it is uninstalled', async () => {
+  it('backs up and forgets the entries of a module in the trash when it is uninstalled', async () => {
     const page = await createPage('Weg', 'weg')
     await deleteEntry(admin(), PAGES, page.id)
     const trash = moduleOwnedData().find(owned => owned.key === 'trash')!

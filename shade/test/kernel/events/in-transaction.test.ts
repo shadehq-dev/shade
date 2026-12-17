@@ -126,7 +126,7 @@ describe('in-transaction delivery (decision 0019 point 9)', () => {
       .toThrow(`only the kernel's list IN_TRANSACTION_SUBSCRIBERS (${IN_TRANSACTION_SUBSCRIBERS.join(', ')}) may register one`)
     expect(() => subscribe(AUDIT_RECORD, 'probe.hook', handler, { delivery: 'transaction' }))
       .toThrow(`only the kernel's list IN_TRANSACTION_SUBSCRIBERS (${IN_TRANSACTION_SUBSCRIBERS.join(', ')}) may register one`)
-    // A module's or plugin's own registration, through the manifest part `on`, is refused at start.
+    // A module's or module's own registration, through the manifest part `on`, is refused at start.
     expect(() => subscribe(AUDIT_RECORD, 'package:hooked:on:probe.parcel.sent', handler, {
       delivery: 'transaction',
       plugin: { name: 'hooked', from: 'catalog' }

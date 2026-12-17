@@ -29,7 +29,7 @@ describe('consent categories in a page\'s language', () => {
 
   const published = async (locale: string, siteDefault: string) => publicConsentCategories(await activeConsentCategories({} as never), locale, siteDefault)
 
-  it('reads the texts from the plugin\'s file for the page\'s language, else the site\'s default, else English', async () => {
+  it('reads the texts from the module\'s file for the page\'s language, else the site\'s default, else English', async () => {
     setModuleMessages('maps', files)
     expect((await published('nl-BE', 'en'))[0]).toMatchObject({ key: 'maps.embed', label: 'Kaarten', description: 'Kaarten van de kaartendienst laden.', purpose: 'De kaart op de pagina tonen.' })
     expect((await published('de', 'nl'))[0]?.label).toBe('Kaarten')

@@ -51,7 +51,7 @@ registerManifestPart({
     const { routes, site } = read as ModuleRead
     for (const key of Object.keys(read)) if (key !== 'routes' && key !== 'site') problems.push(`read.${key} is not a part SHADE knows`)
     // The module's name is its read models' prefix: never one of core's read routes.
-    if (Array.isArray(routes) && routes.length && CORE_READ_SEGMENTS.has(plugin.name)) problems.push(`read routes: /api/v1/content/${plugin.name} is core's, so a plugin named ${plugin.name} serves no read models`)
+    if (Array.isArray(routes) && routes.length && CORE_READ_SEGMENTS.has(plugin.name)) problems.push(`read routes: /api/v1/content/${plugin.name} is core's, so a module named ${plugin.name} serves no read models`)
     for (const route of Array.isArray(routes) ? routes : []) {
       if (typeof route?.path !== 'string' || !READ_PATH.test(route.path)) {
         problems.push(`read route "${String(route?.path)}": a path such as /pages/by-slug, lowercase segments or :names`)
@@ -132,7 +132,7 @@ registerManifestPart({
 registerCapability<Record<string, never>>({
   name: 'content',
   sandboxName: 'content:read',
-  untrusted: (_params, lines) => (lines.length ? [`an untrusted plugin may only read content, not serve it: ${lines.join(', ')}`] : []),
+  untrusted: (_params, lines) => (lines.length ? [`an untrusted module may only read content, not serve it: ${lines.join(', ')}`] : []),
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'content'),
   canBeOptional: lines => lines.length === 0,

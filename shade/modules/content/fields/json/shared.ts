@@ -57,7 +57,7 @@ export const jsonField: SharedFieldType<JsonField> = {
   schema: () => ({ value: z.unknown() }),
   plan: (field, { name, fieldPath, column }) => column({ name, fieldPath, type: field.valueType ? { kind: 'jsonb', tsType: field.valueType.name, from: field.valueType.from } : { kind: 'jsonb', tsType: 'unknown' }, notNull: false }),
   validate: (field, { label, problems }) => {
-    if (typeof field.check !== 'string' || !FIELD_CHECK_NAME.test(field.check)) problems.push(`${label}: check must name a plugin's field check, as <plugin>:<name>`)
+    if (typeof field.check !== 'string' || !FIELD_CHECK_NAME.test(field.check)) problems.push(`${label}: check must name a module's field check, as <plugin>:<name>`)
     // Its check decides what is empty and what may be published; a default would skip it.
     if (field.required) problems.push(`${label}: required has no effect on a json field: its check refuses an empty value`)
     if (field.defaultValue !== undefined) problems.push(`${label}: a json field has no defaultValue: its check gives the empty value`)

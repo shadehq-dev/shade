@@ -54,20 +54,20 @@ describe('trustOf (decision 0011)', () => {
     }
     // And the claims are refused outright: as top-level keys of a manifest or a package …
     expect(trustClaimProblems({ name: 'x', trust: 'trusted', trusted: true, approval: {} })).toEqual([
-      '"trust" is not allowed: SHADE decides whether a plugin is trusted, never the plugin',
-      '"trusted" is not allowed: SHADE decides whether a plugin is trusted, never the plugin',
-      '"approval" is not allowed: SHADE decides whether a plugin is trusted, never the plugin'
+      '"trust" is not allowed: SHADE decides whether a module is trusted, never the module',
+      '"trusted" is not allowed: SHADE decides whether a module is trusted, never the module',
+      '"approval" is not allowed: SHADE decides whether a module is trusted, never the module'
     ])
     expect(trustClaimProblems({ name: 'x', description: 'trusted', capabilities: {} })).toEqual([])
     // … by the loader, whatever the module's kind …
     for (const key of TRUST_CLAIM_KEYS) {
       const manifest = { name: 'claims-trust', version: '1.0.0', description: 'x', [key]: true } as never
-      expect(() => validateModule(manifest)).toThrow(`"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin`)
+      expect(() => validateModule(manifest)).toThrow(`"${key}" is not allowed: SHADE decides whether a module is trusted, never the module`)
       expect(() => validateModule(manifest, 'untrusted')).toThrow(`"${key}" is not allowed`)
     }
     // … and `sandbox`, which only the code building a sandbox package's module sets, on a trusted module …
     const boxed = { name: 'claims-sandbox', version: '1.0.0', description: 'x', sandbox: { author: null, capabilities: [], hosts: [], installedAt: '2026-11-26T10:00:00.000Z' } }
-    expect(() => validateModule(boxed)).toThrow('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
+    expect(() => validateModule(boxed)).toThrow('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the module')
     expect(() => validateModule(boxed, 'untrusted')).not.toThrow()
     // … and by the sandbox package's strict schema.
     expect(SandboxPackageFile.safeParse(sandboxPackage).success).toBe(true)

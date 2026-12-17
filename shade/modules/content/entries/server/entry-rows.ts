@@ -30,7 +30,7 @@ export const can = (ctx: ServiceContext, model: Model, verb: Verb) => {
   // owner's checks (decision 0010 point 4).
   if (verb === 'delete' && ctx.actor?.role === 'ai') {
     const owner = installedModules().find(plugin => plugin.collections?.some(collection => collection.slug === model.slug))?.name ?? null
-    if (!owner || moduleOfContext(ctx) !== owner) throw forbidden({ key: 'entries.errors.aiOwnTool' }, 'Only the plugin that owns this collection deletes its entries for the AI')
+    if (!owner || moduleOfContext(ctx) !== owner) throw forbidden({ key: 'entries.errors.aiOwnTool' }, 'Only the module that owns this collection deletes its entries for the AI')
   }
 }
 export const SINGLETON_ID = 1

@@ -57,12 +57,12 @@ describe('createUntrustedSync', () => {
     // Like the real loader: a module whose name a trusted module has is refused.
     fake.setUntrusted.mockImplementation((plugins) => {
       const refused = plugins.find(plugin => plugin.name.startsWith('refused-'))
-      if (refused) throw new Error(`Untrusted plugin "${refused.name}" has the name of a trusted plugin`)
+      if (refused) throw new Error(`Untrusted plugin "${refused.name}" has the name of a trusted module`)
     })
   })
 
   describe('the per-plugin exclusion loop', () => {
-    it('leaves a plugin that cannot be loaded out and loads the others', async () => {
+    it('leaves a module that cannot be loaded out and loads the others', async () => {
       fake.rows.mockResolvedValue([row('first'), row('refused-one'), row('last')])
       const sync = create()
       await sync.reload(undefined)
@@ -70,7 +70,7 @@ describe('createUntrustedSync', () => {
       expect(fake.sync).toHaveBeenCalledExactlyOnceWith([row('first'), row('last')])
     })
 
-    it('reports the plugin that failed to the error log once, with its name', async () => {
+    it('reports the module that failed to the error log once, with its name', async () => {
       fake.rows.mockResolvedValue([row('first'), row('refused-two')])
       const sync = create()
       fake.version.mockResolvedValueOnce('1').mockResolvedValueOnce('2')
@@ -81,7 +81,7 @@ describe('createUntrustedSync', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'package:refused-two', plugin: 'refused-two', error: expect.any(Error) })
     })
 
-    it('keeps the plugins loaded before the failing one, each checked together with them', async () => {
+    it('keeps the modules loaded before the failing one, each checked together with them', async () => {
       fake.rows.mockResolvedValue([row('a'), row('b'), row('refused-three'), row('c')])
       await create().reload(undefined)
       const tried = fake.setUntrusted.mock.calls.map(([plugins]) => plugins.map(plugin => plugin.name))
@@ -97,7 +97,7 @@ describe('createUntrustedSync', () => {
   })
 
   describe('reading', () => {
-    it('reads the plugins again only when their version changed', async () => {
+    it('reads the modules again only when their version changed', async () => {
       fake.rows.mockResolvedValue([row('p')])
       const sync = create()
       await sync.reload(undefined)
@@ -111,7 +111,7 @@ describe('createUntrustedSync', () => {
       expect(fake.rows).toHaveBeenCalledTimes(2)
     })
 
-    it('syncs only the plugins that are on', async () => {
+    it('syncs only the modules that are on', async () => {
       fake.rows.mockResolvedValue([row('on'), row('off')])
       fake.isOn.mockImplementation(name => name === 'on')
       await create().reload(undefined)

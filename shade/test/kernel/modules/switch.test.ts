@@ -7,7 +7,7 @@ describe('installedModuleOf (architecture review, bug 4)', () => {
     setCollectionOwners([])
   })
 
-  it('gives a collection to the plugin with the longest matching name, so shop and shop-extra don’t collide', () => {
+  it('gives a collection to the module with the longest matching name, so shop and shop-extra don’t collide', () => {
     setInstalledModuleSwitch(['shop', 'shop-extra'], ['shop-extra'])
     expect(installedModuleOf('shop-items')).toBe('shop')
     expect(installedModuleOf('shop-extra-items')).toBe('shop-extra')
@@ -44,7 +44,7 @@ describe('installedModuleOf (architecture review, bug 4)', () => {
 describe('isInstalledModuleOn (second architecture review)', () => {
   afterEach(() => setInstalledModuleSwitch([], []))
 
-  it('is on for known plugins that are on, and off for names the catalog does not know', () => {
+  it('is on for known modules that are on, and off for names the catalog does not know', () => {
     // Not set (tests, scripts): nothing is off.
     expect(isInstalledModuleOn('anything')).toBe(true)
     setInstalledModuleSwitch(['shop', 'blog'], ['shop'])

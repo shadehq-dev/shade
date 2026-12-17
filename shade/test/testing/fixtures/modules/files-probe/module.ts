@@ -9,7 +9,7 @@ export default defineModule({
   name: 'files-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with private files.',
+  description: 'Test only: a module with private files.',
   capabilities: { files: { maxBytes: 1_000_000, data: { purpose: 'The invoices it made', personal: 'none' } } }
 })
 

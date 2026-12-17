@@ -71,7 +71,7 @@ export async function updateAccountSettings(ctx: ServiceContext, input: AccountS
     const settings: AccountSettings = { ...before, ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) }
     if (settings.enabled && (await missingDependencies(tx, PROVIDER)).includes('email')) throw conflict({ key: 'accounts.errors.setUpEmail' }, 'Set up email first: accounts confirm their address by email')
     // A module that is on and requires the accounts capability needs accounts (provider settings, decision 0011 point 11).
-    if (!settings.enabled && (await neededBy(tx, PROVIDER)).plugins) throw conflict({ key: 'accounts.errors.stillNeeded' }, 'Accounts are still needed by a plugin with account roles or routes: switch it off first')
+    if (!settings.enabled && (await neededBy(tx, PROVIDER)).plugins) throw conflict({ key: 'accounts.errors.stillNeeded' }, 'Accounts are still needed by a module with account roles or routes: switch it off first')
     await writeProviderSettings(tx, ctx, PROVIDER, settings, {})
     const summary = settings.enabled !== before.enabled
       ? `Switched accounts ${settings.enabled ? 'on' : 'off'}`

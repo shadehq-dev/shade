@@ -9,7 +9,7 @@ export default defineModule({
   name: 'read-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with a read model.',
+  description: 'Test only: a module with a read model.',
   requires: { 'entry-probe': '^0.1.0' },
   uses: ['content.read'],
   capabilities: { content: {} },

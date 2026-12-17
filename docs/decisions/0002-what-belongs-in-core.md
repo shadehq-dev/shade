@@ -57,9 +57,9 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
    planned plugin's real flow. The second review kept the rest working: WebSockets, the plugin cache, `requires` and
    `shares`, kv, cache, events, processes, notify, and the hooks for disabling, uninstalling, rotating secrets,
    search text and export.
-3. **Product features are plugins**, official or not: forms, a payment provider's logic, booking rules, editorial
+3. **Product features are modules**, official or not: forms, a payment provider's logic, booking rules, editorial
    workflow (schedules, reviews, releases, comments, translation state), entry import and export. Calendars are split
-   (point 22). A part several product plugins must agree on passes the business layer's test (point 1) instead.
+   (point 22). A part several product modules must agree on passes the business layer's test (point 1) instead.
    Purging the caches in front of the API and frontends stays in core: it serves every frontend, the content API and
    media (Dimitri, 15 November 2026). Core knows draft and published, and keeps one guarantee: what the AI writes is a
    draft, and a person publishes it.
@@ -73,7 +73,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
    model, refusals as audit events, one event bus with outgoing webhooks as a subscriber, one "take my data" path,
    shorter records) are judged by this point, one change at a time.
 7. (built 16 November 2026) **Third-party plugins stay.** The untrusted sandbox and the approval flow
-   ([0011](0011-trusted-and-untrusted-plugins.md)) stay (Dimitri, 15 November 2026), refactored: trust is one property
+   ([0011](0011-trusted-and-untrusted-modules.md)) stay (Dimitri, 15 November 2026), refactored: trust is one property
    of a capability, not a second path through every capability and manifest part, and consent is one install screen
    with a switch per optional capability.
 8. (to be built) **Moving a part out needs its extension point first**, each built as a general extension point in
@@ -112,12 +112,12 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
       method can take it the message falls back to email, written on its row; when email can't either, notify refuses
       and a planned message fails with the reason, never skipped quietly. Only the signed-in account of a plugin's account
       route reads or changes its own choice, among that plugin's methods (experimental,
-      [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6). The appointments plugin's reminders are the
+      [0012](0012-the-module-sdk-and-how-modules-connect.md) point 6). The appointments plugin's reminders are the
       first user; WhatsApp and SMS providers come with their first plugin. "Channel" means only the team's chats a
-      plugin's messages go to ([0013](0013-capabilities-shade-gives-plugins.md) point 26), never a notification
+      plugin's messages go to ([0013](0013-capabilities-shade-gives-modules.md) point 26), never a notification
       method: Slack, Discord and Matrix call their rooms channels, and admins say it that way (19 November 2026).
    7. **Payments.** The provider logic (Mollie, later Stripe) is the official payments plugin (built 18 November
-      2026), which commerce calls ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 25) and appointments'
+      2026), which commerce calls ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 25) and appointments'
       deposits will. Core keeps the safety parts every integration and money-touching plugin needs: idempotency, incoming webhook
       verification and a money amount type (point 21.2).
    8. (built 18 November 2026) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox,
@@ -127,10 +127,10 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
       filters on the form's key itself; an admin's per-form connect, resend and webhook consent wait until after
       0.1.0. Core keeps the consent types, rate limiting and the queue.
    9. (built) **Gaps planned.** Every gap the second review found is built: incoming webhook verification, an OAuth2
-      client, notify's methods (point 9.6), bulk mail rules ([0013](0013-capabilities-shade-gives-plugins.md) point
+      client, notify's methods (point 9.6), bulk mail rules ([0013](0013-capabilities-shade-gives-modules.md) point
       24), outbound rate limits (one limit per plugin, counted for each host it calls;
-      [0011](0011-trusted-and-untrusted-plugins.md) point 13), untrusted schedules
-      ([0011](0011-trusted-and-untrusted-plugins.md) point 20), a shared spam helper (stable: the forms plugin is its
+      [0011](0011-trusted-and-untrusted-modules.md) point 13), untrusted schedules
+      ([0011](0011-trusted-and-untrusted-modules.md) point 20), a shared spam helper (stable: the forms plugin is its
       second user), and editable email templates and address watchers for plugins.
       - **Incoming webhook verification** is the kernel's, for trusted plugins' routes only (a sandbox package's routes
         cannot declare one yet), with three schemes: plain HMAC, Stripe's and Standard Webhooks. Over the raw body as
@@ -158,7 +158,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 11. **Core's entry points are named lists**, never a star export; names only tests use are in a testing entry, and
     the full sets core's own tests need stay internal. A name is exported only when something outside core imports
     it through that entry point (the API, the admin, the kit, the site, scripts) or the docs name it. Plugins never
-    count: they reach core through the SDK ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 1).
+    count: they reach core through the SDK ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 1).
 12. **Capabilities are core, not plugins.** Each has a **provider** in the kernel or a module with one small documented interface
     that plugins call, and swappable drivers behind it, like the storage drivers. Where it needs Redis it goes through
     the kernel's ports (leases, queue, messages, counters, cache); the Redis client is only in the API
@@ -179,7 +179,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 18. **What it may use.** Business parts use the general modules (audit, privacy, retention, files, accounts, the queue, events)
     and each other where the map lists it. Content, publishing, management and the frontends may read them. A
     business part never reads entries.
-19. **Always on.** Business parts have no switch of their own: plugins depend on them and their data is often kept by law.
+19. **Always on.** Business parts have no switch of their own: modules depend on them and their data is often kept by law.
     Fiscal records follow the files switch, since their documents live there.
 20. **Each part is offered through the plugin SDK**, experimental until a second, different plugin uses it (0012
     point 6), and built with its first user (point 2). Experimental covers the SDK's shape only: what a part stores
@@ -234,7 +234,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 22. **Calendars split** (built). Core's calendars part is gone: opening rules became time rules (point 21.4),
     bookings became holds (point 21.5), and slot length, notice, horizon, slot generation, the calendar settings and
     the booking-rule half of the editor moved into appointments, with the `calendars` capability and its switch.
-23. **Plugins depend on business parts, not on each other**: see [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 23.4.
+23. **Plugins depend on business parts, not on each other**: see [0012](0012-the-module-sdk-and-how-modules-connect.md) point 23.4.
 24. **One contact per person, kept by core** (built; how: `shade/modules/contacts/contacts/README.md`). A contact is one row
     per email address a plugin met, with or without an account. Contacts are always on, a
     module of its own, outside the business modules (0019 point 3.1).
@@ -315,7 +315,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
   15 November 2026). Replaced by point 2.
 - **Removing the sandbox and approvals.** About 6k lines no official plugin uses, but safe third-party plugins are part
   of what SHADE offers against WordPress (Dimitri, 15 November 2026). Refactored instead (point 7).
-- **Keeping forms' intake in core** ([0013](0013-capabilities-shade-gives-plugins.md) point 6): not every site wants
+- **Keeping forms' intake in core** ([0013](0013-capabilities-shade-gives-modules.md) point 6): not every site wants
   forms, and the form builder is the plugin that should own them.
 - **A side container per plugin** beside services: two ways to run the same thing (point 9.4).
 - **No consent proof on the server** ([0017](0017-privacy-and-the-european-market.md) point 6): the controller must be

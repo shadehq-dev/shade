@@ -10,8 +10,8 @@ describe('the decision records', () => {
   // Numbers with no record, built here so this file cites none of them itself.
   const [d5, d8, d16, d31, d35, d36, d38, d44, d50, d69] = [5, 8, 16, 31, 35, 36, 38, 44, 50, 69]
     .map(n => String(n).padStart(4, '0'))
-  const known = new Map([['0001', '0001-what-shade-is.md'], ['0011', '0011-trusted-and-untrusted-plugins.md']])
-  const record = 'docs/decisions/0011-trusted-and-untrusted-plugins.md'
+  const known = new Map([['0001', '0001-what-shade-is.md'], ['0011', '0011-trusted-and-untrusted-modules.md']])
+  const record = 'docs/decisions/0011-trusted-and-untrusted-modules.md'
 
   it('has a record for every decision a file cites', () => {
     expect(unknownCitationsIn()).toEqual([])
@@ -29,7 +29,7 @@ describe('the decision records', () => {
       `See ${d50}, point 2, and **${d31}**: unchanged.`,
       `The table: | ${d35}–${d38} |, and 0001-${d69}.`,
       `[the record](../decisions/${d44}-installed-plugins.md)`,
-      '[the record](../decisions/0011-trusted-and-untrusted-plugins.md)'
+      '[the record](../decisions/0011-trusted-and-untrusted-modules.md)'
     ].join('\n')
     expect(unknownCitations('shade/example.ts', text, known)).toEqual([
       `shade/example.ts:5: ${d44}-installed-plugins.md`,

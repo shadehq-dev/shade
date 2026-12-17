@@ -88,7 +88,7 @@ function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], relea
     }
     throw checked.error
   }
-  if (checked.trust.by !== 'signature' && checked.trust.by !== 'official') throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
+  if (checked.trust.by !== 'signature' && checked.trust.by !== 'official') throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted modules')
   return { pkg: checked.pkg, signedBy: checked.trust.key, official: checked.trust.by === 'official', staged: checked.later === true }
 }
 
@@ -106,7 +106,7 @@ function signatureRefusal(file: Record<string, unknown>, trusted: readonly Trust
   }
   return forbidden(signature.status === 'unknown'
     ? `This package is signed with "${signature.key}", a key this instance does not trust`
-    : 'Only server packages signed with a trusted key can be installed as trusted plugins')
+    : 'Only server packages signed with a trusted key can be installed as trusted modules')
 }
 
 /** The approvals `trustOf` reads besides the keys: `module_approvals` and whether approvals are on (decision 0011 point 6). */
@@ -208,7 +208,7 @@ const newOf = (uses: readonly string[], before: readonly string[]) => uses.filte
  */
 export async function assertNoUntrustedNamed(db: DbOrTx, name: string): Promise<void> {
   const [untrusted] = await db.select({ name: untrustedModules.name }).from(untrustedModules).where(eq(untrustedModules.name, name))
-  if (untrusted) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${name} plugin is installed; remove it first` }])
+  if (untrusted) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${name} module is installed; remove it first` }])
 }
 
 /** How a package is installed beside others: the packages of the same upload, and whether it is staged for a later SHADE (batch UP2). */
@@ -513,7 +513,7 @@ export async function checkConsent(db: DbOrTx, pkg: ModulePackageFile, signedBy:
   const on = agreedOptional(summary.consent, accepted.capabilities)
   const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
   if (unaccepted.length) {
-    throw validation({ key: 'packages.errors.agreeCan' }, 'Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
+    throw validation({ key: 'packages.errors.agreeCan' }, 'Agree to what this module can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
   }
   return { summary, on }
 }
@@ -545,7 +545,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   // added or removed.
   const signer = approvalId ? 'approved' : official ? 'official' : signedBy
   if (staged) {
-    if (!signedBy) throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted plugins')
+    if (!signedBy) throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted modules')
     const values = { version: pkg.version, package: file, signedBy, accepted: accepted as Record<string, unknown>, stagedBy: teamMemberIdOf(ctx), createdAt: new Date() }
     await tx.insert(moduleStagedPackages).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: moduleStagedPackages.name, set: values })
@@ -751,7 +751,7 @@ export async function installedPackagesForPlan(ctx: DataContext): Promise<{ name
   return planPackagesOf(await db(ctx).select({ name: modulePackages.name, version: modulePackages.version, package: modulePackages.package }).from(modulePackages).orderBy(modulePackages.name))
 }
 
-/** The staged packages as the update preview's plan needs them (batch UP2): the target's `plugins`, which replace the installed ones. */
+/** The staged packages as the update preview's plan needs them (batch UP2): the target's `modules`, which replace the installed ones. */
 export async function stagedPackagesForPlan(ctx: DataContext): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
   return planPackagesOf(await db(ctx).select({ name: moduleStagedPackages.name, version: moduleStagedPackages.version, package: moduleStagedPackages.package }).from(moduleStagedPackages).orderBy(moduleStagedPackages.name))
 }

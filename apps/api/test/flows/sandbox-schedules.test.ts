@@ -21,7 +21,7 @@ import { roleRuntime } from '../testing/runtime.ts'
  */
 const TICKER = JSON.parse(readFileSync(new URL('../testing/fixtures/ticker.shade-module.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
-describe('an untrusted plugin\'s schedules (decision 0011 point 20)', () => {
+describe('an untrusted module\'s schedules (decision 0011 point 20)', () => {
   let test: TestDatabase
   let worker: Runtime
   let stop: (() => Promise<void>) | undefined

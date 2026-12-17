@@ -87,12 +87,12 @@ export function hasFieldCheck(name: string): boolean {
 export async function runFieldCheck(name: string, value: unknown, context: FieldCheckContext, stored: () => Promise<unknown>): Promise<{ ok: true, value: unknown } | { ok: false, issues: ValidationIssue[] }> {
   const at = context.path
   const found = checks.get(name)
-  if (!found) return { ok: false, issues: [{ path: at, message: `No plugin checks this field (${name}): it can't be saved until the plugin is installed`, key: 'entries.errors.fieldCheckMissing', params: { check: name } }] }
+  if (!found) return { ok: false, issues: [{ path: at, message: `No plugin checks this field (${name}): it can't be saved until the module is installed`, key: 'entries.errors.fieldCheckMissing', params: { check: name } }] }
   const { check, plugin } = found
-  if (!isInstalledModuleOn(plugin)) return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin checks this field and is switched off: switch it on to save`, key: 'entries.errors.fieldCheckOff', params: { plugin } }] }
+  if (!isInstalledModuleOn(plugin)) return { ok: false, issues: [{ path: at, message: `The ${plugin} module checks this field and is switched off: switch it on to save`, key: 'entries.errors.fieldCheckOff', params: { plugin } }] }
   const result = await check.check(value ?? check.empty(), { ...context, db: installedModuleDb(context.db, plugin), ctx: forModule(context.ctx, plugin) }, stored)
   if (!result || typeof result !== 'object' || !Array.isArray(result.issues) || result.value === undefined) {
-    return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin gave no answer when it checked this field`, key: 'entries.errors.fieldCheckAnswer', params: { plugin } }] }
+    return { ok: false, issues: [{ path: at, message: `The ${plugin} module gave no answer when it checked this field`, key: 'entries.errors.fieldCheckAnswer', params: { plugin } }] }
   }
   if (result.issues.length) return { ok: false, issues: result.issues.map(issue => ({ ...issue, path: issue.path ? `${at}.${issue.path}` : at })) }
   return { ok: true, value: result.value }
@@ -108,6 +108,6 @@ export function describeValueChanges(name: string, before: unknown, after: unkno
   if (!found?.check.changes || !isInstalledModuleOn(found.plugin)) return null
   const { check, plugin } = found
   const answer = ValueChanges.safeParse(found.check.changes(before ?? check.empty(), after ?? check.empty(), locale ? { locale } : {}))
-  if (!answer.success) throw new Error(`The ${plugin} plugin's field check ${name} described its changes in a shape that isn't { changes, more, note? }`)
+  if (!answer.success) throw new Error(`The ${plugin} module's field check ${name} described its changes in a shape that isn't { changes, more, note? }`)
   return answer.data
 }

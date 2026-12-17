@@ -307,7 +307,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       expect(memory.calls).toEqual([])
     })
 
-    it('lets a plugin call only the programs its programs capability names', async () => {
+    it('lets a module call only the programs its programs capability names', async () => {
       await approved()
       await approved({ name: 'other' })
       await startProgram(asAnn(), 'model')
@@ -316,12 +316,12 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       setCapabilityCheck(async (ctx, capability) => {
         const plugin = (ctx as ServiceContext & { plugin?: string }).plugin!
         const params = capability === 'programs' ? declared[plugin] : undefined
-        if (!params) throw Object.assign(new Error(`The ${plugin} plugin does not have the ${capability} capability (not declared)`), { code: 'FORBIDDEN' })
+        if (!params) throw Object.assign(new Error(`The ${plugin} module does not have the ${capability} capability (not declared)`), { code: 'FORBIDDEN' })
         return params
       })
       const shop = asModule(system(), 'shop')
       expect(await (await callProgram(shop, 'model', { path: '/ping' })).text()).toBe('GET /ping')
-      await expect(callProgram(shop, 'other', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The shop plugin does not have the programs capability for other' })
+      await expect(callProgram(shop, 'other', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The shop module does not have the programs capability for other' })
       await expect(callProgram(asModule(system(), 'blog'), 'model', { path: '/ping' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect(memory.calls.map(call => call.name)).toEqual(['model'])
     })
