@@ -108,6 +108,8 @@ private).
 
 `deploy/server/compose.yml` and `compose.small.yml` are what `shade install` copies into `/etc/shade` for a server
 without Coolify; `deploy/server/shade` is the script that runs them (shade-docs: content/2.run/2.own-server.md).
+`deploy/install.sh` is the one-line bootstrap for a bare Ubuntu or Debian server: it installs Docker when missing,
+installs the `shade` script from the image and runs `shade install`.
 Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own instead: the same Caddy image and the same routes (`behindProxyCaddyfile` in `apps/api/src/deploy/caddy.ts`, copied into the template's `CADDYFILE` variable, which the router writes to its tmpfs at start, so it stays read-only), HTTP only, behind Coolify's proxy, which holds the domain and the certificate. The template needs no domain on `admin` or `public`, no path, no port and no "strip prefixes" setting. The router has no admin cookie stickiness (that needs two admin containers, which a Coolify resource does not run).
 
 - The proxy is Caddy (the `proxy` profile), pinned by version and digest, as its own user (uid 1001, never SHADE's
@@ -137,7 +139,16 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   the update starts when their settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers
   (so after the new admin migrated: a release whose migrations need a newer Postgres must say so), Caddy at the very
   end; when Caddy is among them the old Caddy is not reloaded with the new Caddyfile, the recreated one reads it.
-  `shade install` starts Caddy after every other container is healthy.
+  `shade install` starts Caddy after every other container is healthy. It also enables Docker at boot when it isn't,
+  sets `ufw` up with SSH allowed when no firewall is active, asks on a terminal for the flags it was not given (the
+  API domain, the email, the backup target), makes the first admin from `SHADE_ADMIN_EMAIL`/`SHADE_ADMIN_NAME`/
+  `SHADE_ADMIN_PASSWORD` when it is not run on a terminal (the password over stdin only), prints the one-time
+  create-owner link from the admin's log when no admin was made, and sets the backup target after start when
+  `--backup-url` was given (the bucket's keys from `SHADE_BACKUP_S3_ACCESS_KEY_ID`/`SHADE_BACKUP_S3_SECRET_ACCESS_KEY`,
+  the secret over stdin only).
+- `shade site add --domain <domain> --image <site image>` adds the site's container to `compose.override.yml` (while
+  that is still the untouched placeholder), writes the site's domain into `.env`, validates the regenerated Caddyfile
+  before it replaces the live one, starts the site and reloads Caddy.
 - A release marked `needsMaintenance` in `docs/releases/operator-steps.json` is refused before anything changes
   unless `shade update --maintenance` is given. The marks are read by running the image (`node -p`, `marked_releases`, with
   `--pull never`: an image on this server). A mark counts when any running container's image does not carry it: the

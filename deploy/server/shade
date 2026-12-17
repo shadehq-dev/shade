@@ -3,9 +3,10 @@
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
 #                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
-#                 [--flavour <website|shop|bookings|bare>] [--force]
+#                 [--flavour <website|shop|bookings|bare>] [--backup-url s3://<bucket>[/<prefix>]] [--force]
 #   shade update  [--version <version> | --image <ref>] [--timeout <seconds>] [--maintenance]
 #   shade doctor  [--json]
+#   shade site add --domain <domain> --image <site image>   (the site's container, behind Caddy on its own domain)
 #   shade module install <package-file>   (offline: one signed package from a file, e.g. the mirror's)
 #
 #   --maintenance  updates a release marked "needs maintenance" (a breaking migration): maintenance mode goes on before
@@ -26,7 +27,7 @@ warn() { printf 'warning  %s\n' "$*" >&2; }
 fail() { printf 'shade: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '4,11p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-1}"
 }
 
@@ -374,6 +375,7 @@ host_checks() {
   done
   if command -v systemctl >/dev/null 2>&1; then
     if [ "$(systemctl is-enabled docker 2>/dev/null || true)" = enabled ]; then say 'ok       Docker starts at boot'
+    elif systemctl enable docker >/dev/null 2>&1; then say 'ok       Docker now starts at boot (systemctl enable docker)'
     else warn 'Docker does not start at boot, so neither does SHADE: systemctl enable docker'; fi
   fi
   firewall=''
@@ -381,6 +383,18 @@ host_checks() {
   elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then firewall=firewalld; fi
   if [ -n "$firewall" ]; then
     say "ok       $firewall is active. Docker publishes 80 and 443 (TCP, and UDP for HTTP/3) past its rules; SHADE publishes nothing else. A firewall at your provider must allow all three."
+  elif command -v ufw >/dev/null 2>&1; then
+    # SSH is allowed before the firewall goes on, or the session running this is locked out; sshd on a port of its
+    # own gets that port too.
+    ssh_port=''
+    if command -v ss >/dev/null 2>&1; then ssh_port=$(ss -ltnpH 2>/dev/null | sed -n 's/.*sshd[^:]*:\([0-9][0-9]*\).*/\1/p' | head -n 1); fi
+    ufw allow OpenSSH >/dev/null 2>&1 || true
+    [ -z "$ssh_port" ] || [ "$ssh_port" = 22 ] || ufw allow "$ssh_port/tcp" >/dev/null 2>&1 || true
+    if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then
+      say 'ok       ufw is now active, SSH allowed. Docker publishes 80 and 443 (TCP, and UDP for HTTP/3) past its rules; SHADE publishes nothing else. A firewall at your provider must allow all three.'
+    else
+      warn 'ufw did not come up: allow SSH only (ufw allow OpenSSH && ufw enable). Docker publishes 80 and 443 (TCP, and UDP for HTTP/3) itself, past ufw, and SHADE publishes nothing else. A firewall at your provider must allow all three.'
+    fi
   else
     warn 'No firewall is active: allow SSH only (ufw allow OpenSSH && ufw enable). Docker publishes 80 and 443 (TCP, and UDP for HTTP/3) itself, past ufw, and SHADE publishes nothing else. A firewall at your provider must allow all three.'
   fi
@@ -477,7 +491,26 @@ reload_proxy() {
 }
 
 cmd_install() {
-  image='' programs=0 admin=1
+  image='' programs=0 admin=1 backup_url=''
+  # On a terminal, ask for what the flags did not give rather than fail: the two settings every install needs, and
+  # the backup target, which is easiest to give now.
+  if [ -t 0 ] && [ -t 1 ]; then
+    if ! arg_of --api-domain "$@" >/dev/null 2>&1; then
+      printf 'API domain (api.example.com): '
+      read -r answer || true
+      [ -n "${answer:-}" ] && set -- "$@" --api-domain "$answer"
+    fi
+    if ! arg_of --email "$@" >/dev/null 2>&1; then
+      printf 'Email for the certificates (you@example.com): '
+      read -r answer || true
+      [ -n "${answer:-}" ] && set -- "$@" --email "$answer"
+    fi
+    if ! arg_of --backup-url "$@" >/dev/null 2>&1; then
+      printf 'Backup target now, s3://bucket/prefix (empty to skip): '
+      read -r answer || true
+      [ -n "${answer:-}" ] && set -- "$@" --backup-url "$answer"
+    fi
+  fi
   count=$#
   while [ "$count" -gt 0 ]; do
     arg=$1
@@ -488,6 +521,7 @@ cmd_install() {
       --image) [ "$count" -gt 0 ] || usage; image=$1; shift; count=$((count - 1)) ;;
       --programs) programs=1 ;;
       --no-admin) admin=0 ;;
+      --backup-url) [ "$count" -gt 0 ] || usage; backup_url=$1; shift; count=$((count - 1)) ;;
       -h|--help) usage 0 ;;
       *) set -- "$@" "$arg" ;;
     esac
@@ -522,12 +556,46 @@ cmd_install() {
   fi
   check_restarts
   service=$(admin_service)
+  admin_made=0
   if [ "$admin" = 1 ]; then
     if [ -t 0 ] && [ -t 1 ]; then
       say 'Your own account, the first admin:'
-      compose exec "$service" node console/create-admin.mjs || warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
+      compose exec "$service" node console/create-admin.mjs && admin_made=1 || warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
+    elif [ -n "${SHADE_ADMIN_EMAIL:-}" ] && [ -n "${SHADE_ADMIN_NAME:-}" ] && [ -n "${SHADE_ADMIN_PASSWORD:-}" ]; then
+      # Unattended (cloud-init, user-data, CI): the first admin from the environment, the password on stdin only,
+      # never a flag, which a process list would keep.
+      if printf '%s\n' "$SHADE_ADMIN_PASSWORD" | compose exec -T "$service" node console/create-admin.mjs --email "$SHADE_ADMIN_EMAIL" --name "$SHADE_ADMIN_NAME" --password-stdin; then
+        admin_made=1
+        say "ok       the first admin is $SHADE_ADMIN_EMAIL"
+      else
+        warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
+      fi
     else
       say "Make the first admin: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
+    fi
+  fi
+  if [ "$admin_made" = 0 ]; then
+    # No owner yet: the admin's log holds the one-time create-owner link; print it instead of leaving it buried.
+    owner_block=$(compose logs --no-color "$service" 2>/dev/null | sed -n '/===== SHADE: CREATE THE OWNER ACCOUNT/,/===== SHADE: CREATE THE OWNER ACCOUNT/p' | tail -n 8)
+    [ -n "$owner_block" ] && say "$owner_block"
+  fi
+  if [ -n "$backup_url" ]; then
+    key_id=${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
+    if [ -z "$key_id" ] && [ -t 0 ] && [ -t 1 ]; then
+      printf 'The backup bucket'"'"'s access key id: '
+      read -r key_id || true
+    fi
+    [ -n "$key_id" ] || fail "--backup-url needs the bucket's access key id: SHADE_BACKUP_S3_ACCESS_KEY_ID in the environment, or answer the prompt"
+    endpoint_args=''
+    [ -z "${SHADE_BACKUP_S3_ENDPOINT:-}" ] || endpoint_args="--endpoint $SHADE_BACKUP_S3_ENDPOINT"
+    say 'Setting the backup target (the bucket is checked before it is saved)...'
+    # shellcheck disable=SC2086
+    if [ -n "${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}" ]; then
+      printf '%s\n' "$SHADE_BACKUP_S3_SECRET_ACCESS_KEY" | compose exec -T "$service" node console/backup-target.mjs set --url "$backup_url" --access-key-id "$key_id" $endpoint_args --secret-stdin \
+        || warn "The backup target was not set (see above); set it later: cd $SHADE_DIR && docker compose exec $service node console/backup-target.mjs set --url $backup_url --access-key-id <id>"
+    else
+      compose exec "$service" node console/backup-target.mjs set --url "$backup_url" --access-key-id "$key_id" $endpoint_args \
+        || warn "The backup target was not set (see above); set it later: cd $SHADE_DIR && docker compose exec $service node console/backup-target.mjs set --url $backup_url --access-key-id <id>"
     fi
   fi
   say "SHADE runs. Point each domain's DNS (A and AAAA records) at this server; Caddy then gets their certificates."
@@ -697,6 +765,59 @@ cmd_doctor() {
 # `shade module …`: the module console command in the admin container (console/module.mjs): `shade module install
 # <package-file>` installs one signed package from a file — from the mirror's folder or any package file — through
 # the same path an upload takes (batch RS6e); `shade module check` checks modules under development.
+# shade site add --domain <domain> --image <site image>: the site's own container behind Caddy, on its domain. Writes
+# SHADE_SITE_DOMAIN into .env, the site service into compose.override.yml (only while that is still the untouched
+# placeholder), the Caddyfile with the site's route (validated before it replaces the live one) and starts the site.
+cmd_site_add() {
+  domain='' image=''
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --domain) [ $# -gt 1 ] || usage; domain=$2; shift 2 ;;
+      --image) [ $# -gt 1 ] || usage; image=$2; shift 2 ;;
+      -h|--help) usage 0 ;;
+      *) usage ;;
+    esac
+  done
+  [ -n "$domain" ] || fail 'Give the site domain: shade site add --domain www.example.com --image <site image>'
+  [ -n "$image" ] || fail 'Give the site image: shade site add --domain www.example.com --image <site image>'
+  case $domain in *://*|*:*|*/*) fail '--domain is a bare domain (www.example.com), without a scheme, port or path' ;; esac
+  need_root 'site add'
+  need_docker
+  [ -f "$SHADE_DIR/.env" ] || fail "$SHADE_DIR has no SHADE server: set one up with shade install."
+  img_id=$(image_id "$image")
+  [ -n "$img_id" ] || docker pull --quiet "$image" >/dev/null 2>&1 || fail "There is no site image $image, in the registry or on this server."
+  # .env: the site's domain, which the Caddyfile is written from.
+  if grep -q '^SHADE_SITE_DOMAIN=' "$SHADE_DIR/.env"; then
+    sed -i "s|^SHADE_SITE_DOMAIN=.*|SHADE_SITE_DOMAIN=$domain|" "$SHADE_DIR/.env"
+  else
+    printf 'SHADE_SITE_DOMAIN=%s\n' "$domain" >> "$SHADE_DIR/.env"
+  fi
+  # The site's container in the operator's own compose file — but only while that is still the untouched placeholder;
+  # a file the operator wrote is theirs to edit.
+  override="$SHADE_DIR/compose.override.yml"
+  if [ -f "$override" ] && ! grep -qx 'services: {}' "$override"; then
+    fail "$override is yours: add a service named site (listening on 8080) to it by hand, then write the new Caddyfile with: shade update --image \"\$(sed -n 's/^SHADE_IMAGE=//p' $SHADE_DIR/.env)\""
+  fi
+  cat > "$override" <<EOF
+# Your own services beside SHADE, written by \`shade site add\`. Edit it to change the site; shade update never writes this file.
+services:
+  site:
+    image: $image
+    restart: unless-stopped
+EOF
+  # The Caddyfile with the site's route, written beside the live one and validated before it replaces it.
+  run_installer "$(setting SHADE_IMAGE)" --refresh || exit 1
+  if ! compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null; then
+    rm -f "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/.env.new"
+    fail "The new Caddyfile does not load (see above); the live one is untouched. Fix the domain, then run: shade site add --domain $domain --image $image"
+  fi
+  mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
+  rm -f "$SHADE_DIR/.env.new"
+  compose up -d site || fail "The site container did not start (docker compose logs site, in $SHADE_DIR)"
+  reload_proxy "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" ''
+  say "The site runs on https://$domain once its DNS (A and AAAA records) points at this server."
+}
+
 cmd_module() {
   [ -f "$SHADE_DIR/.env" ] || fail "$SHADE_DIR has no SHADE server: set one up with shade install."
   compose exec -T "$(admin_service)" node console/module.mjs "$@"
@@ -709,6 +830,7 @@ case $command in
   install) cmd_install "$@" ;;
   update) cmd_update "$@" ;;
   doctor) cmd_doctor "$@" ;;
+  site) [ "${1:-}" = add ] || usage; shift; cmd_site_add "$@" ;;
   module) cmd_module "$@" ;;
   -h|--help|help) usage 0 ;;
   *) usage ;;

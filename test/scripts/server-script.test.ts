@@ -52,7 +52,7 @@ case "$1 $2" in
   'compose run') ;;
   'compose exec') [ -z "$STUB_EXEC_FAIL" ] || case "$*" in *"$STUB_EXEC_FAIL"*) exit 1 ;; esac
     case "$*" in *'maintenance.mjs off'*) echo "env-at-off $(sed -n 's/^SHADE_IMAGE=//p' "$SHADE_DIR/.env")" >> "$STUB_LOG" ;; esac ;;
-  'compose logs') ;;
+  'compose logs') [ -z "\${STUB_OWNER_BLOCK:-}" ] || printf '%s\\n' "$STUB_OWNER_BLOCK" ;;
   'image inspect') echo sha-new ;;
   'rm -f') echo "$last" >> "$STUB_LOG.rm" ;;
   'rm id-'*) echo "$last" >> "$STUB_LOG.rm" ;;
@@ -661,5 +661,64 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
     expect(failed.status).toBe(1)
     expect(failed.out).toContain('docker ps does not answer')
     expect(failed.calls).not.toContain('console/install.mjs')
+  })
+
+  it('prints the owner link from the admin log when no admin was made', () => {
+    server(STAGING)
+    const block = '===== SHADE: CREATE THE OWNER ACCOUNT =====\nOpen https://api.example.com/create-owner and enter this code: 7KQM-4XZP-93RT\n===== SHADE: CREATE THE OWNER ACCOUNT ====='
+    const result = run(install, { STUB_CA: STAGING, STUB_OWNER_BLOCK: block })
+    expect(result.status, result.out).toBe(0)
+    expect(result.out).toContain('CREATE THE OWNER ACCOUNT')
+    expect(result.out).toContain('7KQM-4XZP-93RT')
+  })
+
+  it('makes the first admin from the environment when not on a terminal (the password on stdin only)', () => {
+    server(STAGING)
+    const result = run(['install', '--api-domain', 'api.example.com', '--email', 'ops@example.com', '--image', NEW], {
+      STUB_CA: STAGING,
+      SHADE_ADMIN_EMAIL: 'owner@example.com',
+      SHADE_ADMIN_NAME: 'The Owner',
+      SHADE_ADMIN_PASSWORD: 'a-very-long-password'
+    })
+    expect(result.status, result.out).toBe(0)
+    expect(result.calls).toContain('compose exec -T admin node console/create-admin.mjs --email owner@example.com --name The Owner --password-stdin')
+    expect(result.out).toContain('the first admin is owner@example.com')
+    expect(result.out).not.toContain('CREATE THE OWNER ACCOUNT')
+  })
+
+  it('sets the backup target after start when --backup-url is given, the secret on stdin only', () => {
+    server(STAGING)
+    const result = run([...install, '--backup-url', 's3://backups/shade'], {
+      STUB_CA: STAGING,
+      SHADE_BACKUP_S3_ACCESS_KEY_ID: 'AKIAEXAMPLE',
+      SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
+    })
+    expect(result.status, result.out).toBe(0)
+    expect(result.calls).toContain('compose exec -T admin node console/backup-target.mjs set --url s3://backups/shade --access-key-id AKIAEXAMPLE --secret-stdin')
+  })
+})
+
+describe.skipIf(!hasShell)('shade site add', { timeout: 90_000 }, () => {
+  it('writes the site domain into .env, the site service into compose.override.yml, the new Caddyfile, and starts the site', () => {
+    server(LIVE)
+    writeFileSync(at(dir, 'etc', 'compose.override.yml'), '# Your own services beside SHADE (the site\'s container, named `site`, listening on 8080). `shade update` never\n# writes this file.\nservices: {}\n')
+    const result = run(['site', 'add', '--domain', 'www.example.com', '--image', 'site:1'])
+    expect(result.status, result.out).toBe(0)
+    expect(env()).toContain('SHADE_SITE_DOMAIN=www.example.com')
+    const override = readFileSync(at(dir, 'etc', 'compose.override.yml'), 'utf8')
+    expect(override).toContain('site:')
+    expect(override).toContain('image: site:1')
+    expect(readFileSync(at(dir, 'etc', 'caddy', 'Caddyfile'), 'utf8')).toBe(caddyfile(LIVE))
+    expect(result.calls).toContain('up -d site')
+    expect(result.calls).toContain('caddy reload')
+  })
+
+  it('refuses to overwrite a compose.override.yml the operator wrote', () => {
+    server(LIVE)
+    writeFileSync(at(dir, 'etc', 'compose.override.yml'), 'services:\n  mine: {}\n')
+    const result = run(['site', 'add', '--domain', 'www.example.com', '--image', 'site:1'])
+    expect(result.status).toBe(1)
+    expect(result.out).toContain('is yours')
+    expect(readFileSync(at(dir, 'etc', 'compose.override.yml'), 'utf8')).toContain('mine')
   })
 })
