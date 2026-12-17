@@ -6,6 +6,9 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
 import type { ValidationIssue } from '../../../../../../../kernel/common'
 
+// The route refuses what the sidebar hides (the API refuses it anyway): per collection, `collections.<slug>.read`.
+definePageMeta({ can: 'content.read' })
+
 /**
  * Generic edit screen for an entry: `new`, an entry id, or `singleton`.
  * - Load: `new` → field defaults; `singleton` → GET /api/collections/:slug/singleton; else GET …/:id.

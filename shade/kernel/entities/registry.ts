@@ -1,8 +1,8 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
-// From the files, not `db/index.ts`, so this registry stays browser-safe: `kernel/entities/index.ts` is imported by
-// shared (browser) code, and `db/index.ts` pulls the postgres driver in.
+// Browser-safe: only type imports of the db (`db/client.ts` pulls the postgres driver in as a value), so
+// `kernel/entities/index.ts` — imported by shared (browser) code — stays out of the admin bundle. The one thing that
+// needs the db as a value, `entityTableAccess`, lives in `table-access.ts`, which this file never imports.
 import type { DbOrTx } from '../db/client.ts'
-import { tableRowsByKeyset } from '../db/keyset.ts'
 import type { EntityDeclaration } from './define.ts'
 
 /*
@@ -57,21 +57,4 @@ export function entityExports(): readonly EntityExport[] {
 /** The registered entity export of `<module>/<name>`, or null. */
 export function entityExportOf(module: string, name: string): EntityExport | null {
   return exports.get(`${module}/${name}`) ?? null
-}
-
-/** How many rows one INSERT holds. */
-const INSERT_PAGE = 500
-
-/**
- * The access to an entity's main table for the export: rows a page at a time by keyset, inserts paged. Not scoped:
- * the declaring module wraps each with its own `own(...)` when it registers (`registerEntityExport`), so the export's
- * handle runs as the module.
- */
-export function entityTableAccess(table: PgTable): EntityExportAccess {
-  return {
-    rows: db => tableRowsByKeyset(db, table),
-    insert: async (db, rows) => {
-      for (let at = 0; at < rows.length; at += INSERT_PAGE) await db.insert(table).values(rows.slice(at, at + INSERT_PAGE))
-    }
-  }
 }

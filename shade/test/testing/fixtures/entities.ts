@@ -1,5 +1,6 @@
 import { boolean, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineEntity, entityTableAccess, type EntityExportAccess, type EntityField } from '../../../kernel/entities/index.ts'
+import { defineEntity, type EntityExportAccess, type EntityField } from '../../../kernel/entities/index.ts'
+import { entityTableAccess } from '../../../kernel/entities/table-access.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
 
