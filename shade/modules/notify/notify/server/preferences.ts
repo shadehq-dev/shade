@@ -31,7 +31,7 @@ const ChosenMethods = z.array(z.string().regex(METHOD_NAME)).max(5)
 
 /** The module, its declared notification methods, and the request's signed-in account (`by`, its `request.account`). */
 async function ownChoice(ctx: ServiceContext, by: { id: string } | null | undefined): Promise<{ declared: string[], account: string }> {
-  const { params } = await requireModuleCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.modulesOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { params } = await requireModuleCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.modulesOwn' }, 'Notifications are a module\'s own: use the context SHADE gave the module\'s code'))
   const account = normalizeUuid(by?.id ?? '')
   if (!account) throw forbidden({ key: 'notify.errors.signedInOnly' }, 'Only a signed-in account chooses their notification methods')
   if (normalizeUuid(requestAccountOf(ctx) ?? '') !== account) throw forbidden({ key: 'notify.errors.requestAccountOnly' }, 'Only the signed-in account of this request chooses their notification methods')
@@ -77,7 +77,7 @@ export async function chooseNotificationMethods(ctx: ServiceContext, by: { id: s
   const wanted = [...new Set(parseInput(ChosenMethods, methods))]
   const offered = declared.filter(name => notificationMethod(name))
   const unknown = wanted.filter(name => !offered.includes(name))
-  if (unknown.length) throw forbidden({ key: 'notify.errors.notOffered', params: { methods: unknown.join(', ') } }, `Not a notification method this plugin offers: ${unknown.join(', ')}`)
+  if (unknown.length) throw forbidden({ key: 'notify.errors.notOffered', params: { methods: unknown.join(', ') } }, `Not a notification method this module offers: ${unknown.join(', ')}`)
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const dropped = offered.filter(name => !wanted.includes(name))

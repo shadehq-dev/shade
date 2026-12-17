@@ -27,7 +27,7 @@ beforeEach(() => {
 })
 
 describe('effectiveOutboundLimit', () => {
-  it('is the lowest of the default, what a plugin declared and what an admin set, never above the default', () => {
+  it('is the lowest of the default, what a module declared and what an admin set, never above the default', () => {
     expect(effectiveOutboundLimit()).toBe(OUTBOUND_LIMIT_DEFAULT)
     expect(effectiveOutboundLimit(30, null)).toBe(30)
     expect(effectiveOutboundLimit(30, 10)).toBe(10)
@@ -36,7 +36,7 @@ describe('effectiveOutboundLimit', () => {
   })
 })
 
-describe('a plugin\'s calls out', () => {
+describe('a module\'s calls out', () => {
   it('are refused at once over the limit, with when to try again, and never sent', async () => {
     for (let i = 0; i < 3; i++) await call('package:shop', 'https://api.example.test/a', 3)
     expect(sent).toBe(3)
@@ -71,7 +71,7 @@ describe('a plugin\'s calls out', () => {
     expect(sent).toBe(5)
   })
 
-  it('never count as failures for the breaker: it stays closed however often a plugin is throttled', async () => {
+  it('never count as failures for the breaker: it stays closed however often a module is throttled', async () => {
     for (let i = 0; i < 30; i++) await call('package:shop', 'https://api.example.test/', 1).catch(() => {})
     expect(sent).toBe(1)
     const { listBreakers } = await import('../../kernel/breaker.ts')

@@ -9,7 +9,7 @@ export default defineModule({
   name: 'queue-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with a queued job.',
+  description: 'Test only: a module with a queued job.',
   capabilities: {
     queue: { queues: { 'send-invoice': { retries: 2, backoffMs: 1_000, concurrency: 1 } }, data: { purpose: 'Invoices to send after an order', personal: 'none' } },
     kv: { data: { purpose: 'The invoices it sent', personal: 'none' } }

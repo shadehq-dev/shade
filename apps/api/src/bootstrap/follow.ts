@@ -49,7 +49,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       messages,
       channels: ['packages', 'sandbox'],
       ...timing,
-      ...guarded('plugin-switch', 'could not re-read which plugins are on', cause => runtime.reloadUntrustedModules({ action: rereadAction(cause, 'the plugins') }))
+      ...guarded('plugin-switch', 'could not re-read which plugins are on', cause => runtime.reloadUntrustedModules({ action: rereadAction(cause, 'the modules') }))
     }),
     // The switchable modules that are off (decision 0003 point 20.5): routes, schedules and queues follow the switch.
     follow({
@@ -90,11 +90,11 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       channels: [],
       ...timing,
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
-      ...guarded('untrusted-switch', 'could not re-read the untrusted plugins\' switch', async () => {
+      ...guarded('untrusted-switch', 'could not re-read the untrusted modules\' switch', async () => {
         const state = await untrustedSwitchState({ db: runtime.db })
         if (state === untrustedSeen) return
         untrustedSeen = state
-        await runtime.reloadUntrustedModules({ action: 'the 5-second re-read of the untrusted plugins\' switch' })
+        await runtime.reloadUntrustedModules({ action: 'the 5-second re-read of the untrusted modules\' switch' })
       })
     }),
     // A content clear of the modules' cache this container could not make while Redis was down (decision 0007 point 3):
@@ -104,7 +104,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       channels: [],
       ...timing,
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
-      ...guarded('cache-clears', 'could not clear the plugins\' cache after Redis was down', () => settleContentClears(runtime.redis.ports.cache))
+      ...guarded('cache-clears', 'could not clear the modules\' cache after Redis was down', () => settleContentClears(runtime.redis.ports.cache))
     }),
     // The Site URL and time zone, the frontends and the admin's frames (decisions 0012, 0016): forgotten, so the next use reads
     // them again. A module switched on or off frames its addresses or stops.

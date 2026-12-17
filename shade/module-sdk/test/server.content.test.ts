@@ -100,7 +100,7 @@ const shelf = defineModule({
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
 
-describe('the plugin SDK’s content services (decision 0011)', () => {
+describe('the module SDK’s content services (decision 0011)', () => {
   let test: TestDatabase
   let root: string
 
@@ -137,7 +137,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   const audit = async () => (await test.owner.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorModule: row.actorModule }))
 
-  it('refuses a plugin’s actor without the grant and allows it with the grant', async () => {
+  it('refuses a module’s actor without the grant and allows it with the grant', async () => {
     await expect(listEntries(asIdle(), POSTS, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(createEntry(asIdle(), POSTS, { data: { title: 'No', slug: 'no' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect((await listEntries(asWriter(), POSTS, {})).total).toBe(0)
@@ -145,10 +145,10 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     await expect(listEntries(asWriter(), PAGES, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('audits every write with the plugin’s name, through core’s own validation', async () => {
-    const created = await createEntry(asWriter(), POSTS, { data: { title: 'From a plugin', slug: 'from-a-plugin' } })
-    expect((await getEntry(asWriter(), POSTS, created.id)).data.title).toBe('From a plugin')
-    const saved = await saveEntry(asWriter(), POSTS, created.id, { data: { title: 'Changed by a plugin', slug: 'from-a-plugin' }, baseVersionId: created.meta.latestVersionId })
+  it('audits every write with the module’s name, through core’s own validation', async () => {
+    const created = await createEntry(asWriter(), POSTS, { data: { title: 'From a module', slug: 'from-a-plugin' } })
+    expect((await getEntry(asWriter(), POSTS, created.id)).data.title).toBe('From a module')
+    const saved = await saveEntry(asWriter(), POSTS, created.id, { data: { title: 'Changed by a module', slug: 'from-a-plugin' }, baseVersionId: created.meta.latestVersionId })
     await publishEntry(asWriter(), POSTS, saved.id, {})
     await unpublishEntry(asWriter(), POSTS, saved.id)
     await deleteEntry(asWriter(), POSTS, saved.id)
@@ -159,7 +159,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     await expect(createEntry(asWriter(), POSTS, { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('uploads media as the plugin itself only with media.upload, and reads the library only with media.read', async () => {
+  it('uploads media as the module itself only with media.upload, and reads the library only with media.read', async () => {
     await expect(uploadMedia(asWriter(), { filename: 'chart.png', data: await photo() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(uploadMedia(asIdle(), { filename: 'chart.png', data: await photo() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Whoever may upload still can in the module's code: here the system, audited as itself.
@@ -181,7 +181,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     expect((await getMedia(editor, media.id)).filename).toBe('chart.png')
   })
 
-  it('publishes and deletes pages as the plugin itself only when its uses list them', async () => {
+  it('publishes and deletes pages as the module itself only when its uses list them', async () => {
     const page = await createEntry(asPublisher(), PAGES, { data: { title: 'Opening hours', slug: 'opening-hours' } })
     await publishEntry(asPublisher(), PAGES, page.id, {})
     // Another module may not, whatever it may do with posts.
@@ -194,7 +194,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     expect(entries.every(entry => entry.actorName === 'package:sdk-publisher' && entry.actorModule === 'sdk-publisher')).toBe(true)
   })
 
-  it('keeps an editor to their own rights in the plugin’s code: the plugin’s grants never add to them', async () => {
+  it('keeps an editor to their own rights in the module’s code: the module’s grants never add to them', async () => {
     const post = await createEntry(asWriter(), POSTS, { data: { title: 'Draft', slug: 'draft' } })
     setCustomRoles([{ key: 'writer-only', actions: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.update'] }])
     try {
@@ -206,7 +206,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     }
   })
 
-  it('lets a data source read with the plugin’s own grants through actAsModule, and with nothing more', async () => {
+  it('lets a data source read with the module’s own grants through actAsModule, and with nothing more', async () => {
     await createEntry(asWriter(), POSTS, { data: { title: 'On the shelf', slug: 'on-the-shelf' } })
     // Whoever may read the site, but not the posts (a custom role with content.read only), asks for the source.
     setCustomRoles([{ key: 'site-only', actions: ['content.read'] }])
@@ -226,7 +226,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     expect(() => actAsModule({ ...asWriter(), plugin: undefined })).toThrow('the context SHADE gave')
   })
 
-  it('never lets a plugin’s code pick the plugin actAsModule acts as', async () => {
+  it('never lets a module’s code pick the module actAsModule acts as', async () => {
     const own = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }, idle.name)
     // A module naming another one in a context of its own making is refused: through the prototype, or copied.
     expect(() => actAsModule(Object.create(own, { plugin: { value: writer.name } }) as SdkContext)).toThrow('the context SHADE gave')
@@ -240,7 +240,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     expect(actAsModule(actAsModule(own)).actor).toEqual(moduleActor(idle.name))
   })
 
-  it('runs another plugin’s subscription as that plugin, with its own uses and its own name in the audit log', async () => {
+  it('runs another plugin’s subscription as that module, with its own uses and its own name in the audit log', async () => {
     heard.clear()
     await createEntry(context(moduleActor(writer.name), writer.name), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
     // The subscriptions hear it on the worker (decision 0014), each as its own module.

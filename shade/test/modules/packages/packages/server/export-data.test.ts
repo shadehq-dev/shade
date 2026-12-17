@@ -9,7 +9,7 @@ import { moduleTables } from '../../../../../modules/packages/packages/server/ex
 const notes = pgTable('export_probe_notes', { text: text('text').notNull() })
 const plugin = { name: 'export-probe', db: { tables: { notes } } } as unknown as ShadeModule
 
-describe('a plugin\'s tables in an export', () => {
+describe('a module\'s tables in an export', () => {
   let test: TestDatabase
 
   beforeEach(async () => {
@@ -31,7 +31,7 @@ describe('a plugin\'s tables in an export', () => {
     return out
   }
 
-  it('reads the rows as the plugins module, whoever\'s handle it is given', async () => {
+  it('reads the rows as the modules module, whoever\'s handle it is given', async () => {
     const [table] = moduleTables(plugin)
     const exporting = scopedDb(test.db, { owner: 'instance-export', tenant: MAIN_TENANT })
     expect(await read(table!.rows(exporting))).toEqual([{ text: 'one' }, { text: 'two' }])

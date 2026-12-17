@@ -5,10 +5,10 @@
 ## What it decides
 1. **Security rules for every step.** A step that can't meet them waits:
    - deny by default: every capability a plugin has is declared and checked when it loads
-     ([0011](0011-trusted-and-untrusted-plugins.md)); consent covers it, and an update that asks for more asks again;
-   - untrusted plugins get only what their declaration allows ([0011](0011-trusted-and-untrusted-plugins.md)); the SDK
+     ([0011](0011-trusted-and-untrusted-modules.md)); consent covers it, and an update that asks for more asks again;
+   - untrusted plugins get only what their declaration allows ([0011](0011-trusted-and-untrusted-modules.md)); the SDK
      is a contract, not a sandbox, so the services make the honest path the easy one
-     ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md));
+     ([0012](0012-the-module-sdk-and-how-modules-connect.md));
    - every new route has an input schema, a body limit, a rate limit, an audit entry where it changes something, CORS
      limited to the site's origin and a line in the access table (point 9). Rate limits count in Redis, shared by every
      container ([0007](0007-postgres-and-redis.md) point 3), and fail closed: while Redis does not answer, a limited
@@ -54,9 +54,9 @@
    The rules cover bursts of failed sign-ins, repeated rate limits, new tokens, plugins installed, approved, approval revoked or held,
    admins and roles changed, surges of refused actions (by account and by plugin), new errors (server errors quoted
    scrubbed and short, browser errors only counted), plugin and feature health (unhealthy for 10 minutes;
-   [0013](0013-capabilities-shade-gives-plugins.md) point 19, [0003](0003-the-code-and-the-api.md) point 20.6),
+   [0013](0013-capabilities-shade-gives-modules.md) point 19, [0003](0003-the-code-and-the-api.md) point 20.6),
    programs ([0006](0006-programs-and-shade-desk.md) point 2), backups ([0007](0007-postgres-and-redis.md) point 9.8),
-   suppressed email addresses (named by who relies on them, never by the address; [0013](0013-capabilities-shade-gives-plugins.md)
+   suppressed email addresses (named by who relies on them, never by the address; [0013](0013-capabilities-shade-gives-modules.md)
    point 22.3), limits ([0004](0004-an-instance.md) point 15.7) and outside services (point 13.11).
 
    An alert is listed and emailed to every active admin in their language, at most once per rule per hour, audited,
@@ -95,7 +95,7 @@
      reason). The frontend kit has the same command for its gates. The release workflow runs it before it publishes, and
      publishing to npm refuses to run outside GitHub Actions or without provenance. Each release ships the advisory list
      the approval's vulnerability check reads, so approving makes no outside call
-     ([0011](0011-trusted-and-untrusted-plugins.md)).
+     ([0011](0011-trusted-and-untrusted-modules.md)).
 10. **Internal security testing, then an external penetration test before the first release** (to be built). Manual
     sessions against a staging instance, with the threat models and the access table as the plan, checking that alerts
     fire too; each finding is fixed with a test. No staging instance exists yet. An external penetration test comes
@@ -274,7 +274,7 @@
 | A plugin's answer (an SVG, a page) running script on SHADE's origin, or an account's answer kept by a cache | SHADE replaces every plugin answer's policy, `nosniff` and cache headers after the handler: the SVG policy (no script, `sandbox`), `no-store` unless a public `GET` route declares a cache | `apps/api/test/http/module-answers.test.ts`: "serves a plugin's SVG with a CSP that runs no script", "sets the declared cache headers on public GET routes only, and no-store on account and session routes", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `apps/api/test/http/controllers/modules.account-routes.test.ts`: "never lets an account or token route be cached, even with a cache that got past the loader and headers of its own (decision 0013 point 18)" |
 | Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | To be built (staging); the checklist in shade-docs |
 | An attack nobody notices | Internal sessions on staging check that alerts reach an admin | To be built (staging) |
-| A plugin failing quietly (a dead process, a stuck queue) | A process's state, restarts and last error on the Plugins page and each crash in the error log; health per plugin, measured by core, with the `package-health` alert ([0013](0013-capabilities-shade-gives-plugins.md) point 19) | `apps/api/test/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope"; `e2e/tests/modules-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one"; `shade/test/modules/packages/packages/server/health.test.ts`: "raises the package-health alert once a plugin has been unhealthy for 10 minutes, once per stretch"; `alerts.test.ts`: "raises the package-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0013 point 19)", "raises the module-health alert from the fault boundary of the modules: throttled, emailed and switchable like the others (decision 0003 point 20.6)" |
+| A plugin failing quietly (a dead process, a stuck queue) | A process's state, restarts and last error on the Plugins page and each crash in the error log; health per plugin, measured by core, with the `package-health` alert ([0013](0013-capabilities-shade-gives-modules.md) point 19) | `apps/api/test/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope"; `e2e/tests/modules-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one"; `shade/test/modules/packages/packages/server/health.test.ts`: "raises the package-health alert once a plugin has been unhealthy for 10 minutes, once per stretch"; `alerts.test.ts`: "raises the package-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0013 point 19)", "raises the module-health alert from the fault boundary of the modules: throttled, emailed and switchable like the others (decision 0003 point 20.6)" |
 | Anyone reading `/metrics` and learning what runs and how busy it is (point 11.4) | Off by default; its own port, never published or routed; a bearer token compared in constant time | `apps/api/test/metrics/server.test.ts`; `apps/api/test/config.test.ts` |
 | Personal data leaving the instance in logs, spans or reports (point 11.6) | No bodies, headers, cookies, addresses or ids; route patterns only; `scrub` on every message; a request carrying personal data leaves none of it in the output | `apps/api/test/http/middleware/request-log.test.ts`: "exports nothing personal: no path, query, header, cookie, body or address in any span or log record"; `shade/test/kernel/scrub.test.ts`; `shade/test/modules/errors/errors/server/forwarding.test.ts`; `apps/api/test/error-reporting/sentry.test.ts` |
 | A forged `X-Request-Id` or `traceparent` writing into logs (log injection) or joining someone else's trace (point 11.1) | Incoming ids and `traceparent` ignored unless the operator trusts the proxy, and then checked for length and characters | `request-log.test.ts`: "ignores an incoming X-Request-Id unless the proxy in front is trusted", "keeps a valid incoming id where the proxy is trusted, and replaces an invalid one", "starts a new trace for every request, ignoring a traceparent, unless the proxy is trusted", "continues a valid traceparent where the proxy is trusted" |

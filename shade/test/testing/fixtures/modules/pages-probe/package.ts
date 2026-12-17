@@ -9,7 +9,7 @@ export const pagesProbe = {
   formatVersion: 2,
   name: 'pages-probe',
   version: '0.1.0',
-  description: 'Test only: an untrusted plugin with an admin page.',
+  description: 'Test only: an untrusted module with an admin page.',
   capabilities: { http: {}, kv: { data: { personal: 'none', purpose: 'The banner an editor set' } }, adminPages: {} },
   adminPages: [{
     slug: 'banner',

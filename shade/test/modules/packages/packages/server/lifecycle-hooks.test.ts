@@ -51,7 +51,7 @@ const brittle = defineModule({
   }
 })
 
-describe('the plugin lifecycle hooks', () => {
+describe('the module lifecycle hooks', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

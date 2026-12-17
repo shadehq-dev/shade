@@ -276,7 +276,7 @@ describe('WebSocket connections through ws (decision 0014 point 13)', () => {
     expect(manager.statuses()).toHaveLength(8)
   })
 
-  it('counts across the threads of one plugin with the shared limiter, never past the limit', () => {
+  it('counts across the threads of one module with the shared limiter, never past the limit', () => {
     const view = new Int32Array(new SharedArrayBuffer(4 * 4))
     const one = sharedConnectionLimiter(view, 0, 3)
     const two = sharedConnectionLimiter(view, 1, 3)
@@ -316,7 +316,7 @@ describe('WebSocket connections through ws (decision 0014 point 13)', () => {
     await expect(manager.open('wss://feed.example.test/stop', options)).rejects.toThrow(/stopping/)
   })
 
-  it('tells the plugin\'s log when a handler throws, and goes on', async () => {
+  it('tells the module\'s log when a handler throws, and goes on', async () => {
     behaviours['/throws'] = (socket) => {
       socket.write(serverFrame(OPCODE.text, Buffer.from('a')))
       socket.write(serverFrame(OPCODE.text, Buffer.from('b')))

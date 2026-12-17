@@ -95,7 +95,7 @@ describe('ctx.connections (decision 0014 point 13)', () => {
     (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, plugin)))[0]?.count ?? 0
   const handlers = { message: () => {} }
 
-  it('opens a stream to a declared host, as the plugin, and closes it with the process', async () => {
+  it('opens a stream to a declared host, as the module, and closes it with the process', async () => {
     const heard: string[] = []
     const { ctx, closeAll } = withProcessConnections(own())
     const connection = await ctx.connections!.open('https://events.example.test/feed', { message: chunk => void heard.push(Buffer.from(chunk as Uint8Array).toString()) })
@@ -107,7 +107,7 @@ describe('ctx.connections (decision 0014 point 13)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('refuses an undeclared host, a host with the other protocol and an internal address, counted for the plugin', async () => {
+  it('refuses an undeclared host, a host with the other protocol and an internal address, counted for the module', async () => {
     const connections = moduleConnections(own())
     await expect(connections.open('https://evil.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The feeds plugin does not have the network capability for a stream to https://evil.example.test (not a declared host with that protocol)' })
     await expect(connections.open('wss://events.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -116,7 +116,7 @@ describe('ctx.connections (decision 0014 point 13)', () => {
     expect(connections.statuses()).toEqual([])
   })
 
-  it('refuses a plugin that did not declare the capability', async () => {
+  it('refuses a module that did not declare the capability', async () => {
     await expect(moduleConnections(own('quiet')).open('https://events.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await refusals('quiet')).toBe(1)
   })
@@ -128,9 +128,9 @@ describe('ctx.connections (decision 0014 point 13)', () => {
     await connections.closeAll()
   })
 
-  it('has no connections on a context that is not a process\'s, and none for a context a plugin made up', async () => {
+  it('has no connections on a context that is not a process\'s, and none for a context a module made up', async () => {
     expect(own().connections).toBeUndefined()
-    expect(() => moduleConnections(as())).toThrow(/for a plugin/)
-    expect(() => moduleConnections(Object.create(as(), { plugin: { value: 'feeds' } }) as ServiceContext)).toThrow(/for a plugin/)
+    expect(() => moduleConnections(as())).toThrow(/for a module/)
+    expect(() => moduleConnections(Object.create(as(), { plugin: { value: 'feeds' } }) as ServiceContext)).toThrow(/for a module/)
   })
 })

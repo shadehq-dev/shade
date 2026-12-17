@@ -93,7 +93,7 @@ describe('the error log over HTTP (decision 0018)', () => {
     for (const secret of ['ann@example.org', 'geheim-wachtwoord', 'session_token', '203.0.113.31']) expect(stored).not.toContain(secret)
   })
 
-  it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0013 point 19)', async () => {
+  it('records the error of a module route as the module\'s, so it counts in its health (decision 0013 point 19)', async () => {
     expect((await app().request('/test/plugin-boom', { method: 'POST' })).status).toBe(500)
     await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', module: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
   })
@@ -132,7 +132,7 @@ describe('the error log over HTTP (decision 0018)', () => {
     }
   })
 
-  it('counts a refusal of a plugin acting as itself for the plugin, never for the accounts’ alert (decision 0011)', async () => {
+  it('counts a refusal of a module acting as itself for the module, never for the accounts’ alert (decision 0011)', async () => {
     const res = await app().request('/test/refuse-plugin', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse-plugin', { method: 'POST' })

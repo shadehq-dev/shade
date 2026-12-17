@@ -42,29 +42,29 @@ describe('a json field\'s search text', () => {
     vi.restoreAllMocks()
   })
 
-  it('is the plugin\'s text in the language asked for', async () => {
+  it('is the module\'s text in the language asked for', async () => {
     expect(hasSearchText('text-probe:layout')).toBe(true)
     expect(await jsonTextIn(ctx, 'nl')(field('layout'), value)).toBe('Een Twee')
     expect(await jsonTextIn(ctx, 'en')(field('layout'), value)).toBe('One Two')
   })
 
-  it('is none for a check without a searchText, or another plugin\'s', async () => {
+  it('is none for a check without a searchText, or another module\'s', async () => {
     expect(hasSearchText('text-probe:plain')).toBe(false)
     expect(hasSearchText('other:layout')).toBe(false)
     expect(await jsonTextIn(ctx, 'nl')(field('plain'), value)).toBeNull()
     expect(await jsonTextIn(ctx, 'nl')({ ...field('layout'), check: 'other:layout' }, value)).toBeNull()
   })
 
-  it('is none while the plugin is off', async () => {
+  it('is none while the module is off', async () => {
     setInstalledModuleSwitch(['text-probe'], [])
     expect(hasSearchText('text-probe:layout')).toBe(false)
     expect(await jsonTextIn(ctx, 'nl')(field('layout'), value)).toBeNull()
   })
 
-  it('leaves the field out, logged without the value, when the plugin\'s function fails or gives no text', async () => {
+  it('leaves the field out, logged without the value, when the module\'s function fails or gives no text', async () => {
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     expect(await jsonTextIn(ctx, 'nl')(field('layout'), { rows: null })).toBeNull()
-    expect(warn).toHaveBeenCalledWith('A plugin\'s search text failed: the field is left out of the index', { plugin: 'text-probe', check: 'text-probe:layout', outcome: 'failed' })
+    expect(warn).toHaveBeenCalledWith('A module\'s search text failed: the field is left out of the index', { plugin: 'text-probe', check: 'text-probe:layout', outcome: 'failed' })
     expect(await jsonTextIn(ctx, 'nl')(field('odd'), value)).toBeNull()
   })
 })

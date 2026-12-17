@@ -8,7 +8,7 @@ data into other databases would lose the transactions, foreign keys, privacy and
 that span core and plugins. Before this record, the processes of one instance shared state through Postgres alone, by
 polling every few seconds, schedules took advisory locks and rate limits were counters in a Postgres table. Polling is
 slow to react and works when nothing changed, and the capabilities planned for plugins (processes, a queue with
-retries, live updates; [0013](0013-capabilities-shade-gives-plugins.md)) need leases, queues and messages between
+retries, live updates; [0013](0013-capabilities-shade-gives-modules.md)) need leases, queues and messages between
 containers that Postgres does poorly. Dimitri chose (20 October 2026) to require Redis on every instance, "in case any
 plugin wants to use them". Old 0043 point 7 stands; its idea of a SQLite file per sandboxed plugin is dropped. The
 names (schedules, processes, kv, ports and drivers, user role memberships, container role) are the glossary's
@@ -44,7 +44,7 @@ one could not be replaced.
      the sandbox, restarts, features, maintenance, breakers, the queue's wake-up) is announced after it commits, without
      waiting (a message that cannot be sent never fails or slows the change), and each container re-reads Postgres when told, when Redis comes back, and every 60 seconds, so a lost
      message delays a change by at most a minute. The untrusted plugins' switch is compared every 5 seconds
-     ([0011](0011-trusted-and-untrusted-plugins.md) point 7). A message says only "re-read"; Postgres stays the truth.
+     ([0011](0011-trusted-and-untrusted-modules.md) point 7). A message says only "re-read"; Postgres stays the truth.
      Live updates to visitors fan out through it too.
    - **Counters**: every rate limit, per address (IPv6 by /64), account, user or token, each attempt counted atomically
      so a burst never passes, as a sliding window over two clock-aligned windows; the client is a keyed hash, never the
@@ -52,7 +52,7 @@ one could not be replaced.
      503 and the error log records it, never let through uncounted (sign-in, the user API, plugins' routes, the
      approval step and the sandbox bridge alike), and fails at once once the connection is known down.
    - **Cache**: values that can be rebuilt, always with an expiry (the worker's heartbeat, tickets, schedules' last runs).
-     **The plugins' cache**, for trusted plugins with the `cache` capability ([0011](0011-trusted-and-untrusted-plugins.md)
+     **The plugins' cache**, for trusted plugins with the `cache` capability ([0011](0011-trusted-and-untrusted-modules.md)
      point 11): keys and tags scoped to the plugin core made the context for, never one it names; every value expires (an hour by default,
      a day at most), with quotas of size and count per plugin, the oldest written dropped past them. Values are tagged
      with the content they depend on, and core clears the tags on every content event after the commit
@@ -77,7 +77,7 @@ one could not be replaced.
 8. **Later work on one queue.** Work that runs once, later or again goes on the queue; timed work that repeats stays a
    schedule. A job waits in Postgres until due and only then moves to Redis, so a reminder days ahead is a row and a
    Redis restart loses nothing. Finished jobs keep how they ended without their data, for 7 days by default. A job that
-   gave up is in the error log and on its owner's health card ([0013](0013-capabilities-shade-gives-plugins.md) point 19);
+   gave up is in the error log and on its owner's health card ([0013](0013-capabilities-shade-gives-modules.md) point 19);
    core's own show on the Errors screen.
    1. **One queue**: a job may wait for a time and hold a key, one waiting job per key (a moved appointment replaces its
       reminder), and can be called off. One backoff, with a cap and jitter, is shared by the queue, processes and webhooks.
@@ -210,13 +210,13 @@ one could not be replaced.
 
     *Part 2: importing from WordPress*
     8. **An official trusted plugin, `wordpress-import`.** (to be built) In its own repository; not core
-       ([0011](0011-trusted-and-untrusted-plugins.md) point 3) and not inside the website plugin (most instances never
+       ([0011](0011-trusted-and-untrusted-modules.md) point 3) and not inside the website plugin (most instances never
        need it, and it is uninstalled after the move). It builds trees with the website plugin's SDK.
     9. **WordPress's REST API first.** (to be built) JSON, so no new dependency. Published pages, posts, media,
        categories, tags and authors come from its public endpoints; drafts and menus need an application password, kept
        as a secret setting (sealed, sent only to the site's origin over https) and revoked after the move. The site's
        address is a setting, and only URLs on its origin are fetched, through `pluginFetch`, with a per-call size limit up
-       to the media upload limit for trusted plugins ([0011](0011-trusted-and-untrusted-plugins.md) point 13); other
+       to the media upload limit for trusted plugins ([0011](0011-trusted-and-untrusted-modules.md) point 13); other
        hosts are listed. WordPress's export file (WXR) comes later, for sites without the REST API, once an XML parser is
        approved.
     10. **What goes where.** (to be built) Always as drafts, so the accessibility check ([0015](0015-pages-are-typed-data.md))
@@ -262,7 +262,7 @@ one could not be replaced.
        GCM makes safe.
     2. **What depends on `APP_SECRET`, and what a rotation does to each:**
        - core's sealed values (plugins' and providers' secrets, webhook signing secrets, the objections' key,
-         [0013](0013-capabilities-shade-gives-plugins.md) point 24.6) and plugins' OAuth2 tokens
+         [0013](0013-capabilities-shade-gives-modules.md) point 24.6) and plugins' OAuth2 tokens
          ([0002](0002-what-belongs-in-core.md) point 9.9) open with the previous key until sealed again; receivers notice nothing;
        - trusted plugins' own sealed values: the same, through their hook (point 12.4);
        - the team's two-factor secrets: versioned, so codes keep working during the rotation;
@@ -272,13 +272,13 @@ one could not be replaced.
        - rate-limit counters start over once;
        - not affected: tokens and tickets (unkeyed hashes) and backups (their own key, point 9.3). A backup from before
          the change is restored with the old secret as previous, so it is kept apart, as `APP_SECRET` is, as long as
-         such backups are (point 9.4); a plugin's uninstall backup ([0011](0011-trusted-and-untrusted-plugins.md) point 8)
+         such backups are (point 9.4); a plugin's uninstall backup ([0011](0011-trusted-and-untrusted-modules.md) point 8)
          likewise.
     3. **`rotate-secrets`** seals core's stores again in batches, writing a row only if unchanged, then runs each trusted
        plugin's hook, on or off. A value no key opens is left and counted; a plugin that throws is reported. Idempotent,
        as the system, audited, while the instance serves; its exit code says whether something is left.
     4. **Plugins re-seal through a hook**, `onSecretsRotated`: core never knows a plugin's tables
-       ([0011](0011-trusted-and-untrusted-plugins.md) point 3), and without it the old key could never go.
+       ([0011](0011-trusted-and-untrusted-modules.md) point 3), and without it the old key could never go.
     5. **Status**, for those who may read errors: how many previous secrets are set, what of core's is left, and whether `rotate-secrets` finished with
        the current key; Settings warns while a previous secret is set.
     6. **No background job**: the values are few, and the console command is enough.
@@ -335,7 +335,7 @@ one could not be replaced.
 - **An import by upload in the admin, now** (point 11.7): uploads of gigabytes time out, and filling an instance is not
   for a stolen session.
 - **The WordPress importer in core** (point 11.8): core would name the website plugin's collections
-  ([0011](0011-trusted-and-untrusted-plugins.md) point 3).
+  ([0011](0011-trusted-and-untrusted-modules.md) point 3).
 - **WordPress HTML as an `embed` or as HTML in rich text** (point 11.10): it brings scripts, styles and broken markup
   past every check; parsing into nodes keeps the gate in one place.
 - **The WXR file first** (point 11.9): it needs an XML parser, a new dependency, and parsing XML safely is a risk of its own.

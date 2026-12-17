@@ -88,12 +88,12 @@ const COLLECTION_VERBS = new Set(['read', 'create', 'update', 'publish', 'delete
  */
 function requiresProblem(plugin: ShadeModule, where: string, action: string, collections: ReadonlySet<string>): string | null {
   if (action.startsWith(`${plugin.name}.`)) {
-    return declaredActionsOf(plugin.permissions).includes(action) ? null : `${where}: "${action}" is not one of the plugin's own actions (permissions.actions)`
+    return declaredActionsOf(plugin.permissions).includes(action) ? null : `${where}: "${action}" is not one of the module's own actions (permissions.actions)`
   }
   if (isCoreAction(action)) return null
   const collection = /^collections\.([a-z0-9-]+)\.([a-z]+)$/.exec(action)
   if (collection && COLLECTION_VERBS.has(collection[2]!) && collections.has(collection[1]!)) return null
-  return `${where}: "${action}" is neither one of the plugin's own actions, a core action, nor an action of core's collections or the plugin's own`
+  return `${where}: "${action}" is neither one of the module's own actions, a core action, nor an action of core's collections or the module's own`
 }
 
 /** The admin pages' paths and route names, and any page name used twice. */
@@ -169,7 +169,7 @@ function adminPanelProblems(plugin: ShadeModule, admin: ModuleAdmin, collections
     const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
     if (problem) problems.push(problem)
     for (const slug of panel.collections ?? []) {
-      if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
+      if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the module's own`)
     }
     problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections ?? []))
   }
@@ -194,7 +194,7 @@ function adminSlotProblems(plugin: ShadeModule, admin: ModuleAdmin, collections:
     const problem = requiresProblem(plugin, slot.where, slot.requires, collections)
     if (problem) problems.push(problem)
     for (const slug of slot.collections ?? []) {
-      if (!collections.has(slug)) problems.push(`${slot.where}: "${slug}" is not one of core's collections or the plugin's own`)
+      if (!collections.has(slug)) problems.push(`${slot.where}: "${slug}" is not one of core's collections or the module's own`)
     }
     problems.push(...repeatProblems(`collection of ${slot.where}`, slot.collections ?? []))
   }

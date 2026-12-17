@@ -5,7 +5,7 @@ import '../../exports/core.ts'
 // static graph needs the import spelled out (the media move took the old transitive edge with it).
 import '../../modules/files/files/server/files.ts'
 
-describe('what core keeps for a plugin (review foundation 1)', () => {
+describe('what core keeps for a module (review foundation 1)', () => {
   it('is registered by the features that keep it, for uninstall to back up and forget', () => {
     expect(moduleOwnedData().map(data => data.key).sort()).toEqual(['account-roles', 'data-migrations', 'entry-groups', 'files', 'holds', 'jobs', 'kv', 'member-runs', 'notifications', 'time-rules', 'trash'])
     // Everything with rows worth keeping is backed up before it is forgotten; jobs not finished are work in flight and a

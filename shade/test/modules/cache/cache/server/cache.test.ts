@@ -76,7 +76,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
   const load = (...plugins: ReturnType<typeof defineModule>[]) => loadEntryProbe(test, { plugins: plugins.length ? plugins : [cacheModule('cache-a')] })
   const warnings = () => lines.filter(line => line.includes('"warn"') || line.includes('WARN'))
 
-  it('keeps each plugin\'s values and tags to itself', async () => {
+  it('keeps each module\'s values and tags to itself', async () => {
     await load(cacheModule('cache-a'), cacheModule('cache-b'))
     await own('cache-a').set('price', 10, { tags: ['prices'] })
     expect(await own('cache-b').get('price')).toBeNull()
@@ -89,7 +89,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
     expect(await own('cache-a').get('price')).toBeNull()
   })
 
-  it('refuses a plugin without the cache capability, core\'s own contexts and a context a plugin made up', async () => {
+  it('refuses a module without the cache capability, core\'s own contexts and a context a module made up', async () => {
     await load(cacheModule('cache-a'), cacheModule('no-cache', null))
     await expect(own('no-cache').get('x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(() => moduleCache(admin())).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }) as never)
@@ -115,7 +115,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
     await expect(cache.set('x', undefined as never)).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('keeps to the plugin\'s quotas: values of at most maxValueBytes, at most maxKeys values (the oldest written goes)', async () => {
+  it('keeps to the module\'s quotas: values of at most maxValueBytes, at most maxKeys values (the oldest written goes)', async () => {
     await load(cacheModule('cache-a', { maxKeys: 2, maxValueBytes: 1024 }))
     const cache = own()
     await expect(cache.set('big', 'x'.repeat(2000))).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -226,7 +226,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
     expect(await cache.get('media')).toBe('m')
   })
 
-  it('reads as a miss when Redis does not answer, and never breaks the plugin or a save; it logs', async () => {
+  it('reads as a miss when Redis does not answer, and never breaks the module or a save; it logs', async () => {
     await load()
     const down: Cache = {
       get: async () => Promise.reject(new Error('connect ECONNREFUSED')),
@@ -290,7 +290,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
     expect(await cache.get('site')).toBeNull()
   })
 
-  it('clears every plugin\'s values at once after a restore or an import, whatever their tags; later values are kept', async () => {
+  it('clears every module\'s values at once after a restore or an import, whatever their tags; later values are kept', async () => {
     await load(cacheModule('cache-a'), cacheModule('cache-b'))
     await own('cache-a').set('menu', 'old', { tags: ['collection:pages'] })
     await own('cache-b').set('untagged', 'old')

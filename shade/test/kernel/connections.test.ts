@@ -283,7 +283,7 @@ describe('a WebSocket kept for a standard socket: attempts counted, no reconnect
     await manager.closeAll()
   })
 
-  it('refuses the first attempt at once when the plugin is over its limit, and opens nothing', async () => {
+  it('refuses the first attempt at once when the module is over its limit, and opens nothing', async () => {
     let connected = 0
     const manager = make({
       onAttempt: async () => {
@@ -330,7 +330,7 @@ describe('a WebSocket kept for a standard socket: attempts counted, no reconnect
     expect(second.state).toBe('failed')
   })
 
-  it('closes with the code the plugin gives, 1000 when it gives none', async () => {
+  it('closes with the code the module gives, 1000 when it gives none', async () => {
     const closes: number[] = []
     const manager = make({ webSocket: async (_request, on) => peerOf(on, closes) })
     const opened: number[] = []
@@ -344,7 +344,7 @@ describe('a WebSocket kept for a standard socket: attempts counted, no reconnect
   })
 })
 
-describe('the shared count of a plugin\'s connections across its threads (decision 0014 point 13.3)', () => {
+describe('the shared count of a module\'s connections across its threads (decision 0014 point 13.3)', () => {
   it('raises the total only below the limit, keeps each thread\'s share in its slot, and frees a thread\'s slot at once', () => {
     // Two threads' slots, then the total.
     const view = new Int32Array(new SharedArrayBuffer(3 * 4))

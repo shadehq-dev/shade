@@ -54,7 +54,7 @@ describe('the logger', () => {
     expect(last()).toMatchObject({ requestId: 'req-2' })
   })
 
-  it('names the plugin on a plugin\'s logger and on its contexts (`ctx.log`)', () => {
+  it('names the module on a module\'s logger and on its contexts (`ctx.log`)', () => {
     loggerFor('shop').info('order paid', { count: 1 })
     expect(last()).toMatchObject({ plugin: 'shop', msg: 'order paid', count: 1 })
 
@@ -113,7 +113,7 @@ describe('the logger', () => {
       expect(error.stack).not.toContain('eva@example.org')
     })
 
-    it('keeps plugins\' lines to the same rules', () => {
+    it('keeps modules\' lines to the same rules', () => {
       loggerFor('shop').info('customer eva@example.org paid', { customerEmail: 'eva@example.org', order: 'o-1' })
       expect(lines[0]!.line).not.toContain('eva@example.org')
       expect(last()).toMatchObject({ plugin: 'shop', customerEmail: '[redacted]', order: 'o-1' })

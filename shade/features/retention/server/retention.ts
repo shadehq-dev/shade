@@ -229,7 +229,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
           action: 'retention.purge',
           targetType: 'retention',
           targetId: key,
-          summary: `Deleted ${count} ${purge.noun(count)} of the ${plugin} plugin kept longer than ${key} allows`,
+          summary: `Deleted ${count} ${purge.noun(count)} of the ${plugin} module kept longer than ${key} allows`,
           meta: { count, days, capability: purge.capability }
         })
       })

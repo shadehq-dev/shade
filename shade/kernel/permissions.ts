@@ -198,9 +198,9 @@ export function actionClassesProblem(action: string, classes: unknown): string |
  */
 export function moduleUseProblem(plugin: string, action: string): string | null {
   if (typeof action !== 'string' || !action) return 'uses must list action names'
-  if (!mayHold('package', action)) return `"${action}" can never be granted to a plugin`
+  if (!mayHold('package', action)) return `"${action}" can never be granted to a module`
   if (coreActions.has(action) || isRegisteredAsItComes(action) || action.startsWith(`${plugin}.`)) return null
-  return `"${action}" in uses is not a core action, a collection's or one of the plugin's own`
+  return `"${action}" in uses is not a core action, a collection's or one of the module's own`
 }
 
 /** Every known action: the kernel's, then the modules', collections' and modules' in registration order. */

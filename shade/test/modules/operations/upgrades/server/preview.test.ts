@@ -72,7 +72,7 @@ describe('the update preview and history (decision 0004 point 6)', () => {
   }
   const install = (name: string, shade: string, extra: Record<string, unknown> = {}) => test.owner.insert(tables.modulePackages).values({ name, version: '1.0.0', package: { name, version: '1.0.0', shade, ...extra }, signedBy: 'rg-digital' })
 
-  it('lists the steps, the migrations the database lacks, and the plugins that won\'t run after it', async () => {
+  it('lists the steps, the migrations the database lacks, and the modules that won\'t run after it', async () => {
     await install('shop', '^0.1.0')
     await install('forms', '>=0.1.0')
     await install('ledger', '>=0.1.0', { requires: { shop: '^1.0.0' } })
@@ -117,7 +117,7 @@ describe('the update preview and history (decision 0004 point 6)', () => {
     expect(await test.owner.select().from(tables.upgradeHistory)).toEqual([])
   })
 
-  it('shows the history newest first, with the plugins that changed and the backup before each', async () => {
+  it('shows the history newest first, with the modules that changed and the backup before each', async () => {
     await recordUpgrade(test.db, { shadeVersion: '0.1.0', modules: { shop: '1.0.0', forms: '1.0.0' }, migrations: { core: ['0000_baseline'], modules: {} }, ranBy: 'admin@a' })
     await recordUpgrade(test.db, { shadeVersion: '0.2.0', modules: { shop: '1.1.0', ledger: '1.0.0' }, migrations: { core: ['0099_next'], modules: { shop: ['0002_x'] } }, ranBy: 'admin@b', backupId: 'backup-20261124T030000Z-from-0034' })
     await expect(listUpgradeHistory(context(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })

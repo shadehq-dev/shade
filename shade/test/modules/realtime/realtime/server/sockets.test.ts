@@ -27,7 +27,7 @@ const plugin = (sockets: unknown, extra: Partial<ShadeModule> = {}): ShadeModule
 
 afterEach(() => setUntrustedModules([]))
 
-describe('a plugin\'s sockets (decision 0014 point 15)', () => {
+describe('a module\'s sockets (decision 0014 point 15)', () => {
   it('loads a valid socket of each kind of auth, and finds it by path with its params', () => {
     const sockets = [
       socket(),
@@ -52,8 +52,8 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
     expect(problems('x')).toMatch(/realtime\.sockets must be a list/)
     expect(problems([socket({ auth: 'public' })])).toMatch(/a public socket needs a rate limit/)
     expect(problems([socket({ auth: 'session' as never })])).toMatch(/auth must be 'public', 'account' or \{ account/)
-    expect(problems([socket({ auth: { account: 'other.thing' } })])).toMatch(/needs the ability "other.thing", which none of the plugin's account roles gives/)
-    expect(problems([socket({ auth: { account: 'other:chat.read' } })])).toMatch(/not an ability of the plugin's own/)
+    expect(problems([socket({ auth: { account: 'other.thing' } })])).toMatch(/needs the ability "other.thing", which none of the module's account roles gives/)
+    expect(problems([socket({ auth: { account: 'other:chat.read' } })])).toMatch(/not an ability of the module's own/)
     expect(problems([socket({ messages: {} })])).toMatch(/messages must name each message type/)
     expect(problems([socket({ messages: { 'bad type': z.string() } })])).toMatch(/not a message type/)
     expect(problems([socket({ messages: { say: 'text' as never } })])).toMatch(/must be a zod schema/)
@@ -102,8 +102,8 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
     expect(lines.accounts?.lines).toEqual(expect.arrayContaining(['socket /gate (chat.read)', 'socket /rooms/:room']))
   })
 
-  it('refuses an untrusted plugin that has sockets, at load and in a sandbox package', () => {
-    expect(() => setUntrustedModules([plugin([socket()], { accounts: undefined })])).toThrow('realtime: sockets need a trusted plugin: socket /rooms/:room (account)')
+  it('refuses an untrusted module that has sockets, at load and in a sandbox package', () => {
+    expect(() => setUntrustedModules([plugin([socket()], { accounts: undefined })])).toThrow('realtime: sockets need a trusted module: socket /rooms/:room (account)')
     const file = { format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { realtime: {} }, routes: [], code: 'export default {}' }
     expect(SandboxPackageFile.safeParse(file).success).toBe(true)
     expect(SandboxPackageFile.safeParse({ ...file, realtime: { sockets: [] } }).success).toBe(false)

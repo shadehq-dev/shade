@@ -14,11 +14,11 @@ const plugin = (name: string) => defineModule({
 describe('the OpenAPI document (decision 0009)', () => {
   afterEach(() => setInstalledModuleSwitch([], []))
 
-  it('is built once and kept until a plugin is switched, or other plugins are loaded', () => {
-    const plugins = [plugin('pinger'), plugin('ponger')]
+  it('is built once and kept until a module is switched, or other modules are loaded', () => {
+    const modules = [plugin('pinger'), plugin('ponger')]
     setInstalledModuleSwitch(['pinger', 'ponger'], ['pinger', 'ponger'])
-    const first = apiDocument(config, plugins)
-    expect(apiDocument(config, plugins)).toBe(first)
+    const first = apiDocument(config, modules)
+    expect(apiDocument(config, modules)).toBe(first)
     expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/account/pinger/ping', '/api/v1/account/ponger/ping']))
 
     // Every tag an operation uses is declared in the document's tags (the user routes use `User`, which was never declared).
@@ -29,12 +29,12 @@ describe('the OpenAPI document (decision 0009)', () => {
 
     // Switched off: its routes leave the document at once.
     setInstalledModuleSwitch(['pinger', 'ponger'], ['pinger'])
-    const off = apiDocument(config, plugins)
+    const off = apiDocument(config, modules)
     expect(off).not.toBe(first)
     expect(Object.keys(off.paths as object)).not.toContain('/api/v1/account/ponger/ping')
-    expect(apiDocument(config, plugins)).toBe(off)
+    expect(apiDocument(config, modules)).toBe(off)
 
     // Another load of the modules (a test, a reload) is another document.
-    expect(apiDocument(config, [...plugins])).not.toBe(off)
+    expect(apiDocument(config, [...modules])).not.toBe(off)
   })
 })

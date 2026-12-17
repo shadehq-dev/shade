@@ -88,7 +88,7 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
     expect((await sweepHolds(core(), new Date(slot.start.getTime() + 1000))).lapsed).toBe(1)
   })
 
-  it('tells only the plugin whose hold was freed', async () => {
+  it('tells only the module whose hold was freed', async () => {
     const own = await hold(ctx(), { resource, expiresAt: later }, now)
     await releaseHold(ctx(), own.id, now)
     const [event] = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))

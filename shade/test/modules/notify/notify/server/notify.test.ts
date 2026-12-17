@@ -118,7 +118,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     setInstalledModuleSwitch(['salon', 'quiet'], ['quiet'])
     expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 0, skipped: 1, failed: 0 })
     expect(sent).toEqual([])
-    expect((await test.owner.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The plugin is off' })
+    expect((await test.owner.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The module is off' })
   })
 
   it('skips a planned message to a blocked address, with the error suppressed (decision 0013 point 22)', async () => {
@@ -162,7 +162,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
         return activeCapabilityParams(checkCtx, capability)
       })
       await notifyQueue.handle(ctx(system), { id: (await status('reminder:k1'))!.id }, job)
-      expect(await status('reminder:k1')).toMatchObject({ status: 'skipped', error: 'The plugin no longer has the notify capability' })
+      expect(await status('reminder:k1')).toMatchObject({ status: 'skipped', error: 'The module no longer has the notify capability' })
 
       // The check fails for another reason (its database): never taken for "skipped", it waits and its job tries again.
       setCapabilityCheck(async () => {
@@ -196,7 +196,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     expect((await test.owner.select().from(tables.notifications).where(eq(tables.notifications.id, row!.id)))[0]).toMatchObject({ status: 'sent', error: null })
   })
 
-  it('refuses a plugin without the capability, core\'s own contexts, a planned one without a key, and odd messages', async () => {
+  it('refuses a module without the capability, core\'s own contexts, a planned one without a key, and odd messages', async () => {
     await expect(notify(asModule(ctx(), 'quiet'), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(notify(ctx(system), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const at = new Date(Date.now() + hour)
@@ -226,7 +226,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
       for (const [index, method] of methods.entries()) await test.owner.insert(tables.notificationMethodChoices).values({ accountId: account!.id, method, chosenAt: new Date(Date.now() + index) })
     }
 
-    it('never takes a method the person did not opt into, though the plugin declares it and it is ready (threat: a method without opt-in)', async () => {
+    it('never takes a method the person did not opt into, though the module declares it and it is ready (threat: a method without opt-in)', async () => {
       await notify(clinicCtx(), reminder())
       await annChose()
       await notify(clinicCtx(), reminder())
@@ -238,7 +238,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
       expect(sent.map(message => message.to)).toEqual([['ann@example.org'], ['ann@example.org'], ['ann@example.org']])
     })
 
-    it('goes through the methods the person chose, decided when it goes, and only those the plugin declares', async () => {
+    it('goes through the methods the person chose, decided when it goes, and only those the module declares', async () => {
       const at = new Date(Date.now() + hour)
       await notify(clinicCtx(), reminder(), { key: 'reminder:t1', at })
       await notify(salonCtx(), reminder(), { key: 'reminder:t2', at })
@@ -288,7 +288,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     })
   })
 
-  it('finds and erases the notifications to a person, planned ones too, and goes with the plugin', async () => {
+  it('finds and erases the notifications to a person, planned ones too, and goes with the module', async () => {
     await notify(salonCtx(), reminder('Ann@Example.org'), { key: 'reminder:f6', at: new Date(Date.now() + hour) })
     await notify(salonCtx(), reminder('bob@example.org'), { key: 'reminder:g7', at: new Date(Date.now() + hour) })
     const found = await findPersonalData(ctx(system), { email: 'ann@example.org' })

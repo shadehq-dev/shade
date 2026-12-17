@@ -133,7 +133,7 @@ describe('roles per organisation (decision 0009)', () => {
     expect(await test.owner.select().from(tables.accountRoles).where(sql`${tables.accountRoles.scopeTable} = 'organisation'`)).toEqual([])
   })
 
-  it('refuses a plugin whose organisation\'s rows no personal data source lists', () => {
+  it('refuses a module whose organisation\'s rows no personal data source lists', () => {
     const files = pgTable('files_kept', { id: id(), organisationId: organisationReference('organisation_id').notNull(), name: text('name').notNull() })
     const files2 = pgTable('files_orders', { id: id(), organisationId: organisationReference('organisation_id', { keep: true }), name: text('name').notNull() })
     const plugin: ShadeModule = { name: 'files', version: '1.0.0', description: 'Test only', capabilities: { personalData: {} }, db: { tables: { files, files2 }, migrationsFolder: 'migrations' } }

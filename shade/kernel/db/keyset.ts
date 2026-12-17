@@ -5,7 +5,7 @@ import type { DbOrTx } from './client.ts'
 /*
  * Reading a whole table a page at a time (RS5d): by `ctid` keyset — the physical order Postgres keeps the rows in,
  * stable inside one snapshot — so no `offset` (which re-reads every row before it) and no row held twice. Used by the
- * instance's export of entity tables and by the plugin manager's backup and export, so a table of any size is read in
+ * instance's export of entity tables and by the module manager's backup and export, so a table of any size is read in
  * pages, never whole into memory.
  */
 

@@ -33,7 +33,7 @@ describe('admin content security policy', () => {
     expect(directives['object-src']).toEqual(['\'none\''])
   })
 
-  it('adds the outside hosts plugins declare for their admin screens', () => {
+  it('adds the outside hosts modules declare for their admin screens', () => {
     const policy = adminPolicy({ html: '', mediaBaseUrl: '/uploads', frameOrigins: ['https://www.example.test'], sources: { img: ['https://tiles.example.com'], frame: ['https://maps.example.com'], connect: ['not a host'] } })
     expect(policy).toContain(`img-src 'self' data: blob: http://localhost https://tiles.example.com`)
     expect(policy).toContain(`frame-src 'self' https://www.example.test https://maps.example.com;`)

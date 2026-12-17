@@ -41,7 +41,7 @@ describe('the confirmed copy of the kept secrets', () => {
     expect(await readKeptSecretsCopy(test, null)).toEqual({ known: false, confirmed: false, confirmedAt: null })
   })
 
-  it('is confirmed by an admin signed in themselves only: never an editor, a token, a plugin or nobody', async () => {
+  it('is confirmed by an admin signed in themselves only: never an editor, a token, a module or nobody', async () => {
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: editor }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: { ...owner, token: { kind: 'automation', actions: ['settings.update'] } } }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: { ...owner, token: { kind: 'mcp', actions: [] } } }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })

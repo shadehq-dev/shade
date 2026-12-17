@@ -19,13 +19,13 @@ import { validateModule } from '../../../../../kernel/modules/loader.ts'
  * review requests keep.
  */
 describe('the keptVersions part (static)', () => {
-  it('takes a query and the plugin’s own tables it reads, and refuses another table', () => {
+  it('takes a query and the module’s own tables it reads, and refuses another table', () => {
     const own = pgTable('keeper_holds', { versionId: text('version_id') })
     const foreign = pgTable('somebody_else', { versionId: text('version_id') })
     const plugin = (keptVersions: unknown) => defineModule({ name: 'keeper', version: '0.1.0', shade: '*', description: 'Test only', db: { tables: { own }, migrationsFolder: 'migrations' } as never, keptVersions: keptVersions as never })
     const versions = () => sql`select null::text`
     expect(() => validateModule(plugin({ tables: [own], versions }))).not.toThrow()
-    expect(() => validateModule(plugin({ tables: [foreign], versions }))).toThrow('keptVersions.tables names somebody_else, which is not one of the plugin\'s db.tables')
+    expect(() => validateModule(plugin({ tables: [foreign], versions }))).toThrow('keptVersions.tables names somebody_else, which is not one of the module\'s db.tables')
     expect(() => validateModule(plugin(versions))).toThrow('keptVersions must be { tables, versions }')
   })
 })

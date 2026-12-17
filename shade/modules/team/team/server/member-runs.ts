@@ -23,7 +23,7 @@ import { db, own } from './data.ts'
 /** The module `ctx` was made for, which must be a trusted one. */
 function trustedModule(ctx: ServiceContext, use: string): string {
   const plugin = requireModuleOfContext(ctx, use)
-  if (isUntrustedModule(plugin)) throw forbidden({ key: 'team.errors.memberRunUntrusted' }, 'Only trusted plugins act for a team member')
+  if (isUntrustedModule(plugin)) throw forbidden({ key: 'team.errors.memberRunUntrusted' }, 'Only trusted modules act for a team member')
   return plugin
 }
 
@@ -49,7 +49,7 @@ export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: s
   const plugin = trustedModule(ctx, 'actAsTeamMember')
   const id = normalizeUuid(runId)
   const [run] = id ? await db(ctx).select().from(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.module, plugin))) : []
-  if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this plugin')
+  if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this module')
   const member = (await teamMembersOf(ctx, [run.memberId])).get(run.memberId)
   if (!member?.active) throw forbidden({ key: 'team.errors.memberRunInactive' }, 'The team member who started this work is no longer active')
   return actingAs(ctx, actorOf(member), 'admin')

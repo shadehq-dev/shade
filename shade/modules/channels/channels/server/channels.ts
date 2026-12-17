@@ -246,9 +246,9 @@ export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<
  * capability with `kind` declared in it (VALIDATION otherwise). Gives how many channels it goes to.
  */
 export async function sendChannelMessage(ctx: ServiceContext, kind: string, message: z.input<typeof ChannelMessage>): Promise<{ channels: number }> {
-  const { plugin, params } = await requireModuleCapability(ctx, 'channels', () => forbidden({ key: 'channels.errors.modulesOwn' }, 'Channel messages are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { plugin, params } = await requireModuleCapability(ctx, 'channels', () => forbidden({ key: 'channels.errors.modulesOwn' }, 'Channel messages are a module\'s own: use the context SHADE gave the module\'s code'))
   const declared = ChannelsParamsSchema.parse(params).kinds
-  if (!Object.hasOwn(declared, kind)) throw validation({ key: 'channels.errors.kindNotDeclared' }, `The plugin does not declare the channel message kind ${kind}`, [{ path: 'kind', message: `Not in its channels capability: ${kind}` }])
+  if (!Object.hasOwn(declared, kind)) throw validation({ key: 'channels.errors.kindNotDeclared' }, `The module does not declare the channel message kind ${kind}`, [{ path: 'kind', message: `Not in its channels capability: ${kind}` }])
   const parsed = parseInput(ChannelMessage, message)
   const full = `${plugin}.${kind}`
   const taking = await db(ctx).select({ id: channels.id }).from(channels).where(and(eq(channels.enabled, true), sql`${channels.kinds} ? ${full}`))

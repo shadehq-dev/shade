@@ -177,7 +177,7 @@ describe('the error log (decision 0018)', () => {
     const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
     const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/packages/server/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
 
-    it('records a failing widget as the plugin’s error, with the part as its scope and the admin’s path only', async () => {
+    it('records a failing widget as the module’s error, with the part as its scope and the admin’s path only', async () => {
       await reportModulePartError(context(editor), report, known)
       await reportModulePartError(context(admin), report, known)
       const [group] = await test.owner.select().from(tables.errorLog)
@@ -215,7 +215,7 @@ describe('the error log (decision 0018)', () => {
       expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'server'))).toMatchObject([{ name: 'ModulePartErrorOverflow' }])
     })
 
-    it('keeps a report apart from the plugin’s server-side groups: it never merges into one, overwrites its sample or reopens it', async () => {
+    it('keeps a report apart from the module’s server-side groups: it never merges into one, overwrites its sample or reopens it', async () => {
       // A real error of the module's server code, with the same name and message an editor's report will have.
       const server = (await recordError(context(), { source: 'package:slot-probe', plugin: 'slot-probe', scope: 'shop.onOrder', error: { name: 'Error', message: 'widget broken' }, request: { path: '/api/orders/x' } }))!
       await setErrorResolved(context(admin), server.id, { resolved: true })
@@ -296,7 +296,7 @@ describe('the error log (decision 0018)', () => {
     expect(await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.permission'))).toHaveLength(2)
   })
 
-  it('audits a plugin acting as itself once an hour as its own refusal, never as an account\'s', async () => {
+  it('audits a module acting as itself once an hour as its own refusal, never as an account\'s', async () => {
     const now = new Date('2026-10-18T10:05:00Z')
     for (let i = 0; i < 5; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'shop', action: 'capability.network', reason: 'not declared' }, now)
     await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'feed', action: 'package.off', reason: 'switched-off' }, now)
@@ -308,7 +308,7 @@ describe('the error log (decision 0018)', () => {
     expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])
   })
 
-  it('records a plugin\'s refusal that failed its job, with the reason assertCan gave', async () => {
+  it('records a module\'s refusal that failed its job, with the reason assertCan gave', async () => {
     const refused = permissionRefused('collections.posts.publish', 'Module "shop" may not', { plugin: 'shop', reason: 'not-granted' })
     await recordError(context(), { source: 'api', error: refused })
     const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.package'))

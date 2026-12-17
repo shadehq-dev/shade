@@ -27,7 +27,7 @@ export const ProcessParamsSchema = z.strictObject({
   mode: z.enum(['singleton', 'per-instance']),
   memoryMb: z.number()
     .int('memoryMb must be a whole number of MB')
-    .min(PROCESS_MIN_MEMORY_MB, `memoryMb must be at least ${PROCESS_MIN_MEMORY_MB} MB: a process's thread needs about 30 MB for SHADE's own code before the plugin's`)
+    .min(PROCESS_MIN_MEMORY_MB, `memoryMb must be at least ${PROCESS_MIN_MEMORY_MB} MB: a process's thread needs about 30 MB for SHADE's own code before the module's`)
     .max(PROCESS_MAX_MEMORY_MB, `memoryMb must be at most ${PROCESS_MAX_MEMORY_MB} MB`)
     .optional(),
   stopTimeoutMs: z.number().int().min(1000).max(30_000).optional(),
@@ -200,7 +200,7 @@ export type PackageConsentInput = z.input<typeof PackageConsentInput>
  * screen listed (`accepted`). The service checks both, whoever calls it (review API 4).
  */
 export const InstallModulePackageConsent = z.strictObject({
-  acceptTrusted: z.custom<true>(value => value === true, { message: 'Agree to trust this plugin', params: { key: 'packages.errors.agreeTrust' } }),
+  acceptTrusted: z.custom<true>(value => value === true, { message: 'Agree to trust this module', params: { key: 'packages.errors.agreeTrust' } }),
   accepted: PackageConsentInput.optional()
 })
 export type InstallModulePackageConsent = z.input<typeof InstallModulePackageConsent>

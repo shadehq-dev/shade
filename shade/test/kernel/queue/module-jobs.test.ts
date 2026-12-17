@@ -36,7 +36,7 @@ const shop = defineModule({
 })
 const quiet = defineModule({ name: 'quiet', version: '1.0.0', description: 'Declares no queue' })
 
-describe('plugins\' jobs (decision 0007 point 8)', () => {
+describe('modules\' jobs (decision 0007 point 8)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -56,7 +56,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'queue')
 
-  it('runs a job the plugin asked for in its change later, as the plugin\'s own actor, once it is due', async () => {
+  it('runs a job the module asked for in its change later, as the module\'s own actor, once it is due', async () => {
     const at = new Date(Date.now() + 3600_000)
     await inTransaction(asModule(ctx(), 'shop'), async (tx) => {
       await enqueueJob(tx, 'invoice', { order: 'A-1' }, { runAt: at, key: 'order:A-1' })
@@ -91,7 +91,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     expect(ran).toEqual([])
   })
 
-  it('counts a job that gave up against the plugin, and waits while the plugin is off', async () => {
+  it('counts a job that gave up against the module, and waits while the module is off', async () => {
     await enqueueJob(asModule(ctx(), 'shop'), 'invoice', { order: 'C-3' })
     failing = true
     await runQueuedJobs(ctx(), 1)
@@ -109,7 +109,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     expect(ran).toMatchObject([{ data: { order: 'D-4' }, attempt: 2 }])
   })
 
-  it('forgets a plugin\'s jobs not finished when it is uninstalled, so none waits for a queue that is gone', async () => {
+  it('forgets a module\'s jobs not finished when it is uninstalled, so none waits for a queue that is gone', async () => {
     await enqueueJob(asModule(ctx(), 'shop'), 'invoice', { order: 'E-5' })
     await runQueuedJobs(ctx(), 1)
     await enqueueJob(asModule(ctx(), 'shop'), 'invoice', { order: 'F-6' }, { runAt: new Date(Date.now() + 3600_000) })
@@ -121,7 +121,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     expect((await test.owner.select().from(tables.queueOutbox)).map(row => [row.queue, row.outcome]).sort()).toEqual([['package:shop:invoice', 'done'], ['package:shopping:sync', null]])
   })
 
-  it('refuses core\'s own contexts, a plugin without the capability, and a job the manifest does not have', async () => {
+  it('refuses core\'s own contexts, a module without the capability, and a job the manifest does not have', async () => {
     await expect(enqueueJob(ctx(), 'invoice', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(enqueueJob(asModule(ctx(), 'quiet'), 'invoice', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(enqueueJob(asModule(ctx(), 'shop'), 'refund', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })

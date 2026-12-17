@@ -153,7 +153,7 @@ describe('approvalChecks', () => {
     expect(SHIPPED_ADVISORIES.advisories.map(item => item.id)).toEqual(['GHSA-35jh-r3h4-6jhm', 'GHSA-r5fr-rjxr-66jc', 'GHSA-xvch-5gv4-984h', 'GHSA-r683-j2x4-v87g'])
   })
 
-  it('finds style rules outside the plugin’s own markup, and passes a stylesheet `shade-module build` scoped', async () => {
+  it('finds style rules outside the module’s own markup, and passes a stylesheet `shade-module build` scoped', async () => {
     expect(unscopedRules(':where([data-shade-module="weather"]) .a, :where([data-shade-module="weather"]) :is(.b, .c){color:red}', 'weather')).toEqual([])
     expect(unscopedRules('@media (min-width:640px){:where([data-shade-module="weather"]) .sm\\:flex{display:flex}.card{color:red}}', 'weather')).toEqual(['.card'])
     expect(unscopedRules(':where([data-shade-module="other"]) .a{color:red}', 'weather')).toEqual([':where([data-shade-module="other"]) .a'])

@@ -84,7 +84,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
      factor they set up, never the password alone. It makes or changes no session (a backup code is used up; a passkey
      is verified by Better Auth and stopped before a session, and only that member's own passkey counts). Its attempts
      are limited and audited. It guards approving
-     a plugin ([0011](0011-trusted-and-untrusted-plugins.md) point 6) or a client's service
+     a plugin ([0011](0011-trusted-and-untrusted-modules.md) point 6) or a client's service
      ([0006](0006-programs-and-shade-desk.md) point 2), downloading a backup ([0007](0007-postgres-and-redis.md) point
      10), exporting the instance ([0007](0007-postgres-and-redis.md) point 11) and exporting the audit log
      ([0018](0018-errors-alerts-and-security-testing.md) point 12).
@@ -258,7 +258,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
     in (point 8 of this record); they reset a password by email, export their data (confirmed address only) and
     delete their own account. Admins list accounts and delete one on request; the audit entry keeps no name or address.
 13. **Emails** (confirmation, reset, existing account) go out in the language of the page the account came from, else
-    the site's default, through the email service ([0013](0013-capabilities-shade-gives-plugins.md)); a failed send is
+    the site's default, through the email service ([0013](0013-capabilities-shade-gives-modules.md)); a failed send is
     logged, never shown to the account.
 
 ### Account routes
@@ -266,7 +266,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
     account routes; the admin's mount answers 404 for it, so an account's session never reaches the admin. Accounts
     must be on and the address confirmed, otherwise 401. The handler gets the account (id, address, roles); an account
     is no actor and holds no permissions: the actor is the plugin's own, with what its `uses` lists
-    ([0011](0011-trusted-and-untrusted-plugins.md)). Answers are `no-store`; account GET routes must not change
+    ([0011](0011-trusted-and-untrusted-modules.md)). Answers are `no-store`; account GET routes must not change
     anything. Routes are calls or sockets (0014 point 15), a socket checked as a call before the upgrade is accepted.
     A plugin with roles pays one indexed query per account route.
 15. **Data that belongs to an account.** The SDK has a column referring to an account (on delete cascade; a team
@@ -362,7 +362,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
     each plugin's rows), then every member leaves (ending their roles there), and its rows go with it on delete cascade.
     Erasing a person erases their memberships and what they own themselves, never what their organisation owns.
 28. **The admin.** The Accounts screen gets Organisations: members, invites and what each plugin keeps for an
-    organisation, as panels ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 27). The team's actions are
+    organisation, as panels ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 27). The team's actions are
     `accounts.organisations.read` and `accounts.organisations.manage`, with classes as 0010 gives them.
 29. **Organisations and contacts.** A contact is a person before or beside an account
     ([0002](0002-what-belongs-in-core.md) point 24); an organisation groups accounts and holds no contacts. An invite

@@ -121,7 +121,7 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
       action: 'packages.process-restart',
       targetType: 'package',
       targetId: plugin,
-      summary: `Restarted the ${process} process of the ${plugin} plugin`,
+      summary: `Restarted the ${process} process of the ${plugin} module`,
       meta: { process, workers: asked.length }
     })
   })

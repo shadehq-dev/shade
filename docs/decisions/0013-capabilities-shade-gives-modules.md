@@ -1,4 +1,4 @@
-# 0013 — Capabilities SHADE gives plugins, and channels
+# 0013 — Capabilities SHADE gives modules, and channels
 
 **Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built; payments (point 3) and forms (point 6) through their official plugins. Not built: the forms plugin registers no address watcher yet, so a form's notification addresses are not watched (point 22.3); Caddy's `CDN-Cache-Control` (point 18, [0016](0016-frontends-and-the-rendering-core.md) point 11). Bulk mail (point 24), plugins' editable emails (point 25) and channels (point 33) are experimental in the SDK. How it is built: `shade/modules/email/email/README.md`, `shade/kernel/providers/README.md`, `shade/kernel/queue/README.md`, `shade/modules/kv/kv/README.md`, `shade/modules/cache/cache/README.md`, `shade/modules/files/files/README.md`, `shade/modules/webhooks/webhooks/README.md`, `shade/modules/notify/notify/README.md`, `shade/modules/channels/channels/README.md`, `shade/modules/operations/health/README.md`, `shade/modules/packages/packages/README.md`, `shade/modules/business/mailing-lists` and `shade/kernel/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 12, 16, 17 and 21; the body changes with the batch that builds each. Changes: [history](history/0013.md).
 
@@ -8,7 +8,7 @@ and donations all take payments; forms, orders and bookings all send email. Buil
 again, differently, and each copy would be a new place for a security mistake. So core offers them, and a plugin calls
 one small interface. Each is a **capability** with a **provider** in the kernel or a module; the words, and what each replaced,
 are the glossary's (shade-docs `content/1.start/3.glossary.md`). Some of old 0012's services left core: redirects to the
-website plugin ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), analytics to its official plugin and consent to
+website plugin ([0012](0012-the-module-sdk-and-how-modules-connect.md)), analytics to its official plugin and consent to
 [0017](0017-privacy-and-the-european-market.md), site search to Pagefind in a frontend's build
 ([0016](0016-frontends-and-the-rendering-core.md)), accounts to [0009](0009-signing-in.md). Each capability chosen on
 20 October 2026 was built with its first user.
@@ -16,7 +16,7 @@ website plugin ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), analyti
 Redis is on every instance ([0004](0004-an-instance.md), [0007](0007-postgres-and-redis.md)) and holds work in flight,
 never records, reached through the kernel's ports. Background work runs on the worker container role, with no fallback to
 the admin's: nothing is live, and the deployment template always has a worker. A plugin calls out through one gate
-(`shade/kernel/outbound.ts`, [0011](0011-trusted-and-untrusted-plugins.md) point 13): https, a declared host, a checked
+(`shade/kernel/outbound.ts`, [0011](0011-trusted-and-untrusted-modules.md) point 13): https, a declared host, a checked
 public address pinned against DNS rebinding, at most five redirects, 10 seconds and 5 MB per call; a connection that
 stays open is [0014](0014-one-event-bus-and-realtime.md) point 13. What "channel" means, and notify's notification
 methods: [0002](0002-what-belongs-in-core.md) point 9.6.
@@ -25,9 +25,9 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
 ### How every capability is made
 1. **Capability settings in one place**: one shared table, secrets (an SMTP password, an API key) sealed with the vault;
    in tests and development a driver can be replaced. Each capability's interface is part of the SDK's contract
-   ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)).
+   ([0012](0012-the-module-sdk-and-how-modules-connect.md)).
 2. **A plugin declares each capability it uses**, with its parameters, in its `capabilities` declaration
-   ([0011](0011-trusted-and-untrusted-plugins.md)), and the consent shows them. Needing email or accounts is a
+   ([0011](0011-trusted-and-untrusted-modules.md)), and the consent shows them. Needing email or accounts is a
    capability; a manifest with a `services` key is refused. Each definition says whether untrusted plugins may have it
    (0011 point 11): `queue`, `webhooks`, `files`, `events`, `process` and `network`'s streams are trusted only;
    `realtime` and `notify` are for both (0011 point 21); cache headers (point 18) and health (point 19) hold for both.
@@ -48,7 +48,7 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
    - For tests and proxies, only the operator's environment may name another address for a plugin's own provider; that
      plugin alone may call it, over http and inside the network too, never from an admin's setting. The site tests run a
      whole purchase against a local stand-in this way.
-   - Trusted plugins only (calls between plugins are, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 20).
+   - Trusted plugins only (calls between plugins are, [0012](0012-the-module-sdk-and-how-modules-connect.md) point 20).
 4. **Email.** Plain text only. A plugin's mail is labelled with the plugin from its context, never a label it names. A
    send resolves to what was sent and what was suppressed (point 22), and throws when email is not set up. A failed send
    is a queued job, tried again, then given up ([0007](0007-postgres-and-redis.md) point 8.2); the test email fails at
@@ -150,7 +150,7 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
       can't be turned off apart from the booking, and goes through the visitor's chosen method, chosen when signed in.
 21. **Thread tasks** (trusted plugins only): work a plugin runs in a worker thread with a time budget (at most 60 s)
     and a memory budget (64 to 512 MB, 256 by default), so a slow run never holds up the API's event loop; the website's
-    accessibility check is the first ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md),
+    accessibility check is the first ([0012](0012-the-module-sdk-and-how-modules-connect.md),
     [0015](0015-pages-are-typed-data.md)). A task is a function of plain data under a short name; it is no capability,
     since it gives a trusted plugin nothing it couldn't do already. Only the calling plugin's own tasks run, the plugin
     found from its context. At most two run at once per API process. The thread gets no database, context, Redis or

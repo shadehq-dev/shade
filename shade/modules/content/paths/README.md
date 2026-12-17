@@ -5,7 +5,7 @@ code it describes.
 
 Where entries live on the site, and what moved. The website module gives most addresses (pages by their slug, items
 through their collection's template); core only keeps the registry, the memory of where each address was and the hook
-that tells modules when one moved ([0012](../../../../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md): redirects
+that tells modules when one moved ([0012](../../../../docs/decisions/0012-the-module-sdk-and-how-modules-connect.md): redirects
 and the address sources are the website module's; [0003](../../../../docs/decisions/0003-the-code-and-the-api.md): a part
 registers, the part that asks reads through its front door).
 

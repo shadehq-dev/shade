@@ -107,7 +107,7 @@ const templates = registerModuleValues<Record<string, ModuleEmailTemplate>>({
         continue
       }
       const extra = Object.keys(template).filter(field => field !== 'placeholders')
-      if (extra.length) problems.push(`${at}: ${extra.join(', ')} ${extra.length === 1 ? 'is' : 'are'} not part of it: its texts are emails.${key}.… in the plugin's locales/<language>.json`)
+      if (extra.length) problems.push(`${at}: ${extra.join(', ')} ${extra.length === 1 ? 'is' : 'are'} not part of it: its texts are emails.${key}.… in the module's locales/<language>.json`)
       const names = (template.placeholders as readonly unknown[]).map(placeholder => (typeof placeholder === 'object' && placeholder !== null && 'name' in placeholder ? placeholder.name : undefined))
       if (names.some(name => typeof name !== 'string' || !PLACEHOLDER_NAME.test(name))) problems.push(`${at}: placeholder names are letters and digits, starting with a letter`)
       if (new Set(names).size !== names.length) problems.push(`${at}: a placeholder is declared twice`)

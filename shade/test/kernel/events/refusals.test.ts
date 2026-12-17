@@ -25,7 +25,7 @@ import { recordPermissionRefusal } from '../../../modules/errors/errors/server/e
 
 /*
  * Refusals on the bus (decision 0018 point 6, RS4d): `kernel.refusal.recorded` is an immediate-only event outside any
- * transaction — never stored in `events`, never durable, never heard by a plugin or a webhook, never part of a chain.
+ * transaction — never stored in `events`, never durable, never heard by a module or a webhook, never part of a chain.
  * The kernel's `recordRefusal` emits it; the audit module's immediate subscriber writes the entry (one for the first
  * refusal of a subject in its window, on the counters port) and the errors module's keeps the hour's exact count of
  * permission and plugin refusals. Recording never throws and never changes the answer.
@@ -88,7 +88,7 @@ describe('a refusal on the bus (decision 0018 point 6)', () => {
     expect(await test.owner.select().from(tables.permissionRefusals)).toHaveLength(2)
   })
 
-  it('counts a plugin acting as itself per hour, and audits its first refusal of the hour', async () => {
+  it('counts a module acting as itself per hour, and audits its first refusal of the hour', async () => {
     const now = new Date('2026-10-18T10:05:00Z')
     for (let i = 0; i < 5; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'shop', action: 'capability.network', reason: 'not declared' }, now)
     expect(await test.owner.select().from(tables.moduleRefusals)).toMatchObject([{ module: 'shop', count: 5 }])
@@ -127,13 +127,13 @@ describe('a refusal on the bus (decision 0018 point 6)', () => {
     await expect(emitImmediate(ctx(), 'probe.thing.happened', { type: 'thing', id: 't' }, {})).rejects.toThrow('is not declared')
   })
 
-  it('refuses a plugin\'s `on` for the refusal, and a plugin\'s subscription to it', async () => {
+  it('refuses a module\'s `on` for the refusal, and a module\'s subscription to it', async () => {
     const plugin = { name: 'shop', version: '1.0.0', description: 'Listens', capabilities: { subscribe: {} }, on: { [REFUSAL_RECORDED]: async () => {} } } as ShadeModule
     expect(() => validateModule(plugin)).toThrow('heard by core alone')
     expect(() => subscribe(REFUSAL_RECORDED, 'package:shop:on:refusal.recorded', async () => {}, { delivery: 'immediate', repair: 'nothing', plugin: { name: 'shop', from: 'catalog' } })).toThrow('heard by core alone')
   })
 
-  it('records a plugin\'s refusal as its own audit action, once per subject and window, and refuses another plugin\'s action', async () => {
+  it('records a module\'s refusal as its own audit action, once per subject and window, and refuses another module\'s action', async () => {
     const pluginCtx = { db: test.db, counters, actor: systemActor('test'), via: 'api', plugin: 'pay-probe' } as unknown as ServiceContext
     const now = Date.UTC(2026, 10, 18, 10, 0, 30)
     const refused = { action: 'pay-probe.webhook-refused', subject: 'provider', summary: 'Refused a webhook', reason: 'unknown-id', windowMs: 60_000 }

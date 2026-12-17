@@ -13,7 +13,7 @@ const probe = fileURLToPath(new URL('../../../test/testing/fixtures/modules/pack
 const scratch = fileURLToPath(new URL('../../../.data/package-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-describe('packaging a plugin (decision 0011)', () => {
+describe('packaging a module (decision 0011)', () => {
   it('puts the bundled server code, migrations, compiled admin pages, texts and site sources in one file', async () => {
     const pkg = await buildModulePackage(probe)
     expect(pkg).toMatchObject({ format: 2, name: 'dev-probe', version: '0.0.1', shade: '*' })
@@ -50,7 +50,7 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(() => changelogFromMarkdown(`## 1.0.0\n\n${'x'.repeat(4001)}`, 'shop')).toThrow('longer than 4000 characters')
   })
 
-  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0011)', async () => {
+  it('writes what the module can do beyond the admin into the package, covered by its signature (decision 0011)', async () => {
     const accountProbe = fileURLToPath(new URL('../../../test/testing/fixtures/modules/account-probe', import.meta.url))
     const pkg = await buildModulePackage(accountProbe)
     // Its capabilities declaration, resolved: each capability with the lines its parts give it (decision 0011).
@@ -89,7 +89,7 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(() => signatureOf({ ...signed, uses: ['media.read'] } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
   })
 
-  it('refuses a plugin whose site head part declares neither consent categories nor an exemption (decision 0002 point 9.3)', async () => {
+  it('refuses a module whose site head part declares neither consent categories nor an exemption (decision 0002 point 9.3)', async () => {
     const dir = join(scratch, 'heady')
     mkdirSync(join(dir, 'site'), { recursive: true })
     writeFileSync(join(dir, 'site', 'index.ts'), 'export const head = null\n')
@@ -149,7 +149,7 @@ describe('packaging a plugin (decision 0011)', () => {
     ])).toEqual(['@scope/kit@2.1.0', 'left-pad@1.3.0'])
   })
 
-  it('refuses a plugin whose own code reads environment variables: its secrets are encrypted settings', async () => {
+  it('refuses a module whose own code reads environment variables: its secrets are encrypted settings', async () => {
     const dir = join(scratch, 'env-reader')
     mkdirSync(join(dir, 'server'), { recursive: true })
     writeFileSync(join(dir, 'server', 'key.ts'), 'export const apiKey = () => process.env.MY_API_KEY ?? \'\'\n')
@@ -165,7 +165,7 @@ describe('packaging a plugin (decision 0011)', () => {
     await expect(buildModulePackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
-  it('warns when a plugin\'s own code calls out past moduleFetch: the global fetch or node\'s network modules (decision 0011 point 13), and refuses it in a release build', async () => {
+  it('warns when a module\'s own code calls out past moduleFetch: the global fetch or node\'s network modules (decision 0011 point 13), and refuses it in a release build', async () => {
     const dir = join(scratch, 'direct-caller')
     mkdirSync(join(dir, 'server'), { recursive: true })
     writeFileSync(join(dir, 'server', 'weather.ts'), [
@@ -197,7 +197,7 @@ describe('packaging a plugin (decision 0011)', () => {
     await expect(buildModulePackage(probe, { release: true })).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
-  it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0009)', async () => {
+  it('refuses a module whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0009)', async () => {
     const dir = join(scratch, 'test-helper-user')
     for (const folder of ['server', 'site', 'e2e']) mkdirSync(join(dir, folder), { recursive: true })
     const plugin = (imports: string) => writeFileSync(join(dir, 'module.ts'), [
@@ -226,7 +226,7 @@ describe('packaging a plugin (decision 0011)', () => {
     await expect(buildModulePackage(dir)).rejects.toThrow(/test entries outside its tests \(site\/index\.ts: @shadestack\/module-sdk\/test-database\)/)
   })
 
-  it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
+  it('bundles the module’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
     const { files } = await buildModulePackage(probe)
     const code = files['module.mjs']!
     expect(code).toMatch(/from ["']@shadestack\/module-sdk\/server["']/)
@@ -275,7 +275,7 @@ describe('packaging a plugin (decision 0011)', () => {
     // own screens, and inside its markup after the admin's classes, at their specificity.
     const root = ':where([data-shade-module=dev-probe])'
     expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-module=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
-    expect(css).not.toContain('utilities.plugins')
+    expect(css).not.toContain('utilities.modules')
     expect(css).not.toMatch(/[{}]\.text-muted\{/)
     // Its pages' own scoped style, inside the module's markup too.
     expect(css).toMatch(/:where\(\[data-shade-module=dev-probe\]\) \.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
@@ -316,15 +316,15 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(css).not.toMatch(/(^|[{}])body\{/)
   })
 
-  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0012)', async () => {
+  it('builds Tailwind’s own keyframes, and refuses a global name of the module’s own without its prefix (decision 0012)', async () => {
     const dir = join(scratch, 'spin-probe')
     mkdirSync(join(dir, 'admin'), { recursive: true })
     const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
     // `@keyframes spin` in the module's <style> would redefine the admin's spinner on every screen.
     page('@keyframes spin { to { opacity: 0 } }')
-    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/plugin "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)
+    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/module "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)
     page('@font-face { font-family: "Public Sans"; src: url(x.woff2) }')
-    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/plugin "spin-probe".*font family "Public Sans"/)
+    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/module "spin-probe".*font family "Public Sans"/)
     // Its own name, with the prefix, builds; so do Tailwind's `animate-spin` and `shadow-sm`, whose `@keyframes spin`
     // and `@property --tw-shadow` are the admin's own.
     page('@keyframes spin-probe-spin { to { opacity: 0 } }\n.slow { animation: 3s spin-probe-spin }')
@@ -336,7 +336,7 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(css).toContain(':where([data-shade-module=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
-  it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0012)', async () => {
+  it('warns, naming the module, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0012)', async () => {
     const deprecated = (since: string, use?: string) => ({ since: '0.1.0', kind: 'value', deprecated: { in: since, ...(use ? { use } : {}) } })
     const contract = {
       entries: {
@@ -349,9 +349,9 @@ describe('packaging a plugin (decision 0011)', () => {
     const warnings: string[] = []
     await buildModulePackage(probe, { contract, onWarning: message => warnings.push(message) })
     expect(warnings).toEqual([
-      'The dev-probe plugin uses the manifest part "permissions", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
-      'The dev-probe plugin uses assertCan from @shadestack/module-sdk/server, deprecated since SHADE 0.1.0; use assertPermission instead. It keeps working until at least SHADE 0.2.0.',
-      'The dev-probe plugin uses useToast from admin host imports, deprecated since SHADE 0.1.0; use useNotice instead. It keeps working until at least SHADE 0.2.0.'
+      'The dev-probe module uses the manifest part "permissions", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
+      'The dev-probe module uses assertCan from @shadestack/module-sdk/server, deprecated since SHADE 0.1.0; use assertPermission instead. It keeps working until at least SHADE 0.2.0.',
+      'The dev-probe module uses useToast from admin host imports, deprecated since SHADE 0.1.0; use useNotice instead. It keeps working until at least SHADE 0.2.0.'
     ])
     // SHADE's own contract deprecates nothing yet: no warnings.
     const none: string[] = []
@@ -359,16 +359,16 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(none).toEqual([])
   })
 
-  it('gives a notice, naming the plugin, of the experimental manifest parts it uses (decision 0012 point 6)', async () => {
+  it('gives a notice, naming the module, of the experimental manifest parts it uses (decision 0012 point 6)', async () => {
     const plugin = await loadModuleManifest(probe)
     const [part] = Object.keys(plugin).filter(key => !['name', 'version', 'description', 'shade'].includes(key))
     const contract = { entries: { manifest: { [part!]: { since: '0.1.0', kind: 'part', experimental: true as const } } }, releases: {} }
     const notices: string[] = []
     await buildModulePackage(probe, { contract, onNotice: message => notices.push(message) })
-    expect(notices).toEqual([`The dev-probe plugin uses the experimental manifest part "${part}". It may change in a minor version of SHADE.`])
+    expect(notices).toEqual([`The dev-probe module uses the experimental manifest part "${part}". It may change in a minor version of SHADE.`])
   })
 
-  it('writes the plugins it builds on into the package, covered by its signature (decision 0012)', async () => {
+  it('writes the modules it builds on into the package, covered by its signature (decision 0012)', async () => {
     const dir = join(scratch, 'reader')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'module.ts'), [
@@ -402,7 +402,7 @@ describe('packaging a plugin (decision 0011)', () => {
     expect('contractAfter' in await buildModulePackage(probe)).toBe(false)
   })
 
-  it('refuses a plugin that does not say which SHADE versions it works with', async () => {
+  it('refuses a module that does not say which SHADE versions it works with', async () => {
     const folder = join(scratch, 'no-range')
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'module.ts'), 'export default { name: \'no-range\', version: \'1.0.0\', description: \'x\' }\n')

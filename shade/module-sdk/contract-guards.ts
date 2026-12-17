@@ -60,7 +60,7 @@ function actualProblems(contract: SdkContract, entry: string, names: ActualNames
   for (const [name, found] of Object.entries(names)) {
     const promised = listed[name]
     if (!promised || !isCurrent(promised, version)) problems.push(`${entry}: ${name} is not in the contract; add it with since: "${version}"`)
-    else if (promised.kind !== found.kind) problems.push(`${entry}: ${name} is a ${found.kind}, the contract says ${promised.kind}: changing it breaks plugins`)
+    else if (promised.kind !== found.kind) problems.push(`${entry}: ${name} is a ${found.kind}, the contract says ${promised.kind}: changing it breaks modules`)
     else if (found.deprecated !== undefined && found.deprecated !== !!promised.deprecated) {
       problems.push(promised.deprecated ? `${entry}: ${name} is deprecated: give it a @deprecated tag` : `${entry}: ${name} has a @deprecated tag: deprecate it in the contract too`)
     }
@@ -100,7 +100,7 @@ function removedProblems({ contract, entry, name, promised }: ListedName, there:
   }
   const earliest = earliestRemoval(promised.deprecated.in, promised.experimental)
   if (compareVersions(promised.removed!, earliest) < 0) problems.push(`${entry}: ${name} was removed in ${promised.removed}, before ${earliest}: a deprecated name keeps working for at least one minor version`)
-  if (!contract.releases[promised.deprecated.in]?.date) problems.push(`${entry}: ${name} was removed in ${promised.removed}, but ${promised.deprecated.in}, which deprecated it, was never released: plugin authors must have had a release with the warning first`)
+  if (!contract.releases[promised.deprecated.in]?.date) problems.push(`${entry}: ${name} was removed in ${promised.removed}, but ${promised.deprecated.in}, which deprecated it, was never released: module authors must have had a release with the warning first`)
   const [major, minor, patch] = parseVersion(promised.removed!) ?? [0, 0, 0]
   if (major >= 1 && !promised.experimental && (minor !== 0 || patch !== 0)) problems.push(`${entry}: ${name} was removed in ${promised.removed}: from SHADE 1.0 a name is removed only in a major version`)
 }
@@ -134,9 +134,9 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
     }
   }
   const lines = [
-    '# Changelog of the plugin SDK',
+    '# Changelog of the module SDK',
     '',
-    'What each SHADE version added to the plugin SDK\'s contract, marked experimental, deprecated or removed (decision',
+    'What each SHADE version added to the module SDK\'s contract, marked experimental, deprecated or removed (decision',
     '0012): the names of `@shadestack/module-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and',
     'components. An experimental name may change in a minor version. Written from `contract.json` by',
     '`pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.',

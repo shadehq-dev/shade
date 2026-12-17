@@ -62,7 +62,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
   const ctx = (actor: Actor | null = null): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api' } as ServiceContext)
   const files = (plugin: string) => moduleFiles(asModule(ctx(), plugin))
 
-  it('keeps a plugin\'s files, replaces one by its key, lists them by prefix, and gives each plugin only its own', async () => {
+  it('keeps a module\'s files, replaces one by its key, lists them by prefix, and gives each plugin only its own', async () => {
     await files('shop').put('invoices/2026-0001.pdf', bytes('%PDF one'), pdf)
     await files('shop').put('invoices/2026-0002.pdf', bytes('%PDF two'), pdf)
     await files('shop').put('notes.txt', bytes('hi'), { contentType: 'text/plain' })
@@ -85,7 +85,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
     expect(await files('shop').get('notes.txt')).toBeNull()
   })
 
-  it('refuses a plugin without the capability, core\'s own contexts, odd keys, and files past the plugin\'s total', async () => {
+  it('refuses a module without the capability, core\'s own contexts, odd keys, and files past the module\'s total', async () => {
     await expect(files('quiet').put('a.pdf', bytes('x'), pdf)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(moduleFiles(ctx(system)).get('a.pdf')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     for (const key of ['', '../a.pdf', 'a/../b', '/a.pdf', 'a b.pdf', 'a//b', 'x'.repeat(201)]) {
@@ -113,7 +113,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
     expect(await files('shop').get('invoices/x.pdf')).toBeNull()
   })
 
-  it('purges the files older than the plugin\'s retention kind, and is backed up and deleted when it is uninstalled', async () => {
+  it('purges the files older than the module\'s retention kind, and is backed up and deleted when it is uninstalled', async () => {
     await files('shop').put('invoices/old.pdf', bytes('%PDF'), pdf)
     await files('other').put('notes.txt', bytes('kept'), { contentType: 'text/plain' })
     expect(await purgeExpired(ctx(system))).not.toHaveProperty('shop.invoices')

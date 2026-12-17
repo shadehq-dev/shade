@@ -195,10 +195,10 @@ export function untrustedModuleOf(row: Pick<UntrustedRow, 'name' | 'version' | '
         actor: route.auth === 'session' && ctx.actor ? { id: ctx.actor.id, role: ctx.actor.role } : null
       })
       const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-      if (!ANSWER_TYPES.includes(type)) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin sent an answer SHADE does not pass on', key: 'packages.errors.answerNotPassed' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+      if (!ANSWER_TYPES.includes(type)) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The module sent an answer SHADE does not pass on', key: 'packages.errors.answerNotPassed' } }), { status: 502, headers: { 'content-type': 'application/json' } })
       // Up to 5 MB, read as it comes: a module's endless stream must not fill the API's memory.
       const body = await readCapped(answer, MAX_ROUTE_ANSWER_BYTES)
-      if (!body) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin answered with more than 5 MB', key: 'packages.errors.answerTooLarge' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+      if (!body) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The module answered with more than 5 MB', key: 'packages.errors.answerTooLarge' } }), { status: 502, headers: { 'content-type': 'application/json' } })
       return new Response(body, {
         status: answer.status >= 200 && answer.status < 600 ? answer.status : 502,
         // The API's answers already carry a policy that loads and runs nothing, an SVG's one that runs no script, and
@@ -255,7 +255,7 @@ export async function stopUntrustedModule(ctx: ServiceContext, name: string, rea
   if (!row) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   await switchInstalledModule(system, name, false, { reason }, async (tx) => {
     await tx.update(t).set({ stoppedReason: reason, updatedAt: new Date() }).where(eq(t.name, name))
-    await recordAudit(withDb(ctx, tx), system, { action: 'packages.limit', targetType: 'package', targetId: name, summary: `Stopped the untrusted plugin ${name}: ${reason}`, meta: { reason } })
+    await recordAudit(withDb(ctx, tx), system, { action: 'packages.limit', targetType: 'package', targetId: name, summary: `Stopped the untrusted module ${name}: ${reason}`, meta: { reason } })
   })
 }
 
@@ -307,7 +307,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Mo
   const signature = file && typeof file === 'object' && !Array.isArray(file)
     ? signatureOf(file as Record<string, unknown>, [...ctx.trustedModuleKeys ?? [], ...(ctx.releaseKeys ?? []).map(key => ({ name: key.id, publicKey: key.publicKey }))])
     : { status: 'unsigned' as const, key: null }
-  if (signature.status !== 'trusted' && !await untrustedAllowed(moduleDb(ctx))) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
+  if (signature.status !== 'trusted' && !await untrustedAllowed(moduleDb(ctx))) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted modules are not allowed on this instance')
   return signature
 }
 
@@ -321,7 +321,7 @@ export async function updateUntrustedModuleSettings(ctx: ServiceContext, input: 
     await advisoryLock(tx, 'packages')
     await tx.insert(untrustedModuleSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: untrustedModuleSettings.id, set: { allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.untrusted', targetType: 'package', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.untrusted', targetType: 'package', summary: allowUntrusted ? 'Allowed untrusted modules' : 'Stopped allowing untrusted modules' })
   })
   return { allowUntrusted }
 }
@@ -344,7 +344,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   const refused = capabilityConsent({ plugin: plugin.name, version: plugin.version, trust: 'untrusted', resolved, installed: null }).refused
   if (refused.length) throw validation(refused.join('; '), refused.map(message => ({ path: 'capabilities', message })))
   if (installedModules().some(other => other.name === plugin.name && !isUntrustedModule(other.name))) {
-    throw validation({ key: 'packages.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'packages.errors.takenByTrusted' }])
+    throw validation({ key: 'packages.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted module`, [{ path: 'name', message: 'Taken by a trusted module', key: 'packages.errors.takenByTrusted' }])
   }
   try {
     validateModule(untrustedModuleOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }), 'untrusted')
@@ -362,7 +362,7 @@ async function assertNoServerPackageNamed(db: DbOrTx, name: string): Promise<voi
   const [installed] = await db.select({ name: modulePackages.name }).from(modulePackages).where(eq(modulePackages.name, name))
   const [waiting] = installed ? [] : await db.select({ name: modulePackagePending.name }).from(modulePackagePending).where(eq(modulePackagePending.name, name))
   if (installed || waiting) {
-    throw validation({ key: 'packages.errors.trustedName', params: { plugin: name } }, `"${name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'packages.errors.takenByTrusted' }])
+    throw validation({ key: 'packages.errors.trustedName', params: { plugin: name } }, `"${name}" is the name of a trusted module`, [{ path: 'name', message: 'Taken by a trusted module', key: 'packages.errors.takenByTrusted' }])
   }
 }
 
@@ -437,16 +437,16 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
   const signedBy = signature.status === 'trusted' ? signature.key : null
-  if (confirm.trim() !== plugin.name) throw validation({ key: 'packages.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
+  if (confirm.trim() !== plugin.name) throw validation({ key: 'packages.errors.typeNameToConfirm' }, 'Type the module\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await inTransaction(ctx, async (inTx) => {
     const tx = moduleDb(inTx)
-    // Server packages are stored under `module-packages`, then `plugins`: the same order here, so one of this name
+    // Server packages are stored under `module-packages`, then `modules`: the same order here, so one of this name
     // can't be stored at the same time.
     await advisoryLock(tx, 'module-packages')
     await advisoryLock(tx, 'packages')
     // Checked again under the lock: untrusted modules may have stopped being allowed since the check above.
-    if (!signedBy && !await untrustedAllowed(tx)) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
+    if (!signedBy && !await untrustedAllowed(tx)) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted modules are not allowed on this instance')
     await assertNoServerPackageNamed(tx, plugin.name)
     const [installed] = await tx.select().from(untrustedModules).where(eq(untrustedModules.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
@@ -461,7 +461,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
       action: 'packages.install',
       targetType: 'package',
       targetId: plugin.name,
-      summary: installed ? `Updated the untrusted ${plugin.name} plugin to ${plugin.version}` : `Installed the untrusted ${plugin.name} plugin ${plugin.version}`,
+      summary: installed ? `Updated the untrusted ${plugin.name} module to ${plugin.version}` : `Installed the untrusted ${plugin.name} module ${plugin.version}`,
       meta: {
         version: plugin.version,
         previous: installed?.version ?? null,
@@ -492,7 +492,7 @@ export async function removeUntrustedModule(ctx: ServiceContext, name: string, i
     await advisoryLock(tx, 'packages')
     const [row] = await tx.select().from(untrustedModules).where(eq(untrustedModules.name, name))
     if (!row) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
-    if (confirm.trim() !== name) throw validation({ key: 'packages.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
+    if (confirm.trim() !== name) throw validation({ key: 'packages.errors.typeNameToConfirm' }, 'Type the module\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
     // What core keeps for it goes with it, as an uninstall's does (`registerModuleOwnedData`): its kv
     // (`exportUntrustedModuleData` saves that first, when the admin wants it), its planned notifications, its jobs…
     // Installed again under this name, a module starts with none of it.
@@ -501,7 +501,7 @@ export async function removeUntrustedModule(ctx: ServiceContext, name: string, i
     await tx.delete(untrustedModules).where(eq(untrustedModules.name, name))
     await tx.delete(modulesTable).where(eq(modulesTable.name, name))
     await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.module, name))
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.remove', targetType: 'package', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.remove', targetType: 'package', targetId: name, summary: `Removed the untrusted ${name} module`, meta: { version: row.version, ...forgotten } })
   })
   // Stopped in every container's sandbox at once (decision 0007 point 3; decision 0011).
   forgetCapabilityStates(ctx)
@@ -516,7 +516,7 @@ export async function exportUntrustedModuleData(ctx: ServiceContext, name: strin
   const kv = kvBridge()
   if (!kv) throw new Error('The kv part is not loaded, so no module kv can be read')
   const items = await kv.rowsOf(ctx, name)
-  await recordAuditAlone(ctx, ctx, { action: 'packages.export', targetType: 'package', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
+  await recordAuditAlone(ctx, ctx, { action: 'packages.export', targetType: 'package', targetId: name, summary: `Exported the stored data of the untrusted ${name} module`, meta: { items: items.length } })
   return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.counter ?? item.value])) }
 }
 
@@ -546,7 +546,7 @@ async function assertUntrusted(ctx: DataContext & { counters?: Counters }, plugi
   if (state === 'missing') throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   if (state === 'off') {
     await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'package.off', reason: 'switched-off' })
-    throw forbidden(`The ${plugin} plugin is switched off`)
+    throw forbidden(`The ${plugin} module is switched off`)
   }
 }
 

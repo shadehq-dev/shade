@@ -49,7 +49,7 @@ describe('waitForMigrations', () => {
     }
   })
 
-  it('waits for a plugin\'s migrations in its own history table too (decision 0004 point 13.2)', async () => {
+  it('waits for a module\'s migrations in its own history table too (decision 0004 point 13.2)', async () => {
     const plugin = await stamps(PLUGIN)
     let applied: { created_at: string }[] = []
     const lifecycle = createLifecycle()

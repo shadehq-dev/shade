@@ -40,7 +40,7 @@ import { log } from '../../../../kernel/log.ts'
 
 /*
  * Switching modules on and off, and their settings (decision 0011). Every module of the catalog is loaded at
- * start; the `plugins` table says which are on, and the module switch (kernel/modules/switch.ts) enforces it.
+ * start; the `modules` table says which are on, and the module switch (kernel/modules/switch.ts) enforces it.
  */
 
 type ModuleRow = typeof modulesTable.$inferSelect
@@ -76,7 +76,7 @@ export interface ModuleSwitchedData {
 defineEvent({
   name: 'packages.module.switched',
   source: 'packages',
-  description: 'A plugin was switched on or off',
+  description: 'A module was switched on or off',
   data: z.strictObject({ plugin: z.string(), enabled: z.boolean(), redirectItemsTo: z.string().nullable(), itemPaths: z.array(z.string()).max(ITEM_PATHS_PER_EVENT) }),
   external: z.object({ plugin: z.string(), enabled: z.boolean() }),
   // Its own switch-off waited while it was off: a module never hears that.
@@ -89,7 +89,7 @@ defineEvent({
     action: data => `packages.${(data as { enabled: boolean }).enabled ? 'enable' : 'disable'}`,
     summary: (data) => {
       const { plugin, enabled } = data as { plugin: string, enabled: boolean }
-      return `Switched the ${plugin} plugin ${enabled ? 'on' : 'off'}`
+      return `Switched the ${plugin} module ${enabled ? 'on' : 'off'}`
     }
   }
 })
@@ -97,7 +97,7 @@ defineEvent({
 defineEvent({
   name: 'packages.module.settings-changed',
   source: 'packages',
-  description: 'A plugin\'s settings were saved',
+  description: 'A module\'s settings were saved',
   data: z.strictObject({ plugin: z.string(), changed: z.array(z.string()) }),
   external: true,
   // Audited by the bus when emitted (decision 0019 point 9, RS4c): the settings change's own entry.
@@ -321,7 +321,7 @@ export async function switchInstalledModule(
 
 /**
  * The modules that are on and build on `name` (`requires`, decision 0012): while there is one, `name` can't be switched
- * off, uninstalled or removed. `rows` is the `plugins` table by name.
+ * off, uninstalled or removed. `rows` is the `modules` table by name.
  */
 export function enabledDependents(name: string, rows: ReadonlyMap<string, { enabled: boolean }>): string[] {
   return modulesRequiring(installedModules(), name).filter(other => rows.get(other)?.enabled)
@@ -423,7 +423,7 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
  */
 export async function getModuleSettings<V extends Record<string, unknown> = Record<string, unknown>>(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<V> {
   const caller = moduleOfContext(ctx)
-  if (caller !== name) throw forbidden(caller ? `The ${caller} plugin may read only its own settings` : 'Only the plugin itself may read its settings')
+  if (caller !== name) throw forbidden(caller ? `The ${caller} module may read only its own settings` : 'Only the module itself may read its settings')
   return withDefaults(moduleNamed(name), await readModuleSettings(ctx, name)) as V
 }
 

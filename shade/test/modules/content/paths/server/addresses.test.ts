@@ -36,7 +36,7 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
     expect([...await ask([{ collection: 'links-b', id: 'b1' }], 'nl')]).toEqual([['b1', '/een']])
   })
 
-  it('runs a plugin\'s item paths as the plugin, not as the part that asks', async () => {
+  it('runs a module\'s item paths as the module, not as the part that asks', async () => {
     const test = await createTestDatabase()
     try {
       let owner: string | undefined

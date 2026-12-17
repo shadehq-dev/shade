@@ -12,7 +12,7 @@ const changelog = [
   { version: '1.0.0', notes: 'The first.' }
 ]
 
-describe('a plugin\'s changelog between two versions', () => {
+describe('a module\'s changelog between two versions', () => {
   it('keeps the versions after the installed one, up to the new one, newest first', () => {
     expect(changelogBetween(changelog, '1.0.0', '1.2.0').map(entry => entry.version)).toEqual(['1.2.0', '1.1.0'])
     // As written in any order.

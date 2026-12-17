@@ -132,7 +132,7 @@ describe('security alerts (decision 0018)', () => {
   it('raises the rules over audited events: tokens, plugins, admins', async () => {
     await audit('tokens.manage', 'Created read token Site for ed@example.org', at(0.5))
     await audit('tokens.manage', 'Revoked token Old', at(0.5))
-    await audit('packages.limit', 'Stopped the untrusted plugin shop: over its memory cap', at(0.5))
+    await audit('packages.limit', 'Stopped the untrusted module shop: over its memory cap', at(0.5))
     await audit('team.manage', 'Updated user ed@example.org', at(0.5), { changes: { role: { from: 'editor', to: 'admin' } } })
     await audit('team.manage', 'Updated user ed@example.org', at(0.5), { changes: { name: { from: 'Ed', to: 'Eddie' } } })
     await audit('team.manage', 'Created user new@example.org (admin)', at(0.5), { email: 'new@example.org', role: 'admin' })
@@ -159,7 +159,7 @@ describe('security alerts (decision 0018)', () => {
     expect(alerts.find(alert => alert.rule === 'new-error')).toMatchObject({ count: 1, items: ['api: Error: Something broke'] })
   })
 
-  it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0011)', async () => {
+  it('raises an alert naming the module when a module acting as itself is refused 10 times within an hour (decision 0011)', async () => {
     expect(PLUGIN_REFUSAL_SURGE).toBe(10)
     for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
     // Another module's refusals are its own: they never add up to the shop's.
@@ -168,16 +168,16 @@ describe('security alerts (decision 0018)', () => {
     await recordPermissionRefusal({ db: test.db, counters }, { kind: 'package', plugin: 'shop', action: 'collections.pages.delete' }, at(1.5))
     expect(await checkAlerts(context(), at(2))).toEqual(['package-refusals'])
     const [alert] = await listAlerts(context())
-    expect(alert).toMatchObject({ rule: 'package-refusals', count: 1, items: ['10 refused actions this hour by the plugin shop acting as itself, the last one collections.pages.delete'] })
+    expect(alert).toMatchObject({ rule: 'package-refusals', count: 1, items: ['10 refused actions this hour by the module shop acting as itself, the last one collections.pages.delete'] })
     // Every active admin hears it in their own language, and the alert is about no account.
-    expect(sent.find(message => message.to.includes('anna@example.org'))!.subject).toContain('Veel geweigerde acties door één plugin')
-    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('the plugin shop acting as itself')
+    expect(sent.find(message => message.to.includes('anna@example.org'))!.subject).toContain('Veel geweigerde acties door één module')
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('the module shop acting as itself')
     expect((await test.owner.select().from(tables.securityAlerts))[0]!.actorIds).toEqual([])
     // Never counted for the accounts' rule: a module's actor is no account.
     expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])
   })
 
-  it('counts a plugin’s refusal reported from its job or hook for that plugin', async () => {
+  it('counts a module’s refusal reported from its job or hook for that module', async () => {
     let refusal: unknown
     try {
       assertCan(moduleActor('shop'), 'collections.posts.publish' as never)
@@ -191,7 +191,7 @@ describe('security alerts (decision 0018)', () => {
       .toEqual([{ plugin: 'shop', count: 1, lastAction: 'collections.posts.publish' }])
   })
 
-  it('skips the plugin refusal rule when an admin switched it off', async () => {
+  it('skips the module refusal rule when an admin switched it off', async () => {
     const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
     await updateAlertRules(context(admin), { rules: { 'package-refusals': false } })
     expect(await test.owner.select({ targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId }).from(tables.auditLog)
@@ -221,7 +221,7 @@ describe('security alerts (decision 0018)', () => {
     sent.length = 0
 
     await recordError(context(null), { source: 'api', error: new Error('Quiet') }, at(0.5))
-    await audit('packages.install', 'Installed the plugin shop 1.0.0', at(0.5))
+    await audit('packages.install', 'Installed the module shop 1.0.0', at(0.5))
     await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'email'))
     expect(await checkAlerts(context(), at(1))).toEqual(['packages'])
     expect(sent).toEqual([])
@@ -272,7 +272,7 @@ describe('security alerts (decision 0018)', () => {
       for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(minute), { email: 'a@example.org' })
     },
     'new-token': minute => audit('tokens.manage', `Created read token Feed ${minute}`, at(minute)),
-    'packages': minute => audit('packages.install', `Installed the plugin shop ${minute}`, at(minute)),
+    'packages': minute => audit('packages.install', `Installed the module shop ${minute}`, at(minute)),
     'programs': minute => audit('programs.approve', `Approved the program model ${minute}`, at(minute)),
     'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
     'account-roles': minute => audit('accounts.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, givesRoles: true }),
@@ -356,12 +356,12 @@ describe('security alerts (decision 0018)', () => {
   })
 
   it('raises the package-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0013 point 19)', async () => {
-    const finding = { count: 1, items: ['The plugin shop has been unhealthy for 10 minutes: its process sync failed'], actorIds: [] }
+    const finding = { count: 1, items: ['The module shop has been unhealthy for 10 minutes: its process sync failed'], actorIds: [] }
     expect(await raiseAlert(context(), 'package-health', finding, at(1))).toBe(true)
     expect(sent).toHaveLength(2)
-    expect(sent[0]!.text).toContain('- The plugin shop has been unhealthy for 10 minutes: its process sync failed')
+    expect(sent[0]!.text).toContain('- The module shop has been unhealthy for 10 minutes: its process sync failed')
     // Within the hour: counted on the same alert, no new email.
-    expect(await raiseAlert(context(), 'package-health', { ...finding, items: ['The plugin blog has been unhealthy for 10 minutes: 12 errors in the last two hours'] }, at(20))).toBe(false)
+    expect(await raiseAlert(context(), 'package-health', { ...finding, items: ['The module blog has been unhealthy for 10 minutes: 12 errors in the last two hours'] }, at(20))).toBe(false)
     expect(sent).toHaveLength(2)
     const [alert] = (await listAlerts(context())).filter(row => row.rule === 'package-health')
     expect(alert).toMatchObject({ count: 2 })
@@ -397,7 +397,7 @@ describe('security alerts (decision 0018)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the admin')
   })
 
-  it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0018)', async () => {
+  it('never quotes what an editor’s browser reports of a module’s admin part, and still quotes the module’s server errors (decision 0018)', async () => {
     const ed = await user('ed@example.org')
     const editor: Actor = { id: ed.id, role: 'editor', name: 'Ed' }
     // Any signed-in editor may post this, with any text: it looks like a trusted module's error.
@@ -409,12 +409,12 @@ describe('security alerts (decision 0018)', () => {
     const [alert] = await listAlerts(context())
     expect(alert!.count).toBe(3)
     expect(alert!.items).toEqual([
-      'plugins\' admin parts: 2 new errors reported from the team\'s browsers, see Errors in the admin',
+      'modules\' admin parts: 2 new errors reported from the team\'s browsers, see Errors in the admin',
       'package:shop: Error: The shipping provider answered 502'
     ])
     const everything = JSON.stringify([sent, await listAlerts(context())])
     for (const text of ['evil.example', 'Licence expired', 'keep your shop', '1234']) expect(everything).not.toContain(text)
-    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from the team\'s browsers')
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- modules\' admin parts: 2 new errors reported from the team\'s browsers')
   })
 
   it('raises the account-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0009)', async () => {
@@ -447,7 +447,7 @@ describe('security alerts (decision 0018)', () => {
     const english = sent.find(message => message.to.includes('bob@example.org'))!
     expect(english.subject).toContain('Security alerts were switched off')
     expect(english.text).toContain('A new error: switched off by Bob')
-    expect(english.text).toContain('A plugin installed, approved, revoked or stopped: switched off by Bob')
+    expect(english.text).toContain('A module installed, approved, revoked or stopped: switched off by Bob')
     expect(sent.find(message => message.to.includes('anna@example.org'))!.text).toContain('Een nieuwe fout: uitgezet door Bob')
 
     await updateAlertRules(context(admin), { rules: { 'new-error': true } })
@@ -459,7 +459,7 @@ describe('security alerts (decision 0018)', () => {
   it('runs each rule in its own savepoint: a failing rule stops neither the others nor the mark, and nothing is emailed twice', async () => {
     const logged = captureLog()
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
-    await audit('packages.install', 'Installed the plugin shop 1.0.0', at(0.5))
+    await audit('packages.install', 'Installed the module shop 1.0.0', at(0.5))
     // A query error aborts a Postgres transaction: without a savepoint, every later rule and the mark would fail.
     const broken = { 'account-roles': async (db: DbOrTx) => {
       await db.execute(sql`select * from no_such_table`)

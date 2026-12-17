@@ -224,7 +224,7 @@ describe('Better Auth kept within bounds (decision 0009)', () => {
     expect(moduleIds(visitors), update).toEqual(VISITOR_PLUGINS)
   })
 
-  it('never loads the OIDC provider, MCP or device authorisation plugins', () => {
+  it('never loads the OIDC provider, MCP or device authorisation modules', () => {
     for (const id of [...moduleIds(editors), ...moduleIds(visitors), ...EDITOR_PLUGINS, ...VISITOR_PLUGINS]) {
       expect(NEVER, `${id} is never used (decision 0009)`).not.toContain(id)
     }
@@ -342,7 +342,7 @@ describe('Better Auth kept within bounds (decision 0009)', () => {
   it('has decision 0009 name every plugin and every file that imports Better Auth, and the team README the reviewed version', () => {
     const record = readFileSync(join(ROOT, DECISION), 'utf8')
     const missing = [
-      ...[...EDITOR_PLUGINS, ...VISITOR_PLUGINS, ...NEVER].filter(id => !record.includes(`\`${id}\``)).map(id => `the plugin \`${id}\``),
+      ...[...EDITOR_PLUGINS, ...VISITOR_PLUGINS, ...NEVER].filter(id => !record.includes(`\`${id}\``)).map(id => `the module \`${id}\``),
       ...Object.keys(ALLOWED_IMPORTS).filter(file => !record.includes(`\`${file}\``)).map(file => `the file \`${file}\``),
       ...Object.values(ALLOWED_IMPORTS).flatMap(modules => Object.keys(modules)).filter(module => !record.includes(`\`${module}\``)).map(module => `the module \`${module}\``)
     ]
@@ -372,7 +372,7 @@ describe('Better Auth kept within bounds (decision 0009)', () => {
     const notExact = ranges.filter(entry => !entry.endsWith(`@${REVIEWED_VERSION}`))
     expect(notExact, [
       `Better Auth stays pinned to exactly ${REVIEWED_VERSION} (decision 0009). For another version, check Better Auth's GitHub`,
-      'security advisories against it and the plugins in use, record the check in 0009 and the release notes, then change',
+      'security advisories against it and the modules in use, record the check in 0009 and the release notes, then change',
       'REVIEWED_VERSION here.'
     ].join(' ')).toEqual([])
 
@@ -429,7 +429,7 @@ describe('the Better Auth checks', () => {
     ])
   })
 
-  it('tell Better Auth’s modules and the plugins it never uses from others', () => {
+  it('tell Better Auth’s modules and the modules it never uses from others', () => {
     expect(['better-auth', 'better-auth/api', '@better-auth/passkey/client', '@better-auth/oauth-provider'].every(isBetterAuth)).toBe(true)
     expect(['better-call', 'better-auth-ui', '@better-fetch/fetch', './better-auth', 'not-better-auth'].some(isBetterAuth)).toBe(false)
     expect(['better-auth/plugins/mcp', 'better-auth/plugins/oidc-provider', 'better-auth/plugins/device-authorization'].every(neverSpecifier)).toBe(true)

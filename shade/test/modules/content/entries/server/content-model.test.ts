@@ -15,13 +15,13 @@ describe('registerContentModel', () => {
     resetPermissions()
   })
 
-  it('registers no built-in collection: core has none since the forms moved to a plugin (decision 0002 point 3)', () => {
+  it('registers no built-in collection: core has none since the forms moved to a module (decision 0002 point 3)', () => {
     registerContentModel()
     expect(listCollections()).toEqual([])
     for (const slug of ['forms', 'pages', 'posts', 'navigation', 'footer']) expect(getCollection(slug), slug).toBeUndefined()
   })
 
-  it('gives a plugin\'s collection to the plugin that declares it, whatever the collection or its slug says', () => {
+  it('gives a module\'s collection to the module that declares it, whatever the collection or its slug says', () => {
     // `shop` declares a collection named like `shop-extra`'s, carrying a stray `plugin` of its own.
     const notes = { slug: 'shop-extra-notes', labels: { singular: 'Note', plural: 'Notes' }, fields: [{ name: 'title', kind: 'text' }], plugin: 'other' }
     registerContentModel([{ name: 'shop', collections: [notes] }, { name: 'shop-extra' }] as unknown as ShadeModule[])

@@ -103,13 +103,13 @@ an empty instance with \`node console/import.mjs --content <file>\`.
 - \`media/media.ndjson\`: one item of the media library a line (id, filename, type, size, alt text per language), and
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
 - \`settings.json\`: the site's settings and those of email and accounts.
-- \`modules/<plugin>/settings.json\`: each plugin's settings.
+- \`modules/<plugin>/settings.json\`: each module's settings.
 
 NDJSON is JSON with one value a line. Every time is in UTC.
 
 ## What is not in it
 
-The team, accounts, plugins' own data (their tables, kv and private files), passwords, sessions,
+The team, accounts, modules' own data (their tables, kv and private files), passwords, sessions,
 passkeys, two-factor secrets, API and program tokens, every setting marked secret, the server's keys and environment,
 the audit log, the error log and the history of entries.
 `

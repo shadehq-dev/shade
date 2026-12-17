@@ -122,18 +122,18 @@ describe('the sandbox', () => {
   const call = (path: string, actor: { id: string, role: string } | null = null) =>
     host.route('counter', { method: 'GET', path, query: {}, headers: {}, actor })
 
-  it('runs the plugin, with its own storage and the editor who called', async () => {
+  it('runs the module, with its own storage and the editor who called', async () => {
     expect(await (await call('/count')).json()).toEqual({ count: 1, actor: null })
     expect(await (await call('/count', { id: 'u1', role: 'editor' })).json()).toEqual({ count: 2, actor: '{"id":"u1","role":"editor"}' })
     const [stored] = await test.owner.select().from(tables.moduleKvData)
     expect(stored).toMatchObject({ module: 'counter', key: 'count', value: 2 })
   })
 
-  it('gives the plugin its own settings', async () => {
+  it('gives the module its own settings', async () => {
     expect(await (await call('/settings')).json()).toEqual({ greeting: 'Hallo' })
   })
 
-  it('keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https', async () => {
+  it('keeps the module inside: no environment, no capabilities it was not given, only its own hosts over https', async () => {
     const result = await (await call('/escape')).json()
     expect(result).toMatchObject({
       env: ['SHADE'],
@@ -150,7 +150,7 @@ describe('the sandbox', () => {
     expect(seen).toEqual(['https://api.example.test/ok'])
   })
 
-  it('answers only SHADE: another process on the server gets 403 from the plugin\'s port', async () => {
+  it('answers only SHADE: another process on the server gets 403 from the module\'s port', async () => {
     const { port } = (host as unknown as { running: Map<string, { port: number }> }).running.get('counter')!
     const forged = await fetch(`http://127.0.0.1:${port}/count`, { headers: { 'x-shade-actor': JSON.stringify({ id: 'u1', role: 'admin' }) } })
     expect(forged.status).toBe(403)
@@ -159,23 +159,23 @@ describe('the sandbox', () => {
     expect(await (await call('/count')).json()).toMatchObject({ actor: null })
   })
 
-  it('passes the events it hears to the plugin (decision 0014)', async () => {
+  it('passes the events it hears to the module (decision 0014)', async () => {
     const event = { id: 'e1', name: 'entries.entry.published', subject: { type: 'posts', id: 'p1' }, data: null }
     await host.event('counter', 'entries.entry.published', event)
     const heard = (await test.owner.select().from(tables.moduleKvData)).find(row => row.key === 'heard')
     expect(heard?.value).toEqual({ event: 'entries.entry.published', payload: event })
   })
 
-  it('asks the plugin its own health check, and refuses an answer that is not { ok, note } (decision 0013 point 19)', async () => {
+  it('asks the module its own health check, and refuses an answer that is not { ok, note } (decision 0013 point 19)', async () => {
     const signal = AbortSignal.timeout(10_000)
     expect(await host.health('counter', signal)).toEqual({ ok: true, note: 'Counting' })
     await call('/break')
     await expect(host.health('counter', signal)).rejects.toThrow('The health answer is not JSON')
     await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'counter'), eq(tables.moduleKvData.key, 'broken')))
-    await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
+    await expect(host.health('nobody', signal)).rejects.toThrow('The module is not running')
   })
 
-  it('runs a schedule as the plugin itself: done when it answers 2xx, failed otherwise, and called off by the worker (decision 0011 point 20)', async () => {
+  it('runs a schedule as the module itself: done when it answers 2xx, failed otherwise, and called off by the worker (decision 0011 point 20)', async () => {
     const signal = new AbortController().signal
     await host.schedule('counter', 'tick', signal)
     const ticks = (await test.owner.select().from(tables.moduleKvData)).find(row => row.key === 'ticks')
@@ -192,7 +192,7 @@ describe('the sandbox', () => {
     await expect(host.schedule('nobody', 'tick', signal)).rejects.toThrow('the nobody plugin is not running in the sandbox')
   })
 
-  it('stops reading a health answer at 4 KB, however long the plugin streams', async () => {
+  it('stops reading a health answer at 4 KB, however long the module streams', async () => {
     await call('/endless')
     try {
       const started = Date.now()
@@ -203,7 +203,7 @@ describe('the sandbox', () => {
     }
   })
 
-  it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {
+  it('gives an untrusted module kv.increment only with the kv capability, atomically', async () => {
     // counter's package declares kv.
     expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
     const [stored] = await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'counter'), eq(tables.moduleKvData.key, 'hits')))
@@ -252,7 +252,7 @@ describe('the sandbox', () => {
     expect((await call('/count')).status).toBe(200)
   })
 
-  it('records a plugin process that stops by itself in the error log as source sandbox (decision 0018)', async () => {
+  it('records a module process that stops by itself in the error log as source sandbox (decision 0018)', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     process.kill(host.pids.counter!)
     await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'sandbox', module: 'counter', name: 'SandboxCrash' }]), { timeout: 10_000 })
@@ -273,7 +273,7 @@ describe('the sandbox', () => {
     expect(host.plugins).toEqual(['counter'])
   }, 30_000)
 
-  it('leaves a plugin out whose process does not start, and still starts the others (state machines S1)', async () => {
+  it('leaves a module out whose process does not start, and still starts the others (state machines S1)', async () => {
     const logged = captureLog()
     const crashes: string[] = []
     const other = new SandboxHost({ db: test.db, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000, onCrash: plugin => void crashes.push(plugin) })
@@ -313,15 +313,15 @@ describe('the sandbox', () => {
     }
   }, 60_000)
 
-  it('stops the plugin when it is no longer on', async () => {
+  it('stops the module when it is no longer on', async () => {
     await host.sync([])
     expect(host.plugins).toEqual([])
     expect((await call('/count')).status).toBe(503)
   })
 })
 
-describe('stopping the process of a plugin (decision 0011)', () => {
-  it('sends SIGKILL when the process does not end after SIGTERM, as a plugin stuck in its own code does not', async () => {
+describe('stopping the process of a module (decision 0011)', () => {
+  it('sends SIGKILL when the process does not end after SIGTERM, as a module stuck in its own code does not', async () => {
     const { EventEmitter } = await import('node:events')
     const signals: string[] = []
     const child = Object.assign(new EventEmitter(), {
@@ -366,7 +366,7 @@ describe('slowReloadWarning', () => {
   it('names what was slow, slowest first, leaving out steps that took no time', () => {
     expect(slowReloadWarning('switching greeter on', {
       'saving the switch': 30,
-      'reading the untrusted plugins': 0,
+      'reading the untrusted modules': 0,
       'waiting for earlier syncs': 9_800,
       'starting greeter': 170
     })).toBe('[sandbox] switching greeter on took 10.0 s: waiting for earlier syncs 9.8 s, starting greeter 0.2 s, saving the switch 0.0 s')

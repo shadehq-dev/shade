@@ -68,7 +68,7 @@ export async function importModulePackages(unpacked: readonly { pkg: ModulePacka
     const requires = requirementsText(requiredModules(plugin))
     const signed = requirementsText(requiredModules({ requires: pkg.requires }))
     if (requires !== signed) {
-      refused.push({ name: pkg.name, version: pkg.version, reason: 'requires', detail: `its module.mjs requires ${requires || 'no plugins'}, its signed package ${signed || 'none'}; build and sign it again with shade-module build` })
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'requires', detail: `its module.mjs requires ${requires || 'no modules'}, its signed package ${signed || 'none'}; build and sign it again with shade-module build` })
       continue
     }
     const marks = marksText(plugin.contractAfter)

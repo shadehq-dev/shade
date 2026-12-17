@@ -34,7 +34,7 @@ export async function runTaskThread(data: TaskThreadData): Promise<TaskThreadAns
   try {
     if (data.packageRoots.length) registerPackageImports(data.packageRoots)
     const entry = data.plugins.find(candidate => candidate.name === data.plugin)
-    if (!entry) throw new Error(`The ${data.plugin} plugin is not among the plugins this API loaded`)
+    if (!entry) throw new Error(`The ${data.plugin} module is not among the modules this API loaded`)
     const plugin = ((await import(pathToFileURL(entry.entry).href)) as { default?: ShadeModule }).default
     if (!plugin || plugin.name !== data.plugin) throw new Error(`${entry.entry} is not the ${data.plugin} plugin`)
     const task = threadTaskOf(plugin, data.task)

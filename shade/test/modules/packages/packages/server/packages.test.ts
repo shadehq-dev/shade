@@ -63,7 +63,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: { ...pkg.capabilities, schedule: { need: 'required', params: {}, lines: ['sync'] } } })).toEqual({ capabilities: {}, uses: [] })
   }, 60_000)
 
-  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0011)', async () => {
+  it('lists what the module’s own actor may do, and refuses code that does more than its signed list (decision 0011)', async () => {
     const dir = fileURLToPath(new URL('../../../../testing/fixtures/modules/content-probe', import.meta.url))
     const [dev] = await loadDevModules([dir])
     const pkg = await buildModulePackage(dir)
@@ -224,7 +224,7 @@ describe('plugin packages with full access (decision 0011)', () => {
   it('installs only with consent to what it can do, and asks again when an update can do more (decision 0011)', async () => {
     // Without the admin agreeing to its public route, nothing is installed.
     // Trusting it is agreed in the call, whoever calls (review API 4).
-    await expect(installModulePackage(ctx(), signed(), { accepted: { capabilities: { http: { on: true } } } } as never)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptTrusted', message: 'Agree to trust this plugin' }] })
+    await expect(installModulePackage(ctx(), signed(), { accepted: { capabilities: { http: { on: true } } } } as never)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptTrusted', message: 'Agree to trust this module' }] })
     await expect(installModulePackage(ctx(), signed(), trusting())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'accepted', message: 'Not agreed to: http (new)' }] })
     await expect(installModulePackage(ctx(), signed(), trusting({ capabilities: { accounts: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // A required capability cannot be left off.
@@ -339,7 +339,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     expect(await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0012)', async () => {
+  it('installs a module that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0012)', async () => {
     // Packages that declare only what these checks look at: the collections they share and their own actor's uses.
     const declaring = (changes: Partial<ModulePackage>, shared: string[] = []) =>
       signed({ capabilities: shared.length ? { sharedCollections: { need: 'required', params: {}, lines: shared } } : {}, uses: [], ...changes })
@@ -365,7 +365,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(inspectModulePackage(ctx(), reader('0.1.0', [], '^3.0.0'))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: 'reader requires shelf ^3.0.0, and shelf 1.2.0 is installed' }] })
     // A range that isn't within one major version of shelf: refused, even though shelf 1.2.0 lies in it.
     for (const range of ['*', '>=1.0.0', '>=1.0.0 <3.0.0', '^1.0.0 || ^2.0.0']) {
-      await expect(inspectModulePackage(ctx(), reader('0.1.0', [], range)), range).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: expect.stringContaining(`Module "reader" requires "shelf" "${range}": a plugin requires another with a range within one major version of it`) }] })
+      await expect(inspectModulePackage(ctx(), reader('0.1.0', [], range)), range).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: expect.stringContaining(`Module "reader" requires "shelf" "${range}": a module requires another with a range within one major version of it`) }] })
     }
 
     await installModulePackage(ctx(), reader('0.1.0', ['collections.shelf-items.read']), trusting({ uses: ['collections.shelf-items.read'] }))
@@ -437,7 +437,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     }
   })
 
-  it('refuses the name of an untrusted plugin installed since this process started (decision 0011)', async () => {
+  it('refuses the name of an untrusted module installed since this process started (decision 0011)', async () => {
     // In untrusted_modules, not yet in this process's catalog: a sandbox upload another container took.
     await test.owner.insert(tables.untrustedModules).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
     try {
@@ -485,7 +485,7 @@ describe('plugin packages with full access (decision 0011)', () => {
       const claim = { [key]: key === 'approval' ? { id: 'a1' } : true } as Partial<ModulePackage>
       await expect(inspectModulePackage(ctx(), signed(claim))).rejects.toMatchObject({
         code: 'VALIDATION',
-        issues: [{ path: key, message: `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin` }]
+        issues: [{ path: key, message: `"${key}" is not allowed: SHADE decides whether a module is trusted, never the module` }]
       })
       await expect(inspectModulePackage(ctx(), { ...pkg, ...claim })).rejects.toMatchObject({ code: 'VALIDATION' })
       await expect(installModulePackage(ctx(), signed(claim), trusting())).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -495,7 +495,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     try {
       const { packages, skipped, trust } = await modulePackagesForStart(test, trustedModuleKeys)
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
-      expect(skipped).toEqual([{ name: 'claims-trust', version: '0.0.1', reason: 'invalid', detail: '"trusted" is not allowed: SHADE decides whether a plugin is trusted, never the plugin' }])
+      expect(skipped).toEqual([{ name: 'claims-trust', version: '0.0.1', reason: 'invalid', detail: '"trusted" is not allowed: SHADE decides whether a module is trusted, never the module' }])
       expect(Object.keys(trust)).toEqual(['dev-probe'])
     } finally {
       await test.owner.delete(tables.modulePackages).where(eq(tables.modulePackages.name, 'claims-trust'))
@@ -516,7 +516,7 @@ describe('plugin packages with full access (decision 0011)', () => {
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
       expect(skipped).toEqual([
         { name: 'not-a-package', version: '0.0.1', reason: 'invalid', detail: expect.any(String) },
-        { name: 'not-signed', version: '0.0.1', reason: 'signature', detail: 'Only server packages signed with a trusted key can be installed as trusted plugins' },
+        { name: 'not-signed', version: '0.0.1', reason: 'signature', detail: 'Only server packages signed with a trusted key can be installed as trusted modules' },
         { name: 'old-shade', version: '0.0.1', reason: 'shade', detail: expect.stringMatching(/^This package works with SHADE \^99\.0\.0; this is SHADE /) },
         { name: 'pads-left', version: '0.0.1', reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' }
       ])

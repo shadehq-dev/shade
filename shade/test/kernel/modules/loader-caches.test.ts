@@ -19,7 +19,7 @@ const route = (method: ModuleRoute['method'], path: string): ModuleRoute => ({ m
 const withRoutes = (name: string, routes: ModuleRoute[]) => defineModule({ name, version: '1.0.0', description: 'Routes', server: { routes } })
 
 describe('installedModuleOf cache', () => {
-  it('forgets an owner when the plugin set changes', () => {
+  it('forgets an owner when the module set changes', () => {
     setInstalledModuleSwitch(['shop'], ['shop'])
     expect(installedModuleOf('shop-items')).toBe('shop')
     expect(installedModuleOf('shop.read')).toBe('shop')
@@ -37,7 +37,7 @@ describe('installedModuleOf cache', () => {
     expect(installedModuleOf('shop-extra-items')).toBeUndefined()
   })
 
-  it('reads a plugin that is switched off as that plugin, never as core, at once', () => {
+  it('reads a module that is switched off as that module, never as core, at once', () => {
     setInstalledModuleSwitch(['shop', 'blog'], ['shop', 'blog'])
     expect(isAvailable('shop.read')).toBe(true)
     expect(isAvailable('shop-items')).toBe(true)
@@ -114,7 +114,7 @@ describe('moduleContributions cache', () => {
     expect(names()).toEqual([])
   })
 
-  it('drops the contributions of a plugin whose requirement went off', async () => {
+  it('drops the contributions of a module whose requirement went off', async () => {
     await loadModules([editor, shop], options)
     setInstalledModuleSwitch(['editor', 'shop', 'pay'], ['editor', 'shop'])
     expect(names()).toEqual(['shop'])
@@ -137,7 +137,7 @@ describe('moduleContributions cache', () => {
     expect(moduleContributions('editor', 'parts')[0]!.value).toEqual([{ name: 'cart' }])
   })
 
-  it('drops an untrusted plugin’s contributions when the untrusted plugins are set again', async () => {
+  it('drops an untrusted module’s contributions when the untrusted modules are set again', async () => {
     const weather = {
       name: 'weather',
       version: '1.0.0',
@@ -154,7 +154,7 @@ describe('moduleContributions cache', () => {
     expect(names()).toEqual([])
   })
 
-  it('follows a change of the plugin set', async () => {
+  it('follows a change of the module set', async () => {
     setInstalledModuleSwitch(['editor', 'shop'], ['editor', 'shop'])
     expect(names()).toEqual([])
     await loadModules([editor, shop], options)
@@ -187,7 +187,7 @@ describe('plugin route index', () => {
     expect(matchModuleRoute(routes, 'GET', 'index-c', '/items/7')).toBeNull()
   })
 
-  it('serves the routes of the plugins of the latest load only', async () => {
+  it('serves the routes of the modules of the latest load only', async () => {
     const plugin = withRoutes('index-d', [route('GET', '/ping')])
     const loaded = await loadModules([plugin], options)
     expect(matchModuleRoute(loaded.routes, 'GET', 'index-d', '/ping')).not.toBeNull()
@@ -195,7 +195,7 @@ describe('plugin route index', () => {
     expect(matchModuleRoute(reloaded.routes, 'GET', 'index-d', '/ping')).toBeNull()
   })
 
-  it('follows the untrusted plugins as they are replaced or removed, in the same table', async () => {
+  it('follows the untrusted modules as they are replaced or removed, in the same table', async () => {
     const loaded = await loadModules([], options)
     const ping = (name: string, path: string) => ({
       name,

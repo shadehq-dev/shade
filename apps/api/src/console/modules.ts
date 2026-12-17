@@ -17,7 +17,7 @@ import { loadInstalledAndDevModules } from '../bootstrap/module-loading.ts'
 import type { Config } from '../config.ts'
 
 const noSandbox = () => {
-  throw new Error('An untrusted plugin\'s code runs only in the API, not in the console')
+  throw new Error('An untrusted module\'s code runs only in the API, not in the console')
 }
 
 /** What the console loaded: the modules, the names of those left out, and where the trusted ones keep their migrations. */

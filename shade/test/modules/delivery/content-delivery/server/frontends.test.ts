@@ -152,7 +152,7 @@ describe('frontends', () => {
     await expect(rebuildFrontends(gone.db, { reasons: ['Published a page'], requestedById: null })).rejects.toThrow()
   })
 
-  it('puts a database failure of the frontends in onError, and still runs the plugins’ rebuild targets', async () => {
+  it('puts a database failure of the frontends in onError, and still runs the modules’ rebuild targets', async () => {
     const gone = await createTestDatabase()
     await gone.drop()
     const called: string[] = []

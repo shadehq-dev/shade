@@ -226,7 +226,7 @@ export function loadedThreadTask(plugin: string, task: string): ModuleThreadTask
 export async function callModule<C extends ModuleCallContract, K extends keyof C & string>(ctx: ServiceContext, plugin: string, contract: C, name: K, input: z.input<C[K]['input']>): Promise<z.output<C[K]['answer']>> {
   const caller = ctx.plugin
   const calling = caller ? startModules.find(candidate => candidate.name === caller) : undefined
-  if (!caller || !calling) throw forbidden(`Only a trusted plugin's code calls another plugin (${plugin}.${name})`)
+  if (!caller || !calling) throw forbidden(`Only a trusted module's code calls another module (${plugin}.${name})`)
   if (!Object.hasOwn(requiredModules(calling), plugin)) throw forbidden(`Module "${caller}" calls "${plugin}" without requiring it (requires)`)
   const offering = startModules.find(candidate => candidate.name === plugin)
   const call = offering?.provides && Object.hasOwn(offering.provides, name) ? offering.provides[name] : undefined
@@ -274,7 +274,7 @@ export function onUntrustedModules(follow: (plugins: readonly ShadeModule[]) => 
 
 export function setUntrustedModules(plugins: readonly ShadeModule[]): void {
   for (const plugin of plugins) {
-    if (startModules.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
+    if (startModules.some(other => other.name === plugin.name)) throw new Error(`Untrusted module "${plugin.name}" has the name of a trusted module`)
     // Its parts and capabilities against its trust (decision 0011): a sandbox package asking for what only trusted
     // modules have is refused at install already; this is the second wall.
     validateModule(plugin, 'untrusted')
@@ -478,7 +478,7 @@ function partKeyProblems(plugin: ShadeModule, knownParts: readonly string[], tru
   // Trust is SHADE's to decide (decision 0011): a manifest claiming it is refused, even if a feature took the key.
   const problems = [...trustClaimProblems(plugin)]
   // A trusted module runs in the API's process: one setting `sandbox` would show as untrusted on the Modules screen.
-  if (trust === 'trusted' && plugin.sandbox !== undefined) problems.push('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
+  if (trust === 'trusted' && plugin.sandbox !== undefined) problems.push('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the module')
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
     // The foundation services became capabilities (decision 0011 point 11).
@@ -535,9 +535,9 @@ function grantProblems(plugin: ShadeModule, actions: ReadonlySet<string>): strin
   const problems: string[] = []
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     // A module's actor holds its own module's `uses` only (decision 0011): no module grants to every module.
-    if (role === 'package') problems.push('permissions.grants cannot grant to the package role: list what the plugin itself does in uses')
+    if (role === 'package') problems.push('permissions.grants cannot grant to the package role: list what the module itself does in uses')
     for (const action of granted ?? []) {
-      if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
+      if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the module's own actions`)
     }
   }
   return problems
@@ -552,7 +552,7 @@ function usesProblems(plugin: ShadeModule, actions: ReadonlySet<string>): string
   for (const action of uses) {
     const problem = moduleUseProblem(plugin.name, action)
     if (problem) problems.push(problem)
-    else if (action.startsWith(`${plugin.name}.`) && !actions.has(action)) problems.push(`"${action}" in uses is not one of the plugin's own actions`)
+    else if (action.startsWith(`${plugin.name}.`) && !actions.has(action)) problems.push(`"${action}" in uses is not one of the module's own actions`)
   }
   problems.push(...repeatProblems('use', uses))
   return problems
@@ -625,7 +625,7 @@ function routeAnswerProblems(route: ModuleRoute, key: string, auth: ModuleRouteA
 function accountAbilityAuthProblems(key: string, auth: object): string[] {
   if (!isPlainObject(auth) || Object.keys(auth).some(part => part !== 'account')) return [`route ${key}: auth must be 'account' or { account: '<ability>' }, nothing else`]
   if (abilityRef(auth.account)) return []
-  return [`route ${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a plugin it requires`]
+  return [`route ${key}: { account: ${JSON.stringify(String(auth.account)).slice(0, 120)} } is not an ability: lowercase words joined by dots (bookings.read), or <plugin>:<ability> for a module it requires`]
 }
 
 /** What a module may share, each a list of its own names (decisions 0012, 0014). */
@@ -640,11 +640,11 @@ function sharesProblems(plugin: ShadeModule): string[] {
   const shares = plugin.shares as unknown
   if (shares === undefined) return []
   if (!isPlainObject(shares)) return ['shares must be { collections: [...], accountRoles: [...] }']
-  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a plugin can share only its collections and its account roles (decisions 0012, 0014)`)
+  const problems = Object.keys(shares).filter(key => !Object.hasOwn(SHARE_KINDS, key)).map(key => `shares.${key}: a module can share only its collections and its account roles (decisions 0012, 0014)`)
   for (const [kind, what] of Object.entries(SHARE_KINDS)) {
     const names = shares[kind]
     if (names === undefined) continue
-    if (!Array.isArray(names) || names.length > 500 || names.some(name => typeof name !== 'string')) problems.push(`shares.${kind} must be a list of the plugin's ${what}`)
+    if (!Array.isArray(names) || names.length > 500 || names.some(name => typeof name !== 'string')) problems.push(`shares.${kind} must be a list of the module's ${what}`)
     else problems.push(...repeatProblems(kind === 'collections' ? 'shared collection' : 'shared account role', names as string[]))
   }
   return problems
@@ -730,7 +730,7 @@ export async function loadModules(all: readonly AnyModule[], options: LoadModule
   }
   // The modules they build on (decision 0012): there, of a version in range, never in a cycle; and loaded first.
   const unmet = requirementProblems(all as readonly ShadeModule[])
-  if (unmet.length) throw new Error(`The plugins' requirements are not met:\n- ${[...new Set(unmet.map(entry => entry.problem))].join('\n- ')}`)
+  if (unmet.length) throw new Error(`The modules' requirements are not met:\n- ${[...new Set(unmet.map(entry => entry.problem))].join('\n- ')}`)
   const plugins: readonly ShadeModule[] = orderByRequirements(all as readonly ShadeModule[])
 
   // The modules' own actions from an earlier load are not taken: they are registered again.
@@ -772,7 +772,7 @@ export async function loadModules(all: readonly AnyModule[], options: LoadModule
   let migrated: Record<string, string[]> = {}
   if (options.migrate) {
     const owner = options.owner
-    if (!owner) throw new Error('Migrating the plugins needs the database owner\'s handle (`owner`)')
+    if (!owner) throw new Error('Migrating the modules needs the database owner\'s handle (`owner`)')
     const sources = moduleMigrationSources(plugins, options)
     migrated = (await pendingMigrations(options.db, { modules: sources })).modules
     // The backup first (decision 0004 point 6): when it fails, nothing is migrated.
@@ -844,7 +844,7 @@ function registerCatalog(plugins: readonly ShadeModule[]): { routes: Map<string,
 export function processProblems(plugin: ShadeModule, trust: ModuleTrustLevel): string[] {
   const processes = (plugin as { processes?: unknown }).processes
   if (processes === undefined) return []
-  if (trust !== 'trusted') return ['processes are for trusted plugins only: an untrusted plugin cannot keep work running']
+  if (trust !== 'trusted') return ['processes are for trusted modules only: an untrusted module cannot keep work running']
   if (!Array.isArray(processes)) return ['processes must be a list of { name, run }']
   const problems: string[] = []
   const names: string[] = []
@@ -881,7 +881,7 @@ export function processProblems(plugin: ShadeModule, trust: ModuleTrustLevel): s
 export function threadTaskProblems(plugin: ShadeModule, trust: ModuleTrustLevel): string[] {
   const tasks = (plugin as { threadTasks?: unknown }).threadTasks
   if (tasks === undefined) return []
-  if (trust !== 'trusted') return ['threadTasks are for trusted plugins only: an untrusted plugin runs in the sandbox']
+  if (trust !== 'trusted') return ['threadTasks are for trusted modules only: an untrusted module runs in the sandbox']
   if (!isPlainObject(tasks)) return ['threadTasks must be a record of functions: { <name>: (input) => result }']
   const problems: string[] = []
   for (const [name, task] of Object.entries(tasks)) {

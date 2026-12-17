@@ -58,7 +58,7 @@ const echo = defineModule({
   }
 })
 
-describe('plugins’ routes for accounts (decision 0009)', () => {
+describe('modules’ routes for accounts (decision 0009)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedModules
@@ -99,7 +99,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     return api.request(`/api/v1/account${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
-  it('lists the routes a client island on a page may call: account and public routes of plugins that are on (decision 0015)', () => {
+  it('lists the routes a client island on a page may call: account and public routes of modules that are on (decision 0015)', () => {
     expect(visitorRouteList()).toEqual(expect.arrayContaining([{ plugin: 'account-echo', method: 'GET', path: '/who', auth: 'account' }, { plugin: 'account-echo', method: 'POST', path: '/order', auth: 'account' }]))
     // The team's and tokens' routes are not the visitors'.
     expect(visitorRouteList().filter(route => route.plugin === 'account-echo').map(route => route.path)).not.toContain('/editors')
@@ -114,7 +114,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     })
   })
 
-  it('hands the handler the account, who is no actor: the plugin acts as itself (decision 0011), in its own context', async () => {
+  it('hands the handler the account, who is no actor: the module acts as itself (decision 0011), in its own context', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.1')
     const res = await call(api, 'GET', '/account-echo/who', { cookie })
@@ -251,7 +251,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     expect((await call(api, 'GET', '/account-probe/ping', { origin: 'https://evil.example', headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(200)
   })
 
-  it('never hands a plugin the static host’s proxy secret, and takes the visitor it names only with that secret', async () => {
+  it('never hands a module the static host’s proxy secret, and takes the visitor it names only with that secret', async () => {
     const secret = 'test-proxy-secret-0123456789abcdef'
     const runtime = testRuntime({ SHADE_PROXY_SECRET: secret }, { redis })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
@@ -299,7 +299,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     expect(other.headers.get('access-control-allow-credentials')).toBeNull()
   })
 
-  it('describes the plugins\' account routes in the OpenAPI document, under the account\'s session', async () => {
+  it('describes the modules\' account routes in the OpenAPI document, under the account\'s session', async () => {
     const doc = await (await app().request('/api/v1/openapi.json')).json() as { paths: Record<string, Record<string, { tags: string[], security: unknown[], requestBody?: { content: Record<string, { schema: unknown }> }, parameters?: { name: string }[] }>>, tags: { name: string }[] }
     const notes = doc.paths['/api/v1/account/account-probe/notes']!
     expect(notes.get).toMatchObject({ tags: ['InstalledModule: account-probe'], security: [{ accountSession: [] }] })

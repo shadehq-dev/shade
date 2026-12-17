@@ -5,8 +5,8 @@ import type { AnyModule } from '../../../kernel/modules/define.ts'
 import { moduleRowTables } from '../../../kernel/modules/row-tables.ts'
 import entryProbe from '../../testing/fixtures/modules/entry-probe/module.ts'
 
-describe('a plugin\'s tables under row-level security', () => {
-  it('gives every table of its collections, children and locales included, to the plugin, opened to content and the plugins module', () => {
+describe('a module\'s tables under row-level security', () => {
+  it('gives every table of its collections, children and locales included, to the module, opened to content and the modules module', () => {
     const tables = new Map(moduleRowTables(entryProbe).map(row => [row.table, row]))
     for (const name of ['entry_probe_pages', 'entry_probe_pages_versions_locales', 'entry_probe_menu_items', 'entry_probe_menu_versions_items_locales']) {
       expect(tables.get(name)).toMatchObject({ owner: 'package:entry-probe' })

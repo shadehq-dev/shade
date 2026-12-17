@@ -177,7 +177,7 @@ describe('bulk mail rules', () => {
     expect((await rowOf('bob@example.org')).status).toBe('confirmed')
   })
 
-  it('keeps lists apart per plugin: the same address on another plugin\'s list is another subscription', async () => {
+  it('keeps lists apart per plugin: the same address on another module\'s list is another subscription', async () => {
     await subscribe('ann@example.org')
     expect(await bulk('ann@example.org', 'launch', as('other'))).toEqual({ sent: false, reason: 'not-subscribed' })
   })
@@ -246,7 +246,7 @@ describe('bulk mail rules', () => {
     expect(sent.map(message => message.subject)).toEqual(['Your order'])
   })
 
-  it('has its own cap per plugin, which another plugin\'s mail and transactional mail never feel', async () => {
+  it('has its own cap per plugin, which another module\'s mail and transactional mail never feel', async () => {
     await subscribe('ann@example.org')
     await test.owner.insert(tables.emailLog).values(Array.from({ length: BULK_PER_DAY }, () => ({ to: ['x@example.org'], subject: 'Old', source: 'news', status: 'sent', kind: 'bulk' })))
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'limited' })
@@ -291,7 +291,7 @@ describe('bulk mail rules', () => {
     expect(await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'x', text: 'y', unsubscribeUrl: 'http://localhost:4000/u' })).toEqual({ sent: true })
   })
 
-  it('cannot be reached through sendEmail: a plugin cannot add headers or call a mail bulk itself', async () => {
+  it('cannot be reached through sendEmail: a module cannot add headers or call a mail bulk itself', async () => {
     await sendEmail(news(), { to: ['ann@example.org'], subject: 'Hi', text: 'x', headers: { 'List-Unsubscribe': '<https://evil.example>' } } as never).catch(() => null)
     expect(sent.every(message => message.headers === undefined)).toBe(true)
   })

@@ -49,7 +49,7 @@ afterAll(() => {
   for (const dir of folders) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('plugins\' editable emails', () => {
+describe('modules\' editable emails', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
@@ -75,7 +75,7 @@ describe('plugins\' editable emails', () => {
     expect((await composeModuleEmail(asShop(), 'order-confirmation', 'de', values)).subject).toBe('Je bestelling SH-1001')
   })
 
-  it('reads its texts from the plugin\'s locale files: a de file is one more language', async () => {
+  it('reads its texts from the module\'s locale files: a de file is one more language', async () => {
     const loaded = moduleCatalogue('shop')
     expect(loaded.nl?.['emails.order-confirmation.subject']).toBe('Je bestelling {number}')
     setModuleMessages('shop', { ...loaded, de: { 'emails.order-confirmation.subject': 'Ihre Bestellung {number}', 'emails.order-confirmation.title': 'Bestellbestätigung' } })
@@ -86,7 +86,7 @@ describe('plugins\' editable emails', () => {
     await expect(updateEmailTemplate(admin(), 'shop.order-confirmation', 'fr', { subject: 'x {number}', body: 'y {number}' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('shows them on the Messages screen in a group of their own, named by the plugin, and only while the plugin is on', async () => {
+  it('shows them on the Messages screen in a group of their own, named by the module, and only while the module is on', async () => {
     const view = (await listEmailTemplates(admin())).find(item => item.id === 'shop.order-confirmation')!
     expect(view).toMatchObject({
       group: 'modules',
@@ -125,13 +125,13 @@ describe('plugins\' editable emails', () => {
     expect(mail.text.endsWith('is paid.\n')).toBe(true)
   })
 
-  it('is for the plugin that declared it, and every placeholder needs a value', async () => {
+  it('is for the module that declared it, and every placeholder needs a value', async () => {
     await expect(composeModuleEmail(admin(), 'order-confirmation', 'en', values)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(composeModuleEmail(asModule(admin(), 'quiet'), 'order-confirmation', 'en', values)).rejects.toThrow(/declares no email/)
     await expect(composeModuleEmail(asShop(), 'order-confirmation', 'en', { name: 'Ann' })).rejects.toThrow(/needs a value for: number, note/)
   })
 
-  it('refuses a plugin whose declaration or locale files do not hold together', async () => {
+  it('refuses a module whose declaration or locale files do not hold together', async () => {
     const attempt = (emailTemplates: unknown, capabilities: object = { email: {} }, locales: Record<string, unknown> = files) => loadModules([{ ...shop, capabilities, emailTemplates } as never], { db: test.db, migrate: false, modulesDir: modulesWith(locales) })
     const good = shop.emailTemplates!['order-confirmation']!
     const english = files.en.emails['order-confirmation']

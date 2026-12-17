@@ -4,7 +4,7 @@
 
 ## Context
 Every client runs the same SHADE image ([0004](0004-an-instance.md)); plugins are installed packages built against a
-published SDK ([0011](0011-trusted-and-untrusted-plugins.md), [0012](0012-the-plugin-sdk-and-how-plugins-connect.md));
+published SDK ([0011](0011-trusted-and-untrusted-modules.md), [0012](0012-the-module-sdk-and-how-modules-connect.md));
 frontends use SHADE's packages per framework ([0016](0016-frontends-and-the-rendering-core.md)). So SHADE needs a place
 to publish packages and images, a pipeline to build them, a licence that lets clients and their developers run and
 change it, and names. The repositories were private, and GitHub Actions' free minutes for private repositories ran out
@@ -54,7 +54,7 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
    - **Packages to npm under `@shadestack`** (owned), all public: from `shade`, core, the plugin SDK and `svg`, carrying
      SHADE's version and moving with it; the frontend kit from its own repository, `shade-frontend`, on a version line
      of its own (0016 point 12), the framework adapters on lines of their own inside it, released alone
-     ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7). Frontends and plugins install them from npm, so
+     ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 7). Frontends and plugins install them from npm, so
      each one's `@shadestack` dependencies must be installable too; the script refuses a package that is not public. `shade-frontend` is one more repository to release, audit and keep public (0016 point 12).
    - **One release script per repository** (0016 point 12.8) stages each package with exactly the files its entry points reach and
      checks the tarball (the version, no `workspace:` left, imports inside the package or declared, the licence, 0001
@@ -81,7 +81,7 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
      lint, the typecheck, the security checks of [0018](0018-errors-alerts-and-security-testing.md) and only the
      tests of the packages a change touches and their dependents (a change at the root runs everything); a weekly,
      by-hand and pre-release run takes the browser tests, the image scan and Better Auth's advisories (the framework
-     matrix, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7, and the starters are `shade-frontend`'s,
+     matrix, [0012](0012-the-module-sdk-and-how-modules-connect.md) point 7, and the starters are `shade-frontend`'s,
      0016 point 12); a version tag runs the full run, then the packages and the image. Every workflow is filtered by
      paths, cancels a superseded run (a release never cancels) and has a time limit on every job; a check refuses a
      workflow that breaks these rules. Until the repositories are public, CI is off: the full suite and Playwright run locally
@@ -91,7 +91,7 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
      touches SHADE's parts holds the release ([0010](0010-permissions.md)). The other gates are in
      [0018](0018-errors-alerts-and-security-testing.md).
    - **The advisory list ships with each release**: the list of known vulnerable packages the admin approval's check
-     reads ([0011](0011-trusted-and-untrusted-plugins.md)) is part of the release, so approving a server package makes
+     reads ([0011](0011-trusted-and-untrusted-modules.md)) is part of the release, so approving a server package makes
      no outside call.
    - A client who leaves gets the image version they run and their plugin packages with source
      ([0001](0001-what-shade-is.md) point 7); they never depend on our accounts.
@@ -213,7 +213,7 @@ and checking the native path needs Linux (WSL2 with Nix on Windows) while CI is 
 | A fork hiding where it comes from | The About screen shows the `NOTICE` read from the build, which a fork must keep | `apps/api/test/http/controllers/about.test.ts`: "reads the build's NOTICE and third-party list beside the server, whichever folder below it runs" |
 | A secret in a public repository's history | The whole history scanned before going public; gitleaks on every change | gitleaks (`pnpm security:scan secrets`); `test/scripts/ci-security.test.ts`: "keeps no token in the checkout it mounts into gitleaks' container" |
 | A release with an unreviewed Better Auth advisory | The advisory check before each release; the pinned version must be the reviewed one | `test/scripts/better-auth-advisories.test.ts`: "keeps the advisories that cover a pinned package, from both lists, once each"; `shade/test/modules/team/team/server/auth.test.ts`: "pins Better Auth to one exact version everywhere, the one its advisories were checked against" |
-| Using the package registry to get code onto an instance | An instance never installs from npm: it runs only trusted plugins (signed by a key it trusts, or approved) | `shade/test/modules/packages/packages/server/packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares" ([0011](0011-trusted-and-untrusted-plugins.md)) |
+| Using the package registry to get code onto an instance | An instance never installs from npm: it runs only trusted plugins (signed by a key it trusts, or approved) | `shade/test/modules/packages/packages/server/packages.test.ts`: "installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares" ([0011](0011-trusted-and-untrusted-modules.md)) |
 | A tampered image pulled by an instance | Images built once by CI from a tag and pulled by version | To be built: the GHCR release job (and signing images, if wanted) |
 | A security fix visible in public code before clients have it | Fixes reach clients in waves quickly ([0004](0004-an-instance.md)) | Process, not code |
 | Client names, addresses or internal servers in public docs or records | Internal pages live in a private repository of their own | Review of each docs PR; not a test |

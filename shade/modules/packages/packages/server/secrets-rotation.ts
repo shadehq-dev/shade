@@ -122,7 +122,7 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
     try {
       plugins.push({ plugin: plugin.name, resealed: await plugin.onSecretsRotated(asModule(ctx, plugin.name)), error: null })
     } catch (error) {
-      ctx.log.error(`the ${plugin.name} plugin's onSecretsRotated failed`, { error })
+      ctx.log.error(`the ${plugin.name} module's onSecretsRotated failed`, { error })
       plugins.push({ plugin: plugin.name, resealed: null, error: error instanceof Error ? error.message : String(error) })
     }
   }

@@ -59,15 +59,15 @@ async function approvedPackages(ctx: ServiceContext): Promise<ApprovedPackageVie
 export async function instanceTrust(ctx: ServiceContext, config: InstanceTrustConfig): Promise<TrustInfo> {
   assertCan(ctx.actor, 'packages.read')
   const [uploads] = await db(ctx).select({ allowed: untrustedModuleSettings.allowed }).from(untrustedModuleSettings).where(eq(untrustedModuleSettings.id, 1))
-  const plugins = installedModules()
-  const untrusted = plugins.filter(plugin => plugin.sandbox).length
+  const modules = installedModules()
+  const untrusted = modules.filter(plugin => plugin.sandbox).length
   return {
     keys: config.trustedModuleKeys.map(key => ({ name: key.name, fingerprint: keyFingerprint(key.publicKey) })),
     approvalsOn: config.moduleApprovals,
     approved: config.moduleApprovals ? await approvedPackages(ctx) : [],
     untrustedAllowed: uploads?.allowed ?? false,
     development: config.devModules.length > 0,
-    counts: { trusted: plugins.length - untrusted, untrusted }
+    counts: { trusted: modules.length - untrusted, untrusted }
   }
 }
 

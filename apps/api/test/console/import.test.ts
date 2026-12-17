@@ -36,7 +36,7 @@ describe('the import command', () => {
       CACHES_CLEARED,
       'Left as it was: accounts: Set up email first',
       'On in the export, off here until you switch them on: website.',
-      'Secrets are not in an export: set the SMTP password and plugins\' secret settings (a payment key among them) again. Then build the site.'
+      'Secrets are not in an export: set the SMTP password and modules\' secret settings (a payment key among them) again. Then build the site.'
     ])
   })
 
@@ -49,7 +49,7 @@ describe('the import command', () => {
     }
   })
 
-  it('refuses when a plugin is missing, and says what the service refused', async () => {
+  it('refuses when a module is missing, and says what the service refused', async () => {
     const missing = deps({ leftOut: ['website'] })
     expect(await runImport(['--content', 'a.tar'], missing.real)).toBe(1)
     expect(missing.out[0]).toMatch(/^Not imported: website could not be loaded/)
@@ -61,7 +61,7 @@ describe('the import command', () => {
     expect([...missing.cleared, ...full.cleared]).toEqual([])
   })
 
-  it('clears every plugin\'s cached values once loaded, and says so plainly when Redis could not be reached', async () => {
+  it('clears every module\'s cached values once loaded, and says so plainly when Redis could not be reached', async () => {
     const run = deps({ redisAnswers: false })
     expect(await runImport(['--content', 'content.tar'], run.real)).toBe(0)
     expect(run.cleared).toEqual([false])

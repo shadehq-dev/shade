@@ -309,7 +309,7 @@ describe('plugin roles', () => {
   }
   const roleOf = async (key: string) => (await listCustomRoles(admin())).find(role => role.key === key)
 
-  it('keeps a plugin\'s roles under <plugin>.<role>, with the required and default actions, and what they manage', async () => {
+  it('keeps a module\'s roles under <plugin>.<role>, with the required and default actions, and what they manage', async () => {
     await start(shop())
     expect(await listCustomRoles(admin())).toEqual([
       expect.objectContaining({ key: 'my-shop.clerk', name: 'myShop.roles.clerk', plugin: 'my-shop', required: ['my-shop.stock.manage'], grants: [{ action: 'my-shop.stock.manage' }] }),
@@ -324,7 +324,7 @@ describe('plugin roles', () => {
     expect(roleView((await roleOf('office'))!.grants).gives).toEqual([])
   })
 
-  it('lets an admin rename a plugin role and change its other actions, never its required ones or anything outside the plugin', async () => {
+  it('lets an admin rename a module role and change its other actions, never its required ones or anything outside the module', async () => {
     await start(shop())
     const changed = await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', description: 'Runs it', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] }) })
     expect(changed).toMatchObject({ name: 'Shop boss' })
@@ -342,13 +342,13 @@ describe('plugin roles', () => {
     await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', grants: [] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('refuses deleting a plugin role while the plugin is installed', async () => {
+  it('refuses deleting a module role while the module is installed', async () => {
     await start(shop())
     await expect(deleteCustomRole(admin(), 'my-shop.clerk')).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(await roleOf('my-shop.clerk')).toBeDefined()
   })
 
-  it('on an update adds what the plugin newly declares, and never puts back what an admin took off', async () => {
+  it('on an update adds what the module newly declares, and never puts back what an admin took off', async () => {
     await start(shop())
     // The admin takes the default action off and adds another.
     await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] }) })
@@ -367,7 +367,7 @@ describe('plugin roles', () => {
     expect(roleView((await roleOf('my-shop.manager'))!.grants).actions).toEqual(['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'])
   })
 
-  it('removing the plugin takes its roles away and deactivates their members, who keep their history', async () => {
+  it('removing the module takes its roles away and deactivates their members, who keep their history', async () => {
     await start(shop())
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
@@ -399,7 +399,7 @@ describe('plugin roles', () => {
     expect(await updateTeamMember(admin(), eva.id, { active: true })).toMatchObject({ active: true, needsRole: false })
   })
 
-  it('turning the plugin off changes nothing: the roles and their members stay', async () => {
+  it('turning the module off changes nothing: the roles and their members stay', async () => {
     await start(shop())
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     setInstalledModuleSwitch(['my-shop'], [])
@@ -408,7 +408,7 @@ describe('plugin roles', () => {
     expect((await test.owner.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
   })
 
-  it('leaves the roles of a plugin that did not load alone', async () => {
+  it('leaves the roles of a module that did not load alone', async () => {
     // A package left out at start keeps its roles until it is removed.
     await start(shop({ boss: { label: 'Boss' } }, 'other-shop', ['other-shop.orders.read']))
     await start(shop())

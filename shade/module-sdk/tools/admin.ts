@@ -63,7 +63,7 @@ function vuePlugin(plugin: { name: string, dir: string }, styles: string[]): Plu
         if (errors.length) return { errors: errors.map(error => ({ text: String(error instanceof Error ? error.message : error) })) }
         const id = createHash('sha256').update(`${plugin.name}/${relative(plugin.dir, args.path).split(sep).join('/')}`).digest('hex').slice(0, 8)
         const scoped = descriptor.styles.some(style => style.scoped)
-        if (descriptor.styles.some(style => style.module)) return { errors: [{ text: 'CSS modules (<style module>) are not supported in plugin admin pages' }] }
+        if (descriptor.styles.some(style => style.module)) return { errors: [{ text: 'CSS modules (<style module>) are not supported in module admin pages' }] }
         const fs = { fileExists: existsSync, readFile: (file: string) => readFileSync(file, 'utf8') }
         let code: string
         let lang = 'js'

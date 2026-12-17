@@ -54,7 +54,7 @@ export async function runMigrate(argv: string[], deps: MigrateDeps): Promise<num
   try {
     const pending = await deps.pending()
     if (!pending.core.length) {
-      deps.out('Core\'s migrations are all applied. The plugins\' run when SHADE starts.')
+      deps.out('Core\'s migrations are all applied. The modules\' run when SHADE starts.')
       return 0
     }
     const backupId = await deps.backup(pending)

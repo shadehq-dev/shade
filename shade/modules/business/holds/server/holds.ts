@@ -30,7 +30,7 @@ type HoldRow = typeof holds.$inferSelect
 defineEvent({
   name: 'holds.hold.freed',
   source: 'holds',
-  description: 'A plugin\'s hold was released or expired, so its room is free again',
+  description: 'A module\'s hold was released or expired, so its room is free again',
   data: z.strictObject({ owner: z.string(), resource: z.string(), quantity: z.number().int(), start: z.string().nullable(), end: z.string().nullable() }),
   heardOnlyBy: event => (event.data as { owner: string }).owner
 })

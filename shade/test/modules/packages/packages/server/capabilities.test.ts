@@ -63,7 +63,7 @@ describe('capability states (decision 0011)', () => {
     setUntrustedModules(rows.map(row => untrustedModuleOf(row, noSandbox)))
   }
 
-  it('refuses what a skipped capability gives, with the reason, counted for the plugin', async () => {
+  it('refuses what a skipped capability gives, with the reason, counted for the module', async () => {
     // Reading content is optional for it: left off at install, the bridge refuses it, and says why.
     await installSandboxPackage(as(), { file: readmeCards({ http: {}, kv, content: { need: 'optional' } }), confirm: 'readme-cards' })
     await reload()
@@ -139,7 +139,7 @@ describe('capability states (decision 0011)', () => {
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.entries', { collection: 'forms' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('keeps a plugin that requires accounts off, and one that may have them inactive, until accounts are on (plugin platform design §3.4)', async () => {
+  it('keeps a module that requires accounts off, and one that may have them inactive, until accounts are on (plugin platform design §3.4)', async () => {
     const members = defineModule({ name: 'members', version: '1.0.0', description: 'Needs accounts', capabilities: { accounts: {} } })
     const guests = defineModule({ name: 'guests', version: '1.0.0', description: 'Works without accounts', capabilities: { accounts: { need: 'optional' } } })
     // Both load while accounts are off.
@@ -164,14 +164,14 @@ describe('capability states (decision 0011)', () => {
     await setOptionalCapability(as(), 'guests', 'accounts', { on: true })
     expect(await hasCapability(forModule(as(), 'guests'), 'accounts')).toBe(true)
     // While a module that is on requires them, accounts stay on; an optional one doesn't hold them.
-    await expect(updateAccountSettings(as(), { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Accounts are still needed by a plugin with account roles or routes: switch it off first' })
+    await expect(updateAccountSettings(as(), { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Accounts are still needed by a module with account roles or routes: switch it off first' })
     await setModuleEnabled(as(), 'members', { enabled: false })
     await updateAccountSettings(as(), { enabled: false })
     expect(await hasCapability(forModule(as(), 'guests'), 'accounts')).toBe(false)
     await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
   })
 
-  it('judges a trusted plugin by the declaration of the version that runs, not by an update waiting for a restart', async () => {
+  it('judges a trusted module by the declaration of the version that runs, not by an update waiting for a restart', async () => {
     const mailer = defineModule({ name: 'mailer', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } })
     await loadModules([mailer], { db: test.db, migrate: false, modulesDir: '.' })
     // Its update, installed and waiting for a restart, declares http instead of email.
@@ -196,7 +196,7 @@ describe('capability states (decision 0011)', () => {
     await installSandboxPackage(as(), { file: readmeCards({ http: {}, kv, process: presence }), confirm: 'readme-cards', accepted: { process: { on: true } } })
     // Skipped for its trust, whatever the admin switched: shown as skipped, with the reason.
     expect((await capabilityStates(as(), 'readme-cards')).capabilities.find(item => item.name === 'process')).toMatchObject({ state: 'skipped', reason: 'trust' })
-    await expect(setOptionalCapability(as(), 'readme-cards', 'process', { on: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('readme-cards requires the process capability, which needs a trusted plugin') })
+    await expect(setOptionalCapability(as(), 'readme-cards', 'process', { on: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('readme-cards requires the process capability, which needs a trusted module') })
     // Its routes work: in the catalog, the http capability active.
     await reload()
     const [row] = await listUntrustedModuleRows(test)
@@ -205,7 +205,7 @@ describe('capability states (decision 0011)', () => {
     // Required, the process capability refuses the install, in one sentence.
     await expect(checkSandboxPackage(as(), readmeCards({ http: {}, kv, process: { processes: { presence: { mode: 'singleton' } } } }))).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: 'readme-cards requires the process capability, which needs a trusted plugin'
+      message: 'readme-cards requires the process capability, which needs a trusted module'
     })
     // A route needs the http capability declared.
     await expect(checkSandboxPackage(as(), readmeCards({ kv }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'capabilities', message: 'its manifest needs the http capability for GET /card (public): add capabilities.http' }] })

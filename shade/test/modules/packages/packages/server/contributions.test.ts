@@ -6,7 +6,7 @@ import { setInstalledModuleSwitch } from '../../../../../kernel/modules/switch.t
 import { SandboxPackageFile } from '../../../../../modules/packages/packages/shared/untrusted.ts'
 import { untrustedModuleOf } from '../../../../../modules/packages/packages/server/untrusted.ts'
 
-describe('contributions between installed plugins (decision 0012)', () => {
+describe('contributions between installed modules (decision 0012)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -30,7 +30,7 @@ describe('contributions between installed plugins (decision 0012)', () => {
     manifest: SandboxPackageFile.parse({ format: 1, formatVersion: 2, name: 'weather', version: '1.0.0', description: 'The forecast.', capabilities: {}, contributes: { editor: { parts: [{ name: 'forecast', label: 'Forecast' }] } }, code: 'export default {}' })
   }, { route: async () => new Response('{}'), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} })
 
-  it('hands the receiver what trusted and untrusted plugins that are on give it, and leaves out what doesn\'t fit', async () => {
+  it('hands the receiver what trusted and untrusted modules that are on give it, and leaves out what doesn\'t fit', async () => {
     await loadModules([editor, shop, odd], { db: test.db, migrate: false, modulesDir: '.' })
     setUntrustedModules([weather()])
     setInstalledModuleSwitch(['editor', 'shop', 'odd', 'weather'], ['editor', 'shop', 'odd', 'weather'])

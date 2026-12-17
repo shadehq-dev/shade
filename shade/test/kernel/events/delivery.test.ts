@@ -177,7 +177,7 @@ describe('delivering events (decision 0014)', () => {
     expect(() => subscribe('probe.parcel.sent', 'probe.careless', () => {}, { delivery: 'immediate', repair: ' ' })).toThrow('must name its repair')
   })
 
-  it('counts a plugin\'s deliveries toward the queued-jobs limit, never core\'s', async () => {
+  it('counts a module\'s deliveries toward the queued-jobs limit, never core\'s', async () => {
     setLimits({ 'queued-jobs': 0 })
     // Core's own event still goes: its deliveries are core's work.
     await send()

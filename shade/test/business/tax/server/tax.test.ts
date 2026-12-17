@@ -146,7 +146,7 @@ describe('tax (decision 0002 point 21.6)', () => {
       unregisterTaxSales('tickets')
     })
 
-    it('adds up the quarter’s sales and refunds per EU country and rate, from the plugins that are on', async () => {
+    it('adds up the quarter’s sales and refunds per EU country and rate, from the modules that are on', async () => {
       const report = await ossReport(ctx(), '2026-Q4')
       // From 00:00 on 1 October in Amsterdam (22:00 UTC the day before, summer time) to 00:00 on 1 January.
       expect(given.period).toEqual({ from: new Date('2026-09-30T22:00:00Z'), to: new Date('2026-12-31T23:00:00Z') })

@@ -249,7 +249,7 @@ export class SandboxHost implements SandboxCaller {
       } catch (error) {
         // Not left registered: the next sync starts it again (a module in the map counts as running). Said once until
         // a start works.
-        if (!this.failingStarts.has(plugin.name)) loggerFor(plugin.name).error('could not start the plugin in the sandbox; trying again at the next re-read', { error })
+        if (!this.failingStarts.has(plugin.name)) loggerFor(plugin.name).error('could not start the module in the sandbox; trying again at the next re-read', { error })
         this.failingStarts.add(plugin.name)
       }
       startMs[plugin.name] = Date.now() - at
@@ -285,7 +285,7 @@ export class SandboxHost implements SandboxCaller {
       rmSync(dir, { recursive: true, force: true })
       // Before it answered, it is a failed start: `waitUntilUp` throws and the sync reports it.
       if (!running.up) return
-      loggerFor(plugin.name).error(`${why}; the plugin is unavailable until its code changes or it is switched off and on`)
+      loggerFor(plugin.name).error(`${why}; the module is unavailable until its code changes or it is switched off and on`)
       this.crashed.set(plugin.name, plugin.code)
       this.options.onCrash?.(plugin.name, code)
     }
@@ -372,7 +372,7 @@ export class SandboxHost implements SandboxCaller {
       try {
         await this.options.onLimit?.(running.name, reason)
       } catch (error) {
-        loggerFor(running.name).error('could not switch the plugin off', { error })
+        loggerFor(running.name).error('could not switch the module off', { error })
       }
     }
     this.watch()
@@ -396,7 +396,7 @@ export class SandboxHost implements SandboxCaller {
 
   async route(plugin: string, request: SandboxRouteRequest): Promise<Response> {
     const address = this.addressOf(plugin)
-    if (!address) return Response.json({ error: { code: 'UNAVAILABLE', message: 'The plugin is not running', key: 'api.errors.moduleNotRunning' } }, { status: 503 })
+    if (!address) return Response.json({ error: { code: 'UNAVAILABLE', message: 'The module is not running', key: 'api.errors.moduleNotRunning' } }, { status: 503 })
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(request.query)) for (const one of [value].flat()) query.append(key, one)
     const headers = new Headers()
@@ -412,7 +412,7 @@ export class SandboxHost implements SandboxCaller {
       })
     } catch (error) {
       const timedOut = error instanceof Error && error.name === 'TimeoutError'
-      return Response.json({ error: { code: 'BAD_GATEWAY', message: timedOut ? 'The plugin took longer than 10 seconds' : 'The plugin did not answer' } }, { status: timedOut ? 504 : 502 })
+      return Response.json({ error: { code: 'BAD_GATEWAY', message: timedOut ? 'The module took longer than 10 seconds' : 'The module did not answer' } }, { status: timedOut ? 504 : 502 })
     }
   }
 
@@ -422,14 +422,14 @@ export class SandboxHost implements SandboxCaller {
    */
   async event(plugin: string, name: string, payload: unknown): Promise<void> {
     const address = this.addressOf(plugin)
-    if (!address) throw new Error(`the ${plugin} plugin is not running in the sandbox`)
+    if (!address) throw new Error(`the ${plugin} module is not running in the sandbox`)
     const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/events/${encodeURIComponent(name)}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-shade-inbound': address.inbound },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(CALL_TIMEOUT_MS)
     })
-    if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to ${name}`)
+    if (!answer.ok) throw new Error(`the ${plugin} module answered ${answer.status} to ${name}`)
   }
 
   /**
@@ -440,7 +440,7 @@ export class SandboxHost implements SandboxCaller {
    */
   async schedule(plugin: string, name: string, signal: AbortSignal): Promise<void> {
     const address = this.addressOf(plugin)
-    if (!address) throw new Error(`the ${plugin} plugin is not running in the sandbox`)
+    if (!address) throw new Error(`the ${plugin} module is not running in the sandbox`)
     const timeout = AbortSignal.timeout(CALL_TIMEOUT_MS)
     let answer: Response
     try {
@@ -452,12 +452,12 @@ export class SandboxHost implements SandboxCaller {
     } catch (error) {
       // Called off by the worker: its own reason, so the scheduler knows it from a failure.
       if (signal.aborted) throw signal.reason
-      if (timeout.aborted) throw new Error(`the ${plugin} plugin's schedule ${name} took longer than 10 seconds`, { cause: error })
+      if (timeout.aborted) throw new Error(`the ${plugin} module's schedule ${name} took longer than 10 seconds`, { cause: error })
       throw error
     }
     // Its answer is not read beyond the status: what a run does is in what it called.
     await answer.body?.cancel()
-    if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to its schedule ${name}`)
+    if (!answer.ok) throw new Error(`the ${plugin} module answered ${answer.status} to its schedule ${name}`)
   }
 
   /**
@@ -466,9 +466,9 @@ export class SandboxHost implements SandboxCaller {
    */
   async health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }> {
     const address = this.addressOf(plugin)
-    if (!address) throw new Error('The plugin is not running')
+    if (!address) throw new Error('The module is not running')
     const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/health`, { headers: { 'x-shade-inbound': address.inbound }, signal })
-    if (!answer.ok) throw new Error(`The plugin answered ${answer.status} to its health check`)
+    if (!answer.ok) throw new Error(`The module answered ${answer.status} to its health check`)
     // Read up to the cap and no further: a module that streams on is cut off, not kept in the API's memory.
     const bytes = await readCapped(answer, HEALTH_ANSWER_MAX)
     if (!bytes) throw new Error('The health answer is longer than 4 KB')

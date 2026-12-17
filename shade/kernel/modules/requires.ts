@@ -77,7 +77,7 @@ export function sharedUseProblems(plugins: readonly RequiringModule[]): { plugin
     }
     if (owner === plugin.name) return []
     if (!requiresModule(plugin, owner)) {
-      return [{ plugin: plugin.name, problem: `Module "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires` }]
+      return [{ plugin: plugin.name, problem: `Module "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which it does not require; a module may only be granted core's collections, its own and those shared by a module it requires` }]
     }
     if (!sharedCollectionsOf(byName.get(owner)!).includes(slug)) {
       return [{ plugin: plugin.name, problem: `Module "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which ${owner} does not share (shares.collections)` }]
@@ -106,7 +106,7 @@ export function sharedAccountAbilityProblems(plugins: readonly RequiringModule[]
       const owner = ref.plugin
       const problem = (text: string) => [{ plugin: plugin.name, problem: `Module "${plugin.name}": route ${key} needs "${owner}:${ref.ability}", ${text}` }]
       if (owner === plugin.name) return problem(`its own ability: name it without "${owner}:"`)
-      if (!requiresModule(plugin, owner)) return problem(`an ability of the ${owner} plugin, which it does not require; a plugin checks only its own roles and those shared by a plugin it requires`)
+      if (!requiresModule(plugin, owner)) return problem(`an ability of the ${owner} plugin, which it does not require; a module checks only its own roles and those shared by a module it requires`)
       const provider = byName.get(owner)
       // A required module that is missing is the requirement checks' problem.
       if (!provider) return []
@@ -124,7 +124,7 @@ export function sharedAccountAbilityProblems(plugins: readonly RequiringModule[]
  */
 export function requiresRangeProblem(plugin: string, name: string, range: unknown): string | null {
   if (typeof range === 'string' && isRangeWithinMajor(range)) return null
-  return `Module "${plugin}" requires "${name}" ${JSON.stringify(typeof range === 'string' ? range : String(range))}: a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0012), so a patch or minor release of "${name}" needs no new release of "${plugin}"; not *, x, an open end such as >=1.0.0, or a range across major versions`
+  return `Module "${plugin}" requires "${name}" ${JSON.stringify(typeof range === 'string' ? range : String(range))}: a module requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0012), so a patch or minor release of "${name}" needs no new release of "${plugin}"; not *, x, an open end such as >=1.0.0, or a range across major versions`
 }
 
 /** What is wrong with a manifest's `requires` on its own (validateModule): its shape, the names and the ranges. */
@@ -137,8 +137,8 @@ export function requiresShapeProblems(plugin: RequiringModule): string[] {
   if (!requires || typeof requires !== 'object') return ['requires must be { \'<plugin>\': \'<range>\' }']
   const problems: string[] = []
   for (const [name, range] of Object.entries(requires as Record<string, unknown>)) {
-    if (name === plugin.name) problems.push('a plugin cannot require itself')
-    else if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`requires "${name}": not a plugin name (kebab-case)`)
+    if (name === plugin.name) problems.push('a module cannot require itself')
+    else if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`requires "${name}": not a module name (kebab-case)`)
     const rangeProblem = requiresRangeProblem(plugin.name, name, range)
     if (rangeProblem) problems.push(rangeProblem)
   }

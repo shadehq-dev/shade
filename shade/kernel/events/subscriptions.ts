@@ -23,7 +23,7 @@ import type { DataContext } from '../data/module-data.ts'
  *   It names its repair, or it is refused.
  * - **transaction**: run by `emitEvent` inside the caller's transaction, before it returns, in registration order,
  *   before the durable deliveries are written; a failure throws and the change rolls back. Only the kernel's own list
- *   `IN_TRANSACTION_SUBSCRIBERS` may register one (decision 0019 point 9: it holds `audit`), so a module or a plugin
+ *   `IN_TRANSACTION_SUBSCRIBERS` may register one (decision 0019 point 9: it holds `audit`), so a module or a module
  *   that tries is refused at start. A transaction-only record (`transactionOnly`) is never stored and has no durable
  *   or immediate subscriber.
  * A subscriber with a `feature` is skipped while an admin has it off; its durable jobs wait meanwhile (the queue's rule).
@@ -41,7 +41,7 @@ type ClaimsHere = (ctx: ServiceContext) => Promise<boolean>
 
 /**
  * The only subscribers that may register an in-transaction one (decision 0019 point 9): the kernel's own list, holding
- * `audit`, whose module writes the audit log in the change's transaction. A module or a plugin registering one is
+ * `audit`, whose module writes the audit log in the change's transaction. A module or a module registering one is
  * refused at start (`subscribe` throws), and a later need goes to the project's owner.
  */
 export const IN_TRANSACTION_SUBSCRIBERS: readonly string[] = ['audit']
@@ -132,7 +132,7 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
  * per event; the same key may hear several events (one queue), whose options come from its first subscription. A
  * durable one's `claimsHere` keeps its deliveries to the worker it answers true on. An immediate subscription names its
  * `repair`. An in-transaction one (`delivery: 'transaction'`) is the kernel's alone: `key` must be on
- * `IN_TRANSACTION_SUBSCRIBERS`, and a module or a plugin registering one is refused.
+ * `IN_TRANSACTION_SUBSCRIBERS`, and a module or a module registering one is refused.
  */
 export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: ModuleSubscriber, view?: EventView, claimsHere?: ClaimsHere }): void
 export function subscribe(name: string, key: string, handle: ImmediateHandler, options: { delivery: 'immediate', feature?: string, repair: string, plugin?: ModuleSubscriber }): void
@@ -150,7 +150,7 @@ export function subscribe(name: string, key: string, handle: DurableHandler | Im
   const extra = { ...(feature ? { feature } : {}), ...(plugin ? { plugin } : {}) }
   if (options.delivery === 'immediate') {
     if (!options.repair?.trim()) throw new Error(`The immediate subscription ${key} to ${name} must name its repair: what puts it right when it is lost`)
-    if (eventDeclaration(name)?.coreOnly && plugin) throw new Error(`The subscription ${key} to ${name} is refused: ${name} is heard by core alone, never by a plugin`)
+    if (eventDeclaration(name)?.coreOnly && plugin) throw new Error(`The subscription ${key} to ${name} is refused: ${name} is heard by core alone, never by a module`)
     subscriptions.register(`${name}#${key}`, { name, key, delivery: 'immediate', repair: options.repair, handle: handle as ImmediateHandler, ...extra })
     return
   }

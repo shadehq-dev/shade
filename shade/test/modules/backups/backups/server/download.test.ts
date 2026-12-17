@@ -124,7 +124,7 @@ describe('downloading a backup (decision 0007 point 10)', () => {
     await test.drop()
   })
 
-  it('stays with the admin role: never a custom role\'s, a plugin\'s, an automation token\'s or MCP\'s', async () => {
+  it('stays with the admin role: never a custom role\'s, a module\'s, an automation token\'s or MCP\'s', async () => {
     expect(can({ role: 'admin' }, 'backups.download')).toBe(true)
     expect(can({ role: 'editor' }, 'backups.download')).toBe(false)
     expect(isAssignable('backups.download')).toBe(false)

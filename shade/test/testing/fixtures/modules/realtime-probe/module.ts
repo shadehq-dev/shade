@@ -10,7 +10,7 @@ export default defineModule({
   name: 'realtime-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with realtime updates.',
+  description: 'Test only: a module with realtime updates.',
   capabilities: { http: {}, realtime: {} },
   server: {
     routes: [

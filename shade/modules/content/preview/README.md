@@ -5,7 +5,7 @@ code it describes.
 
 The signed, short-lived tokens that let a frontend show a draft: the module that owns the record asks for one, a
 frontend's preview route hands it back, and only that module reads it
-([0012](../../../../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point on preview tokens per module;
+([0012](../../../../docs/decisions/0012-the-module-sdk-and-how-modules-connect.md) point on preview tokens per module;
 [website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md): the canvas). The links and the page read models
 are the website module's (`server/preview.ts`, `server/read.ts`); core keeps only the tokens.
 

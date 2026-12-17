@@ -17,7 +17,7 @@ const check = async (dir: string) => {
   return checkModuleTexts(loaded!.plugin, dir)
 }
 
-describe('a plugin’s texts in both admin languages', () => {
+describe('a module’s texts in both admin languages', () => {
   it('collects definition texts, not translation keys, and fixed server messages, not filled-in ones', () => {
     const collection = { labels: { singular: 'Note', plural: 'Notes' }, admin: { group: 'bookings.group' }, fields: [{ label: 'Text', options: [{ label: 'One' }] }] }
     expect(definitionTexts([collection])).toEqual(['Note', 'Notes', 'One', 'Text'])
@@ -57,7 +57,7 @@ describe('a plugin’s texts in both admin languages', () => {
       'labels.nl.json has "Gone", which no definition shows',
       'errors.nl.json lacks "Note not found"',
       'en.json lacks devProbe.errors.gone (an error\'s key)',
-      'the error key otherProbe.errors.full is not the plugin\'s own: start it with devProbe.'
+      'the error key otherProbe.errors.full is not the module\'s own: start it with devProbe.'
     ]))
     expect(problems.filter(problem => problem.includes('devProbe.note '))).toEqual([])
   })

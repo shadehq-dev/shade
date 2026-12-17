@@ -31,7 +31,7 @@ const LAYER_STATEMENT = /^@layer\b[^{]*;$/i
 
 /** The selector of a module's own markup in the admin. */
 export function moduleRootSelector(plugin: string): string {
-  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(plugin)) throw new Error(`"${plugin}" is not a plugin name`)
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(plugin)) throw new Error(`"${plugin}" is not a module name`)
   return `:where([${MODULE_ROOT_ATTRIBUTE}="${plugin}"])`
 }
 
@@ -124,8 +124,8 @@ function escapeProblems(css: string, plugin: string): string[] {
   const problems: string[] = []
   for (const rule of atRules(css)) {
     const name = atRuleName(rule)
-    if (name === 'scope') problems.push(`plugin "${plugin}": its admin stylesheet has an @scope rule (${preludeOf(rule)}), which would apply outside the plugin's own markup; use ordinary selectors, which are scoped to the plugin for you`)
-    if (name === 'import') problems.push(`plugin "${plugin}": its admin stylesheet has an @import (${preludeOf(rule)}), which would load a stylesheet that applies to the whole admin; import the CSS file from a page's script, so it is bundled and scoped, or copy it in`)
+    if (name === 'scope') problems.push(`module "${plugin}": its admin stylesheet has an @scope rule (${preludeOf(rule)}), which would apply outside the module's own markup; use ordinary selectors, which are scoped to the module for you`)
+    if (name === 'import') problems.push(`module "${plugin}": its admin stylesheet has an @import (${preludeOf(rule)}), which would load a stylesheet that applies to the whole admin; import the CSS file from a page's script, so it is bundled and scoped, or copy it in`)
   }
   return problems
 }
@@ -149,14 +149,14 @@ function ownStylesheetProblems(css: string, plugin: string): string[] {
       const families = [...(blockOf(rule) ?? '').matchAll(/(?:^|;)\s*font-family\s*:([^;]*)/gi)].map(match => unquote(match[1]!))
       if (!families.length) families.push('')
       for (const family of families) {
-        if (!family.toLowerCase().startsWith(prefix)) problems.push(`plugin "${plugin}": its admin stylesheet defines the font family "${family}" (@font-face), which applies to the whole admin; a family it defines must start with "${prefix}"`)
+        if (!family.toLowerCase().startsWith(prefix)) problems.push(`module "${plugin}": its admin stylesheet defines the font family "${family}" (@font-face), which applies to the whole admin; a family it defines must start with "${prefix}"`)
       }
     } else if (NAMED_AT_RULES[name]) {
       const wanted = NAMED_AT_RULES[name] === 'dashed' ? `--${prefix}` : prefix
       const defined = unquote(preludeOf(rule).replace(/^@\S+/, ''))
-      if (!defined.startsWith(wanted)) problems.push(`plugin "${plugin}": its admin stylesheet defines @${name} ${defined}, which applies to the whole admin; a name it defines must start with "${wanted}"`)
+      if (!defined.startsWith(wanted)) problems.push(`module "${plugin}": its admin stylesheet defines @${name} ${defined}, which applies to the whole admin; a name it defines must start with "${wanted}"`)
     } else {
-      problems.push(`plugin "${plugin}": its admin stylesheet has an @${name} rule, which applies to the whole admin and is not allowed in a plugin's stylesheet`)
+      problems.push(`module "${plugin}": its admin stylesheet has an @${name} rule, which applies to the whole admin and is not allowed in a module's stylesheet`)
     }
   }
   return problems
@@ -172,7 +172,7 @@ export function scopeStylesheet(css: string, plugin: string, options: { tailwind
   const own = optimize(css, { minify: true }).code
   const tailwind = options.tailwind ? optimize(options.tailwind, { minify: true }).code : ''
   const problems = [...escapeProblems(tailwind, plugin), ...ownStylesheetProblems(own, plugin)]
-  if (problems.length) throw new Error(`The admin stylesheet of plugin "${plugin}" cannot be built:\n- ${problems.join('\n- ')}`)
+  if (problems.length) throw new Error(`The admin stylesheet of module "${plugin}" cannot be built:\n- ${problems.join('\n- ')}`)
   const kept: string[] = []
   const scoped: string[] = []
   for (const rule of topLevelRules(optimize(`${tailwind}\n${own}`, { minify: true }).code)) {

@@ -6,7 +6,7 @@ describe('a sandbox package\'s route cache (decision 0013 point 18)', () => {
   const cacheIssues = (route: Record<string, unknown>) => (SandboxPackageFile.safeParse(withRoute(route)).error?.issues ?? []).filter(issue => issue.path.includes('cache')).map(issue => issue.message)
   const rateLimit = { limit: 60, windowMs: 60_000 }
 
-  it('takes a cache on public GET routes only, as a trusted plugin\'s route, and at most a day', () => {
+  it('takes a cache on public GET routes only, as a trusted module\'s route, and at most a day', () => {
     expect(SandboxPackageFile.safeParse(withRoute({ method: 'GET', path: '/card', auth: 'public', rateLimit, cache: { maxAgeSeconds: 300, staleWhileRevalidateSeconds: 60 } })).success).toBe(true)
     expect(cacheIssues({ method: 'GET', path: '/card', auth: 'session', cache: { maxAgeSeconds: 300 } })).toEqual([expect.stringMatching(/only public GET routes may be cached/)])
     expect(cacheIssues({ method: 'POST', path: '/card', auth: 'public', rateLimit, cache: { maxAgeSeconds: 300 } })).toEqual([expect.stringMatching(/only public GET routes may be cached/)])

@@ -39,7 +39,7 @@ describe('the export command', () => {
     }
   })
 
-  it('refuses when a plugin could not be loaded: its collections would be missing', async () => {
+  it('refuses when a module could not be loaded: its collections would be missing', async () => {
     const run = deps({ leftOut: ['website'] })
     expect(await runExport(['--content', '--out', 'a.tar'], run.real)).toBe(1)
     expect(run.out[0]).toMatch(/^Not exported: website could not be loaded/)

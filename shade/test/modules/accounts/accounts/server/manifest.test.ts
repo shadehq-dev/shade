@@ -41,12 +41,12 @@ function shop(extra: Partial<ShadeModule> = {}, name = 'shop'): ShadeModule {
 const rolesWith = (roles: unknown) => shop({ accounts: { roles: roles as never } })
 
 describe('account roles in the manifest (decision 0009)', () => {
-  it('accepts layered roles with a scope on one of the plugin\'s own tables, and routes that need their abilities', () => {
+  it('accepts layered roles with a scope on one of the module\'s own tables, and routes that need their abilities', () => {
     expect(() => validateModule(shop())).not.toThrow()
   })
 
   it('refuses includes of an unknown role, of itself, and includes in a cycle', () => {
-    expect(() => validateModule(rolesWith({ staff: { includes: ['clerk'] } }))).toThrow('account role "staff" includes "clerk", which the plugin does not declare')
+    expect(() => validateModule(rolesWith({ staff: { includes: ['clerk'] } }))).toThrow('account role "staff" includes "clerk", which the module does not declare')
     expect(() => validateModule(rolesWith({ staff: { includes: ['staff'] } }))).toThrow('account role "staff" includes itself')
     expect(() => validateModule(rolesWith({ hen: { includes: ['egg'] }, egg: { includes: ['hen'] } }))).toThrow('account roles "hen" → "egg" → "hen" include each other in a cycle')
   })
@@ -70,7 +70,7 @@ describe('account roles in the manifest (decision 0009)', () => {
     expect(() => validateModule(rolesWith({ ...roles, manager: { includes: ['staff'], can: [{ ability: 'accounts.roles.give', roles: ['clerk'] }] } }))).toThrow('account role "manager" can give "clerk", which is not below it')
     // A role above it.
     expect(() => validateModule(rolesWith({ ...roles, staff: { can: [{ ability: 'accounts.roles.give', roles: ['manager'] }] } }))).toThrow('account role "staff" can give "manager", which is not below it')
-    expect(() => validateModule(rolesWith({ ...roles, manager: { includes: ['staff'], can: [{ ability: 'accounts.roles.give', roles: ['owner'] }] } }))).toThrow('account role "manager" can give "owner", which the plugin does not declare')
+    expect(() => validateModule(rolesWith({ ...roles, manager: { includes: ['staff'], can: [{ ability: 'accounts.roles.give', roles: ['owner'] }] } }))).toThrow('account role "manager" can give "owner", which the module does not declare')
   })
 
   it('refuses roles per different tables that include each other or give one ability, so inScope never reads one table\'s ids as another\'s', () => {
@@ -84,19 +84,19 @@ describe('account roles in the manifest (decision 0009)', () => {
     expect(() => validateModule(withTeams({ staff: { scope: 'locations', can: ['bookings.read'] }, coach: { scope: 'teams', can: ['teams.read'] }, owner: { can: ['bookings.read'] } }))).not.toThrow()
   })
 
-  it('refuses a scope that is not one of the plugin\'s own tables, and a scoped role giving one without that scope', () => {
-    expect(() => validateModule(rolesWith({ staff: { scope: 'teams' } }))).toThrow('account role "staff": scope "teams" is not one of the plugin\'s own tables (shop_teams in db.tables)')
+  it('refuses a scope that is not one of the module\'s own tables, and a scoped role giving one without that scope', () => {
+    expect(() => validateModule(rolesWith({ staff: { scope: 'teams' } }))).toThrow('account role "staff": scope "teams" is not one of the module\'s own tables (shop_teams in db.tables)')
     // Another module's table, or core's, is never a scope: only `<module>_<scope>` in its own db.tables.
-    expect(() => validateModule(rolesWith({ staff: { scope: 'accounts' } }))).toThrow('scope "accounts" is not one of the plugin\'s own tables')
+    expect(() => validateModule(rolesWith({ staff: { scope: 'accounts' } }))).toThrow('scope "accounts" is not one of the module\'s own tables')
     const noId = pgTable('shop_rooms', { key: text('key').primaryKey() })
     expect(() => validateModule(shop({ db: { tables: { locations, noId }, migrationsFolder: 'migrations' }, accounts: { roles: { staff: { scope: 'rooms' } } } }))).toThrow('the scope table shop_rooms has no "id" column')
     expect(() => validateModule(rolesWith({ staff: {}, manager: { includes: ['staff'], can: [{ ability: 'accounts.roles.give', roles: ['staff'] }], scope: 'locations' } })))
       .toThrow('account role "manager" is given per locations, so it can only give roles given per locations, not "staff"')
   })
 
-  it('refuses a route needing an ability no role gives, and another plugin\'s ability unless it requires that plugin and a shared role gives it', async () => {
+  it('refuses a route needing an ability no role gives, and another module\'s ability unless it requires that module and a shared role gives it', async () => {
     expect(() => validateModule(shop({ server: { routes: [{ method: 'GET', path: '/x', auth: { account: 'bookings.delete' }, handler: async () => null }] } })))
-      .toThrow('route GET /x needs the ability "bookings.delete", which none of the plugin\'s account roles gives')
+      .toThrow('route GET /x needs the ability "bookings.delete", which none of the module\'s account roles gives')
     expect(() => validateModule(shop({ server: { routes: [{ method: 'GET', path: '/x', auth: { account: 'Bookings Read' }, handler: async () => null }] } })))
       .toThrow('is not an ability')
     expect(() => validateModule(shop({ server: { routes: [{ method: 'GET', path: '/x', auth: { account: 'bookings.read', extra: true } as never, handler: async () => null }] } })))
@@ -137,14 +137,14 @@ describe('account roles in the manifest (decision 0009)', () => {
     ['a role that is a string', { staff: 'bookings.read' }, 'account role "staff" must be { can, includes, scope }'],
     ['a role that is null', { staff: null }, 'account role "staff" must be { can, includes, scope }'],
     ['a role that is a list', { staff: [] }, 'account role "staff" must be { can, includes, scope }'],
-    ['a scope that is not a string', { staff: { scope: 5 } }, 'account role "staff": scope must name one of the plugin\'s tables without its prefix ("locations" for shop_locations), or be \'organisation\''],
-    ['a scope that is not a role name', { staff: { scope: 'Bad Scope' } }, 'account role "staff": scope must name one of the plugin\'s tables without its prefix']
+    ['a scope that is not a string', { staff: { scope: 5 } }, 'account role "staff": scope must name one of the module\'s tables without its prefix ("locations" for shop_locations), or be \'organisation\''],
+    ['a scope that is not a role name', { staff: { scope: 'Bad Scope' } }, 'account role "staff": scope must name one of the module\'s tables without its prefix']
   ])('refuses %s', (_label, roles, message) => {
     expect(() => validateModule(rolesWith(roles))).toThrow(message)
   })
 
-  it('refuses shares.accountRoles naming a role the plugin does not own', () => {
-    expect(() => validateModule(shop({ shares: { accountRoles: ['ghost'] } }))).toThrow('shares.accountRoles: "ghost" is not one of the plugin\'s own account roles')
+  it('refuses shares.accountRoles naming a role the module does not own', () => {
+    expect(() => validateModule(shop({ shares: { accountRoles: ['ghost'] } }))).toThrow('shares.accountRoles: "ghost" is not one of the module\'s own account roles')
   })
 
   it('refuses unknown keys of the part and a malformed one', () => {
@@ -175,7 +175,7 @@ describe('account roles in the manifest (decision 0009)', () => {
     expect(() => validateModule(rolesWith({ buyer: { scope: 'organisation', can: ['orders.place'] }, staff: { scope: 'locations', can: ['orders.place'] } }))).toThrow('ability "orders.place" is given by account roles per locations and per organisation')
   })
 
-  it('accepts a profile table: one of the plugin\'s tables, keyed to the account by a unique column (decision 0009 point 16)', () => {
+  it('accepts a profile table: one of the module\'s tables, keyed to the account by a unique column (decision 0009 point 16)', () => {
     const withProfile = (table: unknown, profile: unknown) => shop({ db: { tables: { locations, extra: table as never }, migrationsFolder: 'migrations' }, accounts: { roles: shop().accounts!.roles, profile: profile as never } })
     expect(() => validateModule(withProfile(profiles, { table: 'shop_profiles', column: 'account_id' }))).not.toThrow()
     expect(() => validateModule(withProfile(uniqueByConstraint, { table: 'shop_by_constraint', column: 'account_id' }))).not.toThrow()
@@ -183,11 +183,11 @@ describe('account roles in the manifest (decision 0009)', () => {
     expect(() => validateModule(withProfile(profiles, { table: 'shop_profiles', column: 'account_id' }))).not.toThrow('refers to accounts')
   })
 
-  it('refuses a profile that is no table of the plugin\'s, no column referring to the account, not one row per account, or a table referring to accounts twice', () => {
+  it('refuses a profile that is no table of the module\'s, no column referring to the account, not one row per account, or a table referring to accounts twice', () => {
     const withProfile = (table: unknown, profile: unknown) => shop({ db: { tables: { locations, extra: table as never }, migrationsFolder: 'migrations' }, accounts: { roles: shop().accounts!.roles, profile: profile as never } })
     expect(() => validateModule(withProfile(profiles, { table: 'shop_profiles' }))).toThrow('accounts.profile must be { table, column }')
     expect(() => validateModule(withProfile(profiles, { table: 'shop_profiles', column: 'account_id', extra: 1 }))).toThrow('accounts.profile must be { table, column }')
-    expect(() => validateModule(withProfile(profiles, { table: 'other_profiles', column: 'account_id' }))).toThrow('accounts.profile: "other_profiles" is not one of the plugin\'s own tables (db.tables)')
+    expect(() => validateModule(withProfile(profiles, { table: 'other_profiles', column: 'account_id' }))).toThrow('accounts.profile: "other_profiles" is not one of the module\'s own tables (db.tables)')
     expect(() => validateModule(withProfile(profiles, { table: 'shop_profiles', column: 'owner' }))).toThrow('accounts.profile: the table shop_profiles has no column "owner"')
     expect(() => validateModule(withProfile(profiles, { table: 'shop_profiles', column: 'id' }))).toThrow('accounts.profile: the column shop_profiles.id must refer to the account (accountReference)')
     expect(() => validateModule(withProfile(loose, { table: 'shop_loose', column: 'account_id' }))).toThrow('accounts.profile: the column shop_loose.account_id must be unique and not null (one row per account)')
@@ -196,8 +196,8 @@ describe('account roles in the manifest (decision 0009)', () => {
 
   it('is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)', () => {
     const uploaded = { name: 'up', version: '1.0.0', description: 'x', sandbox: { author: null, capabilities: [], hosts: [], installedAt: new Date().toISOString() } }
-    expect(() => setUntrustedModules([{ ...uploaded, accounts: { roles: { fan: {} } } } as ShadeModule])).toThrow('accounts needs the accounts capability, which needs a trusted plugin')
-    expect(() => setUntrustedModules([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { account: 'x' }, handler: async () => null }] } } as ShadeModule])).toThrow('server: account and token routes need a trusted plugin: GET /x (account: x)')
+    expect(() => setUntrustedModules([{ ...uploaded, accounts: { roles: { fan: {} } } } as ShadeModule])).toThrow('accounts needs the accounts capability, which needs a trusted module')
+    expect(() => setUntrustedModules([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { account: 'x' }, handler: async () => null }] } } as ShadeModule])).toThrow('server: account and token routes need a trusted module: GET /x (account: x)')
   })
 
   it('lists the roles on the consent, one line per scope, ability and accounts.roles.give, so an update that widens them asks again', () => {

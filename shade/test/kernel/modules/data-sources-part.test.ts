@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 describe('the dataSources manifest part', () => {
-  it('registers a plugin\'s sources when it loads and forgets them when the catalog loads again', async () => {
+  it('registers a module\'s sources when it loads and forgets them when the catalog loads again', async () => {
     await loadModules([plugin('shelf', ['shelf.items'])], { db: unusedDb, migrate: false, modulesDir: '.' })
     expect(findDataSource('shelf.items')?.label).toBe('Items')
     // The same catalog again is a reload, never a clash; a catalog without the module forgets its source.
@@ -30,7 +30,7 @@ describe('the dataSources manifest part', () => {
     expect(findDataSource('other.items')).toBeDefined()
   })
 
-  it('refuses a name outside the plugin\'s own namespace and a repeated name, before registering anything', async () => {
+  it('refuses a name outside the module\'s own namespace and a repeated name, before registering anything', async () => {
     await expect(loadModules([plugin('shelf', ['other.items'])], { db: unusedDb, migrate: false, modulesDir: '.' })).rejects.toThrow(/data source/)
     await expect(loadModules([plugin('shelf', ['shelf.items', 'shelf.items'])], { db: unusedDb, migrate: false, modulesDir: '.' })).rejects.toThrow(/data source/)
     expect(findDataSource('shelf.items')).toBeUndefined()

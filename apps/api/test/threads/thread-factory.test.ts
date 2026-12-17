@@ -67,7 +67,7 @@ describe('nodeThreadFactory', () => {
     expect(await thrown.exited).toEqual({ code: 1, error: 'TypeError: boom' })
   })
 
-  it('frees the connection slot when a thread cannot be made, so failed starts never use up the plugin’s 32', async () => {
+  it('frees the connection slot when a thread cannot be made, so failed starts never use up the module’s 32', async () => {
     const workerData: Record<string, unknown> = { config: { DATABASE_URL: 'postgres://x' }, plugins: [], packageRoots: [] }
     const make = nodeThreadFactory({ entry: script('process.exit(0)'), workerData: workerData as never, execArgv: [] })
     // A function cannot be sent to a thread: the Worker constructor throws (DataCloneError).

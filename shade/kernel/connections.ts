@@ -589,7 +589,7 @@ class LiveConnection implements Connection {
     const context: TransportContext = { timings, pump, hold }
     if (this.kind === 'websocket') {
       const connect = this.#manager.webSocket
-      if (!connect) throw new OutboundFailure('connection', targetOf(this.#url), 'This SHADE has no WebSocket client here: WebSockets open in a plugin\'s process only')
+      if (!connect) throw new OutboundFailure('connection', targetOf(this.#url), 'This SHADE has no WebSocket client here: WebSockets open in a module\'s process only')
       return this.#wrapOverrun(await webSocketTransport(connect, { url: this.#url, address, headers, protocols: this.#options.protocols ?? [], connectMs: timings.connectMs, signal: this.#stop.signal, seams: this.#manager.seams }, context))
     }
     // The attempt's own controller (its connect timeout) joined with the connection's stop, so no listener is added to

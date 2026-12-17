@@ -216,7 +216,7 @@ describe('emitting an event (decision 0014)', () => {
     })
   })
 
-  describe('a plugin\'s events (the manifest part emits)', () => {
+  describe('a module\'s events (the manifest part emits)', () => {
     it('counts its deliveries toward the instance\'s queued-jobs limit (decision 0014 point 8)', async () => {
       subscribe('shop.order.paid', 'probe.bookkeeping', async () => {})
       try {
@@ -244,7 +244,7 @@ describe('emitting an event (decision 0014)', () => {
       expect((await eventInView(ctx(), refunded, 'external'))!.data).toEqual({ order: 'A-1', email: 'klant@example.org' })
     })
 
-    it('is FORBIDDEN outside a plugin\'s context, and refused for an event it doesn\'t declare or another\'s', async () => {
+    it('is FORBIDDEN outside a module\'s context, and refused for an event it doesn\'t declare or another\'s', async () => {
       await expect(inTransaction(ctx(), tx => emit(tx, 'order.paid', thing, { order: 'A-1' }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.lost', thing, {}))).rejects.toThrow('does not declare the event order.lost')
       await expect(inTransaction(asModule(ctx(), 'stock'), tx => emit(tx, 'order.paid', thing, {}))).rejects.toThrow('does not declare')
@@ -265,7 +265,7 @@ describe('emitting an event (decision 0014)', () => {
       }
     })
 
-    it('is refused for an untrusted plugin', () => {
+    it('is refused for an untrusted module', () => {
       expect(() => validateModule({ name: 'odd', version: '1.0.0', description: 'Odd sender', emits: { 'order.paid': { description: 'Paid' } } } as never, 'untrusted')).toThrow('may not have emits')
     })
   })

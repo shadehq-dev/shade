@@ -47,7 +47,7 @@ const chat = defineModule({
       },
       message: async (ctx, message, connection) => {
         if (message.type === 'deny') throw forbidden('Not you')
-        if (message.type === 'boom') throw new Error('The plugin broke')
+        if (message.type === 'boom') throw new Error('The module broke')
         await sendRealtimeMessage(ctx, `room:${message.params.room}`, 'said', { text: (message.data as { text: string }).text, from: message.account!.email })
         connection.send('sent')
       }
@@ -179,7 +179,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     expect((await fetch(`http://127.0.0.1:${port}/api/v1/account/socket-chat/rooms/a`, { headers: { origin: SITE } })).status).toBe(404)
   })
 
-  it('passes a visitor\'s message to the plugin as the visitor, and sends to every connection of the topic only (points 3 and 4)', async () => {
+  it('passes a visitor\'s message to the module as the visitor, and sends to every connection of the topic only (points 3 and 4)', async () => {
     const app = await start()
     const ann = await member(app, 'ann@example.test')
     const bob = await member(app, 'bob@example.test')
@@ -209,7 +209,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     await inTransaction(plugin, tx => sendRealtimeMessage(tx, `account:${bob.id}`, 'direct', { n: 3 }))
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 3 } })
     await expect(sendRealtimeMessage(plugin, 'not a topic!', 'direct')).rejects.toThrow(/realtime topic/)
-    await expect(sendRealtimeMessage(baseContext(runtime, 'api'), 'room:lobby', 'direct')).rejects.toThrow(/plugin's own/)
+    await expect(sendRealtimeMessage(baseContext(runtime, 'api'), 'room:lobby', 'direct')).rejects.toThrow(/module's own/)
   })
 
   it('closes on a message that is not valid: text, JSON, a declared type and its schema (point 3)', async () => {
@@ -294,7 +294,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     expect(await kept.closed).toBe(4403)
   })
 
-  it('closes when the plugin or the realtime feature is switched off (point 5), and refuses new connections', async () => {
+  it('closes when the module or the realtime feature is switched off (point 5), and refuses new connections', async () => {
     const app = await start()
     const ann = await member(app, 'ann@example.test')
     const byModule = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed

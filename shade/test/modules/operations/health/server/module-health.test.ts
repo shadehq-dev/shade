@@ -23,7 +23,7 @@ describe('the modules\' health on the Modules page', () => {
     resetPermissions()
   })
 
-  it('lists every module with its state, healthy while nothing fails, for those who may read the plugins\' health', async () => {
+  it('lists every module with its state, healthy while nothing fails, for those who may read the modules\' health', async () => {
     const list = await listModuleHealth(testContext(test.db), [{ name: 'webhooks.sweep', feature: 'webhooks' }])
     expect(list.map(row => row.module)).toContain('webhooks')
     expect(list.map(row => row.module)).toContain('content')

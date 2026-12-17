@@ -35,14 +35,14 @@ describe('the fieldChecks part (static)', () => {
     expect(() => validateModule(plugin({ fieldChecks: { card: { ...cardCheck, changes: 'lists' } } }))).toThrow('field check "card": changes must be a function (before, after, { locale })')
   })
 
-  it('gives an item template and the visual editor a json field the plugin checks itself', () => {
+  it('gives an item template and the visual editor a json field the module checks itself', () => {
     const fields = [{ kind: 'text', name: 'templateFor', label: 'For' }, { kind: 'slug', name: 'itemPath', label: 'Path' }] as const
     const pages = (extra: readonly FieldDescriptor[]): CollectionConfig => ({ slug: 'checker-pages', labels: { singular: 'Page', plural: 'Pages' }, fields: [...fields, ...extra], templates: { collection: 'templateFor', path: 'itemPath' }, admin: { editor: 'visual' } })
     const withPages = (extra: readonly FieldDescriptor[]) => plugin({ fieldChecks: { card: cardCheck }, collections: [pages(extra)], db: { tables: {}, collectionTables: { 'checker-pages': {} } } })
     expect(() => validateModule(withPages([{ kind: 'json', name: 'content', label: 'Content', check: 'checker:card' }]))).not.toThrow()
     for (const extra of [[], [{ kind: 'json', name: 'content', label: 'Content', check: 'elsewhere:card' }]] as FieldDescriptor[][]) {
-      expect(() => validateModule(withPages(extra))).toThrow('collection "checker-pages": templates need a json field checked by one of the plugin\'s own fieldChecks')
-      expect(() => validateModule(withPages(extra))).toThrow('the visual editor needs a json field checked by one of the plugin\'s own fieldChecks')
+      expect(() => validateModule(withPages(extra))).toThrow('collection "checker-pages": templates need a json field checked by one of the module\'s own fieldChecks')
+      expect(() => validateModule(withPages(extra))).toThrow('the visual editor needs a json field checked by one of the module\'s own fieldChecks')
     }
   })
 
@@ -154,11 +154,11 @@ describe('json fields', () => {
     const unknown = { ...probeCards, fields: probeCards.fields.map(field => (field.kind === 'json' ? { ...field, check: 'elsewhere:card' } : field)) }
     await loadWithCards(unknown)
     expect(await refused(createEntry(admin(), CARDS, { data: { title: 'Weg', card: { label: 'X' } } })))
-      .toEqual([{ path: 'data.card', message: 'No plugin checks this field (elsewhere:card): it can\'t be saved until the plugin is installed', key: 'entries.errors.fieldCheckMissing', params: { check: 'elsewhere:card' } }])
+      .toEqual([{ path: 'data.card', message: 'No plugin checks this field (elsewhere:card): it can\'t be saved until the module is installed', key: 'entries.errors.fieldCheckMissing', params: { check: 'elsewhere:card' } }])
     expect(runs).toEqual([])
   })
 
-  it('refuses a field whose check is a plugin\'s that is switched off', async () => {
+  it('refuses a field whose check is a module\'s that is switched off', async () => {
     const checker = { ...defineModule({ name: 'card-checker', version: '0.1.0', shade: '*', description: 'Test only' }), fieldChecks: { card: recording } }
     const other = { ...probeCards, fields: probeCards.fields.filter(field => field.kind !== 'repeater').map(field => (field.kind === 'json' ? { ...field, check: 'card-checker:card' } : field)) }
     await loadWithCards(other, [checker])
@@ -177,7 +177,7 @@ describe('json fields', () => {
     await expect(loadWithCards(typo)).rejects.toThrow('names the check "entry-probe:crad", which its fieldChecks don\'t have')
   })
 
-  it('runs the check of a plugin on a handle scoped to the plugin, not to the part that saves', async () => {
+  it('runs the check of a module on a handle scoped to the module, not to the part that saves', async () => {
     let owner: string | undefined
     registerFieldCheck('entry-probe', 'owner', { ...cardCheck, check: async (value, context) => {
       owner = scopeOf(context.db)?.owner

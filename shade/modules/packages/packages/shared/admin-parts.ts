@@ -355,10 +355,10 @@ const Id = z.string().max(60).regex(kebab, 'must be kebab-case')
 const Label = z.string().trim().min(1).max(200)
 const Requires = z.string().min(1).max(200)
 /** A .vue file inside the module's folder: relative, forward slashes, no `..`. */
-const VueFile = z.string().max(300).regex(/^(?:\.\/)?(?!\/)(?:(?!\.\.?\/)[\w.@-]+\/)*[\w.@-]+\.vue$/, 'must be a .vue file inside the plugin\'s folder')
+const VueFile = z.string().max(300).regex(/^(?:\.\/)?(?!\/)(?:(?!\.\.?\/)[\w.@-]+\/)*[\w.@-]+\.vue$/, 'must be a .vue file inside the module\'s folder')
 const Icon = z.string().max(100).regex(/^i-[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an Iconify name such as i-lucide-inbox')
 /** A folder inside the module's folder (its admin texts): relative, forward slashes, no `.` or `..` segment. */
-const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the plugin\'s folder')
+const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the module\'s folder')
 
 // Their paths are checked with the module's name (`adminPathProblem`, server/manifest.ts).
 const Section = z.enum(NAV_SECTIONS)
@@ -470,7 +470,7 @@ const opensFor = (plugin: string | null) => (to: string) => plugin === null ? co
  */
 export function adminPathProblem(where: string, path: string, kind: 'page' | 'link' | 'badge', plugin: string): string | null {
   const base = kind === 'badge' ? '/' : `/modules/${plugin}/`
-  const what = kind === 'page' ? 'be under' : kind === 'link' ? 'link under' : 'be a path of one of the plugin\'s routes, under'
+  const what = kind === 'page' ? 'be under' : kind === 'link' ? 'link under' : 'be a path of one of the module\'s routes, under'
   const route = kind === 'page' ? path : path.split(/[?#]/)[0]!
   const rest = route.startsWith(base) ? route.slice(base.length) : null
   const segments = rest?.split('/') ?? []

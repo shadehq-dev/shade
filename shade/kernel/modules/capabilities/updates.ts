@@ -42,8 +42,8 @@ export function widerCapabilityData(prev: CapabilityData | undefined, next: Capa
 /** The plain sentence that refuses (or explains skipping) a capability, in English (§3.5). */
 export function capabilityRefusal(plugin: string, capability: CapabilityName, why: CapabilityRefusalReason): string {
   switch (why) {
-    case 'trusted-only': return `${plugin} requires the ${capability} capability, which needs a trusted plugin`
-    case 'untrusted-only': return `${plugin} requires the ${capability} capability, which only untrusted plugins have`
+    case 'trusted-only': return `${plugin} requires the ${capability} capability, which needs a trusted module`
+    case 'untrusted-only': return `${plugin} requires the ${capability} capability, which only untrusted modules have`
     case 'unavailable': return `${plugin} requires ${capability}, which this SHADE does not offer yet`
     case 'not-set-up': return `${plugin} requires the ${capability} capability, which needs setting up first: switch accounts on`
   }
@@ -66,7 +66,7 @@ const NETWORK_WHY: Record<NetworkRefusalReason, string> = {
  * only): "The website module does not have the network capability for https://evil.example (not a declared host)".
  */
 export function networkRefusal(plugin: string, target: string, why: NetworkRefusalReason): string {
-  return `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why]})`
+  return `The ${plugin} module does not have the network capability for ${target} (${NETWORK_WHY[why]})`
 }
 
 const CONNECTION_WHY: Record<NetworkRefusalReason, string> = {
@@ -81,7 +81,7 @@ const CONNECTION_WHY: Record<NetworkRefusalReason, string> = {
  * the address's scheme and host only.
  */
 export function connectionRefusal(plugin: string, target: string, why: NetworkRefusalReason): string {
-  return `The ${plugin} plugin does not have the network capability for a stream to ${target} (${CONNECTION_WHY[why]})`
+  return `The ${plugin} module does not have the network capability for a stream to ${target} (${CONNECTION_WHY[why]})`
 }
 
 /**

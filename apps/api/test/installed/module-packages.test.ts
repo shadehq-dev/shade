@@ -66,8 +66,8 @@ describe('loading installed packages (decisions 0011, 0009)', () => {
   })
 })
 
-describe('loading installed packages that build on other plugins (decision 0012)', () => {
-  it('refuses a package whose manifest requires other plugins than its signed list says', async () => {
+describe('loading installed packages that build on other modules (decision 0012)', () => {
+  it('refuses a package whose manifest requires other modules than its signed list says', async () => {
     const requiring = (version: string, signed?: Record<string, string>): ModulePackageFile => {
       const base = pkg(version)
       return { ...base, ...(signed ? { requires: signed } : {}), files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', 'requires: { shelf: \'^1.0.0\' }, server: {') } }
@@ -112,8 +112,8 @@ describe('loading installed packages that build on other plugins (decision 0012)
   })
 })
 
-describe('deprecated names the loaded plugins use (decision 0012)', () => {
-  it('warns about each, naming the plugin: its manifest’s parts, and the SDK’s names its module.mjs imports', () => {
+describe('deprecated names the loaded modules use (decision 0012)', () => {
+  it('warns about each, naming the module: its manifest’s parts, and the SDK’s names its module.mjs imports', () => {
     const contract = {
       entries: {
         '@shadestack/module-sdk/server': { listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0', use: 'findEntries' } }, findEntries: { since: '0.1.0', kind: 'value' } },
@@ -124,20 +124,20 @@ describe('deprecated names the loaded plugins use (decision 0012)', () => {
     const bundled = { ...pkg('1.0.0'), files: { 'module.mjs': `import { listEntries, findEntries } from "@shadestack/module-sdk/server";\n${code}` } }
     const plugin = { name: 'wish-list', version: '1.0.0', description: 'Test only', services: ['email'] }
     expect(moduleDeprecationWarnings([{ plugin, pkg: bundled }, { plugin: { name: 'from-folder', version: '1.0.0', description: 'x' } }], contract)).toEqual([
-      'The wish-list plugin uses the manifest part "services", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
-      'The wish-list plugin uses listEntries from @shadestack/module-sdk/server, deprecated since SHADE 0.1.0; use findEntries instead. It keeps working until at least SHADE 0.2.0.'
+      'The wish-list module uses the manifest part "services", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
+      'The wish-list module uses listEntries from @shadestack/module-sdk/server, deprecated since SHADE 0.1.0; use findEntries instead. It keeps working until at least SHADE 0.2.0.'
     ])
     // SHADE's own contract deprecates nothing yet.
     expect(moduleDeprecationWarnings([{ plugin, pkg: bundled }])).toEqual([])
   })
 })
 
-describe('experimental manifest parts the loaded plugins use (decision 0012 point 6)', () => {
+describe('experimental manifest parts the loaded modules use (decision 0012 point 6)', () => {
   it('gives a notice for each plugin that sets any, naming it and them, from SHADE\'s own contract', () => {
     const shop = { name: 'shop', version: '1.0.0', description: 'Test only', alerts: { rules: [] } }
     const plain = { name: 'plain', version: '1.0.0', description: 'Test only' }
     expect(moduleExperimentalNotices([{ plugin: shop }, { plugin: plain }])).toEqual([
-      'The shop plugin uses the experimental manifest part "alerts". It may change in a minor version of SHADE.'
+      'The shop module uses the experimental manifest part "alerts". It may change in a minor version of SHADE.'
     ])
   })
 })

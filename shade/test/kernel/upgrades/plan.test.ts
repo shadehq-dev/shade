@@ -14,7 +14,7 @@ describe('upgradePlan (decision 0002 point 9.2)', () => {
     ...over
   })
 
-  it('lists core\'s and the plugins\' migrations the target will run', () => {
+  it('lists core\'s and the modules\' migrations the target will run', () => {
     const plan = upgradePlan({
       shade: '0.1.1',
       journal: [entry('0000_a', 1), entry('0001_b', 2), entry('0002_c', 3)],
@@ -24,7 +24,7 @@ describe('upgradePlan (decision 0002 point 9.2)', () => {
     expect(plan).toMatchObject({ modules: [], blocking: [], ready: true })
   })
 
-  it('names the plugins that no longer fit: another SHADE range, or what they require gone out of range', () => {
+  it('names the modules that no longer fit: another SHADE range, or what they require gone out of range', () => {
     const range = upgradePlan({ shade: '0.2.0' }, state())
     expect(range.modules).toEqual([
       { name: 'shop', version: '1.0.0', problem: 'works with SHADE ^0.1.0, not 0.2.0' },

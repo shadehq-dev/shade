@@ -62,7 +62,7 @@ export function manifestParts(): readonly ManifestPart[] {
  * catalog loads again. Gives the values back by module, in the catalog's order.
  */
 export function registerModuleValues<T>(part: Omit<ManifestPart, 'reset' | 'register'> & { of: (plugin: ShadeModule) => T | undefined }): Registry<T> {
-  const values = createRegistry<T>(`${part.key} of a plugin`)
+  const values = createRegistry<T>(`${part.key} of a module`)
   const { of, ...rest } = part
   registerManifestPart({
     ...rest,

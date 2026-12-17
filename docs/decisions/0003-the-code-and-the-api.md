@@ -35,11 +35,11 @@ like a plugin's health and alert (point 20).
 4. **Folder rules, checked by lint**: the shared part imports nothing from server or admin; admin never imports server
    (no database code or secrets in the browser); a feature uses another only through its front door (point 6); core
    never imports a plugin, and plugins use core only through the plugin SDK
-   ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). Every package is linted.
+   ([0012](0012-the-module-sdk-and-how-modules-connect.md)). Every package is linted.
 5. **The kernel and the modules** (the layers went on 2 December 2026, [0019](0019-kernel-modules-and-flavours.md)
    point 1). Core is the **kernel** (the service context, errors, permissions, the database, the plugin loader, the
    vault, the background-work runners and the ports as interfaces only; [0007](0007-postgres-and-redis.md),
-   [0013](0013-capabilities-shade-gives-plugins.md) points 12 and 21) with its **runtime library** (errors, logging,
+   [0013](0013-capabilities-shade-gives-modules.md) points 12 and 21) with its **runtime library** (errors, logging,
    traces, metrics, time, ids and formats: kernel files that load only each other), the **modules**
    ([0019](0019-kernel-modules-and-flavours.md) points 2 and 3), each made of one or more parts and either always on or
    switched, and the **entry points** (the packages' assembly). The kernel imports no module. A part uses the kernel
@@ -110,7 +110,7 @@ like a plugin's health and alert (point 20).
     not left to review: a snapshot of what v1's clients rely on, taken from the OpenAPI document, fails the normal suite
     on a breaking change (saying it comes as `/api/v2`) and on an additive one until the snapshot is written again, so
     every change shows in review; a change no rule names is recorded as additive, never passed unseen. Before the first
-    release, as with the SDK's names ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6), a breaking change
+    release, as with the SDK's names ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 6), a breaking change
     may go into the snapshot deliberately with a release note; from the first release it may not, and the release stops
     on any breaking change. Plugins' routes and the admin API are not in the snapshot.
 16. **The OpenAPI 3.1 document** is served by every container role, without a token, built from the routes themselves:
@@ -130,10 +130,10 @@ like a plugin's health and alert (point 20).
     `content/1.start/3.glossary.md`) reached the code in small pull requests, each leaving typecheck and tests green and
     each with its docs PR. Until 0.1.0 a rename is made in place, stored names included, as a plain generated migration
     with no alias and no test on data ([0004](0004-an-instance.md) point 6); SDK names change directly with a release
-    note ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). The history is squashed into one baseline (17
+    note ([0012](0012-the-module-sdk-and-how-modules-connect.md)). The history is squashed into one baseline (17
     November 2026, and again just before 0.1.0). What applied migrations' tags and earlier audit entries' summaries say
     keeps its old name, and test names change with the code they test. A plugin package built before the capabilities
-    declaration is refused, without its signed capabilities, uses and adminPlaces ([0011](0011-trusted-and-untrusted-plugins.md)). Every earlier name and
+    declaration is refused, without its signed capabilities, uses and adminPlaces ([0011](0011-trusted-and-untrusted-modules.md)). Every earlier name and
     the pull request that changed it: `shade/ARCHITECTURE.md`, "Earlier names".
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**, and so may each validation issue; the API sends them
@@ -144,7 +144,7 @@ like a plugin's health and alert (point 20).
       not errors thrown.
     - 19.3. **Plugins** may use keys under their own name, from their admin texts, and a check refuses a key that is not
       theirs or not in their texts. A plugin's sentence-keyed translations keep working until 1.0 and are then
-      deprecated ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md): the SDK's names change only with a
+      deprecated ([0012](0012-the-module-sdk-and-how-modules-connect.md): the SDK's names change only with a
       deprecation).
     - 19.4. **Core's messages are all keyed.** Every fixed sentence of core, the API and the packages the website plugin
       passes on has a key, the developers' messages too; the sandbox bridge's answers to a plugin's code stay
@@ -194,7 +194,7 @@ like a plugin's health and alert (point 20).
       The Settings card asks before switching off, saying what stops and that the data stays. (to be built) A rebuild
       request when a feature the site uses is switched off.
     - 20.6. **A fault boundary per feature.** The worker's health round measures every feature every 5 minutes as a
-      plugin is measured, with the same thresholds ([0013](0013-capabilities-shade-gives-plugins.md) point 19): a failed
+      plugin is measured, with the same thresholds ([0013](0013-capabilities-shade-gives-modules.md) point 19): a failed
       last run of its schedules, a queued job of its queues that gave up in the last 7 days, and 10 or more errors in
       this hour and the hour before. Not counted yet: errors of a feature's routes (a visitor can make a route fail) and
       browsers' reports; a durable subscriber's delivery that gave up counts as a job that gave up. Evidence from before
@@ -281,5 +281,5 @@ like a plugin's health and alert (point 20).
 - A feature needs another's table for a report that can't be answered through services without a measured cost, or a
   screen built from the owners' lookups is measured slow (point 20.2).
 - 0.1.0 is released: from then on SDK and database renames follow the deprecation rule of
-  [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) and [0004](0004-an-instance.md), and
+  [0012](0012-the-module-sdk-and-how-modules-connect.md) and [0004](0004-an-instance.md), and
   plugins' `errors.nl.json` heads for its deprecation at 1.0 (point 19.3).

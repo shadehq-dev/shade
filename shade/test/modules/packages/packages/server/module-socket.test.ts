@@ -165,7 +165,7 @@ describe('moduleSocket (decision 0014 point 13.6)', () => {
     await closeAll()
   })
 
-  it('refuses an undeclared host, ws://, another port, an internal address and a plugin without the capability, each counted', async () => {
+  it('refuses an undeclared host, ws://, another port, an internal address and a module without the capability, each counted', async () => {
     const { ctx } = process()
     const forbidden = { code: 'FORBIDDEN' }
     await expect(moduleSocket(ctx, 'wss://evil.example.test/')).rejects.toMatchObject(forbidden)
@@ -195,7 +195,7 @@ describe('moduleSocket (decision 0014 point 13.6)', () => {
     await closeAll()
   })
 
-  it('counts each attempt against the plugin\'s limit for the host and refuses the next at once, sending nothing', async () => {
+  it('counts each attempt against the module\'s limit for the host and refuses the next at once, sending nothing', async () => {
     // Its declared limit is three a minute.
     useOutboundCounters(memoryCoordination().counters)
     const { ctx, closeAll } = process()

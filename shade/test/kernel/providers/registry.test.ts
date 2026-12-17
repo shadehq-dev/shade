@@ -25,7 +25,7 @@ describe('the provider registry (decision 0002 point 13)', () => {
     registerProviderSetup({ name: 'test-stats', enabled: async () => state.statsOn })
   })
 
-  it('asks Postgres which plugins are on once the plugin manager says how: one switched on elsewhere still needs its provider', async () => {
+  it('asks Postgres which modules are on once the module manager says how: one switched on elsewhere still needs its provider', async () => {
     setModuleCapabilityNeeds([['shop', ['test-mail']], ['addon', ['test-mail']]])
     // This container has not heard of the switch yet; Postgres (as the provider lock's transaction sees it) has.
     setInstalledModuleSwitch(['shop', 'addon'], [])
@@ -52,7 +52,7 @@ describe('the provider registry (decision 0002 point 13)', () => {
     expect(await missingDependencies(db, 'test-accounts')).toEqual(['test-mail'])
   })
 
-  it('says what still needs a provider: dependent providers that are on, and plugins that are on', async () => {
+  it('says what still needs a provider: dependent providers that are on, and modules that are on', async () => {
     expect(await neededBy(db, 'test-mail')).toEqual({ providers: [], plugins: false })
     state.accountsOn = true
     setModuleCapabilityNeeds([['shop', ['test-mail']]])

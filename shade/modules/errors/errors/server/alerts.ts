@@ -179,7 +179,7 @@ registerAlertRule({
   mode: 'checked',
   title: { en: 'An outside service keeps failing', nl: 'Een externe dienst blijft falen' },
   help: {
-    en: 'SHADE stopped calling an outside service for 10 minutes in a row because it kept failing (a payment provider, email, storage, a webhook address or a plugin\'s service). It tries again every few minutes. See Outside services on the Modules page.',
+    en: 'SHADE stopped calling an outside service for 10 minutes in a row because it kept failing (a payment provider, email, storage, a webhook address or a module\'s service). It tries again every few minutes. See Outside services on the Modules page.',
     nl: 'SHADE belt een externe dienst al 10 minuten niet, omdat die bleef falen (een betaalprovider, e-mail, opslag, een webhookadres of de dienst van een plugin). Het probeert het om de paar minuten opnieuw. Zie Externe diensten op de pagina Modules.'
   },
   check: own(async (_db, since, now) => {
@@ -217,7 +217,7 @@ registerAlertRule({
       .where(and(filter, not(browser)))
       .orderBy(desc(errorLog.firstSeenAt)).limit(MAX_ITEMS)
     const items = rows.map(row => line(`${row.source}: ${row.name}: ${quote(row.message)}`))
-    if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
+    if (total.parts) items.unshift(`modules' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
     if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
     return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
   })

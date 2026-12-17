@@ -674,7 +674,7 @@ async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTe
   // Module roles: never back to the editor defaults by fallback.
   const roleChosen = changes.customRole !== undefined || (changes.role !== undefined && changes.role !== 'editor')
   if (before.needsRole && after.active && !before.active && !roleChosen) {
-    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their plugin role is gone', key: 'team.errors.needsRole' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their module role is gone', key: 'team.errors.needsRole' }])
   }
   const needsRole = before.needsRole && !roleChosen
   // Made active again: one more active team member (decision 0004 point 15).

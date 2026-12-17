@@ -56,7 +56,7 @@ describe('the module switch', () => {
     expect(() => assertModuleOn('forms')).toThrowError(expect.objectContaining({ code: 'NOT_FOUND' }))
   })
 
-  it('refuses a plugin’s call into the capability of a module that is off, with NOT_FOUND', async () => {
+  it('refuses a module’s call into the capability of a module that is off, with NOT_FOUND', async () => {
     registerModules([defineModule({ name: 'realtime', parts: ['realtime'], always: false, switch: true })])
     registerCapability({ name: 'realtime', feature: 'realtime', untrusted: true, params: z.strictObject({}), lines: () => [], canBeOptional: true, available: () => true })
     const ctx = { actor: { id: 'p', role: 'package', name: 'shop' } } as unknown as ServiceContext

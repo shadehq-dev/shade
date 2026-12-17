@@ -22,7 +22,7 @@ export default defineModule({
   name: 'newsletter-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with a mailing list.',
+  description: 'Test only: a module with a mailing list.',
   capabilities: { http: {}, email: {} },
   server: {
     routes: [

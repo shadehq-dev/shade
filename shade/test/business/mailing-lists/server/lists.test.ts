@@ -72,7 +72,7 @@ describe('the Lists screen', () => {
     await unsubscribeBulk(news(), { token: row!.unsubscribeToken })
   }
 
-  it('counts each list\'s subscribers by status, a standing block as suppressed, and each plugin\'s sends against its cap', async () => {
+  it('counts each list\'s subscribers by status, a standing block as suppressed, and each module\'s sends against its cap', async () => {
     for (const address of ['ann@example.org', 'bob@example.org', 'cleo@example.org']) {
       await signUp(address)
       await confirmLast()

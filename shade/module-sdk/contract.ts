@@ -81,7 +81,7 @@ export function deprecatedUses(uses: Readonly<Record<string, readonly string[]>>
 export function deprecationWarning(plugin: string, use: DeprecatedUse): string {
   const where = use.entry === 'manifest' ? `the manifest part "${use.name}"` : `${use.name} from ${use.entry}`
   const instead = use.use ? `; use ${use.use} instead` : ''
-  return `The ${plugin} plugin uses ${where}, deprecated since SHADE ${use.in}${instead}. It keeps working until at least SHADE ${earliestRemoval(use.in, use.experimental)}.${use.note ? ` ${use.note}` : ''}`
+  return `The ${plugin} module uses ${where}, deprecated since SHADE ${use.in}${instead}. It keeps working until at least SHADE ${earliestRemoval(use.in, use.experimental)}.${use.note ? ` ${use.note}` : ''}`
 }
 
 /**
@@ -108,8 +108,8 @@ export function experimentalNoticeOf(plugin: object & { name: string }, contract
   if (!parts.length) return null
   const named = parts.map(part => `"${part}"`).join(', ')
   return parts.length === 1
-    ? `The ${plugin.name} plugin uses the experimental manifest part ${named}. It may change in a minor version of SHADE.`
-    : `The ${plugin.name} plugin uses the experimental manifest parts ${named}. They may change in a minor version of SHADE.`
+    ? `The ${plugin.name} module uses the experimental manifest part ${named}. It may change in a minor version of SHADE.`
+    : `The ${plugin.name} module uses the experimental manifest parts ${named}. They may change in a minor version of SHADE.`
 }
 
 /**

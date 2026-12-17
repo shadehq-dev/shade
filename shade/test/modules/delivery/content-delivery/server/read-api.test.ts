@@ -103,7 +103,7 @@ describe('the read slot', () => {
   const token = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
-  it('runs a read model as the plugin\'s reader, whoever\'s token calls it', async () => {
+  it('runs a read model as the module\'s reader, whoever\'s token calls it', async () => {
     await createEntry(admin(), POSTS, { data: { title: 'Nieuws', slug: 'nieuws' } })
     expect(await readModuleModel(token(), '/shelf/posts')).toEqual({ actor: { id: SYSTEM_ACTOR_ID, role: 'package', name: 'package:shelf', plugin: 'shelf', readOnly: true }, total: 1 })
     // Never a write, though its uses list one and the token is an admin's.
@@ -141,7 +141,7 @@ describe('the read slot', () => {
     await expect(readModuleModel(token(), '/shelf/..')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('needs content.read, and serves nothing while the plugin is off', async () => {
+  it('needs content.read, and serves nothing while the module is off', async () => {
     await expect(readModuleModel(context(null), '/shelf/posts')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     setInstalledModuleSwitch(['entry-probe', 'shelf'], ['entry-probe'])
     await expect(readModuleModel(token(), '/shelf/posts')).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -156,7 +156,7 @@ describe('the read slot', () => {
     expect(site.settings).toMatchObject({ siteName: 'Voorbeeld' })
   })
 
-  it('serves a plugin\'s read models only under that plugin\'s prefix, so two plugins never meet', async () => {
+  it('serves a module\'s read models only under that module\'s prefix, so two plugins never meet', async () => {
     const twin = defineModule({ name: 'twin', version: '0.1.0', shade: '*', description: 'Test only', uses: ['content.read'], read: { routes: [{ path: '/posts', summary: 'The same path as shelf\'s', handler: async () => 'twin' }] } })
     await loadEntryProbe(test, { plugins: [shelf, twin] })
     expect(await readModuleModel(token(), '/twin/posts')).toBe('twin')

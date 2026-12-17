@@ -20,7 +20,7 @@ What changed against the old records:
 - Old 0018's "each client's data stays on their own server" now reads: on their own instance
   ([0004](0004-an-instance.md)), in an EU region. Where an instance runs is host-neutral.
 - Old 0018's "EU-based email delivery" is now: SMTP is the default driver, so any EU host the client has works; Brevo
-  (France) is a second driver (old 0020, [0013](0013-capabilities-shade-gives-plugins.md)).
+  (France) is a second driver (old 0020, [0013](0013-capabilities-shade-gives-modules.md)).
 - Redis is on every instance ([0007](0007-postgres-and-redis.md)). It holds only work in flight: anything that must be
   exported or erased stays in Postgres, so privacy and retention keep one place to look. A plugin's kv data is in
   Postgres too; Redis only speeds up its counters and expiring keys.
@@ -93,7 +93,7 @@ What changed against the old records:
      delete their own account ([0009](0009-signing-in.md)).
    - **User role memberships** are personal data: kept while the account exists, found, exported, erased, and gone
      with the account (old 0070).
-   - **Data kept by account id** (a plugin's kv keys for one account; [0013](0013-capabilities-shade-gives-plugins.md)
+   - **Data kept by account id** (a plugin's kv keys for one account; [0013](0013-capabilities-shade-gives-modules.md)
      point 14) is registered with privacy by the part that keeps it, and the part that keeps accounts says where they
      are. A person's lookup, export and erase find it by the accounts with their address (erased first, while those
      accounts can still be found), and deleting an account, by an admin or by the account's owner, deletes it in the same step. A
@@ -219,7 +219,7 @@ What changed against the old records:
    points 1 to 13. When the owner switches its *Ask for consent* on, its counting waits for the visitor's consent
    (point 6).
 8. **EU-first providers** behind SHADE's capabilities, swappable per country
-   ([0013](0013-capabilities-shade-gives-plugins.md)): Mollie for payments (Dutch; card data never touches the
+   ([0013](0013-capabilities-shade-gives-modules.md)): Mollie for payments (Dutch; card data never touches the
    instance), SMTP as the default email (any EU host, Microsoft 365, Scaleway TEM) with Brevo (France) as a second
    driver, and error forwarding only to a server the client picks
    ([0018](0018-errors-alerts-and-security-testing.md) points 8 and 11.5): the official plugin

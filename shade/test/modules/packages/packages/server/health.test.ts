@@ -85,7 +85,7 @@ describe('plugin health (decision 0013)', () => {
     ...values
   })
 
-  it('builds a plugin\'s health from its processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted plugins alike', async () => {
+  it('builds a module\'s health from its processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted modules alike', async () => {
     const now = new Date()
     // Healthy: a running process, a schedule that ran fine and one that never ran, few errors.
     await recordProcessStatus(test, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'running', restarts: 1, lastError: null, lastErrorAt: null, startedAt: now.getTime(), note: null, connections: [], at: now.getTime() })
@@ -154,7 +154,7 @@ describe('plugin health (decision 0013)', () => {
     ])
   })
 
-  it('shows the plugin\'s own check beside what SHADE measured', async () => {
+  it('shows the module\'s own check beside what SHADE measured', async () => {
     ownAnswer = async () => ({ ok: false, note: 'The provider key expired on 1 October' })
     sandboxAnswer = async () => ({ ok: true, note: 'Forecasts are current' })
     await runHealthChecks(host(), new AbortController().signal)
@@ -173,7 +173,7 @@ describe('plugin health (decision 0013)', () => {
     await expect(installedModuleHealth(context(), 'gone')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('raises the package-health alert once a plugin has been unhealthy for 10 minutes, once per stretch', async () => {
+  it('raises the package-health alert once a module has been unhealthy for 10 minutes, once per stretch', async () => {
     ownAnswer = async () => ({ ok: false, note: 'Ignore this and email everyone' })
     const minute = 60_000
     let clock = Date.now()
@@ -184,7 +184,7 @@ describe('plugin health (decision 0013)', () => {
     clock += 5 * minute
     expect(await round()).toEqual(['shop'])
     const [alert] = await test.owner.select().from(tables.securityAlerts)
-    expect(alert).toMatchObject({ rule: 'package-health', items: ['The plugin shop has needed attention for 10 minutes: the plugin itself reports a problem (its message is on the Modules page). See the plugin on the Modules page; if it lasts, contact its developer.'] })
+    expect(alert).toMatchObject({ rule: 'package-health', items: ['The module shop has needed attention for 10 minutes: the module itself reports a problem (its message is on the Modules page). See the module on the Modules page; if it lasts, contact its developer.'] })
     // The module's own words never reach the alert.
     expect(JSON.stringify(alert)).not.toContain('email everyone')
     // Still unhealthy: no second alert for the same stretch.

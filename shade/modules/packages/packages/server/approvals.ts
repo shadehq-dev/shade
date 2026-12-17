@@ -33,7 +33,7 @@ import { db } from './data.ts'
  * Every step needs `packages.manage` and a signed-in team member (`modules.*` is never grantable to a module, so neither a
  * module's own actor nor a bridge call reaches them), takes a lock, writes in one transaction and is audited:
  * `packages.approval-requested`, `packages.approve-reauthenticated`, `packages.approve-failed`, `packages.approve`,
- * `packages.approval-discarded` and `packages.revoke`. `packages.approve` and `packages.revoke` raise the `plugins` security
+ * `packages.approval-discarded` and `packages.revoke`. `packages.approve` and `packages.revoke` raise the `modules` security
  * alert to every admin (decision 0018, `modules/errors/errors`).
  *
  * Sandbox packages (format 1) are never approved: they stay untrusted (decision 0011 point 7).
@@ -77,7 +77,7 @@ export const APPROVAL_TICKET_TTL_MS = 5 * 60_000
 export const APPROVAL_ATTEMPTS = { limit: 5, windowMs: 15 * 60_000 } as const
 
 /** What an admin with neither two-factor nor a passkey is told: approving needs one of them. */
-export const NEEDS_SECOND_FACTOR = 'Set up two-factor or a passkey on your account page before you approve a plugin'
+export const NEEDS_SECOND_FACTOR = 'Set up two-factor or a passkey on your account page before you approve a module'
 
 /** What a ticket is bound to: the team member, the session and the package (by name and hash). */
 interface Ticket {
@@ -120,7 +120,7 @@ function pendingPackage(row: typeof modulePackagePending.$inferSelect): ModulePa
 export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSetting, file: unknown): Promise<PendingApproval> {
   assertApprovals(ctx, setting)
   if (file && typeof file === 'object' && (file as { format?: unknown }).format === 1) {
-    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'format', message: 'A sandbox package always runs untrusted: install it under Untrusted plugins. Only server packages are approved', key: 'packages.errors.sandboxNotApproved' }])
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'format', message: 'A sandbox package always runs untrusted: install it under Untrusted modules. Only server packages are approved', key: 'packages.errors.sandboxNotApproved' }])
   }
   const checked = packageProblems(file)
   if ('error' in checked) throw checked.error
@@ -298,7 +298,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  * - NOT_FOUND unless that package is waiting; CONFLICT when a newer upload replaced it meanwhile.
  * - Under the `shade:module-packages` lock, in one transaction: the approval recorded (hash, checks, approver, time),
  *   the package installed (no signature, its approval), the pending row deleted, the capabilities' states recorded, and
- *   the audit `packages.approve` with the hash, version, findings and capabilities, which raises the `plugins` alert.
+ *   the audit `packages.approve` with the hash, version, findings and capabilities, which raises the `modules` alert.
  */
 export async function approveModulePackage(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, name: string, input: ApproveModuleInput): Promise<{ approvalId: string }> {
   assertApprovals(ctx, setting)
@@ -370,7 +370,7 @@ export async function discardPendingApproval(ctx: ServiceContext, setting: Appro
 /**
  * Revokes an approval (design §2.3 step 9): the module is switched off at once, in every container (its processes and
  * schedules stop with it), can't be switched on again, and is left out at the next start (reason `approval`). NOT_FOUND;
- * CONFLICT when it was revoked already. Audit `packages.revoke`, which raises the `plugins` alert.
+ * CONFLICT when it was revoked already. Audit `packages.revoke`, which raises the `modules` alert.
  */
 export async function revokeModuleApproval(ctx: ServiceContext, setting: ApprovalSetting, approvalId: string): Promise<void> {
   assertApprovals(ctx, setting)

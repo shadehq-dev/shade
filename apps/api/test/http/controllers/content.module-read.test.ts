@@ -32,7 +32,7 @@ const shelf = defineModule({
   }
 })
 
-describe('a plugin\'s read models on the read API', () => {
+describe('a module\'s read models on the read API', () => {
   let test: TestDatabase
   let loaded: LoadedModules
   let token: string
@@ -90,7 +90,7 @@ describe('a plugin\'s read models on the read API', () => {
     }
   })
 
-  it('describes each read model at its plugin\'s prefix in the OpenAPI document', async () => {
+  it('describes each read model at its module\'s prefix in the OpenAPI document', async () => {
     const paths = Object.keys((await (await api.request('/api/v1/openapi.json')).json() as { paths: Record<string, unknown> }).paths)
     expect(paths).toContain('/api/v1/content/shelf/books')
     expect(paths).not.toContain('/api/v1/content/books')

@@ -41,16 +41,16 @@
       "title": "Permissions: principals, roles of grants, ceilings and account roles"
     },
     "0011": {
-      "file": "0011-trusted-and-untrusted-plugins.md",
+      "file": "0011-trusted-and-untrusted-modules.md",
       "title": "Modules are trusted or untrusted, and declare what they do"
     },
     "0012": {
-      "file": "0012-the-module-sdk-and-how-plugins-connect.md",
-      "title": "The plugin SDK, where plugins appear, and how plugins connect"
+      "file": "0012-the-module-sdk-and-how-modules-connect.md",
+      "title": "The module SDK, where modules appear, and how modules connect"
     },
     "0013": {
-      "file": "0013-capabilities-shade-gives-plugins.md",
-      "title": "Capabilities SHADE gives plugins, and channels"
+      "file": "0013-capabilities-shade-gives-modules.md",
+      "title": "Capabilities SHADE gives modules, and channels"
     },
     "0014": {
       "file": "0014-one-event-bus-and-realtime.md",

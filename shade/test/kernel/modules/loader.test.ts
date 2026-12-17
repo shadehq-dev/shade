@@ -84,14 +84,14 @@ describe('validateModule', () => {
       .toThrow(/admin page "\/orders"/)
   })
 
-  it('rejects actions outside the plugin namespace and grants of foreign actions', () => {
+  it('rejects actions outside the module namespace and grants of foreign actions', () => {
     expect(() => validateModule(testModule('my-shop', { permissions: { actions: { 'pages.publish': [] } as never } }))).toThrow(/must start with "my-shop."/)
     expect(() => validateModule(testModule('my-shop', {
       permissions: { actions: { 'my-shop.items.read': [] } as never, grants: { editor: ['pages.publish'] as never[] } }
-    }))).toThrow(/not one of the plugin's own actions/)
+    }))).toThrow(/not one of the module's own actions/)
   })
 
-  it('rejects a team role naming a core action, another plugin\'s action or another plugin\'s role (plugin roles)', () => {
+  it('rejects a team role naming a core action, another module\'s action or another module\'s role (plugin roles)', () => {
     const withRoles = (roles: unknown) => testModule('my-shop', { permissions: { actions: { 'my-shop.items.read': [], 'my-shop.items.manage': [] } as never, roles: roles as never } })
     expect(() => validateModule(withRoles({
       manager: { label: 'Manager', required: ['my-shop.items.read', { action: 'team.roles.give', roles: ['manager', 'clerk'] }], actions: ['my-shop.items.manage'] },
@@ -99,22 +99,22 @@ describe('validateModule', () => {
     }))).not.toThrow()
     // Core's actions, the team's above all, never reach a module's role.
     for (const action of ['media.delete', 'team.manage', 'settings.update']) {
-      expect(() => validateModule(withRoles({ clerk: { label: 'Clerk', required: [action] } })), action).toThrow(`"${action}" in required is not one of the plugin's own actions`)
-      expect(() => validateModule(withRoles({ clerk: { label: 'Clerk', actions: [action] } })), action).toThrow(`"${action}" in actions is not one of the plugin's own actions`)
+      expect(() => validateModule(withRoles({ clerk: { label: 'Clerk', required: [action] } })), action).toThrow(`"${action}" in required is not one of the module's own actions`)
+      expect(() => validateModule(withRoles({ clerk: { label: 'Clerk', actions: [action] } })), action).toThrow(`"${action}" in actions is not one of the module's own actions`)
     }
-    expect(() => validateModule(withRoles({ clerk: { label: 'Clerk', actions: ['other-shop.items.read'] } }))).toThrow('"other-shop.items.read" in actions is not one of the plugin\'s own actions')
+    expect(() => validateModule(withRoles({ clerk: { label: 'Clerk', actions: ['other-shop.items.read'] } }))).toThrow('"other-shop.items.read" in actions is not one of the module\'s own actions')
     // The roles a role gives (`team.roles.give` in `required`, decision 0010 point 3) are the module's own only, never
     // a core role, a custom role or another module's.
     for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.manager', 'other-shop.clerk', 'other-shop:clerk']) {
-      expect(() => validateModule(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: [other] }] } })), other).toThrow(`"${other}" in team.roles.give is not one of the plugin's own roles`)
+      expect(() => validateModule(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: [other] }] } })), other).toThrow(`"${other}" in team.roles.give is not one of the module's own roles`)
     }
     expect(() => validateModule(withRoles({ boss: { label: 'Boss', required: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).not.toThrow()
     // Only in `required`, only that grant, and naming roles; `manages` was its name until batch K2, and is refused.
     expect(() => validateModule(withRoles({ boss: { label: 'Boss', manages: ['boss'] } }))).toThrow('"manages" is not a part of a role')
     for (const required of [[{ action: 'team.manage' }], [{ action: 'team.roles.give' }], [{ action: 'team.roles.give', roles: ['boss'], fields: {} }], [{ action: 'team.roles.give', roles: ['boss'] }, { action: 'team.roles.give', roles: ['boss'] }]]) {
-      expect(() => validateModule(withRoles({ boss: { label: 'Boss', required } })), JSON.stringify(required)).toThrow('required must be a list of the plugin\'s actions')
+      expect(() => validateModule(withRoles({ boss: { label: 'Boss', required } })), JSON.stringify(required)).toThrow('required must be a list of the module\'s actions')
     }
-    expect(() => validateModule(withRoles({ boss: { label: 'Boss', actions: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).toThrow('actions must be a list of the plugin\'s actions')
+    expect(() => validateModule(withRoles({ boss: { label: 'Boss', actions: [{ action: 'team.roles.give', roles: ['boss'] }] } }))).toThrow('actions must be a list of the module\'s actions')
     expect(() => validateModule(withRoles({ Boss: { label: 'Boss' } }))).toThrow('must be a short key')
     expect(() => validateModule(withRoles({ boss: { required: [] } }))).toThrow('needs a label')
     expect(() => validateModule(withRoles({ boss: { label: 'Boss', grants: ['team.manage'] } }))).toThrow('"grants" is not a part of a role')
@@ -131,7 +131,7 @@ describe('validateModule', () => {
     expect(() => validateModule(testModule('my-shop', { mcp: { tools: [tool('my_shop_list', 'my-shop.items.read')] } }))).not.toThrow()
   })
 
-  it('lets a safe-for-ai MCP tool delete from the plugin\'s own collection that says aiDeletes, and never publish', () => {
+  it('lets a safe-for-ai MCP tool delete from the module\'s own collection that says aiDeletes, and never publish', () => {
     const collection = (aiDeletes: boolean) => ({ slug: 'my-shop-parts', labels: { singular: 'Part', plural: 'Parts' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }], ...(aiDeletes ? { aiDeletes: true } : {}), access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'delete'] } })
     const withTool = (aiDeletes: boolean, action: string) => testModule('my-shop', { collections: [collection(aiDeletes)] as never, mcp: { tools: [tool('my_shop_remove', action, false)] } })
     // What validating says of the tool (the fixture's collection has no tables, which is refused on its own).
@@ -181,7 +181,7 @@ describe('validateModule', () => {
     }))).not.toThrow()
   })
 
-  it('makes public and account GET routes that say what they answer live, never cached ones, and gives the plugin the realtime capability (decision 0014 point 11)', () => {
+  it('makes public and account GET routes that say what they answer live, never cached ones, and gives the module the realtime capability (decision 0014 point 11)', () => {
     const handler = async () => ({ status: 'paid' })
     const limit = { limit: 60, windowMs: 60_000, key: 'ip' } as const
     const answer = z.object({ status: z.string() })
@@ -330,7 +330,7 @@ describe('validateModule', () => {
       .not.toThrow()
   })
 
-  it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {
+  it('rejects collection slugs without the module prefix and lists every problem at once', () => {
     const error = (() => {
       try {
         validateModule(testModule('my-shop', { collections: [{ slug: 'products' } as never], schedules: [{ name: 'Tidy Up', intervalMs: 1000, run: async () => {} }] }))
@@ -363,7 +363,7 @@ describe('validateModule: one problem at a time', () => {
     }
   }
 
-  const claim = (key: string) => `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin`
+  const claim = (key: string) => `"${key}" is not allowed: SHADE decides whether a module is trusted, never the module`
   const actionsMessage = 'permissions.actions must name each action with its classes: { "<plugin>.<action>": [] }'
 
   const cases: ReadonlyArray<readonly [string, ShadeModule, string[]]> = [
@@ -374,17 +374,17 @@ describe('validateModule: one problem at a time', () => {
     ['permissions.actions as null', testModule('actions-null', { permissions: { actions: null } as never }), [actionsMessage]],
     ['permissions.actions as text: once, not a problem per character', testModule('actions-text', { permissions: { actions: 'actions-text.read' } as never }), [actionsMessage]],
     ['a route path without a leading slash', testModule('route-slash', { server: { routes: [{ method: 'GET', path: 'items', handler: async () => [] }] } }), ['route "items" must start with /']],
-    ['a grant that is not one of the plugin’s own actions', testModule('grant-other', { permissions: { actions: { 'grant-other.items.read': [] } as never, grants: { editor: ['media.read'] as never[] } } }), ['grant of "media.read" to editor is not one of the plugin\'s own actions']]
+    ['a grant that is not one of the module’s own actions', testModule('grant-other', { permissions: { actions: { 'grant-other.items.read': [] } as never, grants: { editor: ['media.read'] as never[] } } }), ['grant of "media.read" to editor is not one of the module\'s own actions']]
   ]
 
   it.each(cases)('lists %s', (_label, plugin, problems) => {
     expect(problemsOf(plugin)).toEqual(problems)
   })
 
-  it('takes the plugin’s trust from the caller only, never from its own `sandbox`, which a trusted plugin may not set', () => {
+  it('takes the module’s trust from the caller only, never from its own `sandbox`, which a trusted module may not set', () => {
     const processes = [{ name: 'tick', run: async () => {} }] as never
-    const refusal = 'processes are for trusted plugins only: an untrusted plugin cannot keep work running'
-    const sandboxClaim = '"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin'
+    const refusal = 'processes are for trusted modules only: an untrusted module cannot keep work running'
+    const sandboxClaim = '"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the module'
     for (const trust of [undefined, 'trusted'] as const) {
       const problems = problemsOf(testModule(`boxed-${trust ?? 'default'}`, { sandbox: true, processes } as never), trust)
       expect(problems).toContain(sandboxClaim)
@@ -400,15 +400,15 @@ describe('validateModule: one problem at a time', () => {
   })
 })
 
-describe('publish checks and uploaded plugins (architecture review, bug 3)', () => {
+describe('publish checks and uploaded modules (architecture review, bug 3)', () => {
   const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'my-shop-items': { main: {} } } }
   const check = async () => []
 
-  it('accepts publish checks only on the plugin’s own collections', () => {
+  it('accepts publish checks only on the module’s own collections', () => {
     const collections = [{ slug: 'my-shop-items' } as never]
     expect(() => validateModule(testModule('my-shop', { collections, db: tables, publishChecks: { 'my-shop-items': check } }))).not.toThrow()
     expect(() => validateModule(testModule('my-shop', { collections, db: tables, publishChecks: { posts: check } })))
-      .toThrow(/publish check on "posts" must be on one of the plugin's own collections/)
+      .toThrow(/publish check on "posts" must be on one of the module's own collections/)
   })
 
   it('refuses every part an uploaded plugin may not have, not only the ones listed once', () => {
@@ -424,11 +424,11 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       { onEnable: async () => {} },
       { services: ['accounts' as const] }
     ] as Partial<ShadeModule>[]) {
-      expect(() => setUntrustedModules([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
+      expect(() => setUntrustedModules([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted module/)
     }
     expect(() => setUntrustedModules([uploaded({ capabilities: { email: {}, subscribe: {} }, on: { 'entries.entry.published': async () => {} } })])).not.toThrow()
     // Its capabilities too (decision 0011): one only trusted modules may have is refused, whatever the sandbox package said.
-    expect(() => setUntrustedModules([uploaded({ capabilities: { webhooks: {} } })])).toThrow(/requires the webhooks capability, which needs a trusted plugin/)
+    expect(() => setUntrustedModules([uploaded({ capabilities: { webhooks: {} } })])).toThrow(/requires the webhooks capability, which needs a trusted module/)
     // Schedules run in the sandbox (decision 0011 point 20), by interval or by cron, with the capability, at most 5.
     const nightly = (name: string) => ({ name, cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} })
     expect(() => setUntrustedModules([uploaded({ capabilities: { schedule: {} }, schedules: [nightly('nightly')] })])).not.toThrow()
@@ -437,12 +437,12 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
   })
 })
 
-describe('the SHADE versions a plugin works with (decision 0011)', () => {
+describe('the SHADE versions a module works with (decision 0011)', () => {
   it('rejects a range it cannot read', () => {
     expect(() => validateModule(testModule('bad-range', { shade: 'latest' }))).toThrow(/shade "latest" must be a version range/)
   })
 
-  it('refuses a plugin made for another version of SHADE, and loads one made for this one', async () => {
+  it('refuses a module made for another version of SHADE, and loads one made for this one', async () => {
     await expect(loadModules([testModule('too-new', { shade: '^99.0.0' })], { db: unusedDb, migrate: false, modulesDir }))
       .rejects.toThrow(/"too-new" works with SHADE \^99\.0\.0, this is SHADE \d+\.\d+\.\d+/)
     await expect(loadModules([testModule('fits', { shade: '*' })], { db: unusedDb, migrate: false, modulesDir })).resolves.toBeDefined()
@@ -461,7 +461,7 @@ describe('loadModules', () => {
     const sandbox = { author: null, capabilities: [], hosts: [], installedAt: '2026-11-26T10:00:00.000Z' }
     const claiming: ShadeModule = { name: 'claims-sandbox', version: '1.0.0', description: 'Test plugin', shade: '*', sandbox }
     await expect(loadModules([claiming], { db: unusedDb, migrate: false, modulesDir }))
-      .rejects.toThrow('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the plugin')
+      .rejects.toThrow('"sandbox" is not allowed: SHADE sets it for sandbox packages only, never the module')
     // Only the code that builds a sandbox package's module sets it, and says so: the module is then untrusted.
     expect(() => validateModule(claiming, 'untrusted')).not.toThrow()
   })
@@ -491,12 +491,12 @@ describe('loadModules', () => {
     expect(() => validateModule({ ...testModule('unknown-part'), widgets: [] } as never)).toThrow(/"widgets" is not a part SHADE knows/)
   })
 
-  it('prefixes job names with the plugin name', async () => {
+  it('prefixes job names with the module name', async () => {
     const loaded = await loadModules([testModule('jobs-test', { schedules: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }] })], { db: unusedDb, migrate: false, modulesDir })
     expect(loaded.schedules.map(schedule => schedule.name)).toEqual(['jobs-test.tidy'])
   })
 
-  it('loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0013 point 13)', async () => {
+  it('loads a cron schedule with its time zone, and refuses one it cannot read when the module loads (decision 0013 point 13)', async () => {
     const run = async () => {}
     const loaded = await loadModules([testModule('cron-test', { schedules: [
       { name: 'nightly', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run },
@@ -520,7 +520,7 @@ describe('loadModules', () => {
     expect(refused({ intervalMs: 2 ** 31 })).toThrow(/at most 2147483647/)
   })
 
-  it('loads a trusted plugin\'s processes with their parameters, and refuses a process without them (decision 0013 point 12)', async () => {
+  it('loads a trusted module\'s processes with their parameters, and refuses a process without them (decision 0013 point 12)', async () => {
     const run = async () => {}
     const processes = [{ name: 'presence', run }, { name: 'sync', run }]
     const capabilities = { process: { processes: { presence: { mode: 'singleton' as const }, sync: { mode: 'per-instance' as const, memoryMb: 128 } } } }
@@ -541,7 +541,7 @@ describe('loadModules', () => {
     await loadModules([], { db: unusedDb, migrate: false, modulesDir })
   })
 
-  it('loads a plugin\'s own health check, trusted or untrusted, and refuses one that is not a function (decision 0013 point 19)', () => {
+  it('loads a module\'s own health check, trusted or untrusted, and refuses one that is not a function (decision 0013 point 19)', () => {
     const health = async () => ({ ok: true })
     expect(() => validateModule(testModule('health-test', { health }))).not.toThrow()
     expect(() => validateModule(testModule('health-test', { health, permissions: undefined }), 'untrusted')).not.toThrow()
@@ -555,7 +555,7 @@ describe('loadModules', () => {
       capabilities: { process: { processes: { presence: { mode: 'singleton', ...(memoryMb === undefined ? {} : { memoryMb }) } } } }
     })
     // 63 is refused, in one sentence naming the minimum and why; 64 is the least it takes.
-    expect(() => validateModule(plugin(63))).toThrow('capabilities.process.processes.presence.memoryMb: memoryMb must be at least 64 MB: a process\'s thread needs about 30 MB for SHADE\'s own code before the plugin\'s')
+    expect(() => validateModule(plugin(63))).toThrow('capabilities.process.processes.presence.memoryMb: memoryMb must be at least 64 MB: a process\'s thread needs about 30 MB for SHADE\'s own code before the module\'s')
     expect(() => validateModule(plugin(64))).not.toThrow()
     // Left out, it is 64: what the worker gives the thread, and what the consent shows.
     expect(() => validateModule(plugin())).not.toThrow()
@@ -563,18 +563,18 @@ describe('loadModules', () => {
     expect(capabilityWords('process', resolveCapabilities(plugin()).process!.params)).toEqual(['presence: singleton, 64 MB, at most 10 restarts'])
   })
 
-  it('refuses processes in an untrusted plugin, as a part and as a capability (decision 0013 point 12)', () => {
+  it('refuses processes in an untrusted module, as a part and as a capability (decision 0013 point 12)', () => {
     const run = async () => {}
     const uploaded = (extra: Partial<ShadeModule>): ShadeModule => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
     const processes = [{ name: 'presence', run }]
     const process = { processes: { presence: { mode: 'singleton' as const } } }
     // Not a part an untrusted module may have, whatever it declares.
-    expect(() => setUntrustedModules([uploaded({ processes })])).toThrow('processes needs the process capability, which needs a trusted plugin')
-    expect(() => setUntrustedModules([uploaded({ processes, capabilities: { process } })])).toThrow('processes needs the process capability, which needs a trusted plugin')
+    expect(() => setUntrustedModules([uploaded({ processes })])).toThrow('processes needs the process capability, which needs a trusted module')
+    expect(() => setUntrustedModules([uploaded({ processes, capabilities: { process } })])).toThrow('processes needs the process capability, which needs a trusted module')
     // The capability: refused when required, whatever the sandbox package said.
-    expect(() => setUntrustedModules([uploaded({ capabilities: { process } })])).toThrow(/requires the process capability, which needs a trusted plugin/)
+    expect(() => setUntrustedModules([uploaded({ capabilities: { process } })])).toThrow(/requires the process capability, which needs a trusted module/)
     // And the loader's own check, for a module it is told is untrusted.
-    expect(() => validateModule(uploaded({ processes, capabilities: { process } }), 'untrusted')).toThrow(/processes are for trusted plugins only/)
+    expect(() => validateModule(uploaded({ processes, capabilities: { process } }), 'untrusted')).toThrow(/processes are for trusted modules only/)
     setUntrustedModules([])
   })
 
@@ -586,14 +586,14 @@ describe('loadModules', () => {
     expect(retentionTargets().map(target => target.key)).not.toContain('all-or-nothing.items')
   })
 
-  it('refuses what a plugin declares twice, before anything registers (second architecture review)', () => {
+  it('refuses what a module declares twice, before anything registers (second architecture review)', () => {
     const twice = (extra: Partial<ShadeModule>) => () => validateModule(testModule('twice', extra))
     expect(twice({ retention: [retentionKind, retentionKind] })).toThrow(/retention kind "items" is declared twice/)
     expect(twice({ schedules: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }, { name: 'tidy', intervalMs: 5000, run: async () => {} }] })).toThrow(/schedule "tidy" is declared twice/)
     expect(twice({ db: { tables: {}, collectionTables: { pages: {} } } as never })).toThrow(/collection table "pages" must start with "twice-"/)
   })
 
-  it('keeps the plugins loaded before when registering fails halfway', async () => {
+  it('keeps the modules loaded before when registering fails halfway', async () => {
     const before = testModule('before')
     await loadModules([before], { db: unusedDb, migrate: false, modulesDir })
     // Taken outside any module, so validation cannot see it: the retention registry throws while registering.
@@ -612,11 +612,11 @@ describe('loadModules', () => {
     const loaded = await loadModules([], { db: unusedDb, migrate: false, modulesDir })
     const route = { method: 'GET' as const, path: '/mine', auth: 'account' as const, handler: async () => null }
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
-    expect(() => setUntrustedModules([upload as never])).toThrow('server: account and token routes need a trusted plugin: GET /mine (account)')
+    expect(() => setUntrustedModules([upload as never])).toThrow('server: account and token routes need a trusted module: GET /mine (account)')
     expect(matchModuleRoute(loaded.routes, 'GET', 'upload-visitor', '/mine')).toBeNull()
   })
 
-  it('refuses to migrate a plugin without generated migrations', async () => {
+  it('refuses to migrate a module without generated migrations', async () => {
     const table = pgTable('no_migrations_items', { id: serial('id').primaryKey() })
     await expect(loadModules([testModule('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, owner: unusedDb, migrate: true, modulesDir }))
       .rejects.toThrow(/no migrations/)
@@ -639,7 +639,7 @@ describe('loadModules', () => {
     }
   }, 30_000)
 
-  it('asks the backup port before the pending migrations of a plugin, and migrates nothing when it fails (decision 0004 point 6)', async () => {
+  it('asks the backup port before the pending migrations of a module, and migrates nothing when it fails (decision 0004 point 6)', async () => {
     const test = await createTestDatabase()
     try {
       resetPermissions()
@@ -673,7 +673,7 @@ describe('loadModules', () => {
     }
   }, 30_000)
 
-  it('takes the migrations of a plugin from its own folder when it lives elsewhere (development mode)', async () => {
+  it('takes the migrations of a module from its own folder when it lives elsewhere (development mode)', async () => {
     const test = await createTestDatabase()
     try {
       resetPermissions()
@@ -729,7 +729,7 @@ describe('consent categories', () => {
     expect(() => validateModule(testModule('consent-twice', { consent: { categories: [maps, maps] } }))).toThrow(/declared twice/)
   })
 
-  it('gives the site the categories of plugins that are on, in the page language', async () => {
+  it('gives the site the categories of modules that are on, in the page language', async () => {
     await loadModules([testModule('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, modulesDir })
     setModuleMessages('consent-maps', {
       en: { 'consent.maps.label': 'Maps', 'consent.maps.description': 'Load maps from Google.', 'consent.maps.purpose': 'Show the map on the page.' },
@@ -754,7 +754,7 @@ describe('content security sources', () => {
     expect(() => validateModule(testModule('csp-good', { allowedSources: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }))).not.toThrow()
   })
 
-  it('adds the sources of plugins that are on to the site, and of every plugin to the admin', async () => {
+  it('adds the sources of modules that are on to the site, and of every plugin to the admin', async () => {
     await loadModules([
       testModule('csp-maps', { allowedSources: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }),
       testModule('csp-video', { allowedSources: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } })
@@ -786,7 +786,7 @@ describe('one way to register (cleanup step 6)', () => {
     expect(retentionTargets().filter(target => target.key === 'again.items')).toHaveLength(1)
   })
 
-  it('writes keys only SHADE uses short, and registers them under the plugin’s name', async () => {
+  it('writes keys only SHADE uses short, and registers them under the module’s name', async () => {
     expect(() => validateModule(testModule('short', { retention: [{ ...kept, key: 'short.items' }] }))).toThrow(/retention kind "short\.items" must be a short key/)
     expect(() => validateModule(testModule('short', { schedules: [{ name: 'Tidy Up', intervalMs: 1000, run: async () => {} }] }))).toThrow(/schedule "Tidy Up" must be a short key/)
     expect(() => validateModule(testModule('short', { retention: [{ ...kept, defaultDays: 1 }] }))).toThrow(/its default is below its minimum/)
@@ -804,7 +804,7 @@ describe('one way to register (cleanup step 6)', () => {
     })], { db: unusedDb, migrate: false, modulesDir })).rejects.toThrow(/MCP tool "one_list" must start with "one_more_"/)
   })
 
-  it('registers the content model with the plugins’ collections, and refuses one that does not fit', async () => {
+  it('registers the content model with the modules’ collections, and refuses one that does not fit', async () => {
     const collection = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] } as never
     const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } }
     await loadModules([testModule('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, modulesDir })
@@ -822,17 +822,17 @@ describe('one way to register (cleanup step 6)', () => {
 
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
     await expect(loadModules([testModule('shelf', { collections: [broken], db: tables })], { db: unusedDb, migrate: false, modulesDir }))
-      .rejects.toThrow(/The plugins do not fit together/)
+      .rejects.toThrow(/The modules do not fit together/)
   })
 })
 
-describe('a plugin acting as itself, with what it declares in uses (decision 0011)', () => {
+describe('a module acting as itself, with what it declares in uses (decision 0011)', () => {
   afterEach(async () => {
     await loadModules([], { db: unusedDb, migrate: false, modulesDir })
     clearCollections()
   })
 
-  it('gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared', async () => {
+  it('gives the module’s actor exactly its uses: nothing by default, nothing another plugin declared', async () => {
     await loadModules([
       testModule('reader', { uses: ['content.read', 'media.read', 'reader.items.manage'] as never[] }),
       testModule('quiet')
@@ -859,7 +859,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     expect(can(moduleActor('fickle'), 'media.read')).toBe(false)
   })
 
-  it('can never grant what stays with admins: accounts, roles, tokens, settings, plugins, the logs, private collections, the rest of MCP’s forbidden list', () => {
+  it('can never grant what stays with admins: accounts, roles, tokens, settings, modules, the logs, private collections, the rest of MCP’s forbidden list', () => {
     const named = ['team.manage', 'team.read', 'tokens.manage', 'settings.update', 'settings.read', 'packages.manage', 'packages.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
     // A collection of personal data carries the class `never-module`.
     const privateNotes = ['read', 'create', 'update', 'publish', 'delete'].map(verb => privateAction(verb))
@@ -870,14 +870,14 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     expect(mcpForbidden.length - mcp.length).toBe(2)
     for (const action of [...named, ...mcp]) {
       expect(mayHold('package', action), action).toBe(false)
-      expect(() => validateModule(testModule('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
+      expect(() => validateModule(testModule('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a module`)
     }
     // The private collection's class (`never-module`) is known once it is registered: the load refuses it then
     // (`setModuleGrants`), and the modules loaded before come back.
     registerCollectionActions([privateCollection])
     for (const action of privateNotes) {
       expect(mayHold('package', action), action).toBe(false)
-      expect(() => setModuleGrants('greedy', [action]), action).toThrow(`"${action}" can never be granted to a plugin`)
+      expect(() => setModuleGrants('greedy', [action]), action).toThrow(`"${action}" can never be granted to a module`)
     }
     // An action SHADE doesn't have, in core's namespaces, is no module's either.
     expect(() => validateModule(testModule('greedy', { uses: ['roles.create'] as never[] }))).toThrow('"roles.create" in uses is not a core action')
@@ -894,14 +894,14 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
   })
 
   it('refuses another plugin’s actions, undeclared own actions, repeats and what is not a list', () => {
-    expect(() => validateModule(testModule('nosy', { uses: ['other.items.read'] as never[] }))).toThrow('"other.items.read" in uses is not a core action, a collection\'s or one of the plugin\'s own')
-    expect(() => validateModule(testModule('nosy', { uses: ['nosy.secret.read'] as never[] }))).toThrow('"nosy.secret.read" in uses is not one of the plugin\'s own actions')
+    expect(() => validateModule(testModule('nosy', { uses: ['other.items.read'] as never[] }))).toThrow('"other.items.read" in uses is not a core action, a collection\'s or one of the module\'s own')
+    expect(() => validateModule(testModule('nosy', { uses: ['nosy.secret.read'] as never[] }))).toThrow('"nosy.secret.read" in uses is not one of the module\'s own actions')
     expect(() => validateModule(testModule('nosy', { uses: ['media.read', 'media.read'] as never[] }))).toThrow('use "media.read" is declared twice')
     expect(() => validateModule(testModule('nosy', { uses: 'media.read' as never }))).toThrow('uses must be a list of actions')
     expect(() => validateModule(testModule('nosy', { uses: ['collections.nosy-items.burn'] as never[] }))).toThrow('not a core action')
   })
 
-  it('refuses an action SHADE does not know at load, and keeps the plugins loaded before', async () => {
+  it('refuses an action SHADE does not know at load, and keeps the modules loaded before', async () => {
     await loadModules([testModule('steady', { uses: ['media.read'] as never[] })], { db: unusedDb, migrate: false, modulesDir })
     await expect(loadModules([testModule('steady', { uses: ['media.read'] as never[] }), testModule('typo', { uses: ['collections.postz.read'] as never[] })], { db: unusedDb, migrate: false, modulesDir }))
       .rejects.toThrow('Module "typo": "collections.postz.read" in uses is not an action SHADE knows')
@@ -909,7 +909,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     expect(can(moduleActor('typo'), 'media.read')).toBe(false)
   })
 
-  it('grants core’s collections and the plugin’s own, never another plugin’s', async () => {
+  it('grants core’s collections and the module’s own, never another plugin’s', async () => {
     const collection = (slug: string) => ({ slug, labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }) as never
     const shelf = testModule('shelf', { collections: [collection('shelf-items')], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } } as never, uses: ['collections.shelf-items.read', 'media.read'] as never[] })
     await loadModules([shelf], { db: unusedDb, migrate: false, modulesDir })
@@ -926,13 +926,13 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
       .toThrow('cannot grant to the package role')
   })
 
-  it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
+  it('leaves uses to modules with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
     const sandboxed = testModule('boxed', { permissions: undefined, uses: ['media.read'] as never[], server: { routes: [] } })
-    expect(() => setUntrustedModules([sandboxed])).toThrow('an untrusted plugin may not have uses')
+    expect(() => setUntrustedModules([sandboxed])).toThrow('an untrusted module may not have uses')
   })
 })
 
-describe('plugins that build on other plugins, and the collections they share (decision 0012)', () => {
+describe('modules that build on other modules, and the collections they share (decision 0012)', () => {
   afterEach(() => {
     clearCollections()
     resetPermissions()
@@ -949,28 +949,28 @@ describe('plugins that build on other plugins, and the collections they share (d
 
   it('refuses requires that is a list, names no plugin, has a range not within one major version or names itself', () => {
     expect(() => validateModule(testModule('needy', { requires: ['shelf'] as never }))).toThrow(/requires names each plugin with the versions it works with, \{ '<plugin>': '<range>' \} such as \{ 'shelf': '\^1\.0\.0' \}/)
-    expect(() => validateModule(testModule('needy', { requires: { Shelf: '^1.0.0' } }))).toThrow('requires "Shelf": not a plugin name')
-    expect(() => validateModule(testModule('needy', { requires: { shelf: 'latest' } }))).toThrow('Module "needy" requires "shelf" "latest": a plugin requires another with a range within one major version of it')
-    expect(() => validateModule(testModule('needy', { requires: { needy: '^1.0.0' } }))).toThrow('a plugin cannot require itself')
+    expect(() => validateModule(testModule('needy', { requires: { Shelf: '^1.0.0' } }))).toThrow('requires "Shelf": not a module name')
+    expect(() => validateModule(testModule('needy', { requires: { shelf: 'latest' } }))).toThrow('Module "needy" requires "shelf" "latest": a module requires another with a range within one major version of it')
+    expect(() => validateModule(testModule('needy', { requires: { needy: '^1.0.0' } }))).toThrow('a module cannot require itself')
     // Within one major version (decision 0012): an exact version, a caret range (for 0.x within the minor) or a tilde range.
     expect(() => validateModule(testModule('needy', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '~1.2.0', 'shelf-plus': '1.2.0', 'shelf-zero': '^0.2.0' } }))).not.toThrow()
     // Not *, x, an open end or a range across major versions, each refused naming the modules and the rule.
     for (const range of ['*', 'x', '1.x', '>=1.0.0', '>1.0.0', '>=1.0.0 <3.0.0', '1.x || 2.x', '^1.0.0 || ^2.0.0']) {
       expect(() => validateModule(testModule('needy', { requires: { shelf: range } })), range)
-        .toThrow(`Module "needy" requires "shelf" "${range}": a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0012)`)
+        .toThrow(`Module "needy" requires "shelf" "${range}": a module requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0012)`)
     }
   })
 
   it('refuses to share what is not its own collection or account role, or anything but collections and account roles', () => {
-    expect(() => validateModule(provider('shelf', ['shelf-items'], ['posts']))).toThrow('shares.collections: "posts" is not one of the plugin\'s own collections')
-    expect(() => validateModule(testModule('shelf', { shares: { accountRoles: ['staff'] } }))).toThrow('shares.accountRoles: "staff" is not one of the plugin\'s own account roles')
+    expect(() => validateModule(provider('shelf', ['shelf-items'], ['posts']))).toThrow('shares.collections: "posts" is not one of the module\'s own collections')
+    expect(() => validateModule(testModule('shelf', { shares: { accountRoles: ['staff'] } }))).toThrow('shares.accountRoles: "staff" is not one of the module\'s own account roles')
     expect(() => validateModule(testModule('shelf', { shares: { accountRoles: ['staff'] }, accounts: { roles: { staff: { can: ['items.read'] } } } }))).not.toThrow()
-    expect(() => validateModule(testModule('shelf', { shares: { forms: ['contact'] } as never }))).toThrow('shares.forms: a plugin can share only its collections and its account roles')
+    expect(() => validateModule(testModule('shelf', { shares: { forms: ['contact'] } as never }))).toThrow('shares.forms: a module can share only its collections and its account roles')
     expect(() => validateModule(testModule('shelf', { shares: { collections: 'shelf-items' } as never }))).toThrow('shares.collections must be a list')
     expect(() => validateModule(provider('shelf', ['shelf-items'], ['shelf-items']))).not.toThrow()
   })
 
-  it('refuses a plugin whose required plugin is missing or of another version, naming both, and plugins that require each other', async () => {
+  it('refuses a module whose required plugin is missing or of another version, naming both, and modules that require each other', async () => {
     await expect(loadModules([testModule('needy', { requires: { shelf: '^1.0.0' } })], { db: unusedDb, migrate: false, modulesDir }))
       .rejects.toThrow('Module "needy" requires "shelf" ^1.0.0, which is not installed')
     await expect(loadModules([provider('shelf', ['shelf-items'], [], '2.0.0'), testModule('needy', { requires: { shelf: '^1.0.0' } })], { db: unusedDb, migrate: false, modulesDir }))
@@ -979,12 +979,12 @@ describe('plugins that build on other plugins, and the collections they share (d
       .rejects.toThrow('Modules "hen" → "egg" → "hen" require each other in a cycle')
   })
 
-  it('loads the plugins a plugin requires first, whatever order they are given in', async () => {
+  it('loads the modules a module requires first, whatever order they are given in', async () => {
     const loaded = await loadModules([testModule('top', { requires: { middle: '^1.0.0' } }), testModule('middle', { requires: { base: '^1.0.0' } }), testModule('base'), testModule('apart')], { db: unusedDb, migrate: false, modulesDir })
     expect(loaded.plugins.map(plugin => plugin.name)).toEqual(['base', 'middle', 'top', 'apart'])
   })
 
-  it('counts a plugin as off while a plugin it requires is off', async () => {
+  it('counts a module as off while a module it requires is off', async () => {
     await loadModules([testModule('base'), testModule('top', { requires: { base: '^1.0.0' } })], { db: unusedDb, migrate: false, modulesDir })
     setInstalledModuleSwitch(['base', 'top'], ['top'])
     try {
@@ -998,7 +998,7 @@ describe('plugins that build on other plugins, and the collections they share (d
     }
   })
 
-  it('grants a required plugin’s shared collections, never one it does not share, nor any of a plugin not required', async () => {
+  it('grants a required plugin’s shared collections, never one it does not share, nor any of a module not required', async () => {
     const shelf = provider('shelf', ['shelf-items', 'shelf-notes'], ['shelf-items'])
     const reader = testModule('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read', 'collections.shelf-items.create'] as never[] })
     await loadModules([reader, shelf], { db: unusedDb, migrate: false, modulesDir })
@@ -1015,7 +1015,7 @@ describe('plugins that build on other plugins, and the collections they share (d
       .rejects.toThrow('Module "stranger": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which it does not require')
   })
 
-  it('leaves out, for the API’s start, a plugin whose requirements are not met, and the plugins that build on it', () => {
+  it('leaves out, for the API’s start, a module whose requirements are not met, and the modules that build on it', () => {
     const met = withRequirementsMet([
       testModule('base', { version: '2.0.0' }),
       testModule('middle', { requires: { base: '^1.0.0' } }),
@@ -1029,7 +1029,7 @@ describe('plugins that build on other plugins, and the collections they share (d
     ])
   })
 
-  it('leaves out, for the API’s start, a plugin granted a collection its required plugin no longer shares, or of a plugin it does not require, instead of refusing every plugin', async () => {
+  it('leaves out, for the API’s start, a module granted a collection its required plugin no longer shares, or of a module it does not require, instead of refusing every plugin', async () => {
     // shelf 1.3.0 stopped sharing shelf-items; reader, installed against 1.2.0, still uses it; above reader, another.
     const shelf = provider('shelf', ['shelf-items'], [], '1.3.0')
     const reader = testModule('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read'] as never[] })
@@ -1039,14 +1039,14 @@ describe('plugins that build on other plugins, and the collections they share (d
     expect(met.plugins.map(plugin => plugin.name)).toEqual(['shelf', 'apart'])
     expect(met.leftOut.map(({ plugin, problem }) => [plugin.name, problem])).toEqual([
       ['reader', 'Module "reader": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which shelf does not share (shares.collections)'],
-      ['stranger', `Module "stranger": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires`],
+      ['stranger', `Module "stranger": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which it does not require; a module may only be granted core's collections, its own and those shared by a module it requires`],
       ['top', 'Module "top" requires "reader" ^1.0.0, which was left out']
     ])
     // What is kept loads.
     await expect(loadModules(met.plugins, { db: unusedDb, migrate: false, modulesDir })).resolves.toBeTruthy()
   })
 
-  it('leaves out, for the API’s start, a plugin granted a collection its required plugin no longer has at all', async () => {
+  it('leaves out, for the API’s start, a module granted a collection its required plugin no longer has at all', async () => {
     // shelf 1.4.0 dropped shelf-items; reader still uses it. Its grants name an action no module has, which would stop
     // the API at start (setModuleGrants), so reader is left out instead.
     const shelf = provider('shelf', [], [], '1.4.0')
@@ -1064,19 +1064,19 @@ describe('plugins that build on other plugins, and the collections they share (d
     ])
   })
 
-  it('reads requires by its own entries only: a plugin named constructor is required by no one unless named', () => {
-    const plugins = [testModule('constructor'), testModule('reader'), testModule('top', { requires: { reader: '^1.0.0' } })]
-    expect(modulesRequiring(plugins, 'constructor')).toEqual([])
-    expect(modulesRequiring(plugins, 'reader')).toEqual(['top'])
-    expect(requiresModule(plugins[1]!, 'constructor')).toBe(false)
+  it('reads requires by its own entries only: a module named constructor is required by no one unless named', () => {
+    const modules = [testModule('constructor'), testModule('reader'), testModule('top', { requires: { reader: '^1.0.0' } })]
+    expect(modulesRequiring(modules, 'constructor')).toEqual([])
+    expect(modulesRequiring(modules, 'reader')).toEqual(['top'])
+    expect(requiresModule(modules[1]!, 'constructor')).toBe(false)
     // Its shared collections are granted only to modules that require it.
     const owner = provider('constructor', ['constructor-items'], ['constructor-items'])
     const account = testModule('reader', { uses: ['collections.constructor-items.read'] as never[] })
     expect(sharedUseProblems([owner, account]).map(entry => entry.plugin)).toEqual(['reader'])
   })
 
-  it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
-    expect(() => setUntrustedModules([testModule('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('an untrusted plugin may not have requires')
-    expect(() => setUntrustedModules([testModule('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('an untrusted plugin may not have shares')
+  it('leaves requires and shares to modules with full access: an uploaded plugin may not declare them', () => {
+    expect(() => setUntrustedModules([testModule('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('an untrusted module may not have requires')
+    expect(() => setUntrustedModules([testModule('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('an untrusted module may not have shares')
   })
 })

@@ -8,7 +8,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'shade-openapi-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('openapi:export (the OpenAPI document the docs site publishes)', () => {
-  it('describes core\'s versioned routes, without plugins, addresses or secrets', () => {
+  it('describes core\'s versioned routes, without modules, addresses or secrets', () => {
     const json = openApiJson()
     const document = JSON.parse(json) as { openapi: string, info: { title: string }, paths: Record<string, unknown>, tags: { name: string }[] }
     expect(document.openapi).toBe('3.1.0')

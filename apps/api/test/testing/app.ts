@@ -18,7 +18,7 @@ export interface TestAppOptions {
   redis?: RedisPorts
   /** The Site URL; `https://www.example.test` without. */
   site?: string
-  /** The loaded modules, or `'none'`; without, the runtime's own. */
+  /** The loaded plugins, or `'none'`; without, the runtime's own. */
   plugins?: LoadedModules | 'none'
   /** The origins of the frontends and the admin's frames, when the test needs them to be none. */
   frontendOrigins?: string[]

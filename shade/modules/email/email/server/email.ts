@@ -118,9 +118,9 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
       // Fixed messages, so the admin can show them in Dutch too.
       const needed = await neededBy(tx, PROVIDER)
       const visitors = needed.providers.includes('accounts'), plugins = needed.plugins
-      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndModule' }, 'Email is still needed by accounts and a plugin that sends email: switch them off first')
+      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndModule' }, 'Email is still needed by accounts and a module that sends email: switch them off first')
       if (visitors) throw conflict({ key: 'email.errors.neededByAccounts' }, 'Email is still needed by accounts: switch them off first')
-      if (plugins) throw conflict({ key: 'email.errors.neededByModule' }, 'Email is still needed by a plugin that sends email: switch it off first')
+      if (plugins) throw conflict({ key: 'email.errors.neededByModule' }, 'Email is still needed by a module that sends email: switch it off first')
     }
     const changedSecrets = await writeProviderSettings(tx, ctx, PROVIDER, settings, { smtpPassword, brevoApiKey })
     // Brevo reports bounces to a webhook (decision 0013 point 22): its address is made once, when Brevo is chosen.
@@ -242,9 +242,9 @@ async function assertMaySend(ctx: ServiceContext, options: SendEmailOptions): Pr
   await requireCapability(ctx, 'email')
   const plugin = moduleOfContext(ctx)
   if (!plugin) assertCan(ctx.actor, 'email.send')
-  if (plugin && options.source !== undefined) throw forbidden({ key: 'email.errors.sourceNotAllowed' }, 'A plugin\'s email is its own: leave out the source, SHADE names the plugin')
+  if (plugin && options.source !== undefined) throw forbidden({ key: 'email.errors.sourceNotAllowed' }, 'A module\'s email is its own: leave out the source, SHADE names the module')
   // A link mail passes the blocked addresses and the day's limit: SHADE's own sign-in and reset links, never a module's.
-  if (plugin && options.link) throw forbidden({ key: 'email.errors.linkNotAllowed' }, 'Link mail is for the sign-in and reset links SHADE sends itself, never for a plugin')
+  if (plugin && options.link) throw forbidden({ key: 'email.errors.linkNotAllowed' }, 'Link mail is for the sign-in and reset links SHADE sends itself, never for a module')
   return plugin
 }
 

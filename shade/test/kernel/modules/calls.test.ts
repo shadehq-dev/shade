@@ -46,8 +46,8 @@ afterEach(async () => {
   resetPermissions()
 })
 
-describe('calls between plugins (decision 0012 point 25, D8)', () => {
-  it('runs a call of a plugin it requires, with checked input and answer, as the offering plugin for whoever caused it', async () => {
+describe('calls between modules (decision 0012 point 25, D8)', () => {
+  it('runs a call of a module it requires, with checked input and answer, as the offering plugin for whoever caused it', async () => {
     await load(['call-giver', 'call-taker'])
     const ctx = ctxOf('call-taker', moduleActor('call-taker'))
     await expect(callModule(ctx, 'call-giver', CONTRACT, 'start', { amount: 5 })).resolves.toEqual({ id: 'p-5', by: 'call-giver', caller: 'call-taker' })
@@ -62,7 +62,7 @@ describe('calls between plugins (decision 0012 point 25, D8)', () => {
     expect(seen).toEqual([])
   })
 
-  it('refuses a plugin that does not require the other, code that is no plugin\'s, an unknown call and an offering plugin that is off', async () => {
+  it('refuses a module that does not require the other, code that is no module\'s, an unknown call and an offering plugin that is off', async () => {
     await load(['call-giver', 'call-taker', 'call-stranger'])
     await expect(callModule(ctxOf('call-stranger'), 'call-giver', CONTRACT, 'start', { amount: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(callModule(ctxOf(undefined), 'call-giver', CONTRACT, 'start', { amount: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -79,14 +79,14 @@ describe('calls between plugins (decision 0012 point 25, D8)', () => {
     await expect(callModule(ctxOf('call-taker'), 'call-giver', stricter, 'start', { amount: 2 })).rejects.toThrow()
   })
 
-  it('checks provides on its own: names, schemas and handlers; never in an untrusted plugin', () => {
+  it('checks provides on its own: names, schemas and handlers; never in an untrusted module', () => {
     expect(providesShapeProblems({ provides: { 'Bad-name': { input: 1, answer: z.string(), handler: 'x' } } })).toEqual([
       'provides "Bad-name": a call\'s name is camelCase (start, refund)',
       'provides "Bad-name": input must be a zod schema',
       'provides "Bad-name": handler must be a function'
     ])
     expect(providesShapeProblems({ provides: [] })).toEqual(['provides must be { <call>: { input, answer, handler } }'])
-    expect(providesShapeProblems({ provides: {}, sandbox: {} })).toEqual(['an untrusted plugin offers no calls (provides; decision 0012 point 25)'])
+    expect(providesShapeProblems({ provides: {}, sandbox: {} })).toEqual(['an untrusted module offers no calls (provides; decision 0012 point 25)'])
     expect(() => validateModule({ ...offering, name: 'call-bad', provides: { start: { ...CONTRACT.start, handler: 1 } } } as never)).toThrow(/handler must be a function/)
   })
 })

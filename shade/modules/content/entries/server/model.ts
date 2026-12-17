@@ -85,7 +85,7 @@ export function resolveModel(slug: string): Model {
   if (!config) throw notFound({ key: 'entries.errors.unknownCollectionNamed', params: { slug } }, `Unknown collection "${slug}"`)
   const generated = generatedTables()[slug]
   if (!generated) {
-    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` (a plugin's: \`shade-module collections\`, then its db:generate) and migrate.`)
+    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` (a module's: \`shade-module collections\`, then its db:generate) and migrate.`)
   }
   const drafts = config.drafts !== false
   return {

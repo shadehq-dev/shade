@@ -66,25 +66,25 @@ describe('lockKey', () => {
     return finishedWhileHeld
   }
 
-  it('makes a second transaction of the plugin on the same key wait until the first ends', async () => {
+  it('makes a second transaction of the module on the same key wait until the first ends', async () => {
     expect(await whileHeld('shop', 'skus', () => inTransaction(ctxOf('shop'), tx => lockKey(tx, 'skus')))).toBe(false)
     // Another key of the module is not held up.
     expect(await whileHeld('shop', 'skus', () => inTransaction(ctxOf('shop'), tx => lockKey(tx, 'orders')))).toBe(true)
   })
 
-  it('never reaches SHADE’s own locks or another plugin’s: a plugin can’t block a core key', async () => {
+  it('never reaches SHADE’s own locks or another plugin’s: a module can’t block a core key', async () => {
     // The module names core's keys: core takes them all the same.
-    for (const key of ['plugins', 'provider:email', 'kv:shop', 'package:other:skus']) {
+    for (const key of ['modules', 'provider:email', 'kv:shop', 'package:other:skus']) {
       expect(await whileHeld('shop', key, () => test.db.transaction(tx => advisoryLock(tx, key)))).toBe(true)
     }
     // Another module's key of the same name is its own.
     expect(await whileHeld('shop', 'skus', () => inTransaction(ctxOf('other'), tx => lockKey(tx, 'skus')))).toBe(true)
   })
 
-  it('is refused outside a transaction, without a key, and for a context SHADE did not make for a plugin', async () => {
+  it('is refused outside a transaction, without a key, and for a context SHADE did not make for a module', async () => {
     await expect(lockKey(ctxOf('shop'), 'skus')).rejects.toThrow('lockKey needs a transaction')
     await expect(inTransaction(ctxOf('shop'), tx => lockKey(tx, ''))).rejects.toThrow('lockKey needs a key')
     // A context of core's own, or one made up that says it is the module's.
-    await expect(test.db.transaction(tx => lockKey(withDb({ ...base(), plugin: 'shop' }, tx), 'skus'))).rejects.toThrow('lockKey needs the context SHADE gave the plugin’s code: not one made up')
+    await expect(test.db.transaction(tx => lockKey(withDb({ ...base(), plugin: 'shop' }, tx), 'skus'))).rejects.toThrow('lockKey needs the context SHADE gave the module’s code: not one made up')
   })
 })

@@ -60,7 +60,7 @@ type Source = NonNullable<Awaited<ReturnType<typeof readSearchSource>>>
 
 /**
  * The parts of an entry's rows, computed from `source`: per language, for the working row and, when the collection
- * has a public API and the entry is published, for the published row. The plugins' `searchText` texts run here, so
+ * has a public API and the entry is published, for the published row. The modules' `searchText` texts run here, so
  * their cost is paid before the indexer's transaction, once per field and language (evaluation P44).
  */
 async function prepareParts(ctx: ServiceContext, model: Model, source: Source, languages: readonly string[]): Promise<{ working: Record<string, SearchPart[]>, published: Record<string, SearchPart[]> | null }> {
@@ -120,7 +120,7 @@ async function removeEntry(db: DbOrTx, collection: string, id: string): Promise<
  * every language when the collection has a public API and the entry is published. Rows of an entry that is gone,
  * unpublished or of a language the site no longer has are removed. A collection that is no longer loaded is left alone.
  * Two jobs of one entry (a change queued while one runs, a rebuild) take turns (`search.entry:…`), each reading the
- * entry after the other wrote: the later one never writes back what an unpublish took out. The plugins' `searchText`
+ * entry after the other wrote: the later one never writes back what an unpublish took out. The modules' `searchText`
  * texts are computed before that transaction (evaluation P44), so the lock and the connection are held only for the
  * writes; an entry that changed meanwhile is read again under the lock and its texts are computed there.
  */
@@ -132,7 +132,7 @@ export async function indexEntry(ctx: ServiceContext, collection: string, id: st
     return
   }
   const languages = await siteLanguages(db(ctx))
-  // Before the transaction (evaluation P44): the entry is read and the plugins' `searchText` texts are computed here,
+  // Before the transaction (evaluation P44): the entry is read and the modules' `searchText` texts are computed here,
   // once per field and language for both the working and the published row, so the advisory lock and the connection
   // below are held only for the writes.
   const source = await readSearchSource(ctx, collection, id, languages)

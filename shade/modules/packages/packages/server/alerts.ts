@@ -7,10 +7,10 @@ import { own } from './data.ts'
 registerAlertRule({
   name: 'packages',
   mode: 'checked',
-  title: { en: 'A plugin installed, approved, revoked or stopped', nl: 'Een plugin geïnstalleerd, goedgekeurd, ingetrokken of gestopt' },
+  title: { en: 'A module installed, approved, revoked or stopped', nl: 'Een module geïnstalleerd, goedgekeurd, ingetrokken of gestopt' },
   help: {
-    en: 'A plugin was installed, or an untrusted plugin was stopped over its limits.',
-    nl: 'Een plugin is geïnstalleerd, of een niet-vertrouwde plugin is gestopt omdat hij over zijn limieten ging.'
+    en: 'A module was installed, or an untrusted module was stopped over its limits.',
+    nl: 'Een module is geïnstalleerd, of een niet-vertrouwde module is gestopt omdat hij over zijn limieten ging.'
   },
   check: audited({ action: ['packages.install', 'packages.limit', 'packages.approve', 'packages.revoke'] })
 })
@@ -19,10 +19,10 @@ registerAlertRule({
 registerAlertRule({
   name: 'package-health',
   mode: 'raised',
-  title: { en: 'A plugin needs attention', nl: 'Een plugin vraagt aandacht' },
+  title: { en: 'A module needs attention', nl: 'Een module vraagt aandacht' },
   help: {
-    en: 'A plugin has needed attention for 10 minutes: a process that stopped, a schedule whose last run failed, many errors, or its own check. See the plugin on the Modules page.',
-    nl: 'Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Modules.'
+    en: 'A module has needed attention for 10 minutes: a process that stopped, a schedule whose last run failed, many errors, or its own check. See the module on the Modules page.',
+    nl: 'Een module vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de module op de pagina Modules.'
   }
 })
 
@@ -36,17 +36,17 @@ export const PLUGIN_REFUSAL_SURGE = 10
 registerAlertRule({
   name: 'package-refusals',
   mode: 'checked',
-  title: { en: 'Many refused actions by one plugin', nl: 'Veel geweigerde acties door één plugin' },
+  title: { en: 'Many refused actions by one module', nl: 'Veel geweigerde acties door één module' },
   help: {
-    en: 'A plugin acting on its own was refused 10 or more actions within an hour: actions its consent did not give it.',
-    nl: 'Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.'
+    en: 'A module acting on its own was refused 10 or more actions within an hour: actions its consent did not give it.',
+    nl: 'Een module die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.'
   },
   check: own(async (db, since, now) => {
     const rows = await moduleRefusalSurges({ db }, since, now, PLUGIN_REFUSAL_SURGE)
     if (!rows.length) return null
     return {
       count: rows.length,
-      items: rows.map(row => line(`${row.count} refused actions this hour by the plugin ${row.plugin} acting as itself, the last one ${row.lastAction}`)),
+      items: rows.map(row => line(`${row.count} refused actions this hour by the module ${row.plugin} acting as itself, the last one ${row.lastAction}`)),
       actorIds: []
     }
   })

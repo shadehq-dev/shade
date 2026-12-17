@@ -58,7 +58,7 @@ describe('retention', () => {
     expect(kinds.find(kind => kind.key === 'email-log')).not.toHaveProperty('plugin')
   })
 
-  it('names the plugin a kind belongs to, for grouping', async () => {
+  it('names the module a kind belongs to, for grouping', async () => {
     registerRetention({ key: 'probe.notes', plugin: 'probe', label: 'probe.retention.notes', defaultDays: 30, minDays: 1 })
     const { kinds } = await getRetention(ctx())
     expect(kinds.find(kind => kind.key === 'probe.notes')).toMatchObject({ plugin: 'probe' })
@@ -148,7 +148,7 @@ describe('retention', () => {
     expect(await test.owner.$count(tables.accountVerifications)).toBe(1)
   })
 
-  it('keeps the old versions a plugin waits to publish (its keptVersions, E4 point 2)', async () => {
+  it('keeps the old versions a module waits to publish (its keptVersions, E4 point 2)', async () => {
     let waited = ''
     await loadEntryProbe(test, { extend: { keptVersions: { tables: [], versions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } } })
     try {
@@ -164,7 +164,7 @@ describe('retention', () => {
     }
   })
 
-  it('keeps an old version a plugin took while the purge ran (concurrency pass)', async () => {
+  it('keeps an old version a module took while the purge ran (concurrency pass)', async () => {
     // The module keeps its versions in a table of its own, named in its keptVersions: its query runs inside the purge's
     // DELETE, as content, which row-level security lets read that table.
     await test.owner.execute(sql`create table if not exists entry_probe_kept (version_id text not null)`)

@@ -22,7 +22,7 @@ beforeAll(async () => {
   await roleRuntime('all', { redis: memoryRedis() }).auth
 }, 30_000)
 
-describe('plugins’ visitor routes', () => {
+describe('modules’ visitor routes', () => {
   const script = (): Promise<Response> => Promise.resolve(new Response('console.log(1)', { headers: { 'content-type': 'text/javascript' } }))
 
   it('may be loaded by other sites when the route says so, and stay same-origin otherwise (decision 0013)', async () => {
@@ -100,7 +100,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0013 point 18
     expect((await api.request('/api/v1/account/probe/nothing-here')).headers.get('cache-control')).toBe('no-store')
   })
 
-  it('tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (decision 0016 point 11)', async () => {
+  it('tags a cacheable answer shade-routes for the CDN to purge, and drops the module’s own tags (decision 0016 point 11)', async () => {
     const tagged = { 'cache-tag': 'never-purge-me', 'surrogate-key': 'never-purge-me' }
     const api = app({
       'GET /probe/cached': { method: 'GET', path: '/cached', auth: 'public', cache, handler: answer('{}', { headers: tagged }) },
@@ -159,7 +159,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0013 point 18
     expect(seen).toEqual([{ path: '/a' }, undefined, { path: '/b' }])
   })
 
-  it('serves a plugin\'s SVG with a CSP that runs no script', async () => {
+  it('serves a module\'s SVG with a CSP that runs no script', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><style>text{fill:red}</style><script>alert(document.cookie)</script><text>hi</text></svg>'
     const api = app({
       'GET /probe/card.svg': {
@@ -185,7 +185,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0013 point 18
     expect(page.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
-  it('gives an untrusted plugin\'s routes the same headers: its cache on public GET routes, the SVG policy, and none of its own', async () => {
+  it('gives an untrusted module\'s routes the same headers: its cache on public GET routes, the SVG policy, and none of its own', async () => {
     const passed: SandboxRouteRequest[] = []
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
     const plugin = untrustedModuleOf({

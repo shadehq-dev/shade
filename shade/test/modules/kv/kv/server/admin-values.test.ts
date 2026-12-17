@@ -7,7 +7,7 @@ import { moduleKvData } from '../../../../../modules/kv/kv/server/kv.sql.ts'
  * An admin's own values for an untrusted module's admin page, kept in the module's kv under `admin:<page>` (decision
  * 0003 point 20.2), saved only over the value the page loaded.
  */
-describe('an admin\'s values in a plugin\'s kv', () => {
+describe('an admin\'s values in a module\'s kv', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -27,7 +27,7 @@ describe('an admin\'s values in a plugin\'s kv', () => {
     expect(await readAdminKvValue(test, 'other', 'admin:settings')).toBeNull()
   })
 
-  it('keeps only keys under admin:, so a plugin\'s own data is never overwritten', async () => {
+  it('keeps only keys under admin:, so a module\'s own data is never overwritten', async () => {
     await expect(writeAdminKvValue(test, 'shop', 'carts', { x: 1 })).rejects.toThrow('An admin\'s value is kept under admin:…, not carts')
   })
 

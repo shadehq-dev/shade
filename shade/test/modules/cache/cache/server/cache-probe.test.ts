@@ -5,7 +5,7 @@ import probe, { freeTimes, openingHoursChanged } from '../../../../testing/fixtu
 
 /* The `cache-probe` fixture (decision 0002 point 2): a module's cache through the public SDK. */
 
-describe('cache-probe: values a plugin keeps in its cache', () => {
+describe('cache-probe: values a module keeps in its cache', () => {
   let instance: TestInstance
   const { cache } = memoryCoordination()
   beforeAll(async () => {

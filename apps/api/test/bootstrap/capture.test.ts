@@ -57,7 +57,7 @@ describe('where the API catches what fails (decision 0018)', () => {
     expect(captured.lines).toContainEqual(expect.objectContaining({ msg: 'job shop.sync failed', plugin: 'shop', level: 'error' }))
   })
 
-  it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {
+  it('records an uploaded module\'s process that stopped by itself as source sandbox', async () => {
     // The sandbox calls this when a module's process exits on its own (sandbox/host.test.ts stops one for real).
     sandboxCrashes(report => runtime.reportError(report))('counter', 3)
     await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', module: 'counter', name: 'SandboxCrash', message: 'The untrusted counter plugin stopped (exit code 3)' }]))

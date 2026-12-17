@@ -219,7 +219,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Sandbox packages (up to 1 MB) to check and install: the same checks, with their own size limit.
   routes(app, { prefix: '/api/packages/untrusted', middleware: [browser, withSession()] })
     .post('/check', untrustedModules.fileLimit, untrustedModules.check)
-    .post('', untrustedModules.fileLimit, reloadsSandbox(() => 'installing an untrusted plugin'), untrustedModules.install)
+    .post('', untrustedModules.fileLimit, reloadsSandbox(() => 'installing an untrusted module'), untrustedModules.install)
 
   // Server packages (up to 10 MB; decision 0011): the same checks, with their own size limit.
   routes(app, { prefix: '/api/packages/server', middleware: [browser, withSession()] })

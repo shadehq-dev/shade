@@ -124,7 +124,7 @@ describe('account roles (decision 0009)', () => {
     expect(await rolesOf(ann.id)).toEqual(['account-probe:helper@a', 'account-probe:helper@b', 'account-probe:member'])
   })
 
-  it('offers every loaded plugin\'s roles with what they give and can give, and the rows a scoped one is given for', async () => {
+  it('offers every loaded module\'s roles with what they give and can give, and the rows a scoped one is given for', async () => {
     const options = await listAccountRoleOptions(ctx())
     // Never a default role: every confirmed account has it already.
     expect(options.map(option => option.role)).toEqual(['account-probe:helper', 'account-probe:keeper', 'account-probe:member', 'everyone-roles:vip', 'flat-roles:fan'])
@@ -150,7 +150,7 @@ describe('account roles (decision 0009)', () => {
     expect(await checkAlerts(ctx(), new Date(Date.now() + 1))).toEqual(['account-roles'])
   })
 
-  it('lets a keeper give and take the helper role only in their own places, never their own level, another plugin\'s role or their own roles', async () => {
+  it('lets a keeper give and take the helper role only in their own places, never their own level, another module\'s role or their own roles', async () => {
     const kim = await account('kim@example.test')
     const bob = await account('bob@example.test')
     const una = await account('una@example.test', false)
@@ -185,7 +185,7 @@ describe('account roles (decision 0009)', () => {
     await expect(as({ account: { id: bob.id }, role: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('refuses giving roles through the SDK for a plugin without accounts.roles.give, without an account, or with a context SHADE did not make', async () => {
+  it('refuses giving roles through the SDK for a module without accounts.roles.give, without an account, or with a context SHADE did not make', async () => {
     const fan = await account('fan@example.test')
     const bob = await account('bob@example.test')
     await giveAccountRole(ctx(), toAccountId(fan.id)!, { role: 'flat-roles:fan' })
@@ -197,7 +197,7 @@ describe('account roles (decision 0009)', () => {
     expect(await rolesOf(bob.id)).toEqual([])
   })
 
-  it('gives roles only as the account of the request: never in a job, nor as a keeper whose id the plugin knows', async () => {
+  it('gives roles only as the account of the request: never in a job, nor as a keeper whose id the module knows', async () => {
     const kim = await account('kim@example.test')
     const bob = await account('bob@example.test')
     const cy = await account('cy@example.test')
@@ -213,7 +213,7 @@ describe('account roles (decision 0009)', () => {
     expect(await rolesOf(cy.id)).toEqual(['account-probe:helper@a'])
   })
 
-  it('never lets another plugin\'s code, run inside a plugin\'s account request, give roles as that request\'s account', async () => {
+  it('never lets another module\'s code, run inside a module\'s account request, give roles as that request\'s account', async () => {
     const kim = await account('kim@example.test')
     const cy = await account('cy@example.test')
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
@@ -299,7 +299,7 @@ describe('account roles (decision 0009)', () => {
     await test.owner.execute(sql`delete from account_probe_tasks`)
   })
 
-  it('shows each plugin its own roles and the shared roles of the plugins it requires, never any other', async () => {
+  it('shows each plugin its own roles and the shared roles of the modules it requires, never any other', async () => {
     const ann = await account('ann@example.test')
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.b })
@@ -363,7 +363,7 @@ describe('account roles (decision 0009)', () => {
     expect(await test.owner.select().from(tables.accountRoles)).toEqual([])
   })
 
-  it('finds, exports and erases a plugin\'s profile row with the account, and deletes it with the account (decision 0009 point 16)', async () => {
+  it('finds, exports and erases a module\'s profile row with the account, and deletes it with the account (decision 0009 point 16)', async () => {
     const ann = await account('ann@example.test')
     const bob = await account('bob@example.test')
     await test.owner.execute(sql`insert into account_probe_profiles (account_id, nickname) values (${ann.id}, 'Annie'), (${bob.id}, 'Bobby')`)
@@ -392,7 +392,7 @@ describe('account roles (decision 0009)', () => {
     // The team's actions are no abilities: an account route that needs one is refused at load, since no role gives it…
     for (const action of ['team.manage', 'accounts.roles', 'settings.update']) {
       const needy: ShadeModule = { name: 'needy', version: '1.0.0', description: 'Test only', capabilities: { http: {}, accounts: {} }, server: { routes: [{ method: 'GET', path: '/x', auth: { account: action }, handler: async () => null }] } }
-      await expect(loadModules([needy], { db: test.db, migrate: false })).rejects.toThrow(`needs the ability "${action}", which none of the plugin's account roles gives`)
+      await expect(loadModules([needy], { db: test.db, migrate: false })).rejects.toThrow(`needs the ability "${action}", which none of the module's account roles gives`)
     }
     // …and a role that names one as its own ability only gives that module's ability, which reaches no action.
     const lookalike: ShadeModule = { name: 'lookalike', version: '1.0.0', description: 'Test only', accounts: { roles: { boss: { can: ['team.manage'] } } } }
@@ -405,7 +405,7 @@ describe('account roles (decision 0009)', () => {
     await loadModules([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: false, modulesDir: fixtures })
   })
 
-  it('forgets a plugin\'s memberships when it is uninstalled, and only that plugin\'s', async () => {
+  it('forgets a module\'s memberships when it is uninstalled, and only that module\'s', async () => {
     const ann = await account('ann@example.test')
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member' })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })

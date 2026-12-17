@@ -73,24 +73,24 @@ describe('followChanges', () => {
     expect(reads.refreshModuleSwitch).toHaveBeenCalledTimes(1)
     expect(reads.refreshMaintenance).toHaveBeenCalledTimes(1)
     expect(reads.loadCustomRoles).toHaveBeenCalledTimes(1)
-    expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins once subscribed to their messages' })
+    expect(reload).toHaveBeenCalledWith({ action: 're-reading the modules once subscribed to their messages' })
   })
 
   describe('on a message', () => {
-    it('reloads the untrusted plugins on the plugins channel, and forgets the addresses', async () => {
+    it('reloads the untrusted modules on the modules channel, and forgets the addresses', async () => {
       await start()
       await announce('packages')
       expect(reload).toHaveBeenCalledTimes(1)
-      expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins for a packages message (changed)' })
+      expect(reload).toHaveBeenCalledWith({ action: 're-reading the modules for a packages message (changed)' })
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
       expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
       expect(reads.loadCustomRoles).not.toHaveBeenCalled()
     })
 
-    it('reloads the untrusted plugins on the sandbox channel without forgetting the addresses', async () => {
+    it('reloads the untrusted modules on the sandbox channel without forgetting the addresses', async () => {
       await start()
       await announce('sandbox')
-      expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins for a sandbox message (changed)' })
+      expect(reload).toHaveBeenCalledWith({ action: 're-reading the modules for a sandbox message (changed)' })
       expect(forgetAddresses).not.toHaveBeenCalled()
     })
 
@@ -143,7 +143,7 @@ describe('followChanges', () => {
     await start()
     ports.reconnect()
     await clock.advance(0)
-    expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins after Redis came back' })
+    expect(reload).toHaveBeenCalledWith({ action: 're-reading the modules after Redis came back' })
     expect(reads.refreshModuleSwitch).toHaveBeenCalled()
     expect(reads.refreshMaintenance).toHaveBeenCalled()
     expect(reads.loadCustomRoles).toHaveBeenCalled()
@@ -171,10 +171,10 @@ describe('followChanges', () => {
       expect(reads.forgetOpenBreakers).toHaveBeenCalledTimes(1)
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
       expect(reload).toHaveBeenCalledTimes(1)
-      expect(reload).toHaveBeenCalledWith({ action: 'the 60-second safety re-read of the plugins' })
+      expect(reload).toHaveBeenCalledWith({ action: 'the 60-second safety re-read of the modules' })
     })
 
-    it('makes good a content clear of the plugins\' cache owed while Redis was down every 5 seconds, until it can (decision 0007 point 3)', async () => {
+    it('makes good a content clear of the modules\' cache owed while Redis was down every 5 seconds, until it can (decision 0007 point 3)', async () => {
       await start()
       reads.settleContentClears.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
       await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
@@ -191,7 +191,7 @@ describe('followChanges', () => {
 
       reads.untrustedSwitchState.mockResolvedValue('state-2')
       await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
-      expect(reload).toHaveBeenCalledExactlyOnceWith({ action: 'the 5-second re-read of the untrusted plugins\' switch' })
+      expect(reload).toHaveBeenCalledExactlyOnceWith({ action: 'the 5-second re-read of the untrusted modules\' switch' })
 
       // Seen now: the same state does not reload again.
       await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)

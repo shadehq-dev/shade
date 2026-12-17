@@ -46,7 +46,7 @@ export const KERNEL_OWNER = 'kernel'
  */
 export function scopeCheckSql(owners: readonly string[]): string {
   if (!owners.length) return 'false'
-  for (const owner of owners) if (!OWNER.test(owner)) throw new Error(`scopeCheckSql: ${JSON.stringify(owner)} is no module's or plugin's name`)
+  for (const owner of owners) if (!OWNER.test(owner)) throw new Error(`scopeCheckSql: ${JSON.stringify(owner)} is no module's or module's name`)
   const list = owners.map(owner => `'${owner}'`).join(', ')
   return `(select current_setting('shade.owner', true) in (${list}) and current_setting('shade.tenant', true) = '${MAIN_TENANT}')`
 }
@@ -135,7 +135,7 @@ function rawSession(db: object): RawSession {
  */
 export function scopedDb<D extends DbOrTx>(db: D, scope: Scope): D {
   if (scope.tenant !== MAIN_TENANT) throw new Error(`scopedDb: unknown tenant ${JSON.stringify(scope.tenant)}; this instance has one, '${MAIN_TENANT}'`)
-  if (!OWNER.test(scope.owner)) throw new Error(`scopedDb: ${JSON.stringify(scope.owner)} is no module's or plugin's name`)
+  if (!OWNER.test(scope.owner)) throw new Error(`scopedDb: ${JSON.stringify(scope.owner)} is no module's or module's name`)
   if (typeof db !== 'object' || db === null || !findSession(db)) return db
   const known = madeOf(db)
   if (known) return make(db, known.raw, known.lane, { owner: scope.owner, tenant: scope.tenant }, known.readOnly)

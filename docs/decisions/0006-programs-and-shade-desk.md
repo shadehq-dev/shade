@@ -4,14 +4,14 @@
 
 ## Context
 A client's project sometimes needs code SHADE should not run itself: another language, long-running work, a program
-with its own ports. TypeScript plugins ([0011](0011-trusted-and-untrusted-plugins.md)) stay the way to extend SHADE in
+with its own ports. TypeScript plugins ([0011](0011-trusted-and-untrusted-modules.md)) stay the way to extend SHADE in
 small steps. This record says where the other code runs, how it is approved, how it and SHADE reach each other, and
 where Shade Desk belongs.
 
 ## What it decides
 1. **No side containers** (15 November 2026, [0002](0002-what-belongs-in-core.md) point 9.4). A plugin that needs a
    container next to SHADE (a headless browser, another runtime) names the client program it requires in its `programs`
-   capability ([0011](0011-trusted-and-untrusted-plugins.md)) and calls it through the host (point 2). The program is
+   capability ([0011](0011-trusted-and-untrusted-modules.md)) and calls it through the host (point 2). The program is
    registered and approved on the usual path: an admin approves it on the Programs screen, and the host runs it. A
    plugin never starts a container itself. The `sideContainer` capability and its orchestrator adapters were never
    built and are dropped: two ways to run the same thing.
@@ -37,11 +37,11 @@ where Shade Desk belongs.
       digest, checks Docker holds exactly it, scans it and runs it. Building from a repository can come later.
     - **2.4 SHADE is where people see and approve programs.**
       - A program declares what it needs in a declaration file, in the words of the capabilities declaration
-        ([0011](0011-trusted-and-untrusted-plugins.md)): its image, its limits, its ports, the hosts it calls, the
+        ([0011](0011-trusted-and-untrusted-modules.md)): its image, its limits, its ports, the hosts it calls, the
         SHADE actions it uses and the personal data it keeps.
       - An admin registers it and approves it on the Programs screen (Dutch: Programma's) after signing in again with the
         password and two-factor or a passkey and typing its name — its own ceremony, no longer borrowed from a plugin's
-        approval ([0011](0011-trusted-and-untrusted-plugins.md) point 6). An admin may revoke it. Both actions stay with
+        approval ([0011](0011-trusted-and-untrusted-modules.md) point 6). An admin may revoke it. Both actions stay with
         admins; each step is audited, and approving and revoking raise the `programs` security alert.
       - SHADE reaches the host through a port of its own, set when the host's address and token are (both or neither),
         not through the orchestrator setting; its adapter lives in the API app, so core names no host. Without a
@@ -67,11 +67,11 @@ where Shade Desk belongs.
       - It calls SHADE's versioned API ([0003](0003-the-code-and-the-api.md)). Clients for other languages are
         generated from the OpenAPI document.
       - **SHADE reaches a program through a sanctioned call, never by plain address** (`pluginFetch` refuses private
-        addresses, [0013](0013-capabilities-shade-gives-plugins.md)): the host's call route, only to a running program,
+        addresses, [0013](0013-capabilities-shade-gives-modules.md)): the host's call route, only to a running program,
         on a port it declared, at its container's address on its own network, a path only (never `/.well-known/shade/`),
         a short list of headers, 1 MB of body, 10 seconds by default and 60 at most, redirects returned, 5 MB of
         answer, each call in the program's log. Core calls it, and so do trusted plugins through the plugin SDK, only
-        for the programs their `programs` capability names ([0011](0011-trusted-and-untrusted-plugins.md)). The SDK's
+        for the programs their `programs` capability names ([0011](0011-trusted-and-untrusted-modules.md)). The SDK's
         testing entry has a fake host for their tests.
     - **2.6 Trust and isolation.** Programs are their own case, not a trust level ([0019](0019-kernel-modules-and-flavours.md)
       point 7): no program is called trusted, and SHADE registers every approved program's declaration with the host as

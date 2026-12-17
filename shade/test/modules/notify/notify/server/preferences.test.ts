@@ -57,7 +57,7 @@ describe('notify method choices (decision 0002 point 9.6)', () => {
   const routeOf = (plugin: string, account: string) => accountRouteContext(asModule(ctx(), plugin), { id: account })
   const choices = async () => (await test.owner.select().from(tables.notificationMethodChoices)).map(row => [row.accountId, row.method]).sort()
 
-  it('offers the plugin\'s methods, email chosen while the person chose nothing, and keeps their own choice', async () => {
+  it('offers the module\'s methods, email chosen while the person chose nothing, and keeps their own choice', async () => {
     expect(await notifyChoices(routeOf('clinic', ann), { id: ann })).toEqual([
       { name: 'email', chosen: true, ready: false },
       { name: 'text', chosen: false, ready: true }
@@ -73,7 +73,7 @@ describe('notify method choices (decision 0002 point 9.6)', () => {
     expect(await choices()).toEqual([[ann, 'text']])
   })
 
-  it('refuses anyone but the signed-in account of the request, a method the plugin does not offer, and a plugin without notify (threat: spoofed choices)', async () => {
+  it('refuses anyone but the signed-in account of the request, a method the module does not offer, and a module without notify (threat: spoofed choices)', async () => {
     // Another account's id, taken from a body: refused, nothing written.
     await expect(chooseNotificationMethods(routeOf('clinic', ann), { id: bob }, ['text'])).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(notifyChoices(routeOf('clinic', ann), { id: bob })).rejects.toMatchObject({ code: 'FORBIDDEN' })

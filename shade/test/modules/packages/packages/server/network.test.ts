@@ -58,7 +58,7 @@ describe('the network rules for one address (decision 0011 point 13)', () => {
     expect(verdict('https://api.example.test/rebuild', 0, 'rebuild')).toEqual({ allow: true })
   })
 
-  it('lets the operator\'s address for one of the plugin\'s providers be http and internal, at any hop (decision 0013 point 3)', () => {
+  it('lets the operator\'s address for one of the module\'s providers be http and internal, at any hop (decision 0013 point 3)', () => {
     const withProvider = { ...rules, providers: ['http://localhost:4343'] }
     expect(networkVerdict(new URL('http://localhost:4343/v2/payments'), 0, withProvider)).toEqual({ allow: true, internal: true })
     expect(networkVerdict(new URL('http://localhost:4343/v2/payments/tr_1'), 2, withProvider)).toEqual({ allow: true, internal: true })
@@ -152,7 +152,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('refuses an undeclared host, http and another port, counted for the plugin', async () => {
+  it('refuses an undeclared host, http and another port, counted for the module', async () => {
     await expect(moduleFetch(own(), 'https://evil.example.test/steal')).rejects.toMatchObject(refused('The fetcher plugin does not have the network capability for https://evil.example.test (not a declared host)'))
     await expect(moduleFetch(own(), 'http://api.example.test/')).rejects.toMatchObject(refused('The fetcher plugin does not have the network capability for http://api.example.test (https only)'))
     await expect(moduleFetch(own(), 'https://api.example.test:8443/')).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -194,7 +194,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     await expect(moduleFetch(own(), 'https://hooks.example.test/deploy')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('calls the operator\'s address for the plugin\'s own provider inside the network, never for another plugin, and never from an admin\'s setting (decision 0013 point 3)', async () => {
+  it('calls the operator\'s address for the module\'s own provider inside the network, never for another plugin, and never from an admin\'s setting (decision 0013 point 3)', async () => {
     answers = () => ['172.18.0.4']
     const withUrls = (urls: Record<string, string>): ServiceContext => Object.create(as(), { providerUrls: { value: urls } }) as ServiceContext
     const operator = (plugin: string) => asModule(withUrls({ 'fetcher.stand-in': 'https://stand-in.example.test/v2' }), plugin)
@@ -219,7 +219,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     await expect(moduleFetch(own(), 'https://shade-site.example.test/admin', { allowInternal: 'rebuild' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('refuses a plugin without the network capability, or with it switched off, counted; and any context core did not make for a plugin', async () => {
+  it('refuses a module without the network capability, or with it switched off, counted; and any context core did not make for a module', async () => {
     await expect(moduleFetch(own('quiet'), 'https://api.example.test/')).rejects.toMatchObject(refused('The quiet plugin does not have the network capability (not declared)'))
     await expect(moduleFetch(own('maybe'), 'https://api.example.test/')).rejects.toMatchObject(refused('The maybe plugin does not have the network capability (skipped: switched off by an admin)'))
     expect(await refusals('quiet')).toBe(1)
@@ -249,7 +249,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     expect(await refusals()).toBe(0)
   })
 
-  it('refuses a call at once over the plugin\'s limit, never sends it, and counts no refusal (decision 0011 point 13)', async () => {
+  it('refuses a call at once over the module\'s limit, never sends it, and counts no refusal (decision 0011 point 13)', async () => {
     expect(await outboundLimitOf(test, 'fetcher')).toBe(120)
     expect(await outboundLimitOf(test, 'limited')).toBe(2)
     await moduleFetch(own('limited'), 'https://api.example.test/1')

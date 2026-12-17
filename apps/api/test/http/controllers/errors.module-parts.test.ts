@@ -23,7 +23,7 @@ import { testRuntime } from '../../testing/runtime.ts'
  */
 const report = { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'The slot probe widget is broken on purpose', path: '/' }
 
-describe('reports of plugins’ admin parts', () => {
+describe('reports of modules’ admin parts', () => {
   let test: TestDatabase
   let redis: RedisPorts
   beforeAll(async () => {
@@ -56,12 +56,12 @@ describe('reports of plugins’ admin parts', () => {
   const post = (api: Hono<AppEnv>, data: unknown) =>
     postJson(api, '/api/errors/module-parts', data)
 
-  it('records a part an installed plugin has, as that plugin’s error, and answers 204', async () => {
+  it('records a part an installed plugin has, as that module’s error, and answers 204', async () => {
     expect((await post(app(), report)).status).toBe(204)
     expect(await test.owner.select({ source: tables.errorLog.source, scope: tables.errorLog.scope }).from(tables.errorLog)).toEqual([{ source: 'package:slot-probe', scope: 'widget broken' }])
   })
 
-  it('refuses anyone not signed in, a plugin acting as itself, parts nobody has and input that is off', async () => {
+  it('refuses anyone not signed in, a module acting as itself, parts nobody has and input that is off', async () => {
     expect((await post(app(null), report)).status).toBe(401)
     expect((await post(app({ id: '00000000-0000-0000-0000-000000000000', role: 'package', name: 'package:slot-probe', plugin: 'slot-probe' }), report)).status).toBe(403)
     expect((await post(app(), { ...report, plugin: 'made-up' })).status).toBe(404)

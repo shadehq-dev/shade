@@ -30,10 +30,10 @@ const beyond = (why: string, ...rules: PrincipalRule[]): BeyondDecide => ({ rule
 
 const SIGNED_IN = beyond('for whoever is signed in, about themselves or what every team member sees', 'signed-in')
 const IN_PERSON = beyond('a person\'s own account, never an automation token acting for them (decision 0010 point 14)', 'in-person')
-const APPROVAL = beyond('approving a plugin signs a person in again (decision 0011 point 6)', 'in-person')
+const APPROVAL = beyond('approving a module signs a person in again (decision 0011 point 6)', 'in-person')
 const PRESENCE = beyond('who has an entry open is a person in the admin (decision 0014 point 11)', 'in-person')
 const DASHBOARD = beyond('a team member\'s own dashboard, signed in without a token', 'in-person', 'team-member', 'no-token')
-const OWN_PLUGIN = beyond('a plugin\'s own records, through its own context only', 'own-plugin')
+const OWN_PLUGIN = beyond('a module\'s own records, through its own context only', 'own-plugin')
 const ACCOUNT = beyond('the accounts\' side: an account\'s own organisations and data, never a team member\'s (decision 0010 point 27)', 'account')
 const CONSOLE = beyond('the console\'s export and import --content only (decision 0007 point 11)', 'console')
 
@@ -94,7 +94,7 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   getPinnedPages: SIGNED_IN,
   setPinnedPages: IN_PERSON,
   startContentExport: CONSOLE,
-  startOAuth: beyond('connecting a plugin\'s account is a person\'s, in the admin (decision 0002 point 9.9)', 'in-person'),
+  startOAuth: beyond('connecting a module\'s account is a person\'s, in the admin (decision 0002 point 9.9)', 'in-person'),
   startTwoFactor: IN_PERSON,
   submitForApproval: APPROVAL,
   switchMaintenanceAsSystem: beyond('the console and a restore switch maintenance as the system (decision 0004 point 14.4)', 'system'),

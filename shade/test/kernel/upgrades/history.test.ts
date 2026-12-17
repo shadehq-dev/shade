@@ -43,7 +43,7 @@ describe('the upgrade history (decision 0004 point 6)', () => {
     expect(await listUpgrades(test.db)).toHaveLength(1)
   })
 
-  it('writes a row for a new SHADE version, a plugin installed, updated or removed, or a migration applied, with the versions before', async () => {
+  it('writes a row for a new SHADE version, a module installed, updated or removed, or a migration applied, with the versions before', async () => {
     const first = await recordUpgrade(test.db, report())
     const shade = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0' }))
     expect(shade).toMatchObject({ shadeFrom: '0.1.0', shadeTo: '0.2.0' })
@@ -82,7 +82,7 @@ describe('the rebuild after an update (decision 0004 point 5)', () => {
     expect(updateRebuildReason(row({ shadeTo: '0.2.0' }))).toBe('update: SHADE 0.1.0 to 0.2.0')
   })
 
-  it('asks for a rebuild when a plugin was installed, updated or removed', () => {
+  it('asks for a rebuild when a module was installed, updated or removed', () => {
     expect(updateRebuildReason(row({ modulesFrom: { shop: '1.0.0', forms: '1.0.0' }, modulesTo: { shop: '1.1.0', website: '2.0.0' } })))
       .toBe('update: shop 1.0.0 to 1.1.0, website 2.0.0 installed, forms 1.0.0 removed')
   })

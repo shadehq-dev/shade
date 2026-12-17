@@ -9,7 +9,7 @@ const shopNotes = pgTable('shop_notes', { id: text('id') })
 const shop = { name: 'shop', db: { tables: { shopCarts, shopNotes }, migrationsFolder: 'migrations' } }
 
 describe('the secret columns', () => {
-  it('are core\'s and those the plugins\' tables mark, sorted, each plugin\'s named', () => {
+  it('are core\'s and those the modules\' tables mark, sorted, each module\'s named', () => {
     expect(secretColumnsOf([shop, { name: 'plain', db: undefined }], [{ table: 'team_sessions', column: 'token' }, { table: 'api_tokens', column: 'token_hash' }])).toEqual([
       { table: 'api_tokens', column: 'token_hash' },
       { table: 'shop_carts', column: 'pay_token', plugin: 'shop' },
@@ -51,7 +51,7 @@ describe('the schema command', () => {
     expect((await run(['--secrets'])).out).toContain('shop_carts.pay_token')
   })
 
-  it('fails while a plugin could not be loaded: its columns are not known', async () => {
+  it('fails while a module could not be loaded: its columns are not known', async () => {
     const { code, out, err } = await run(['--secrets', '--json'], { loaded: [], leftOut: ['shop'] })
     expect(code).toBe(1)
     expect(out).toEqual([])

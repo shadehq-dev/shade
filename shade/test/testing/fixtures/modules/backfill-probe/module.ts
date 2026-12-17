@@ -17,7 +17,7 @@ export default defineModule({
   name: 'backfill-probe',
   version: '0.1.0',
   shade: '*',
-  description: 'Test only: a plugin with background data migrations.',
+  description: 'Test only: a module with background data migrations.',
   dataMigrations: {
     count: {
       version: 1,

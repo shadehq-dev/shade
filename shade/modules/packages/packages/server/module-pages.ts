@@ -73,7 +73,7 @@ export async function saveUntrustedModulePage(ctx: ServiceContext, plugin: strin
     const kv = kvBridge()
     if (!kv) throw new Error('The kv part is not loaded, so no admin page values can be saved')
     await kv.writeAdminValue(withDb(ctx, tx), plugin, adminPageKey(slug), value, baseUpdatedAt)
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.page', targetType: 'package', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.page', targetType: 'package', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} module`, meta: { page: slug } })
   })
   return getUntrustedModulePage(ctx, plugin, slug)
 }

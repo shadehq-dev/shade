@@ -28,14 +28,14 @@ describe('spans on a context', () => {
 
   const base = (): ServiceContext => ({ db: test.db, actor: null, via: 'test', log, trace } as unknown as ServiceContext)
 
-  it('makes a transaction a span, with the plugin when it is one\'s', async () => {
+  it('makes a transaction a span, with the module when it is one\'s', async () => {
     recording = recordSpans()
     await inTransaction(base(), async () => {})
     await inTransaction(asModule(base(), 'shop'), async () => {})
     expect(recording.spans.map(span => [span.name, span.attributes.plugin])).toEqual([['db.transaction', undefined], ['db.transaction', 'shop']])
   })
 
-  it('makes each query of a plugin\'s ctx.db a span with the plugin and the statement\'s kind, nothing of its text', async () => {
+  it('makes each query of a module\'s ctx.db a span with the module and the statement\'s kind, nothing of its text', async () => {
     recording = recordSpans()
     const ctx = asModule(base(), 'shop')
     await ctx.db.execute(sql`insert into notes (text) values (${'eva@example.org asked for a refund'})`)
@@ -69,7 +69,7 @@ describe('spans on a context', () => {
     expect(recording.spans.at(-1)).toMatchObject({ name: 'db.transaction', failed: true })
   })
 
-  it('wraps a handle once however many times the context is made for the plugin, and again for another plugin', async () => {
+  it('wraps a handle once however many times the context is made for the module, and again for another plugin', async () => {
     recording = recordSpans()
     const ctx = forModule(asModule(base(), 'shop'), 'shop')
     await ctx.db.execute(sql`select 1`)
@@ -79,7 +79,7 @@ describe('spans on a context', () => {
     expect(recording.spans.map(span => span.attributes.plugin)).toEqual(['shop', 'blog'])
   })
 
-  it('gives the plugin its scoped handle, untraced, while no exporter is set', async () => {
+  it('gives the module its scoped handle, untraced, while no exporter is set', async () => {
     const ctx = asModule(base(), 'shop')
     expect(Object.getPrototypeOf(ctx.db)).toBe(test.db)
     expect(await systemContext(ctx, 'x').trace('noop', async () => 'ran')).toBe('ran')

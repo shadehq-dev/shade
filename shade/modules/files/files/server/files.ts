@@ -75,7 +75,7 @@ const isoOf = <R extends { createdAt: Date }>(row: R) => ({ ...row, createdAt: r
 
 /** The module whose context this is, with the `files` capability: its total quota. */
 async function checked(ctx: ServiceContext): Promise<{ plugin: string, maxBytes: number }> {
-  const { plugin, params } = await requireModuleCapability(ctx, 'files', () => forbidden({ key: 'files.errors.modulesOwn' }, 'Private files are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { plugin, params } = await requireModuleCapability(ctx, 'files', () => forbidden({ key: 'files.errors.modulesOwn' }, 'Private files are a module\'s own: use the context SHADE gave the module\'s code'))
   return { plugin, maxBytes: typeof params?.maxBytes === 'number' ? params.maxBytes : PLUGIN_FILE_MAX_BYTES }
 }
 
@@ -99,7 +99,7 @@ export function moduleFiles(ctx: ServiceContext): ModuleFiles {
         const growth = body.byteLength - (before?.size ?? 0)
         // The instance's storage limit (decision 0004 point 15), for what this write adds over the file it replaces.
         if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
-        if (held + growth > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)
+        if (held + growth > maxBytes) throw conflict(`The module's private files are full (${maxBytes} bytes)`)
         await tx.insert(t).values({ module: plugin, key: name, contentType: options.contentType, size: body.byteLength, body })
           .onConflictDoUpdate({ target: [t.module, t.key], set: { contentType: options.contentType, size: body.byteLength, body, updatedAt: sql`now()` } })
         // The counters (RS5h): the module's bytes and the storage limit's, in the same transaction.

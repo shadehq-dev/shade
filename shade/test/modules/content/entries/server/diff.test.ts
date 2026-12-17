@@ -63,7 +63,7 @@ describe('diffEntryData on a json field', () => {
     expect(diffEntryData(card, { card: { label: 'Zelfde', size: 1, extra: true } }, { card: { label: 'Zelfde', size: 1 } })).toEqual([])
   })
 
-  it('compares the value as a whole when nobody describes it: no changes, an unknown check or a plugin switched off', () => {
+  it('compares the value as a whole when nobody describes it: no changes, an unknown check or a module switched off', () => {
     const whole = (descriptor: FieldDescriptor[], name: string) => [{ kind: 'field', path: [name], labels: [descriptor[0]!.label] }]
     expect(diffEntryData(content, { content: { label: 'a' } }, { content: { label: 'b' } })).toEqual(whole(content, 'content'))
     const missing: FieldDescriptor[] = [{ kind: 'json', name: 'card', label: 'Card', check: 'gone:card' }]
@@ -72,9 +72,9 @@ describe('diffEntryData on a json field', () => {
     expect(diffEntryData(card, { card: { label: 'a' } }, { card: { label: 'b' } })).toEqual(whole(card, 'card'))
   })
 
-  it('fails loudly when a plugin describes its changes in another shape', () => {
+  it('fails loudly when a module describes its changes in another shape', () => {
     registerFieldCheck('probe', 'broken', { ...cardCheck, changes: () => JSON.parse('{ "changes": [{ "kind": "renamed" }], "more": 0 }') })
     const broken: FieldDescriptor[] = [{ kind: 'json', name: 'card', label: 'Card', check: 'probe:broken' }]
-    expect(() => diffEntryData(broken, { card: { label: 'a' } }, { card: { label: 'b' } })).toThrow('The probe plugin\'s field check probe:broken described its changes in a shape that isn\'t { changes, more, note? }')
+    expect(() => diffEntryData(broken, { card: { label: 'a' } }, { card: { label: 'b' } })).toThrow('The probe module\'s field check probe:broken described its changes in a shape that isn\'t { changes, more, note? }')
   })
 })

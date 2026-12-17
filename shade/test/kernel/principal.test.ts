@@ -60,7 +60,7 @@ describe('the principal of a context', () => {
     expect(principalOf(forged)!.actor).toBeNull()
   })
 
-  it('follows the kernel\'s own contexts: the plugin\'s, the system\'s, a reader\'s, a transaction\'s and an acting member\'s', () => {
+  it('follows the kernel\'s own contexts: the module\'s, the system\'s, a reader\'s, a transaction\'s and an acting member\'s', () => {
     const request = bindPrincipal(openStep(base()), editor)
     expect(principalOf(forModule(request, 'shop'))!.actor).toMatchObject({ id: editor.id })
     expect(principalOf(forModule(asModule(request, 'other'), 'shop'))!.actor).toMatchObject({ role: 'package', plugin: 'shop' })
@@ -103,7 +103,7 @@ describe('what a request or a job step keeps (stepCache)', () => {
     expect(reads()).toBe(3)
   })
 
-  it('keeps nothing without a step: a process, a long-lived connection, a copy a plugin made', async () => {
+  it('keeps nothing without a step: a process, a long-lived connection, a copy a module made', async () => {
     const cache = stepCache<number>()
     const { load } = counted()
     const step = openStep(testContext(test.db))

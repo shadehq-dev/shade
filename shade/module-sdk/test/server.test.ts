@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 describe('assertModuleAdmin', () => {
-  it('lets admins through, and refuses everyone else, the plugin’s own actions or not', () => {
+  it('lets admins through, and refuses everyone else, the module’s own actions or not', () => {
     registerActions('shop', { 'shop.manage': [] } as never, { editor: ['shop.manage'] as never[] })
     setCustomRoles([{ key: 'shop-keeper', actions: ['shop.manage', 'settings.read', 'settings.update'] }])
     expect(() => assertModuleAdmin({ actor: { id: 'a', role: 'admin', name: 'Ada' } })).not.toThrow()

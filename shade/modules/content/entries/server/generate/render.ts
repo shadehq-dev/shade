@@ -46,8 +46,8 @@ export function section(title: string): string {
  * - Finally `collectionTables`, the lookup the generic collection service uses (by slug and field path).
  * - Deterministic: the same plans always produce byte-identical output (golden test against the committed file).
  */
-export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: { for?: 'core' | 'plugin' } = {}): string {
-  const plugin = options.for === 'plugin'
+export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: { for?: 'core' | 'module' } = {}): string {
+  const isModule = options.for === 'module'
   const used = newUsed(CORE_TABLES)
   const body: string[] = []
 
@@ -63,14 +63,14 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   const typesByPath = new Map<string, string[]>()
   // A module's file (`shade-module collections`) takes the same helpers and types from the module SDK.
   // A json field's declared type (`valueType`) comes from the module it names.
-  const typePath = (name: string) => used.tsTypes.get(name) ?? (plugin ? '@shadestack/module-sdk/shared' : TS_TYPES[name]!)
+  const typePath = (name: string) => used.tsTypes.get(name) ?? (isModule ? '@shadestack/module-sdk/shared' : TS_TYPES[name]!)
   for (const name of [...used.tsTypes.keys()].sort()) typesByPath.set(typePath(name), [...typesByPath.get(typePath(name)) ?? [], name])
   for (const [path, names] of [...typesByPath].sort()) imports.push(`import type { ${names.join(', ')} } from '${path}'`)
   if (used.sql) imports.push(`import { sql } from 'drizzle-orm'`)
   const pgCore = [...used.pgCore].sort()
   // No collections, no tables: nothing to import (core has none of its own).
   if (plans.length) imports.push(`import { ${[...pgCore, 'type AnyPgColumn'].join(', ')} } from 'drizzle-orm/pg-core'`)
-  if (plugin) {
+  if (isModule) {
     // Core's tables a collection points at (media), from the SDK's `collectionReferences` (decision 0012).
     const names = [...used.helpers, ...(used.coreTables.size ? ['collectionReferences'] : [])].sort()
     if (names.length) imports.push(`import {\n${names.map(name => `  ${name}`).join(',\n')}\n} from '@shadestack/module-sdk/server'`)

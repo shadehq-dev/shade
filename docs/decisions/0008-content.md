@@ -10,8 +10,8 @@ real SQL tables. Translations change the tables of every collection; adding them
 migrating every client, so languages were part of the model before launch.
 
 Core has no built-in collection: pages, navigation, footer and posts are the website plugin's
-([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), forms the forms plugin's
-([0013](0013-capabilities-shade-gives-plugins.md)). A page is a node tree ([0015](0015-pages-are-typed-data.md)) in a
+([0012](0012-the-module-sdk-and-how-modules-connect.md)), forms the forms plugin's
+([0013](0013-capabilities-shade-gives-modules.md)). A page is a node tree ([0015](0015-pages-are-typed-data.md)) in a
 json field (point 6a), not a list of blocks; data blocks became Each nodes and components with a `source` over data
 sources, which stay in core. The part that plans tables is called entries, so no general word for SHADE's insides
 creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glossary.md`).
@@ -39,7 +39,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
    - Schedules, reviews and releases build on these versions.
 4. **Collection actions.** Every registered collection, plugins' included, gets read, create, update, publish and delete
    actions in the permission registry. Who holds them is in [0010](0010-permissions.md) (roles, tokens) and
-   [0011](0011-trusted-and-untrusted-plugins.md) (plugins).
+   [0011](0011-trusted-and-untrusted-modules.md) (plugins).
 5. **Field kinds describe; entries plans.** What a field produces (columns, indexes, tables, schema modes) belongs to
    the fields part; entries plans whole collections from it. A field kind's checks see another collection only as
    whether it is a singleton. Field kinds are a fixed, typed table; plugins cannot add one (that would be a decision of
@@ -88,7 +88,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
    - **Addresses**: the default language without a prefix (`/about`), others with one (`/en/about`), the home page `/`
      and `/<code>`; translated slugs fall back to the default (on a collision the translated one wins and the other
      entry is left out of that language); `hreflang` alternates, `<html lang>`, a sitemap per language and a language
-     switcher, rendered by the website plugin ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)).
+     switcher, rendered by the website plugin ([0012](0012-the-module-sdk-and-how-modules-connect.md)).
    - Media alt text is per language, falling back to the default. Data sources, item pages, plugin emails, search (point 12.2) and the AI tools
      follow the language asked for.
    - 7.1. **Out-of-date translations** (14 November 2026; the editorial plugin's since 19 November 2026). A translated
@@ -97,7 +97,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
      makes it so), untranslated text is missing, never out of date, and a field that is gone or whose translation was
      emptied has no state. The plugin keeps the state (a hash per field and language, since a collection without drafts
      keeps no earlier version) and shows it through core's editor slots
-     ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 27); core keeps none. Mark as done needs `update`.
+     ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 27); core keeps none. Mark as done needs `update`.
      A repeater item's field follows the item; the state goes when the entry is deleted forever, and a plugin writing
      its collection's tables itself bypasses it, as it bypasses versions. The admin and data APIs carry no out-of-date
      state; the content API never did, since it serves published text.
@@ -114,7 +114,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
      driver knows which. S3 goes through SHADE's own client (point 13). The local volume serves one container only:
      with more, S3 is required ([0004](0004-an-instance.md), scaling). A provider's quirks are configuration, not code.
    - A plugin's private files are not media: kept in Postgres and never served
-     ([0013](0013-capabilities-shade-gives-plugins.md) point 17).
+     ([0013](0013-capabilities-shade-gives-modules.md) point 17).
 9. **"Who uses this?" is answered by the parts that know, and the references hold data.** Amended by RS5f (16 December
    2026): the references registry holds questions as it did — who uses a media item, and whether there is content —
    and the references index holds the data: one row per reference a stored value holds (from entity, from id, field
@@ -134,12 +134,12 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     published content and public fields only.
     - Every public, non-singleton collection is a source, with an order, a number of items (1 to 100, default 12) and a
       filter per public choice, yes/no, date and single relation field. A plugin's sources disappear while it is off and
-      run as whoever asked ([0011](0011-trusted-and-untrusted-plugins.md)). The content API resolves a source in the
+      run as whoever asked ([0011](0011-trusted-and-untrusted-modules.md)). The content API resolves a source in the
       page's language, with the address it is shown on; one that is gone renders no items, other errors fail the build.
     - A loop is an Each node or a component's `source` ([0015](0015-pages-are-typed-data.md)). Saving a tree checks
       every source it names exists, is on and takes those settings, so a build never meets a loop it cannot resolve;
       the build, `/preview` and the editor's canvas resolve loops alike ([0016](0016-frontends-and-the-rendering-core.md)).
-    - Item templates and item pages are the website plugin's ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md));
+    - Item templates and item pages are the website plugin's ([0012](0012-the-module-sdk-and-how-modules-connect.md));
       core keeps item paths through its paths registry. Plugins mostly bring data sources and a few components; team
       members compose the rest.
     - (to be built) Live sources, resolved per request (a rate-limited visitor route or a server island,
@@ -163,7 +163,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     - 12.3. **Which fields count.** Each text field has a weight: the title highest, then text and slug, then textarea
       and rich text, the rest off, through groups and repeaters. Published rows take public fields only: a hidden field
       is never indexed for the content API. json fields are searched only through a trusted plugin's `searchText`, run
-      in a worker thread with a time and memory budget ([0013](0013-capabilities-shade-gives-plugins.md) point 21); a
+      in a worker thread with a time and memory budget ([0013](0013-capabilities-shade-gives-modules.md) point 21); a
       failure leaves the field out with a warning. (to be built) The website plugin's `searchText` for a page's tree.
     - 12.4. **Kept current by events** ([0014](0014-one-event-bus-and-realtime.md)): each change's delivery is a job
       written in the entry's own transaction, so no change can miss it ([0007](0007-postgres-and-redis.md) point 8);

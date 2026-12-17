@@ -31,7 +31,7 @@ const app = new Hono<AppEnv>()
 const post = (path: string, size: number) =>
   app.request(path, { method: 'POST', body: 'a'.repeat(size), headers: { 'content-length': String(size) } })
 
-describe('a plugin route\'s body limit (bodyLimit)', () => {
+describe('a module route\'s body limit (bodyLimit)', () => {
   it('takes a body up to the route\'s own limit, above the API\'s default', async () => {
     const response = await post('/api/packages/uploads/check', 2048)
     expect(response.status).toBe(200)

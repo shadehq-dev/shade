@@ -31,12 +31,12 @@ export async function generateModuleCollections(dir: string): Promise<{ file: st
   const entry = join(dir, 'module.ts')
   if (!existsSync(entry)) throw new Error(`No module.ts in ${dir}`)
   const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadeModule }).default
-  if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (defineModule)`)
+  if (!plugin?.name) throw new Error(`${entry} has no module as its default export (defineModule)`)
   const collections = plugin.collections ?? []
   validateCollections(collections)
   // A collection is a content entity (RS5a): declared through defineEntity with the module's name, planned
   // through planEntity; the rendered file stays byte-identical.
   const plans = collections.map(collection => collectionPlanOf(planEntity(contentEntity(collection, plugin.name))))
-  writeFileSync(file, plans.length ? renderDrizzleSchema(plans, { for: 'plugin' }) : EMPTY)
+  writeFileSync(file, plans.length ? renderDrizzleSchema(plans, { for: 'module' }) : EMPTY)
   return { file, collections: collections.length }
 }

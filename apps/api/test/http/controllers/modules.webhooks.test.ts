@@ -38,7 +38,7 @@ function standardHeaders(secret: string, id: string, body: string, now = Date.no
   return { 'webhook-id': id, 'webhook-timestamp': String(t), 'webhook-signature': `v1,${signature}` }
 }
 
-describe('incoming webhooks on a plugin\'s routes (decision 0002 point 9.9)', () => {
+describe('incoming webhooks on a module\'s routes (decision 0002 point 9.9)', () => {
   let test: TestDatabase
   let loaded: LoadedModules
   let redis: RedisPorts

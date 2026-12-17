@@ -42,7 +42,7 @@ const ledger = defineModule({
   }
 })
 
-describe('plugins\' subscriptions (decision 0014)', () => {
+describe('modules\' subscriptions (decision 0014)', () => {
   let test: TestDatabase
   afterAll(() => {
     setUntrustedModules([])
@@ -61,7 +61,7 @@ describe('plugins\' subscriptions (decision 0014)', () => {
   })
   const deliver = () => runQueuedJobs(context())
 
-  it('delivers core\'s events to `on`, as the plugin, after the change, in their full view', async () => {
+  it('delivers core\'s events to `on`, as the module, after the change, in their full view', async () => {
     const page = await createEntry(context(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(context(), PAGES, page.id, {})
     // Nothing in the request: the worker delivers.
@@ -80,7 +80,7 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     expect(heard).toEqual([{ what: 'deleted', actor: 'package:ledger', payload: { collection: PAGES, id: page.id } }])
   })
 
-  it('runs as the plugin whatever the caller may do (a durable subscription never acts with the caller\'s rights)', async () => {
+  it('runs as the module whatever the caller may do (a durable subscription never acts with the caller\'s rights)', async () => {
     const page = await createEntry(context(), PAGES, { data: { title: 'Prijzen', slug: 'prijzen' } })
     // The caller is gone or demoted by the time the worker delivers; the module acts as itself.
     await deliver()
@@ -88,13 +88,13 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     expect(heard[0]!.payload).toMatchObject({ entry: { id: page.id } })
   })
 
-  it('delivers another plugin\'s event, and never the sender its own', async () => {
+  it('delivers another module\'s event, and never the sender its own', async () => {
     await inTransaction(asModule(context(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
     await deliver()
     expect(heard).toEqual([{ what: 'paid', actor: 'package:ledger', payload: { source: 'shop', data: { order: 'A-1' } } }])
   })
 
-  it('lets the deliveries wait while the plugin is off, and delivers them when it is on again', async () => {
+  it('lets the deliveries wait while the module is off, and delivers them when it is on again', async () => {
     setInstalledModuleSwitch(['entry-probe', 'shop', 'ledger'], ['entry-probe', 'shop'])
     await createEntry(context(), PAGES, { data: { title: 'Later', slug: 'later' } })
     await deliver()
@@ -137,7 +137,7 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     }
   })
 
-  it('subscribes untrusted plugins\' on, so their sandbox hears the events it lists', () => {
+  it('subscribes untrusted modules\' on, so their sandbox hears the events it lists', () => {
     const sandboxed = { name: 'sandboxed', version: '1.0.0', description: 'Untrusted', sandbox: {}, capabilities: { subscribe: {} }, on: { 'entries.entry.published': async () => {} } } as unknown as ShadeModule
     setUntrustedModules([sandboxed])
     expect(subscribersOf('entries.entry.published').map(subscriber => subscriber.key)).toContain('package:sandboxed:on:entries.entry.published')
@@ -149,7 +149,7 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     const plugin = (parts: Partial<ShadeModule>) => ({ name: 'odd', version: '1.0.0', description: 'Odd listener', capabilities: { subscribe: {} }, ...parts }) as ShadeModule
     const fn = async () => {}
     for (const [parts, problem] of [
-      [{ on: { 'odd.thing.done': fn } }, 'the plugin\'s own event'],
+      [{ on: { 'odd.thing.done': fn } }, 'the module\'s own event'],
       [{ on: { 'shop.order.paid': fn }, capabilities: {} }, 'needs the subscribe capability'],
       [{ on: { orderPaid: fn } }, 'not an event\'s full name'],
       [{ on: { 'shop.order.paid': 'points' } }, 'must be a function'],

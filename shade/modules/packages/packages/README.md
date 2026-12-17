@@ -53,9 +53,9 @@ Related code elsewhere:
 
 ## Decision records
 
-- [0011 Trusted and untrusted plugins](../../../../docs/decisions/0011-trusted-and-untrusted-plugins.md): trust, approval, capabilities, the sandbox.
-- [0012 The plugin SDK and how plugins connect](../../../../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md): the manifest, the SDK contract, `requires`, contributions.
-- [0013 Capabilities SHADE gives plugins](../../../../docs/decisions/0013-capabilities-shade-gives-plugins.md): processes, schedules, kv, files, health.
+- [0011 Trusted and untrusted plugins](../../../../docs/decisions/0011-trusted-and-untrusted-modules.md): trust, approval, capabilities, the sandbox.
+- [0012 The plugin SDK and how plugins connect](../../../../docs/decisions/0012-the-module-sdk-and-how-modules-connect.md): the manifest, the SDK contract, `requires`, contributions.
+- [0013 Capabilities SHADE gives plugins](../../../../docs/decisions/0013-capabilities-shade-gives-modules.md): processes, schedules, kv, files, health.
 - [0010 Permissions](../../../../docs/decisions/0010-permissions.md): module actions and roles.
 - [0007 Postgres and Redis](../../../../docs/decisions/0007-postgres-and-redis.md): secrets, export and `APP_SECRET` rotation.
 - [0004 An instance](../../../../docs/decisions/0004-an-instance.md): updates and usage limits.

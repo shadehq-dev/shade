@@ -25,7 +25,7 @@ describe('groupActions', () => {
     expect(groups[1]!.section).toBe('Content')
   })
 
-  it('merges a plugin and a collection that share a name, and tells their same-named actions apart', () => {
+  it('merges a module and a collection that share a name, and tells their same-named actions apart', () => {
     const [merged, ...rest] = group(['collections.leads.read', 'acme.leads.read', 'acme.leads.send'])
     expect(rest).toEqual([])
     expect(merged!.areas).toEqual(['collections.leads', 'acme'])
