@@ -25,7 +25,7 @@ export const fiscalRecords = pgTable('fiscal_records', {
   kind: text('kind').notNull(),
   number: text('number').notNull(),
   /** The country whose rules made it (`NL` while `country-nl` is on, `EU` under the defaults; decision 0019 point 2.5). */
-  country: text('country').notNull(),
+  country: text('country').notNull().default('EU'),
   issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
   /** Kept by law until then: 1 January of the eighth year after the year it was issued, in the site's time zone. */
   keptUntil: timestamp('kept_until', { withTimezone: true }).notNull(),

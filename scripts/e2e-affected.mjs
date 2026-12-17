@@ -54,6 +54,9 @@ export const FEATURE_SPECS = {
   'files': ['modules-processes'],
   // Fiscal records (decision 0002 point 21.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
+  // The country rules (RS10b): no screen of their own; fiscal records carry the country, listed and purged through privacy and retention.
+  'country': ['privacy', 'retention'],
+  'country-nl': ['privacy', 'retention'],
   'health': ['modules', 'outside-services', 'installed-modules', 'data-migrations'],
   // Holds (decision 0002 point 21.5): no screen; commerce's checkout uses them.
   'holds': [],

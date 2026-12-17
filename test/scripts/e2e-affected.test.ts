@@ -5,10 +5,11 @@ import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FIXTU
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
-// Core's parts: the features and the business layer's parts (decision 0002), as `<folder>/<name>`, plus each module's
-// parts (RS9a), as `modules/<module>/<part>` — so `shade/${part}/server/x.ts` is each part's server folder.
+// Core's parts: the features (decision 0002), as `features/<name>`, plus each module's parts (RS9a), as
+// `modules/<module>/<part>` — so `shade/${part}/server/x.ts` is each part's server folder. (The business layer's parts
+// moved into `modules/business/` in RS10a, so there is no `shade/business` folder to read.)
 const FEATURES = [
-  ...['features', 'business'].flatMap(folder => readdirSync(fileURLToPath(new URL(`../../shade/${folder}`, import.meta.url))).map(name => `${folder}/${name}`)),
+  ...['features'].flatMap(folder => readdirSync(fileURLToPath(new URL(`../../shade/${folder}`, import.meta.url))).map(name => `${folder}/${name}`)),
   ...readdirSync(fileURLToPath(new URL('../../shade/modules', import.meta.url)))
     .flatMap(module => readdirSync(fileURLToPath(new URL(`../../shade/modules/${module}`, import.meta.url))).map(part => `modules/${module}/${part}`))
 ]
