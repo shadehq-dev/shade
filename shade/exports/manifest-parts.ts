@@ -10,6 +10,9 @@ import '../modules/ai/ai/server/mcp/manifest.ts'
 // The cache capability (decision 0007 point 3): the modules' cache registers the capability it gives.
 import '../modules/cache/cache/server/manifest.ts'
 import '../features/consent/server/manifest.ts'
+// Consent registers its public site data with delivery when its server part loads (RS9e): import it here, so the
+// registration runs in every entry that loads modules, as it did when delivery imported siteConsent itself.
+import '../features/consent/server/consent.ts'
 import '../features/data/server/manifest.ts'
 // The email capability (decision 0011): email registers the capability it gives.
 import '../modules/email/email/server/manifest.ts'
