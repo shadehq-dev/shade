@@ -5,6 +5,9 @@ import type { FieldDescriptor } from '../../../../../fields'
 import type { Paginated } from '../../../../../../../kernel/common'
 import { fieldType, toCents } from '../../../../../fields'
 
+// The route refuses what the sidebar hides (the API refuses it anyway): per collection, `collections.<slug>.read`.
+definePageMeta({ can: 'content.read' })
+
 /**
  * Generic list screen for a collection. Singletons go straight to their edit screen.
  * - GET /api/collections/:slug with search (full-text, decision 0008 point 12), status, `where` built from the filterable list
