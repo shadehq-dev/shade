@@ -19,7 +19,7 @@ describe('parseReleaseKeysFile', () => {
     // The shipped release-keys.json carries the project's keys in their slots.
     expect(loadReleaseKeys()).toEqual([
       expect.objectContaining({ id: 'main', slot: 'main' }),
-      expect.objectContaining({ id: 'backup', slot: 'backup' }),
+      expect.objectContaining({ id: 'backup', slot: 'backup' })
     ])
   })
 
