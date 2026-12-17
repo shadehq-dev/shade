@@ -767,7 +767,7 @@ export async function loadModules(all: readonly AnyModule[], options: LoadModule
   // Checks across the modules (the content model), before anything registers.
   const catalogProblems: string[] = []
   for (const part of manifestParts()) part.validateAll?.(plugins, catalogProblems)
-  if (catalogProblems.length) throw new Error(`The plugins do not fit together:\n- ${catalogProblems.join('\n- ')}`)
+  if (catalogProblems.length) throw new Error(`The modules do not fit together:\n- ${catalogProblems.join('\n- ')}`)
 
   let migrated: Record<string, string[]> = {}
   if (options.migrate) {

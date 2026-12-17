@@ -822,7 +822,7 @@ describe('one way to register (cleanup step 6)', () => {
 
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
     await expect(loadModules([testModule('shelf', { collections: [broken], db: tables })], { db: unusedDb, migrate: false, modulesDir }))
-      .rejects.toThrow(/The plugins do not fit together/)
+      .rejects.toThrow(/The modules do not fit together/)
   })
 })
 
