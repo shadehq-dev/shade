@@ -23,3 +23,6 @@ dist
 .DS_Store
 coverage
 *.tsbuildinfo
+
+# Sunfire review session data (local tool output)
+/.sunfire/
