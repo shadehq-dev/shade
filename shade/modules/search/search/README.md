@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made of in the code, and its tests (decision
-[0008 point 12](../../../docs/decisions/0008-content.md)).
+[0008 point 12](../../../../docs/decisions/0008-content.md)).
 
 ## Code
 

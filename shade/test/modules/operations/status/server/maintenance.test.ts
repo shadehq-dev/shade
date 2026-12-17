@@ -44,7 +44,7 @@ describe('maintenance mode\'s switch', () => {
     expect(can({ role: 'editor' }, 'maintenance.manage')).toBe(false)
     expect(isAssignable('maintenance.manage')).toBe(false)
     await expect(setMaintenanceMode(context('editor'), { on: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await readMaintenance(scopedDb(test.db, { owner: 'settings', tenant: MAIN_TENANT }))).toMatchObject({ on: false })
+    expect(await readMaintenance(scopedDb(test.db, { owner: 'operations', tenant: MAIN_TENANT }))).toMatchObject({ on: false })
   })
 
   it('switches on with a message, audited and announced, and this container follows at once; off drops the message', async () => {
@@ -83,7 +83,7 @@ describe('maintenance mode\'s switch', () => {
     for (const message of ['x'.repeat(201), '<b>bold</b>', 'two\nlines']) {
       await expect(setMaintenanceMode(context(), { on: true, message })).rejects.toMatchObject({ code: 'VALIDATION' })
     }
-    expect(await readMaintenance(scopedDb(test.db, { owner: 'settings', tenant: MAIN_TENANT }))).toMatchObject({ on: false })
+    expect(await readMaintenance(scopedDb(test.db, { owner: 'operations', tenant: MAIN_TENANT }))).toMatchObject({ on: false })
     expect((await setMaintenanceMode(context(), { on: true, message: 'x'.repeat(200) })).message).toHaveLength(200)
   })
 
@@ -98,7 +98,7 @@ describe('maintenance mode\'s switch', () => {
     const system = systemContext(context(), 'restore')
     expect(await switchMaintenanceAsSystem(system, true, 'Restored')).toBe(true)
     expect(await switchMaintenanceAsSystem(system, true, 'Restored')).toBe(false)
-    expect(await readMaintenance(scopedDb(test.db, { owner: 'settings', tenant: MAIN_TENANT }))).toMatchObject({ on: true, message: 'Restored', by: 'system: restore' })
+    expect(await readMaintenance(scopedDb(test.db, { owner: 'operations', tenant: MAIN_TENANT }))).toMatchObject({ on: true, message: 'Restored', by: 'system: restore' })
     await expect(switchMaintenanceAsSystem(context(), false)).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     // Another container: what Postgres says, once it re-reads.

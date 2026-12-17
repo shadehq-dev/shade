@@ -43,11 +43,11 @@ describe('switching switchable modules', () => {
   const auditOf = () => test.owner.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
     .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))
 
-  it('lists the eight switchable modules, all on at first', async () => {
+  it('lists the nine switchable modules, all on at first', async () => {
     const list = await listModules(context())
-    expect(list.map(each => each.name).sort()).toEqual(['data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(list.map(each => each.name).sort()).toEqual(['accounts', 'ai', 'cache', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
     expect(list.every(each => each.enabled && each.state === 'on' && each.pausedAt === null && !each.pausedReason.length)).toBe(true)
-    expect(switchableModules().sort()).toEqual(['data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
+    expect(switchableModules().sort()).toEqual(['accounts', 'ai', 'cache', 'data', 'files', 'notify', 'realtime', 'search', 'webhooks'])
   })
 
   it('switches a module off and on, audits both, announces both and keeps its rows', async () => {
@@ -80,8 +80,8 @@ describe('switching switchable modules', () => {
   })
 
   it('refuses a module that has no switch, and one that does not exist', async () => {
-    // Always-on modules, and a switched one whose switch is not built yet (accounts).
-    for (const required of ['audit', 'team', 'settings', 'errors', 'privacy', 'content', 'delivery', 'accounts']) {
+    // Always-on modules have no switch.
+    for (const required of ['audit', 'team', 'settings', 'errors', 'privacy', 'content', 'delivery']) {
       await expect(setModule(context(), required, { enabled: false })).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     // A part is no module: the module is the name.

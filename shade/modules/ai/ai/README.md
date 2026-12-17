@@ -77,7 +77,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   rule, `mcp-token` (`service-principals.ts`), against every principal and token kind.
 
 What reviews and releases do for people's changes is the editorial module's (`shade-plugin-editorial`); see
-[Publishing and preview](../content-delivery/README.md).
+[Publishing and preview](../../delivery/content-delivery/README.md).
 
 ## Behaviour in detail
 

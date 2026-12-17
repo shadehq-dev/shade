@@ -315,7 +315,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
   21st refused, also in another spelling of the address), 3 sign-up and confirmation emails an hour together, 3 reset
   links an hour of their own (still sent once the sign-up and confirmation budget is spent; checked to fail with the
   shared budget), 422 without an address, other accounts unaffected (see [Request
-  protection](../../kernel/protection/README.md)).
+  protection](../../../kernel/protection/README.md)).
 - `e2e/tests/visitor-accounts.spec.ts` (Playwright, admin): switches accounts on, an account signs up through the API, the
   admin finds them ("Not confirmed", "Not signed in"), sends the confirmation again, sends a link to choose a
   password (there is no "Confirm address by hand"; the address stays unconfirmed, and `PATCH` with `emailVerified`
@@ -414,7 +414,7 @@ Facts the guide used to give, kept here for developers.
   published folder, taking Netlify's `context.ip` and replacing the proxy rules in `_redirects`. Each reads
   `SHADE_PROXY_SECRET` from the host's environment at runtime (the Worker's, `Netlify.env`), never from a file, sends
   it to the account API only as `X-Shade-Proxy-Secret` with `X-Shade-Client-Ip`, and drops both headers when a visitor
-  sends them (the API's side is in `../../kernel/protection/README.md`).
+  sends them (the API's side is in `../../../kernel/protection/README.md`).
 - The client: `callAccountRoute(plugin, path, options)` is `@shadestack/client/account`; a frontend's server finds the
   account API at `SHADE_ACCOUNT_URL`. In the OpenAPI document the modules' account routes are under the `Account` tag's
   routes with the `accountSession` scheme, one tag per module, each with its own `doc` when it gives one. The admin's *Send
