@@ -55,7 +55,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const added = await useModulePackages().load().catch(() => false)
   if (added && !to.matched.length) return navigateTo(to.fullPath, { replace: true })
 
-  if (to.meta.can && !useCan()(to.meta.can) && !(to.meta.orManagesTeam && useManagesTeam().value)) {
+  // A collection page's gate is the collection's own read action, not the generic content.read: a custom role
+  // holds exactly its own grants (decision 0010 point 13), so an editor granted only one collection must still
+  // reach its pages (the API checks the same action per request anyway).
+  const canAction = to.meta.can === 'content.read' && to.path.startsWith('/collections/') && typeof to.params.slug === 'string'
+    ? `collections.${to.params.slug}.read` as import('@shadestack/core/schema').Action
+    : to.meta.can
+  if (canAction && !useCan()(canAction) && !(to.meta.orManagesTeam && useManagesTeam().value)) {
     return abortNavigation(createError({ statusCode: 403, statusMessage: useNuxtApp().$i18n.t('app.error.forbidden') }))
   }
 
