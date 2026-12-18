@@ -62,6 +62,26 @@ describe('the request log', () => {
     expect(JSON.stringify(lines)).not.toContain(token)
   })
 
+  it('logs a health probe at debug, not info, so a poller every few seconds does not bloat the log', async () => {
+    reset()
+    lines = []
+    reset = configureLog({ role: 'admin', format: 'json', level: 'debug', write: line => void lines.push(JSON.parse(line) as Record<string, unknown>) })
+    const probes = new Hono<AppEnv>()
+    probes.use(requestLog(false))
+    probes.onError(onError)
+    probes.get('/health', c => c.json({ ok: true }))
+    probes.get('/health/live', c => c.json({ ok: true }))
+    probes.get('/api/items/:id', c => c.json({}))
+    expect((await probes.request('/health')).status).toBe(200)
+    expect((await probes.request('/health/live')).status).toBe(200)
+    expect((await probes.request('/api/items/7')).status).toBe(200)
+    expect(lines.filter(line => line.msg === 'request').map(line => [line.route, line.level])).toEqual([
+      ['/health', 'debug'],
+      ['/health/live', 'debug'],
+      ['/api/items/:id', 'info']
+    ])
+  })
+
   it('ignores an incoming X-Request-Id unless the proxy in front is trusted', async () => {
     const response = await app(false).request('/api/items/1', { headers: { 'X-Request-Id': 'chosen-by-visitor' } })
     expect(response.headers.get('X-Request-Id')).not.toBe('chosen-by-visitor')

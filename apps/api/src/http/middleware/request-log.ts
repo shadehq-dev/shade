@@ -1,5 +1,6 @@
 import { acceptRequestId, DURATION_BUCKETS, log, metrics, parseTraceParent, runWithRequestId, span, withSettingsRead } from '@shadestack/core/services'
 import type { Context, MiddlewareHandler } from 'hono'
+import { HEALTH_PORT_PATHS } from '../../bootstrap/listen.ts'
 import type { AppEnv } from '../env.ts'
 
 /** The methods a span is named after: anything else is `OTHER`, so a visitor can't put text in a name. */
@@ -35,7 +36,8 @@ const requestSeconds = metrics.histogram({
  * The first middleware of every request (decision 0018 points 11.1 and 11.2): gives the request its id, sends it back as
  * `X-Request-Id`, runs everything the request does in that id (the async context, so the logger, the error log and the
  * jobs it queues all know it), and writes the request's line when it is over: method, the route's pattern (never the
- * path with its ids or its query string), status and duration. An incoming `X-Request-Id` is kept only where the
+ * path with its ids or its query string), status and duration — at `debug` for the health paths, which pollers ask
+ * every few seconds, at `info` for everything else (decision 0018 point 11.2). An incoming `X-Request-Id` is kept only where the
  * operator trusts the proxy in front (`SHADE_TRUST_PROXY_IDS`) and it is a valid id (`acceptRequestId`).
  *
  * Also the request's span (decision 0018 point 11.3), when an exporter is set: named and tagged with the route's pattern and the
@@ -62,7 +64,10 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
       current.set('http.route', route)
       current.set('http.response.status_code', status)
       if (status >= 500) current.fail(String(status))
-      log[status >= 500 ? 'error' : 'info']('request', {
+      // A health probe (the image's HEALTHCHECK, a compose healthcheck, a proxy, the desktop app's wait loop) asks
+      // every few seconds, so its line is debug and would only bloat an info-level log; its metric and span stay.
+      const level = status >= 500 ? 'error' : HEALTH_PORT_PATHS.includes(c.req.path) ? 'debug' : 'info'
+      log[level]('request', {
         method: c.req.method,
         route,
         status,
