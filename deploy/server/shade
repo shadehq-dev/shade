@@ -544,6 +544,17 @@ cmd_install() {
       read -r answer || true
       [ -n "${answer:-}" ] && set -- "$@" --backup-url "$answer"
     fi
+    # The first admin too, so the one-liner stays short: asked here (the password hidden), used at the last step.
+    if [ "$admin" = 1 ] && { [ -z "${SHADE_ADMIN_EMAIL:-}" ] || [ -z "${SHADE_ADMIN_NAME:-}" ] || [ -z "${SHADE_ADMIN_PASSWORD:-}" ]; }; then
+      printf 'Email for the first admin: '
+      read -r SHADE_ADMIN_EMAIL || true
+      printf 'Name of the first admin: '
+      read -r SHADE_ADMIN_NAME || true
+      printf 'Password for the first admin (hidden): '
+      read -rs SHADE_ADMIN_PASSWORD || true
+      printf '\n'
+      export SHADE_ADMIN_EMAIL SHADE_ADMIN_NAME SHADE_ADMIN_PASSWORD
+    fi
   fi
   count=$#
   while [ "$count" -gt 0 ]; do
@@ -606,18 +617,18 @@ cmd_install() {
   service=$(admin_service)
   admin_made=0
   if [ "$admin" = 1 ]; then
-    if [ -t 0 ] && [ -t 1 ]; then
-      say 'Your own account, the first admin:'
-      compose exec "$service" node console/create-admin.mjs && admin_made=1 || warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
-    elif [ -n "${SHADE_ADMIN_EMAIL:-}" ] && [ -n "${SHADE_ADMIN_NAME:-}" ] && [ -n "${SHADE_ADMIN_PASSWORD:-}" ]; then
-      # Unattended (cloud-init, user-data, CI): the first admin from the environment, the password on stdin only,
-      # never a flag, which a process list would keep.
+    if [ -n "${SHADE_ADMIN_EMAIL:-}" ] && [ -n "${SHADE_ADMIN_NAME:-}" ] && [ -n "${SHADE_ADMIN_PASSWORD:-}" ]; then
+      # From the environment (cloud-init, user-data, CI) or answered above on a terminal; the password on stdin
+      # only, never a flag, which a process list would keep.
       if printf '%s\n' "$SHADE_ADMIN_PASSWORD" | compose exec -T "$service" node console/create-admin.mjs --email "$SHADE_ADMIN_EMAIL" --name "$SHADE_ADMIN_NAME" --password-stdin; then
         admin_made=1
         say "ok       the first admin is $SHADE_ADMIN_EMAIL"
       else
         warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
       fi
+    elif [ -t 0 ] && [ -t 1 ]; then
+      say 'Your own account, the first admin:'
+      compose exec "$service" node console/create-admin.mjs && admin_made=1 || warn "No admin was made: run it again with: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
     else
       say "Make the first admin: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
     fi

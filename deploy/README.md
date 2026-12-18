@@ -141,8 +141,9 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   end; when Caddy is among them the old Caddy is not reloaded with the new Caddyfile, the recreated one reads it.
   `shade install` starts Caddy after every other container is healthy. It also enables Docker at boot when it isn't,
   sets `ufw` up with SSH allowed when no firewall is active, asks on a terminal for the flags it was not given (the
-  API domain, the email, the backup target), makes the first admin from `SHADE_ADMIN_EMAIL`/`SHADE_ADMIN_NAME`/
-  `SHADE_ADMIN_PASSWORD` when it is not run on a terminal (the password over stdin only), prints the one-time
+  API domain, the email, the backup target, and the first admin's email, name and password, the password hidden),
+  makes the first admin from `SHADE_ADMIN_EMAIL`/`SHADE_ADMIN_NAME`/`SHADE_ADMIN_PASSWORD` when it is not run on a
+  terminal (the password over stdin only), prints the one-time
   create-owner link from the admin's log when no admin was made, and sets the backup target after start when
   `--backup-url` was given (the bucket's keys from `SHADE_BACKUP_S3_ACCESS_KEY_ID`/`SHADE_BACKUP_S3_SECRET_ACCESS_KEY`,
   the secret over stdin only).
