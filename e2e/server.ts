@@ -66,8 +66,8 @@ async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise
     log,
     trace
   }, {
-    files: unavailable(),
-    rebuild: unavailable()
+    get files() { return unavailable() },
+    get rebuild() { return unavailable() }
   })
   try {
     // A trusted module's server package (decision 0011), switched on: the API loads it at start, from the
