@@ -135,13 +135,17 @@ ${written}`).toBe(written)
   it('takes the addresses from the router\'s domain, with no `:?` for Coolify to store as a value, and keeps its defaults overridable', () => {
     // Neither file has Compose's required form: SHADE itself refuses to start in production without an address.
     for (const file of ['compose.yml', 'compose.small.yml']) expect(readFileSync(`${root}deploy/${file}`, 'utf8'), file).not.toContain(':?')
-    const fromRouter = template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://shade.example.test' }, false)
+    // The domain given to the router arrives as SERVICE_FQDN_ROUTER (bare domain); SERVICE_URL_ROUTER_8080 carries
+    // the internal port and must not reach the addresses (observed on Coolify: the owner link came out with :8080).
+    const fromRouter = template('compose.yml', { SERVICE_FQDN_ROUTER: 'shade.example.test', SERVICE_URL_ROUTER_8080: 'https://shade.example.test:8080' }, false)
     for (const role of API) {
       expect(fromRouter[role]!.environment?.SHADE_API_URL, role).toBe('https://shade.example.test')
       expect(fromRouter[role]!.environment?.SHADE_ADMIN_URL, role).toBe('https://shade.example.test')
     }
     // An address the operator sets wins.
-    expect(template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://shade.example.test', SHADE_API_URL: 'https://api.example.test' }, false).admin!.environment?.SHADE_API_URL).toBe('https://api.example.test')
+    expect(template('compose.yml', { SERVICE_FQDN_ROUTER: 'shade.example.test', SHADE_API_URL: 'https://api.example.test' }, false).admin!.environment?.SHADE_API_URL).toBe('https://api.example.test')
+    // No domain and no address: empty, and SHADE refuses to start in production without an address.
+    expect(template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://10.0.0.5:8080' }, false).admin!.environment?.SHADE_API_URL).toBe('')
     // Defaults stay overridable: SHADE reads an empty value as unset, so Coolify's blank leaves the default in force.
     const worker = services.worker!.environment!
     expect(compose).toContain('SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}')

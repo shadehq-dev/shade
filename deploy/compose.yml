@@ -8,7 +8,8 @@
 # small profile, compose.small.yml, runs the three roles in one `all` container instead, with what that gives up.
 # Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server of your own. On
 # Coolify it needs SHADE_IMAGE (the release to run) and one domain, given to the `router` service: SHADE_API_URL and
-# SHADE_ADMIN_URL default to it. Elsewhere set SHADE_IMAGE and SHADE_API_URL (in production SHADE refuses to start
+# SHADE_ADMIN_URL then default to https://<that domain> (SERVICE_FQDN_ROUTER, without the internal port that
+# SERVICE_URL_ROUTER_8080 carries). Elsewhere set SHADE_IMAGE and SHADE_API_URL (in production SHADE refuses to start
 # without an address). Set the other variables below in Coolify's environment (or a `.env` next to this file, never
 # committed) when you want them. No variable here is written in Compose's required form (a colon and a question mark):
 # Coolify would store the message as the value. A variable Coolify lists with an empty value reads as unset, so a
@@ -265,8 +266,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
-      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_URL_ROUTER_8080}}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
+      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_FLAVOUR: ${SHADE_FLAVOUR:-}
@@ -318,8 +319,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
-      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_URL_ROUTER_8080}}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
+      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_FLAVOUR: ${SHADE_FLAVOUR:-}
@@ -371,8 +372,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
-      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_URL_ROUTER_8080}}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
+      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_FLAVOUR: ${SHADE_FLAVOUR:-}
@@ -435,7 +436,7 @@ services:
         condition: service_healthy
 
   # The one address in front of SHADE: Coolify's proxy gives the domain to this service alone
-  # (SERVICE_URL_ROUTER_8080 below is that domain, with the port Coolify sends to), and this Caddy sends
+  # (SERVICE_FQDN_ROUTER, the domain without the port, becomes SHADE_API_URL below), and this Caddy sends
   # `/api/v1/account/*` to `public` and everything else to `admin`, from the same routes `shade install` writes for
   # an own server (apps/api/src/deploy/caddy.ts, copied into the `router-caddyfile` config below). HTTP only:
   # Coolify's proxy holds the certificate. Neither `admin` nor `public` gets a domain, so nothing needs a path, a port
