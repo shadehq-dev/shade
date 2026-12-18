@@ -22,8 +22,9 @@ test('switches webhooks off and on from the Settings screen: the screen goes, /a
     await page.goto('/settings#modules')
     await expect(page.locator('#modules')).toBeAttached()
     const card = page.getByTestId('module-switches')
-    // One switch per switchable module: accounts, ai, cache, data, files, notify, realtime, search, webhooks.
-    await expect(card.getByRole('switch')).toHaveCount(9)
+    // One switch per switchable module (switch: true in shade/exports/modules.ts): accounts, ai, business, cache,
+    // channels, consent, country-nl, data, files, kv, notify, programs, realtime, search, webhooks.
+    await expect(card.getByRole('switch')).toHaveCount(15)
     await expectAccessible(page)
     const webhooks = card.getByRole('switch', { name: 'Webhooks' })
     await expect(webhooks).toBeChecked()
