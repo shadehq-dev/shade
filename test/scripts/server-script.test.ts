@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -571,6 +571,19 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
     expect(run([...install, '--force'], { STUB_CA: STAGING }).calls).toContain('caddy reload')
     const changed = run([...install, '--force'], { STUB_CA: LIVE })
     expect(changed.calls).toContain('docker compose restart caddy')
+  })
+
+  it('prints numbered steps and writes every line to a timestamped log in SHADE_DIR', () => {
+    server(STAGING)
+    const result = run(install, { STUB_CA: STAGING })
+    expect(result.status, result.out).toBe(0)
+    expect(result.out).toContain('1/8 Checking the server')
+    expect(result.out).toContain('ok 8/8 The first admin and the backup target')
+    const logs = readdirSync(at(dir, 'etc')).filter(name => /^install-\d{8}-\d{6}\.log$/.test(name))
+    expect(logs).toHaveLength(1)
+    const text = readFileSync(at(dir, 'etc', logs[0]), 'utf8')
+    expect(text).toContain('1/8 Checking the server')
+    expect(text).toContain('SHADE runs.')
   })
 
   it('starts Caddy last, after every other container is healthy', () => {

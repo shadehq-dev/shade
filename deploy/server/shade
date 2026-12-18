@@ -22,9 +22,41 @@ REGISTRY=ghcr.io/shadehq-dev/shade
 # Docker Compose's `configs: content:`, which the compose file uses for Postgres's init script.
 COMPOSE_MIN=2.23.1
 
-say() { printf '%s\n' "$*"; }
-warn() { printf 'warning  %s\n' "$*" >&2; }
-fail() { printf 'shade: %s\n' "$*" >&2; exit 1; }
+# Step UI, like Coolify's installer: on a terminal, steps print as "  2/8  title …  ok 1.2s" in colour; every line
+# also lands in $SHADE_DIR/<command>-<date>.log. Off a terminal: plain "2/8 title" lines, same log.
+UI_TTY=0
+LOG=''
+STEP=0
+STEPS=0
+STEP_AT=0
+STEP_TITLE=''
+C_RESET=''
+C_BOLD=''
+C_DIM=''
+C_GREEN=''
+ui_say() { if [ -n "$LOG" ]; then printf '%s\n' "$*" | tee -a "$LOG"; else printf '%s\n' "$*"; fi; }
+say() { ui_say "$*"; }
+warn() { if [ -n "$LOG" ]; then printf 'warning  %s\n' "$*" | tee -a "$LOG" >&2; else printf 'warning  %s\n' "$*" >&2; fi; }
+fail() { if [ -n "$LOG" ]; then printf 'shade: %s\n' "$*" | tee -a "$LOG" >&2; else printf 'shade: %s\n' "$*" >&2; fi; exit 1; }
+ui_setup() {
+  cmd=$1
+  if mkdir -p "$SHADE_DIR" 2>/dev/null; then LOG="$SHADE_DIR/$cmd-$(date +%Y%m%d-%H%M%S).log" && : > "$LOG" || LOG=''; else LOG=''; fi
+  if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
+    UI_TTY=1
+    C_RESET=$(printf '\033[0m'); C_BOLD=$(printf '\033[1m'); C_DIM=$(printf '\033[2m'); C_GREEN=$(printf '\033[32m')
+  else
+    UI_TTY=0
+  fi
+  say "shade $cmd, $(date)${LOG:+ — log: $LOG}"
+}
+step_start() {
+  STEP=$((STEP + 1)); STEP_AT=$(date +%s); STEP_TITLE=$1
+  if [ "$UI_TTY" = 1 ]; then printf '  %s/%s  %s%s%s …\n' "$STEP" "$STEPS" "$C_BOLD" "$1" "$C_RESET" | tee -a "$LOG"; else ui_say "$STEP/$STEPS $1"; fi
+}
+step_done() {
+  d=$(( $(date +%s) - STEP_AT ))
+  if [ "$UI_TTY" = 1 ]; then printf '  %s/%s  %s%s%s  %sok %ds%s\n' "$STEP" "$STEPS" "$C_DIM" "$STEP_TITLE" "$C_RESET" "$C_GREEN" "$d" "$C_RESET" | tee -a "$LOG"; else ui_say "ok $STEP/$STEPS $STEP_TITLE (${d}s)"; fi
+}
 
 usage() {
   sed -n '4,11p' "$0" | sed 's/^# \{0,1\}//'
@@ -492,6 +524,8 @@ reload_proxy() {
 
 cmd_install() {
   image='' programs=0 admin=1 backup_url=''
+  ui_setup install
+  STEPS=8
   # On a terminal, ask for what the flags did not give rather than fail: the two settings every install needs, and
   # the backup target, which is easiest to give now.
   if [ -t 0 ] && [ -t 1 ]; then
@@ -527,34 +561,48 @@ cmd_install() {
     esac
   done
   [ -n "$image" ] || fail 'Give the SHADE version to install (--version 0.1.0), or an image (--image <ref>).'
+  step_start 'Checking the server'
   need_root install
   need_docker
   host_checks "$programs"
+  step_done
   # The domains must resolve before the first request; on a first install they are pointed here around now.
+  step_start 'Checking the domains’ DNS'
   for flag in --api-domain --admin-domain --site-domain; do
     if domain=$(arg_of "$flag" "$@"); then dns_check "$domain"; fi
   done
+  step_done
+  step_start 'Resolving and pulling the image'
   image=$(resolve_image "$image" install)
+  step_done
+  step_start 'Writing the configuration'
   mkdir -p -m 700 "$SHADE_DIR"
   # What an update that stopped halfway left is not part of a fresh install.
   rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
   # A forced install writes the Caddyfile again under a running Caddy.
   old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   run_installer "$image" "$@" || exit 1
-  say 'Starting SHADE...'
+  step_done
+  step_start 'Starting SHADE'
   # Caddy last: the first request after the domains point here never meets an admin that is still starting.
   behind=$(compose config --services | grep -vx caddy || true)
   # shellcheck disable=SC2086
   compose up -d $behind
+  step_done
+  step_start 'Waiting for the services to be healthy'
   for service in $behind; do
     wait_healthy "$service" 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
   done
+  step_done
+  step_start 'Starting the proxy (Caddy)'
   if compose config --services | grep -qx caddy; then
     compose up -d caddy
     [ -z "$old_ca" ] || reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" ''
     wait_healthy caddy 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
   fi
+  step_done
   check_restarts
+  step_start 'The first admin and the backup target'
   service=$(admin_service)
   admin_made=0
   if [ "$admin" = 1 ]; then
@@ -598,6 +646,7 @@ cmd_install() {
         || warn "The backup target was not set (see above); set it later: cd $SHADE_DIR && docker compose exec $service node console/backup-target.mjs set --url $backup_url --access-key-id <id>"
     fi
   fi
+  step_done
   say "SHADE runs. Point each domain's DNS (A and AAAA records) at this server; Caddy then gets their certificates."
   say 'Check it all with: shade doctor'
 }
