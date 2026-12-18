@@ -54,6 +54,8 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
     expect(addressProblem(`${API}/shade`, API)).toBe('SHADE_API_URL must be an address without a path, such as https://admin.example.com')
     expect(addressProblem(API, `${ADMIN}/?x=1`)).toBe('SHADE_ADMIN_URL must be an address without a path, such as https://admin.example.com')
     expect(addressProblem(API, 'ftp://admin.example.test')).toBe('SHADE_ADMIN_URL must start with https:// (or http:// for a local address)')
+    // A proxy that hands several domains to one service can pass a comma-separated list (Coolify's SERVICE_FQDN_*): refused at start, not a 404 on the owner route later.
+    expect(addressProblem('https://api.example.test,admin.example.test', API)).toBe('SHADE_API_URL is a list of addresses ("api.example.test,admin.example.test"), not one: set it to a single address, such as https://admin.example.com')
     expect(addressProblem(API, ADMIN)).toBeNull()
     expect(addressProblem('http://localhost:3000', 'http://localhost:3000')).toBeNull()
     const errors: string[] = []
