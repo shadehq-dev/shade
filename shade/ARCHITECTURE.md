@@ -20,7 +20,7 @@ decides, as built. The architecture test that holds the code to it is described 
 - **Migrations**: one Drizzle config reads every `*.sql.ts`; the migrations are in `shade/kernel/db/migrations`
   (`kernel/db/migrations/README.md`). Core's history started again with one baseline, `0000_baseline`.
 - **Tests**: in `shade/test/`, mirroring the source.
-- **Beside core**: `apps/api` (`apps/api/README.md`), `apps/admin`, and the published packages in `packages/`. `svg`
+- **Beside core**: `apps/api` (`apps/api/README.md`), `apps/dash`, and the published packages in `packages/`. `svg`
   (`@shadestack/svg`) is a package of its own without dependencies, the SVG upload allow-list, so core's media library
   needs no node tree for it. The frontend kit's packages (`tree`, `expressions`, `styles`, `interactions`, `a11y`,
   `render`, `client`, `astro`, `next`, `nuxt`, `sveltekit`) are in `shadehq-dev/shade-frontend`.
