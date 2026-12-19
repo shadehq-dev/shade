@@ -48,7 +48,7 @@ export interface AdminPolicyOptions {
  * - Nothing may frame the admin, forms only post here, and `<base>` and modules (`<object>`) are off.
  * - Plus the outside hosts the catalog's modules declare for their admin screens.
  */
-export function adminPolicy(options: AdminPolicyOptions): string {
+export function dashPolicy(options: AdminPolicyOptions): string {
   const media = new URL(options.mediaBaseUrl, 'http://localhost').origin
   const directives: [string, ...string[]][] = [
     ['default-src', '\'self\''],

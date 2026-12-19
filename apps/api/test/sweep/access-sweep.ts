@@ -89,7 +89,7 @@ export function accessSweep(file: string): void {
 
       runtime = testRuntime({
         SHADE_API_URL: ADMIN,
-        ADMIN_DIST: scratch,
+        DASH_DIST: scratch,
         STORAGE_LOCAL_ROOT: join(scratch, 'uploads'),
         MODULE_PACKAGES_DIR: join(scratch, 'module-packages'),
         // The approval flow's routes are served too (decision 0011 point 6): only admins reach them.

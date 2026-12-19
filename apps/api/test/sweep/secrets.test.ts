@@ -29,7 +29,7 @@ afterAll(() => rmSync(base, { recursive: true, force: true }))
 // postgres.js connects lazily: none of these requests touches the database.
 function app() {
   const runtime = testRuntime({
-    ADMIN_DIST: join(base, 'dash'),
+    DASH_DIST: join(base, 'dash'),
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: join(base, 'uploads')
   })
