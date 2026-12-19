@@ -47,7 +47,7 @@ describe('the doctor\'s proxy checks', () => {
         return { status: path === '/health' ? 503 : 200, body: '' }
       }
     })
-    expect(checks['proxy-domains']!.message).toMatch(/admin\.example\.com: connect ECONNREFUSED; www\.example\.com answered 502/)
+    expect(checks['proxy-domains']!.message).toMatch(/dash.example\.com: connect ECONNREFUSED; www\.example\.com answered 502/)
     expect(checks['proxy-health']).toMatchObject({ status: 'failed', message: expect.stringContaining('api.example.com/health answers 503') as string })
   })
 
