@@ -40,7 +40,7 @@ interface Service {
 
 /** The template as Compose reads it with only SHADE_API_URL set, as on a first start, or with `set` too. */
 function template(file = 'compose.yml', set: Record<string, string> = {}, withApiUrl = true): Record<string, Service> {
-  const env = { ...process.env, ...withApiUrl ? { SHADE_API_URL: 'https://admin.example.test' } : {}, ...set }
+  const env = { ...process.env, ...withApiUrl ? { SHADE_API_URL: 'https://dash.example.test' } : {}, ...set }
   const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/${file}`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
   if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/${file}: ${result.error?.message ?? result.stderr}`)
   return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services
@@ -48,17 +48,17 @@ function template(file = 'compose.yml', set: Record<string, string> = {}, withAp
 
 const services = template()
 const compose = readFileSync(`${root}deploy/compose.yml`, 'utf8')
-const API = ['admin', 'public', 'worker'] as const
+const API = ['dash', 'public', 'worker'] as const
 
 describe('the deployment template (decision 0018)', () => {
   it('runs Postgres, Redis and the three container roles as separate containers', () => {
-    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'router', 'secrets', 'worker'])
+    expect(Object.keys(services).sort()).toEqual(['dash', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'router', 'secrets', 'worker'])
     for (const role of API) expect(services[role]!.environment?.SHADE_API_ROLE).toBe(role)
     // Only the admin role migrates; the public and worker roles start after it.
-    expect(services.admin!.environment?.MIGRATE_ON_START).toBe('true')
+    expect(services.dash!.environment?.MIGRATE_ON_START).toBe('true')
     for (const role of ['public', 'worker'] as const) {
       expect(services[role]!.environment?.MIGRATE_ON_START).toBe('false')
-      expect(services[role]!.depends_on?.admin?.condition).toBe('service_healthy')
+      expect(services[role]!.depends_on?.dash?.condition).toBe('service_healthy')
     }
     // `all` (everything in one process) is the small profile's, compose.small.yml (decision 0004 point 3).
     for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
@@ -66,7 +66,7 @@ describe('the deployment template (decision 0018)', () => {
 
   // The drain delay (3 seconds) and the role's deadline (SHADE_STOP_GRACE_MS: 120 seconds on admin, which takes uploads,
   // else 30), with a margin; the roles' own defaults (apps/api/src/config.ts) are what the template relies on.
-  it.each([['admin', '2m10s', 'admin'], ['public', '40s', 'public'], ['worker', '40s', 'worker']] as const)('gives the %s role %s to stop, after its drain delay and its own deadline (decision 0004 point 13)', (name, grace) => {
+  it.each([['dash', '2m10s', 'dash'], ['public', '40s', 'public'], ['worker', '40s', 'worker']] as const)('gives the %s role %s to stop, after its drain delay and its own deadline (decision 0004 point 13)', (name, grace) => {
     expect(services[name]!.stop_grace_period).toBe(grace)
     expect(services[name]!.environment?.SHADE_STOP_GRACE_MS).toBeUndefined()
     expect(services[name]!.environment?.SHADE_DRAIN_DELAY_MS).toBeUndefined()
@@ -82,7 +82,7 @@ describe('the deployment template (decision 0018)', () => {
     for (const role of API) expect(services[role]!.environment?.SHADE_HEALTH_PORT, role).toBeUndefined()
   })
 
-  it.each([['compose.yml', ['admin', 'public']], ['compose.small.yml', ['shade']]] as const)('has the own-server template (%s) listen when ready: the routed roles get a health port of their own', (file, names) => {
+  it.each([['compose.yml', ['dash', 'public']], ['compose.small.yml', ['shade']]] as const)('has the own-server template (%s) listen when ready: the routed roles get a health port of their own', (file, names) => {
     const own = template(`server/${file}`, { SHADE_IMAGE: 'shade:test' })
     for (const name of names) expect(own[name]!.environment?.SHADE_HEALTH_PORT, name).toBe('4001')
     // Nothing publishes it: only Caddy publishes ports.
@@ -91,10 +91,10 @@ describe('the deployment template (decision 0018)', () => {
 
   it('always has a worker: the same image and settings, the instance\'s database and Redis, no port, and time to end a run (decision 0004 point 3)', () => {
     const worker = services.worker!
-    expect(worker.image).toBe(services.admin!.image)
-    expect(worker.environment?.DATABASE_URL).toBe(services.admin!.environment?.DATABASE_URL)
-    expect(worker.environment?.REDIS_URL).toBe(services.admin!.environment?.REDIS_URL)
-    expect(worker.environment?.APP_SECRET).toBe(services.admin!.environment?.APP_SECRET)
+    expect(worker.image).toBe(services.dash!.image)
+    expect(worker.environment?.DATABASE_URL).toBe(services.dash!.environment?.DATABASE_URL)
+    expect(worker.environment?.REDIS_URL).toBe(services.dash!.environment?.REDIS_URL)
+    expect(worker.environment?.APP_SECRET).toBe(services.dash!.environment?.APP_SECRET)
     expect(worker.ports ?? []).toEqual([])
     // The schedules' runs get 30 seconds to end (the scheduler's stop), inside the container's stop grace.
     expect(worker.stop_grace_period).toBe('40s')
@@ -140,12 +140,12 @@ ${written}`).toBe(written)
     const fromRouter = template('compose.yml', { SERVICE_FQDN_ROUTER: 'shade.example.test', SERVICE_URL_ROUTER_8080: 'https://shade.example.test:8080' }, false)
     for (const role of API) {
       expect(fromRouter[role]!.environment?.SHADE_API_URL, role).toBe('https://shade.example.test')
-      expect(fromRouter[role]!.environment?.SHADE_ADMIN_URL, role).toBe('https://shade.example.test')
+      expect(fromRouter[role]!.environment?.SHADE_DASH_URL, role).toBe('https://shade.example.test')
     }
     // An address the operator sets wins.
-    expect(template('compose.yml', { SERVICE_FQDN_ROUTER: 'shade.example.test', SHADE_API_URL: 'https://api.example.test' }, false).admin!.environment?.SHADE_API_URL).toBe('https://api.example.test')
+    expect(template('compose.yml', { SERVICE_FQDN_ROUTER: 'shade.example.test', SHADE_API_URL: 'https://api.example.test' }, false).dash!.environment?.SHADE_API_URL).toBe('https://api.example.test')
     // No domain and no address: empty, and SHADE refuses to start in production without an address.
-    expect(template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://10.0.0.5:8080' }, false).admin!.environment?.SHADE_API_URL).toBe('')
+    expect(template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://10.0.0.5:8080' }, false).dash!.environment?.SHADE_API_URL).toBe('')
     // Defaults stay overridable: SHADE reads an empty value as unset, so Coolify's blank leaves the default in force.
     const worker = services.worker!.environment!
     expect(compose).toContain('SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}')
@@ -221,7 +221,7 @@ ${written}`).toBe(written)
     const writable = [...(service.volumes ?? []).filter(volume => !volume.read_only).map(volume => volume.target), ...(service.tmpfs ?? []).map(mount => mount.split(':')[0])]
     // The worker's server packages are on a tmpfs of their own (`/app/packages`); the admin writes the backup target into
     // the backup secrets folder (console/backup-target.ts), which the worker only reads.
-    expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages') && !(name === 'admin' && path === '/app/secrets/backup'))).toEqual([])
+    expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages') && !(name === 'dash' && path === '/app/secrets/backup'))).toEqual([])
     // The admin's data is a named volume (media, module packages); never a folder of the host.
     for (const volume of service.volumes ?? []) expect(volume.type, volume.target).toBe('volume')
   })
@@ -254,7 +254,7 @@ ${written}`).toBe(written)
 
   it('generates the secrets on the first start, before anything else, and asks the operator for none (decision 0004 point 17)', () => {
     const secrets = services.secrets!
-    expect(secrets.image).toBe(services.admin!.image)
+    expect(secrets.image).toBe(services.dash!.image)
     expect([secrets.command ?? []].flat()).toEqual(['node', 'console/generate-secrets.mjs'])
     expect(secrets.environment?.SHADE_SECRETS_DIR).toBe('/app/secrets')
     expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets/app:false', 'secrets-owner:/app/secrets/owner:false', 'secrets-backup:/app/secrets/backup:false', 'secrets-backup-role:/app/secrets/backup-role:false', 'secrets-database:/app/secrets/database:false'])
@@ -268,7 +268,7 @@ ${written}`).toBe(written)
       expect(service.depends_on?.secrets?.condition, name).toBe('service_completed_successfully')
       const mounts = service.volumes?.filter(volume => volume.source?.startsWith('secrets')) ?? []
       expect(mounts.length, name).toBeGreaterThan(0)
-      for (const mount of mounts) expect(mount.read_only, `${name} ${mount.source}`).toBe(name === 'admin' && mount.source === 'secrets-backup' ? undefined : true)
+      for (const mount of mounts) expect(mount.read_only, `${name} ${mount.source}`).toBe(name === 'dash' && mount.source === 'secrets-backup' ? undefined : true)
     }
     // No `:?` left: Compose reads the file with SHADE_API_URL alone, and an address without a password takes the generated one.
     expect(compose).not.toMatch(/(APP_SECRET|PASSWORD):\?/)
@@ -282,19 +282,19 @@ ${written}`).toBe(written)
     const mounting = (volume: string) => Object.entries(services).filter(([, service]) => service.volumes?.some(each => each.source === volume)).map(([name]) => name).sort()
     expect(mounting('secrets-database')).toEqual(['postgres', 'secrets'])
     // The database owner's password: the admin, which migrates, and Postgres, which makes the role.
-    expect(mounting('secrets-owner')).toEqual(['admin', 'postgres', 'secrets'])
+    expect(mounting('secrets-owner')).toEqual(['dash', 'postgres', 'secrets'])
     // The backup key and the bucket's keys never reach the database of record: the backup role's password is apart.
-    expect(mounting('secrets-backup')).toEqual(['admin', 'postgres-rehearsal', 'secrets', 'worker'])
+    expect(mounting('secrets-backup')).toEqual(['dash', 'postgres-rehearsal', 'secrets', 'worker'])
     expect(mounting('secrets-backup-role')).toEqual(['postgres', 'secrets', 'worker'])
-    expect(mounting('secrets')).toEqual(['admin', 'postgres', 'public', 'redis', 'secrets', 'worker'])
+    expect(mounting('secrets')).toEqual(['dash', 'postgres', 'public', 'redis', 'secrets', 'worker'])
     expect(services.public!.environment?.SHADE_BACKUP_KEY).toBeUndefined()
     // Only the admin writes in it (the backup target); every other container reads it.
     const writing = Object.entries(services).filter(([name, service]) => name !== 'secrets' && service.volumes?.some(each => each.source === 'secrets-backup' && !each.read_only)).map(([name]) => name)
-    expect(writing).toEqual(['admin'])
+    expect(writing).toEqual(['dash'])
   })
 
   it('leaves the backup target\'s variables empty unless set, so the backup-target command\'s file is not shadowed by a default', () => {
-    for (const role of ['admin', 'worker'] as const) {
+    for (const role of ['dash', 'worker'] as const) {
       for (const name of ['SHADE_BACKUP_URL', 'SHADE_BACKUP_S3_ENDPOINT', 'SHADE_BACKUP_S3_REGION', 'SHADE_BACKUP_S3_ACCESS_KEY_ID', 'SHADE_BACKUP_S3_SECRET_ACCESS_KEY', 'SHADE_BACKUP_S3_FORCE_PATH_STYLE']) {
         expect(services[role]!.environment?.[name], `${role} ${name}`).toBe('')
       }
@@ -306,10 +306,10 @@ ${written}`).toBe(written)
     for (const name of ['secrets', ...API]) expect(set[name]!.environment?.APP_SECRET, name).toBe('x'.repeat(48))
     for (const name of ['secrets', 'postgres', ...API]) expect(set[name]!.environment?.SHADE_DB_PASSWORD, name).toBe('dbpassword')
     // The owner's password reaches the admin alone of SHADE's containers, the backup role's the worker alone.
-    for (const name of ['secrets', 'postgres', 'admin']) expect(set[name]!.environment?.SHADE_DB_OWNER_PASSWORD, name).toBe('ownerpassword')
+    for (const name of ['secrets', 'postgres', 'dash']) expect(set[name]!.environment?.SHADE_DB_OWNER_PASSWORD, name).toBe('ownerpassword')
     for (const name of ['secrets', 'postgres', 'worker']) expect(set[name]!.environment?.SHADE_DB_BACKUP_PASSWORD, name).toBe('backuppassword')
     for (const name of ['public', 'worker']) expect(set[name]!.environment?.SHADE_DB_OWNER_PASSWORD, name).toBeUndefined()
-    for (const name of ['public', 'admin']) expect(set[name]!.environment?.SHADE_DB_BACKUP_PASSWORD, name).toBeUndefined()
+    for (const name of ['public', 'dash']) expect(set[name]!.environment?.SHADE_DB_BACKUP_PASSWORD, name).toBeUndefined()
     for (const name of ['secrets', 'redis', ...API]) expect(set[name]!.environment?.REDIS_PASSWORD, name).toBe('redispassword')
     expect(set.postgres!.environment?.POSTGRES_PASSWORD).toBe('superpassword')
     // The bootstrap superuser's password reaches only the database's container and the one that generates.
@@ -329,7 +329,7 @@ ${written}`).toBe(written)
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).not.toBe(worker.DATABASE_URL)
     // The admin migrates, so it takes the backup before a new image's migrations; the public role needs no backup settings.
-    expect(services.admin!.environment?.SHADE_BACKUP_BEFORE_MIGRATE).toBe('true')
+    expect(services.dash!.environment?.SHADE_BACKUP_BEFORE_MIGRATE).toBe('true')
     expect(services.public!.environment?.SHADE_BACKUP_URL).toBeUndefined()
   })
 
@@ -380,12 +380,12 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
   })
 
   it('gives the one container what every API container of the template has', () => {
-    const admin = services.admin!
+    const admin = services.dash!
     expect(shade.image).toBe(admin.image)
     for (const key of ['DATABASE_URL', 'REDIS_URL', 'APP_SECRET', 'SHADE_API_URL', 'STORAGE_DRIVER'] as const) expect(shade.environment?.[key], key).toBe(admin.environment?.[key])
     // Every setting the template's roles take, but the role, the worker's own packages folder and the rehearsal's scratch database.
     const own = new Set(['SHADE_API_ROLE', 'MIGRATE_ON_START', 'MODULE_PACKAGES_DIR', 'SHADE_BACKUP_REHEARSAL_DATABASE_URL', 'REHEARSAL_POSTGRES_PASSWORD'])
-    const roles = new Set(['admin', 'public', 'worker'].flatMap(role => Object.keys(services[role]!.environment ?? {})).filter(key => !own.has(key)))
+    const roles = new Set(['dash', 'public', 'worker'].flatMap(role => Object.keys(services[role]!.environment ?? {})).filter(key => !own.has(key)))
     expect([...roles].filter(key => !(key in (shade.environment ?? {})))).toEqual([])
     expect(shade.read_only).toBe(true)
     expect(shade.tmpfs?.map(mount => mount.split(':')[0])).toEqual(['/tmp'])
@@ -445,7 +445,7 @@ const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_STAR
 const initScript = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
 
 describe.each([
-  { file: 'compose.yml' as const, names: ['admin', 'caddy', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'worker'], coolify: () => services },
+  { file: 'compose.yml' as const, names: ['caddy', 'dash', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'worker'], coolify: () => services },
   { file: 'compose.small.yml' as const, names: ['caddy', 'postgres', 'redis', 'shade'], coolify: () => template('compose.small.yml') }
 ])('the server\'s deploy/server/$file', ({ file, names, coolify }) => {
   const server = serverTemplate(file)
@@ -479,7 +479,7 @@ describe.each([
       const role = service.environment!.SHADE_API_ROLE!
       expect(files, name).toEqual([
         '/run/shade/shade.env',
-        ...role === 'admin' || role === 'all' ? ['/run/shade/shade-owner.env'] : [],
+        ...role === 'dash' || role === 'all' ? ['/run/shade/shade-owner.env'] : [],
         ...role === 'worker' || role === 'all' ? ['/run/shade/shade-backup.env'] : []
       ])
       expect(service.volumes?.filter(volume => volume.type === 'bind' && volume.target.startsWith('/run/shade/')).map(volume => volume.target), name).toEqual(files)

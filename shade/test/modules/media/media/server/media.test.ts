@@ -74,7 +74,7 @@ describe('media service', () => {
     actor,
     via: 'admin'
   } as ServiceContext, {
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const admin = () => context()
@@ -92,7 +92,7 @@ describe('media service', () => {
     const media = await uploadMedia(admin(), { filename: '../../holiday\u0007.png', claimedMime: 'image/png', data: await photo(700, 350) })
     expect(media).toMatchObject({ filename: 'holiday.png', mime: 'image/jpeg', width: 700, height: 350, alt: '', focal: null })
     expect(media.storageKey).toMatch(/^media\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/)
-    expect(media.url).toBe(`https://admin.example.com/uploads/${media.storageKey}`)
+    expect(media.url).toBe(`https://dash.example.com/uploads/${media.storageKey}`)
     expect(media.variants.map(v => `${v.width}.${v.format}`)).toEqual(['320.avif', '320.webp', '640.avif', '640.webp', '700.avif', '700.webp'])
     expect(await files()).toBe(7)
 
@@ -521,7 +521,7 @@ describe('media service', () => {
     }
     const gone = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(40, 40) })
     const later = await uploadMedia(admin(), { filename: 'later.jpg', data: await photo(40, 40) })
-    const urlsOf = (media: typeof gone) => [media.storageKey, ...media.variants.map(variant => variant.storageKey)].map(key => `https://admin.example.com/uploads/${key}`)
+    const urlsOf = (media: typeof gone) => [media.storageKey, ...media.variants.map(variant => variant.storageKey)].map(key => `https://dash.example.com/uploads/${key}`)
     await deleteMedia(admin(), gone.id)
     await listen()
     expect(heard).toEqual([])

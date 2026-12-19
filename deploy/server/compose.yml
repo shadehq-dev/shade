@@ -3,7 +3,7 @@
 # file of its own instead of the container's configuration, so `docker inspect` shows none:
 # - SHADE's containers read /etc/shade/shade.env, mounted read-only (SHADE_ENV_FILE); SHADE refuses to start when
 #   other users of the server can read it. Only the container role and its few settings are set here. The database
-#   owner's address is in shade-owner.env, mounted in the admin only, and the backup role's in shade-backup.env, in the
+#   owner's address is in shade-owner.env, mounted in the dash only, and the backup role's in shade-backup.env, in the
 #   worker only (decision 0007 point 9; deploy/compose.yml's notes on Postgres).
 # - Postgres reads its passwords from files (POSTGRES_PASSWORD_FILE), and Redis its password from its config file.
 # - Caddy (the `proxy` profile, which `shade` switches on) is the only container with published ports, 80 and 443;
@@ -127,13 +127,13 @@ services:
       retries: 20
     <<: *logging
 
-  admin:
+  dash:
     <<: *api
-    # The drain delay (3 s) and the admin's deadline (120 s, for uploads), with a margin.
+    # The drain delay (3 s) and the dash's deadline (120 s, for uploads), with a margin.
     stop_grace_period: 130s
     environment:
       SHADE_ENV_FILE: /run/shade/shade.env,/run/shade/shade-owner.env
-      SHADE_API_ROLE: admin
+      SHADE_API_ROLE: dash
       # The API's port (4000, the proxy's) opens only once this container is ready; the health check asks this one.
       SHADE_HEALTH_PORT: '4001'
       MIGRATE_ON_START: 'true'
@@ -147,7 +147,7 @@ services:
     environment:
       SHADE_ENV_FILE: /run/shade/shade.env
       SHADE_API_ROLE: public
-      # As on admin.
+      # As on dash.
       SHADE_HEALTH_PORT: '4001'
       MIGRATE_ON_START: 'false'
     volumes:
@@ -160,7 +160,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      admin:
+      dash:
         condition: service_healthy
 
   worker:
@@ -182,7 +182,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      admin:
+      dash:
         condition: service_healthy
 
   # HTTPS for every domain. Its routes and certificates are files in /etc/shade (the Caddyfile, caddy-data/).

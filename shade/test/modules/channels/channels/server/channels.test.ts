@@ -80,7 +80,7 @@ describe('channels (decision 0013)', () => {
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
-  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, adminUrl: 'https://admin.example' } as ServiceContext)
+  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, dashUrl: 'https://admin.example' } as ServiceContext)
   const deskCtx = () => asModule(ctx(null), 'desk')
   /** Sends a message as the desk would, in its change's transaction, and runs the queue as the worker would. */
   const send = async (kind: string, message: Parameters<typeof sendChannelMessage>[2]) => {

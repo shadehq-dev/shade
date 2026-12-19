@@ -47,7 +47,7 @@ describe('the backup target in the secrets-backup volume', () => {
     expect(readdirSync(join(dir, 'backup'))).toEqual([BACKUP_TARGET_FILE])
     if (process.platform !== 'win32') expect(statSync(join(dir, 'backup', BACKUP_TARGET_FILE)).mode & 0o777).toBe(0o400)
     expect(readBackupTargetFile(dir)).toEqual(TARGET)
-    for (const role of ['admin', 'worker', 'all']) {
+    for (const role of ['dash', 'worker', 'all']) {
       const env = start(dir, { SHADE_API_ROLE: role })
       expect(readEnvFiles(env), role).toBeNull()
       const { backups } = loadConfig(env)
@@ -103,13 +103,13 @@ describe('the backup target in the secrets-backup volume', () => {
   it('stops the start when it cannot be used, but the commands that report or replace it go on and say why', () => {
     const dir = instanceDir()
     writeFileSync(join(dir, 'backup', BACKUP_TARGET_FILE), 'not json', { mode: 0o400 })
-    expect(readEnvFiles(start(dir, { SHADE_API_ROLE: 'admin' }))).toContain('remove it with clear')
-    const env = start(dir, { SHADE_API_ROLE: 'admin', SHADE_BACKUP_S3_REGION: 'nl-ams' })
+    expect(readEnvFiles(start(dir, { SHADE_API_ROLE: 'dash' }))).toContain('remove it with clear')
+    const env = start(dir, { SHADE_API_ROLE: 'dash', SHADE_BACKUP_S3_REGION: 'nl-ams' })
     expect(readEnvFiles(env, { backupTarget: 'report' })).toBeNull()
     expect(backupTargetProblem()).toContain('is not JSON')
     expect(backupTargetSources().filter(source => source.origin !== 'unset')).toEqual([{ name: 'SHADE_BACKUP_S3_REGION', origin: 'environment' }])
     writeBackupTargetFile(dir, TARGET)
-    expect(readEnvFiles(start(dir, { SHADE_API_ROLE: 'admin' }), { backupTarget: 'report' })).toBeNull()
+    expect(readEnvFiles(start(dir, { SHADE_API_ROLE: 'dash' }), { backupTarget: 'report' })).toBeNull()
     expect(backupTargetProblem()).toBeNull()
   })
 
@@ -132,7 +132,7 @@ describe('the public role and the backup settings', () => {
   it('starts with a backup target and no backup key, and takes no backups; the other roles still refuse that', () => {
     expect(loadConfig({ ...COOLIFY, SHADE_API_ROLE: 'public' }).backups).toBeNull()
     expect(loadConfig({ ...COOLIFY, SHADE_API_ROLE: 'public', SHADE_BACKUP_URL: 'not a bucket', SHADE_BACKUP_CRON: 'never' }).backups).toBeNull()
-    for (const role of ['admin', 'worker', 'all']) expect(refusal({ ...COOLIFY, SHADE_API_ROLE: role })[0], role).toContain('SHADE_BACKUP_KEY is required with SHADE_BACKUP_URL')
+    for (const role of ['dash', 'worker', 'all']) expect(refusal({ ...COOLIFY, SHADE_API_ROLE: role })[0], role).toContain('SHADE_BACKUP_KEY is required with SHADE_BACKUP_URL')
     expect(loadConfig({ ...COOLIFY, SHADE_API_ROLE: 'worker', SHADE_BACKUP_KEY: key }).backups).not.toBeNull()
   })
 

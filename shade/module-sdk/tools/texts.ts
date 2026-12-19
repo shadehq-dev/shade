@@ -17,7 +17,7 @@ import type {} from '../../exports/manifest-parts.ts'
  * missing or left over; a module's tests expect it to be empty (`@shadestack/module-sdk/testing`).
  */
 
-/** Translation keys (`commerce.settings.vat`) go through the admin's i18n instead. */
+/** Translation keys (`commerce.settings.vat`) go through the dash's i18n instead. */
 const KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/
 
 interface Node { [key: string]: unknown }
@@ -105,7 +105,7 @@ function textsOf(value: unknown, prefix = ''): [string, string][] {
 }
 
 /**
- * A text the admin's i18n takes for HTML (`<name>`, `</b>`): in development it refuses the whole file, and then every
+ * A text the dash's i18n takes for HTML (`<name>`, `</b>`): in development it refuses the whole file, and then every
  * text of that language, core's too, shows as its key.
  */
 const HTML_LIKE = /<\/?[A-Za-z]/
@@ -133,9 +133,9 @@ export function checkModuleTexts(plugin: ShadeModule, dir: string): string[] {
   for (const key of nlKeys) if (!enKeys.includes(key)) problems.push(`en.json lacks ${key}`)
   for (const [file, texts] of [['en.json', en], ['nl.json', nl]] as const) {
     for (const [key, text] of textsOf(texts)) {
-      if (HTML_LIKE.test(text)) problems.push(`${file}'s ${key} looks like HTML (${text.match(HTML_LIKE)![0]}…): the admin refuses the whole file, so write it without angle brackets`)
+      if (HTML_LIKE.test(text)) problems.push(`${file}'s ${key} looks like HTML (${text.match(HTML_LIKE)![0]}…): the dash refuses the whole file, so write it without angle brackets`)
       // The admin's i18n reads `@` as a link to another text and refuses the whole file on a bad one, as for HTML.
-      if (text.replaceAll('{\'@\'}', '').includes('@')) problems.push(`${file}'s ${key} has a bare @: the admin refuses the whole file, so write it {'@'}`)
+      if (text.replaceAll('{\'@\'}', '').includes('@')) problems.push(`${file}'s ${key} has a bare @: the dash refuses the whole file, so write it {'@'}`)
     }
   }
 

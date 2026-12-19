@@ -32,8 +32,8 @@ core's calendars (decision 0002 point 22).
     audited as `time-rules.update`;
   - `deleteTimeRules(ctx, key)`; a removed module's rules are backed up and forgotten (`time-rules`).
   - Each answer is `TimeRulesRecord`: `key`, `rules`, the site's `timeZone`, `updatedAt`.
-- Admin: `admin/components/OpeningHoursField.vue` (`v-model` on the rules, `timeZone`, `disabled`), auto-imported into
-  the admin by `apps/admin/modules/shade-modules.ts`; texts under `timeRules.*` in `admin/locales`.
+- Admin: `dash/components/OpeningHoursField.vue` (`v-model` on the rules, `timeZone`, `disabled`), auto-imported into
+  the admin by `apps/dash/modules/shade-modules.ts`; texts under `timeRules.*` in `dash/locales`.
 - SDK (experimental): the shared names in `shade/module-sdk/shared.ts` (and so the server and site entries),
   `ensureTimeRules`, `findTimeRules`, `saveTimeRules`, `deleteTimeRules`, `SaveTimeRulesInput` and `TimeRulesRecord`
   in `shade/module-sdk/server.ts`.

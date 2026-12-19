@@ -81,8 +81,8 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
     Settings › Email › Messages (`/email/messages`).
   - API: `GET /api/email/templates`, `POST /api/email/templates/:id/test`, and with the session only
     `PUT /api/email/templates/:id/:language` and `DELETE /api/email/templates/:id/:language?baseUpdatedAt=`.
-  - Admin: `admin/components/EmailTabs.vue` (Settings and Messages), `admin/pages/email/messages/index.vue` (the list,
-    grouped) and `admin/pages/email/messages/[id].vue` (a tab per language of the email, named by `Intl.DisplayNames` in
+  - Admin: `dash/components/EmailTabs.vue` (Settings and Messages), `dash/pages/email/messages/index.vue` (the list,
+    grouped) and `dash/pages/email/messages/[id].vue` (a tab per language of the email, named by `Intl.DisplayNames` in
     the admin's language (`useLanguages().nameOf`), editing one at a time, the placeholders inserted at the cursor, the
     preview, Save, Reset to default, Send test to me).
 
@@ -172,7 +172,7 @@ Facts the guide used to give, kept here for developers.
 - Settings validation lives in `shade/modules/email/email/shared/email.ts` (sender name 1-100, sender address max 254, SMTP
   host name max 253 or empty, port 1-65535); `EmailMessage`: 1-50 recipients, subject 1-200, body max 100,000, optional
   reply-to; callers strip line breaks from header values (subject, reply-to, names). Admin screen:
-  `shade/modules/email/email/admin/pages/email.vue`, sidebar entry `/email` (icon `i-lucide-mail`), shown with
+  `shade/modules/email/email/dash/pages/email.vue`, sidebar entry `/email` (icon `i-lucide-mail`), shown with
   `settings.update`.
 
 ## Bounces and complaints (decision 0013 point 22)
@@ -225,8 +225,8 @@ Facts the guide used to give, kept here for developers.
 - API: `GET/POST /api/email/suppressions`, `DELETE /api/email/suppressions/:id`, `POST /api/email/webhook/renew`
   (`apps/api/src/http/controllers/email.ts`), and `POST /api/v1/account/email/events/:token` (`routes/account.ts`, rate
   limit `email.events`).
-- Admin: `admin/components/EmailSuppressions.vue` (Blocked addresses), the webhook on the Brevo card and the new
-  statuses in `admin/pages/email.vue`.
+- Admin: `dash/components/EmailSuppressions.vue` (Blocked addresses), the webhook on the Brevo card and the new
+  statuses in `dash/pages/email.vue`.
 - Tests: `shade/test/modules/email/email/server/suppressions.test.ts`, `events.test.ts`, `shade/test/modules/email/email/server/drivers/smtp.test.ts`;
   `shade/test/modules/notify/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
   `shade/test/modules/errors/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.

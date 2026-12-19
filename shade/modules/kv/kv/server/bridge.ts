@@ -1,5 +1,5 @@
 import { registerKvBridge } from '../../../packages/packages/server/index.ts'
-import { readAdminKvValue, writeAdminKvValue } from './admin-values.ts'
+import { readDashKvValue, writeDashKvValue } from './admin-values.ts'
 import { kvRowsOf, moduleKv } from './kv.ts'
 
 /*
@@ -10,6 +10,6 @@ import { kvRowsOf, moduleKv } from './kv.ts'
 registerKvBridge('kv', {
   rowsOf: (ctx, plugin) => kvRowsOf(ctx, plugin),
   moduleKv: ctx => moduleKv(ctx),
-  readAdminValue: (ctx, plugin, key) => readAdminKvValue(ctx, plugin, key),
-  writeAdminValue: (ctx, plugin, key, value, baseUpdatedAt) => writeAdminKvValue(ctx, plugin, key, value, baseUpdatedAt)
+  readDashValue: (ctx, plugin, key) => readDashKvValue(ctx, plugin, key),
+  writeDashValue: (ctx, plugin, key, value, baseUpdatedAt) => writeDashKvValue(ctx, plugin, key, value, baseUpdatedAt)
 })

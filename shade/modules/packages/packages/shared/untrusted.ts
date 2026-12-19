@@ -58,23 +58,23 @@ export const SandboxSettingField = z.discriminatedUnion('kind', [
 export type SandboxSettingField = z.infer<typeof SandboxSettingField>
 
 /** A text in the admin's languages: English always, Dutch when given (English otherwise). */
-const AdminText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
+const DashText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
 
 /**
  * An admin page described with fields (decision 0011): a form SHADE renders in the admin, for admins. What is saved
  * is kept in the module's own kv under `admin:<slug>`, where its code reads it.
  */
-export const SandboxAdminPage = z.object({
+export const SandboxDashPage = z.object({
   slug: Name,
-  title: AdminText(60),
-  description: AdminText(300).optional(),
+  title: DashText(60),
+  description: DashText(300).optional(),
   icon: z.string().regex(/^i-lucide-[a-z0-9-]+$/, 'Use a Lucide icon such as i-lucide-star').optional(),
   fields: z.array(SandboxSettingField).min(1).max(30)
 }).strict()
-export type SandboxAdminPage = z.infer<typeof SandboxAdminPage>
+export type SandboxDashPage = z.infer<typeof SandboxDashPage>
 
 /** The kv key an admin page's values are kept under. */
-export const adminPageKey = (slug: string) => `admin:${slug}`
+export const dashPageKey = (slug: string) => `admin:${slug}`
 
 export const SandboxRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
@@ -160,7 +160,7 @@ export const SandboxPackageFile = z.object({
    */
   schedules: z.array(SandboxSchedule).max(MAX_SANDBOX_SCHEDULES, `At most ${MAX_SANDBOX_SCHEDULES} schedules`).default([]),
   /** Admin pages described with fields (decision 0011). */
-  adminPages: z.array(SandboxAdminPage).max(5).default([]),
+  dashPages: z.array(SandboxDashPage).max(5).default([]),
   /**
    * What it hands other modules by name and key (decision 0012, a manifest's `contributes`): plain JSON, such as
    * components for the website editor; the loader checks its shape and the receiver its content.
@@ -185,9 +185,9 @@ export const SandboxPackageFile = z.object({
   for (const secret of file.settings?.secrets ?? []) {
     if (fields.find(field => field.name === secret)?.kind !== 'text') issue.addIssue({ code: 'custom', path: ['settings', 'secrets'], message: `"${secret}" must be a text setting` })
   }
-  unique(file.adminPages.map(page => page.slug), 'adminPages')
+  unique(file.dashPages.map(page => page.slug), 'dashPages')
   unique(file.schedules.map(schedule => schedule.name), 'schedules')
-  file.adminPages.forEach((page, index) => unique(page.fields.map(field => field.name), `adminPages.${index}.fields`))
+  file.dashPages.forEach((page, index) => unique(page.fields.map(field => field.name), `dashPages.${index}.fields`))
   const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
   unique(routes, 'routes')
   file.routes.forEach((route, index) => {
@@ -227,9 +227,9 @@ export interface ModuleConsent {
   /** The events it hears. */
   on: string[]
   /** Admin pages it adds, by their English title. */
-  adminPages: string[]
+  dashPages: string[]
   /** The version installed now, if any. */
-  installed: { version: string, capabilities: SandboxCapability[], hosts: string[], adminPages: string[] } | null
+  installed: { version: string, capabilities: SandboxCapability[], hosts: string[], dashPages: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
   /** The consent generated from its capabilities declaration (decision 0011), what the screen shows. */

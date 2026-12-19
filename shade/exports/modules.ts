@@ -40,7 +40,7 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'files', parts: ['files'], always: false, switch: true }),
   defineModule({ name: 'cache', parts: ['cache'], always: false, switch: true }),
   defineModule({ name: 'ai', parts: ['ai'], always: false, switch: true }),
-  defineModule({ name: 'admin-shell', parts: ['dashboard'], always: true }),
+  defineModule({ name: 'dash-shell', parts: ['dashboard'], always: true }),
   defineModule({ name: 'packages', parts: ['packages'], always: true }),
   defineModule({ name: 'programs', parts: ['programs'], always: false, switch: true }),
   defineModule({ name: 'contacts', parts: ['contacts'], always: true }),

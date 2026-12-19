@@ -16,7 +16,7 @@ import type { SandboxPackageFile, SandboxSchedule } from '../shared/untrusted.ts
  */
 
 /** What a sandbox package carries that its capabilities are read from: the stored manifest is the file without its code. */
-export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'routes' | 'adminPages'> & Partial<Pick<SandboxPackageFile, 'on' | 'schedules'>>
+export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'routes' | 'dashPages'> & Partial<Pick<SandboxPackageFile, 'on' | 'schedules'>>
 
 /**
  * A sandbox package's schedule as a module's (decision 0011 point 20): its interval in milliseconds, or its cron
@@ -47,22 +47,22 @@ function lineModule(manifest: SandboxManifest): ShadeModule {
 }
 
 /** The lines a sandbox package's own parts give its untrusted-only entries: admin pages by title. */
-function sandboxLines(manifest: SandboxManifest): Partial<Record<'adminPages', string[]>> {
-  return manifest.adminPages.length ? { adminPages: manifest.adminPages.map(page => page.title.en).sort() } : {}
+function sandboxLines(manifest: SandboxManifest): Partial<Record<'dashPages', string[]>> {
+  return manifest.dashPages.length ? { dashPages: manifest.dashPages.map(page => page.title.en).sort() } : {}
 }
 
 /** A sandbox package's capabilities, resolved. Throws an Error naming every problem of a declaration this SHADE cannot read. */
 export function sandboxCapabilitiesOf(manifest: SandboxManifest): ResolvedCapabilities {
   const resolved = resolveCapabilities(lineModule(manifest), manifest.capabilities)
   const lines = sandboxLines(manifest)
-  if (resolved.adminPages) resolved.adminPages = { ...resolved.adminPages, lines: lines.adminPages ?? [] }
+  if (resolved.dashPages) resolved.dashPages = { ...resolved.dashPages, lines: lines.dashPages ?? [] }
   return resolved
 }
 
 /** What a sandbox package's own parts need: its routes (`http`), events, schedules and admin pages. */
 function sandboxDerivedCapabilities(manifest: SandboxManifest): ResolvedCapabilities {
   const derived = derivedCapabilities(lineModule(manifest))
-  for (const [name, lines] of Object.entries(sandboxLines(manifest)) as ['adminPages', string[]][]) derived[name] = { need: 'required', params: {}, lines }
+  for (const [name, lines] of Object.entries(sandboxLines(manifest)) as ['dashPages', string[]][]) derived[name] = { need: 'required', params: {}, lines }
   const ordered: ResolvedCapabilities = {}
   for (const name of capabilityNames()) if (derived[name]) ordered[name] = derived[name]
   return ordered

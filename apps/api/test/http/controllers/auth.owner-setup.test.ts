@@ -17,7 +17,7 @@ import { postJson } from '../../testing/http.ts'
 
 const ADMIN = 'https://admin.example.test'
 const API = 'https://api.example.test'
-const ENV = { SHADE_API_URL: API, SHADE_ADMIN_URL: ADMIN }
+const ENV = { SHADE_API_URL: API, SHADE_DASH_URL: ADMIN }
 const owner = (code: string) => ({ code, email: 'owner@example.org', name: 'Olga', password: PASSWORD })
 
 describe('the owner\'s account through the API', () => {

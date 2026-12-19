@@ -35,13 +35,13 @@ describe('pnpm dev:check (scripts/dev-check.mjs)', () => {
     const admin = await freePort()
     const result = await devCheck({
       command: `node "${fixture}" ${api} 200`,
-      apps: [{ name: 'api', url: `http://localhost:${api}/health`, mustBeOk: true }, { name: 'admin', url: `http://localhost:${admin}/`, mustBeOk: false }],
+      apps: [{ name: 'api', url: `http://localhost:${api}/health`, mustBeOk: true }, { name: 'dash', url: `http://localhost:${admin}/`, mustBeOk: false }],
       timeoutMs: 1000,
       pollMs: 100,
       log: quiet
     })
     expect(result.ok).toBe(false)
-    expect(result.message).toMatch(/^Not up: admin \(no answer within 1s\)/)
+    expect(result.message).toMatch(/^Not up: dash \(no answer within 1s\)/)
     expect(result.message).toContain(`listening on ${api}`)
     expect(await answers(`http://localhost:${api}/health`)).toBe(false)
   })
@@ -49,7 +49,7 @@ describe('pnpm dev:check (scripts/dev-check.mjs)', () => {
   it('passes when the command brings every app up, and leaves nothing running', async () => {
     const port = await freePort()
     const url = `http://localhost:${port}/`
-    const result = await devCheck({ command: `node "${fixture}" ${port} 404`, apps: [{ name: 'admin', url, mustBeOk: false }], timeoutMs: 20_000, pollMs: 100, log: quiet })
+    const result = await devCheck({ command: `node "${fixture}" ${port} 404`, apps: [{ name: 'dash', url, mustBeOk: false }], timeoutMs: 20_000, pollMs: 100, log: quiet })
     expect(result).toEqual({ ok: true, message: `node "${fixture}" ${port} 404 starts every app.` })
     expect(await answers(url)).toBe(false)
   })

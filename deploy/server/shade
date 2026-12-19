@@ -2,7 +2,7 @@
 # shade: sets up and updates SHADE on a server of your own (shade-docs: content/2.run/2.own-server.md).
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
-#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
+#                 [--dash-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
 #                 [--flavour <website|shop|bookings|bare>] [--backup-url s3://<bucket>[/<prefix>]] [--force]
 #   shade update  [--version <version> | --image <ref>] [--timeout <seconds>] [--maintenance]
 #   shade doctor  [--json]
@@ -72,8 +72,8 @@ compose() {
 
 setting() { sed -n "s/^$1=//p" "$SHADE_DIR/${COMPOSE_ENV:-.env}"; }
 
-# The container that runs the admin: `admin`, or the small profile's one `shade`.
-admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say admin; fi; }
+# The container that runs the admin: `dash`, or the small profile's one `shade`.
+admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say dash; fi; }
 
 need_root() { [ "$(id -u)" = 0 ] || fail "run it as root: sudo shade $1"; }
 
@@ -365,7 +365,7 @@ roll_service() {
   finish_roll "$service" "$wait_s" "$failure" "$new" "$old"
 }
 
-# What SHADE's containers ($1: their services) run, grouped by image: "admin runs X; public, worker run Y".
+# What SHADE's containers ($1: their services) run, grouped by image: "dash runs X; public, worker run Y".
 running_summary() {
   seen=''
   summary=''
@@ -579,7 +579,7 @@ cmd_install() {
   step_done
   # The domains must resolve before the first request; on a first install they are pointed here around now.
   step_start 'Checking the domains’ DNS'
-  for flag in --api-domain --admin-domain --site-domain; do
+  for flag in --api-domain --dash-domain --site-domain; do
     if domain=$(arg_of "$flag" "$@"); then dns_check "$domain"; fi
   done
   step_done
@@ -685,7 +685,7 @@ cmd_update() {
   image=$(resolve_image "${image:-${pending:-$current}}" update)
   # A release marked "needs maintenance" is not rolled beside the old one: the operator says so with --maintenance, and
   # `shade update` then switches maintenance on and off itself. Refused before anything changes.
-  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='dash public worker'; fi
   # What runs is what counts, not what its tag names now: the image ids of the running containers.
   running=$(running_image_ids "$order")
   marks=$(crossed_marks "$image" "${running:-$current}" | tr '\n' ' ')
@@ -702,7 +702,7 @@ SHADE then switches maintenance on (visitors see \"back soon\", static pages sta
   [ -z "$in_maintenance" ] || flag=' --maintenance'
   if [ -n "$pending" ]; then
     # An update stopped halfway: .env still names the old image, so say what the containers run.
-    if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+    if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='dash public worker'; fi
     say "Updating to $image; running now: $(running_summary "$order")."
   else
     say "Updating from $current to $image."
@@ -719,11 +719,11 @@ SHADE then switches maintenance on (visitors see \"back soon\", static pages sta
     fail "The new compose file does not load (see above); nothing was changed. Go back with: shade update --image $current"
   fi
   # The roles to roll are those of the new settings (the profile may change); what runs now was looked at with the old.
-  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='dash public worker'; fi
   # The images this release pins (Caddy, Postgres, Valkey), then those containers, recreated where they changed.
   others=''
   for service in $(compose config --services); do
-    case $service in admin|public|worker|shade) ;; *) others="$others $service" ;; esac
+    case $service in dash|public|worker|shade) ;; *) others="$others $service" ;; esac
   done
   # shellcheck disable=SC2086
   compose pull --quiet $others || {

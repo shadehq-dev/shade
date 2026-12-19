@@ -1,10 +1,10 @@
 // The admin and the API the browser tests run against, built only when needed:
 //
-//   node scripts/e2e-build.mjs   → builds the admin, then the API, each unless nothing it is built from changed
+//   node scripts/e2e-build.mjs   → builds the dash, then the API, each unless nothing it is built from changed
 //
 // `pnpm test:e2e` and `pnpm test:e2e:affected` run it before the specs, and CI's browser test jobs after taking the
 // build job's output. After a build it records, next to the output (`e2e-build.json`), a hash of everything the build
-// may read (`inputHash`: the sources, committed or not, the lockfile, the installed packages' lockfile, the admin's
+// may read (`inputHash`: the sources, committed or not, the lockfile, the installed packages' lockfile, the dash's
 // `.env`, the environment variables a build reads, and Node's version and platform) and a hash of the output itself.
 // The next run builds again unless both still match. A build is also kept in the machine's cache (`CACHE`, by that
 // input hash), so another checkout (a fresh worktree) with the same inputs copies it instead of building. A wrong skip
@@ -31,12 +31,12 @@ const KEEP = 3
 
 /**
  * The environment variables a build reads besides its files: Nuxt's, Nitro's and Vite's own (`NUXT_*`, `NITRO_*`,
- * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_MODULES` (the admin's modules module).
+ * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_MODULES` (the dash's modules module).
  */
 const BUILD_ENV = /^(NUXT_|NITRO_|VITE_)|^(NODE_ENV|SHADE_DEV_MODULES)$/
 
-/** Files a build reads that git ignores: the admin's `.env`, which Nuxt loads when it builds. */
-const IGNORED_INPUTS = { admin: ['apps/admin/.env'], api: ['apps/admin/.env'] }
+/** Files a build reads that git ignores: the dash's `.env`, which Nuxt loads when it builds. */
+const IGNORED_INPUTS = { dash: ['apps/dash/.env'], api: ['apps/dash/.env'] }
 
 /**
  * What no build reads (paths from the repository's root): docs, the browser tests, every package's tests, Markdown, CI,
@@ -46,25 +46,25 @@ const NOT_READ = [/^docs\//, /^e2e\//, /(^|\/)test\//, /\.md$/, /^\.github\//, /
 
 /** The builds: where each one's output and record are, what it leaves out of its inputs, and how to run it. */
 export const BUILDS = {
-  admin: {
-    label: 'the admin',
+  dash: {
+    label: 'the dash',
     // `nuxt generate` empties `.output`: a build by hand takes the record with it.
-    record: 'apps/admin/.output',
-    output: 'apps/admin/.output/public',
+    record: 'apps/dash/.output',
+    output: 'apps/dash/.output/public',
     // The admin never reads the API's own code.
     skip: [/^apps\/api\//],
     run: (checkout) => {
-      const nuxt = createRequire(join(checkout, 'apps/admin/package.json')).resolve('nuxt/package.json')
+      const nuxt = createRequire(join(checkout, 'apps/dash/package.json')).resolve('nuxt/package.json')
       const bin = join(dirname(nuxt), JSON.parse(readFileSync(nuxt, 'utf8')).bin.nuxt)
-      // The e2e build also carries the component gallery (apps/admin/modules/shade-gallery.ts); a production build never does.
-      return spawnSync(process.execPath, [bin, 'generate'], { cwd: join(checkout, 'apps/admin'), stdio: 'inherit', env: { ...process.env, SHADE_ADMIN_GALLERY: '1' } })
+      // The e2e build also carries the component gallery (apps/dash/modules/shade-gallery.ts); a production build never does.
+      return spawnSync(process.execPath, [bin, 'generate'], { cwd: join(checkout, 'apps/dash'), stdio: 'inherit', env: { ...process.env, SHADE_DASH_GALLERY: '1' } })
     }
   },
   api: {
     label: 'the API',
     record: 'apps/api/dist',
     output: 'apps/api/dist',
-    // The API's build lists the admin's packages' licences too (apps/api/scripts/build.mjs): it reads all of it.
+    // The API's build lists the dash's packages' licences too (apps/api/scripts/build.mjs): it reads all of it.
     skip: [],
     run: checkout => spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: join(checkout, 'apps/api'), stdio: 'inherit' })
   }
@@ -215,11 +215,11 @@ export function saveBuild(checkout, name, inputs, cache = CACHE) {
 }
 
 /**
- * Builds the admin, then the API, each when needed (see the top of this file), copying a build from the cache when it
+ * Builds the dash, then the API, each when needed (see the top of this file), copying a build from the cache when it
  * holds one from the same inputs. Throws when a build fails. `run` builds one (the real builds unless a test gives it).
  */
 export function buildForE2e(checkout = root, { cache = CACHE, run = name => BUILDS[name].run(checkout) } = {}) {
-  for (const name of ['admin', 'api']) {
+  for (const name of ['dash', 'api']) {
     const { build, reason } = buildState(checkout, name)
     const { label } = BUILDS[name]
     if (!build) {

@@ -89,7 +89,7 @@ async function main(argv: string[]): Promise<number> {
     files: createFilesFor(config),
     vault: createVault(config.APP_SECRET),
     apiUrl: config.apiUrl,
-    adminUrl: config.adminUrl,
+    dashUrl: config.dashUrl,
     // The site is built once the import is done, by whoever runs it: nothing to ask for here.
     rebuild: { request: () => {}, flush: async () => {} }
   })

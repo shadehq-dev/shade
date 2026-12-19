@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { PLUGIN_PACKAGE_LEFT_OUT_REASONS, moduleGrantableCoreActions, moduleUseText } from '../../../../../modules/packages/packages/shared/packages.ts'
 
 describe('the consent’s words for what a module’s own actor may do (decision 0011)', () => {
-  const texts = (language: 'en' | 'nl') => JSON.parse(readFileSync(new URL(`../../../../../modules/packages/packages/admin/locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, unknown>
+  const texts = (language: 'en' | 'nl') => JSON.parse(readFileSync(new URL(`../../../../../modules/packages/packages/dash/locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, unknown>
   const lookup = (messages: Record<string, unknown>, key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages)
 
   it('words each core action a module can hold, each collection verb, and the module’s own actions, in English and Dutch', () => {

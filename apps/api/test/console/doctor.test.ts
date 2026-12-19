@@ -55,7 +55,7 @@ describe('the secrets check (decision 0004 point 17)', () => {
     const unknown = { ...upgrade, keptCopy: { known: false, confirmed: false, confirmedAt: null } }
     expect(keptCopyCheck(unknown, 'public')).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the admin container') })
     // Where it already runs in the admin (or any other role), it does not send you there.
-    for (const role of ['admin', 'worker', 'all', undefined]) expect(keptCopyCheck(unknown, role).message, String(role)).not.toContain('admin container')
+    for (const role of ['dash', 'worker', 'all', undefined]) expect(keptCopyCheck(unknown, role).message, String(role)).not.toContain('admin container')
     expect(keptCopyCheck(new Error('no database'))).toMatchObject({ status: 'warning', message: expect.stringContaining('no database') })
   })
 
@@ -462,13 +462,13 @@ describe('the catalogue check (batch RS6c, audit E3)', () => {
 
 describe('the trust-proxy check', () => {
   it('is ok when the trust is on, or off without a router in front', () => {
-    expect(trustProxyCheck({ SHADE_TRUST_PROXY_IDS: 'true', SHADE_API_URL: 'https://admin.example.com' })).toMatchObject({ name: 'trust-proxy', status: 'ok', message: expect.stringContaining('is on') })
+    expect(trustProxyCheck({ SHADE_TRUST_PROXY_IDS: 'true', SHADE_API_URL: 'https://dash.example.com' })).toMatchObject({ name: 'trust-proxy', status: 'ok', message: expect.stringContaining('is on') })
     expect(trustProxyCheck({ SHADE_API_URL: 'http://localhost:3000' })).toMatchObject({ status: 'ok', message: expect.stringContaining('no router in front') })
     expect(trustProxyCheck({})).toMatchObject({ status: 'ok', message: expect.stringContaining('no router in front') })
   })
 
   it('warns when a public https address means a router sits in front but the trust is off', () => {
-    const result = trustProxyCheck({ SHADE_API_URL: 'https://admin.example.com' })
+    const result = trustProxyCheck({ SHADE_API_URL: 'https://dash.example.com' })
     expect(result).toMatchObject({ name: 'trust-proxy', status: 'warning', message: expect.stringContaining('SHADE_TRUST_PROXY_IDS is off while SHADE_API_URL is a public https address') })
     expect(result.message).toContain('Set SHADE_TRUST_PROXY_IDS=true')
     // A local or http address is not a router in front.
@@ -493,10 +493,10 @@ describe('the fresh-instance check', () => {
   })
 
   it('warns on a fresh instance: no owner yet, and no backup target set', async () => {
-    const result = await freshInstanceCheck({ SHADE_API_URL: 'https://admin.example.com' }, readers({ hasOwner: async () => false }))
+    const result = await freshInstanceCheck({ SHADE_API_URL: 'https://dash.example.com' }, readers({ hasOwner: async () => false }))
     expect(result.status).toBe('warning')
     expect(result.message).toContain('No owner yet: this instance is fresh.')
-    expect(result.message).toContain('https://admin.example.com/create-owner')
+    expect(result.message).toContain('https://dash.example.com/create-owner')
     expect(result.message).toContain('No backup target is set')
   })
 

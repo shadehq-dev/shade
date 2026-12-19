@@ -2,7 +2,7 @@
  * `@shadestack/core/testing`: what only tests outside core use (step 4 of the inventory refactor, batch C3). The API's
  * tests and the browser tests' servers build fixtures straight on tables, call the services below a route and set the
  * permission, module and feature state the way a running instance would have it. Nothing here is for production code:
- * the API's sources and the admin's screens may not import this entry point (eslint.config.mjs, apps/admin's config).
+ * the API's sources and the admin's screens may not import this entry point (eslint.config.mjs, apps/dash's config).
  * The database helpers for tests stay in `@shadestack/core/db/testing`.
  */
 
@@ -56,7 +56,7 @@ export type { TokenCall } from '../modules/team/team/server/token-requests.ts'
 export { checkAlerts } from '../modules/errors/errors/server/alerts.ts'
 
 // The admin's host components and imports for module screens.
-export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../modules/packages/packages/shared/index.ts'
+export { DASH_HOST_COMPONENTS, DASH_HOST_IMPORTS } from '../modules/packages/packages/shared/index.ts'
 
 // The record entity of core's tests (RS5b): `test-entities.widgets`, for the browser tests' server to register too.
 export { CREATE_WIDGETS_TABLE, widgetsEntity, widgetsTable } from '../test/testing/fixtures/entities.ts'

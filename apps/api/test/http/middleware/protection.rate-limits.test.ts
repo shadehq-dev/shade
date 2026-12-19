@@ -216,7 +216,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
         description: 'Test only',
         capabilities: { http: {} },
         routes: [{ method: 'GET', path: '/count', auth: 'public', rateLimit: { limit: 2, windowMs: 60_000 } }],
-        adminPages: [],
+        dashPages: [],
         code: 'export default {}'
       } as never
     }, { route: async () => Response.json({ count: 1 }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} })

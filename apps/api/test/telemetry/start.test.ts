@@ -15,7 +15,7 @@ describe('startTelemetry', () => {
   })
 
   it('does nothing without an endpoint', async () => {
-    expect(await startTelemetry({ telemetry: null, SHADE_API_ROLE: 'admin' })).toBeNull()
+    expect(await startTelemetry({ telemetry: null, SHADE_API_ROLE: 'dash' })).toBeNull()
     expect(isTracing()).toBe(false)
   })
 

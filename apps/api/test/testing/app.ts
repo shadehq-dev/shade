@@ -22,7 +22,7 @@ export interface TestAppOptions {
   plugins?: LoadedModules | 'none'
   /** The origins of the frontends and the admin's frames, when the test needs them to be none. */
   frontendOrigins?: string[]
-  adminFrames?: string[]
+  dashFrames?: string[]
   /** User sign-in on the test database (the runtime's own is made on its configured one); `sendMail` takes the accounts' emails. */
   accountAuth?: { sendMail?: (mail: AccountMail) => unknown } | true
   /** The team's sign-in on the test database, at this address. */
@@ -39,7 +39,7 @@ export function testRuntimeOn(db: TestDatabase['db'], options: TestAppOptions = 
   if (options.plugins === 'none') Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
   else if (options.plugins) Object.assign(runtime, { plugins: async () => options.plugins })
   if (options.frontendOrigins) Object.assign(runtime, { frontendOrigins: async () => options.frontendOrigins })
-  if (options.adminFrames) Object.assign(runtime, { adminFrames: async () => options.adminFrames })
+  if (options.dashFrames) Object.assign(runtime, { dashFrames: async () => options.dashFrames })
   if (options.accountAuth) {
     const sendMail = options.accountAuth === true ? undefined : options.accountAuth.sendMail
     const accountAuth = createAccountAuth({ db, secret: 'x'.repeat(32), baseURL: runtime.config.accountUrl, siteOrigin: async () => site, sendMail: async mail => void await sendMail?.(mail) })

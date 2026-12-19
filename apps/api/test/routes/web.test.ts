@@ -11,7 +11,7 @@ function app(role: string, starting = false) {
 }
 
 describe('the health checks (decision 0004 point 13)', () => {
-  it.each(['admin', 'public', 'worker', 'all'])('/health/live answers 200 on the %s role whatever the dependencies do', async (role) => {
+  it.each(['dash', 'public', 'worker', 'all'])('/health/live answers 200 on the %s role whatever the dependencies do', async (role) => {
     const res = await app(role).app.request('/health/live')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, role })

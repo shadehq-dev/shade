@@ -79,7 +79,7 @@ const result: Record<string, unknown> = { vus: Number(VUS), duration: DURATION }
 
 // ── Cold start and memory at rest, per role ───────────────────────────────────────────────────────────────────────────
 const roles: Record<string, { readyMs: number[], restMb: number | null, loadPeakMb: number | null }> = {}
-for (const role of ['all', 'admin', 'public', 'worker']) {
+for (const role of ['all', 'dash', 'public', 'worker']) {
   const entry = { readyMs: [] as number[], restMb: null as number | null, loadPeakMb: null as number | null }
   roles[role] = entry
   for (let run = 0; run < 3; run++) {
@@ -110,7 +110,7 @@ await readDb.$client.end()
 // ── Load ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const content = { BASE_URL: `http://127.0.0.1:${PORT}`, TOKEN: readToken, COLLECTION: 'website-posts', SLUGS: spread(50).join(',') }
 const loads: Record<string, unknown> = {}
-for (const role of ['all', 'public', 'admin']) {
+for (const role of ['all', 'public', 'dash']) {
   const { child } = await startApi(info, PORT, role, { SHADE_PROXY_SECRET: PROXY_SECRET })
   const { summary, peakMb } = await k6('content.js', content, child.pid!)
   loads[`content API on role ${role}`] = { summary, peakMb }

@@ -76,7 +76,7 @@ import { routes } from '../http/router.ts'
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
-  const browser = sameOrigin({ origin: config.adminUrl })
+  const browser = sameOrigin({ origin: config.dashUrl })
   const api = routes(app, { prefix: '/api', middleware: [limit, browser, withSession({ tokens: true })] })
   const personal = routes(app, { prefix: '/api', middleware: [limit, browser, withSession()] })
 
@@ -311,7 +311,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Server packages (decision 0011), the restart they need and their compiled admin files (roadmap 15.3).
   personal.group({ prefix: '/packages/server' }, group => group
     .get('', modulePackages.index)
-    .get('/admin', modulePackages.admin)
+    .get('/dash', modulePackages.dash)
     .post('/restart', modulePackages.restart)
     .delete('/:name', modulePackages.destroy)
     // The version kept to switch back (or forward) to (batch UP2), before the admin files' route.

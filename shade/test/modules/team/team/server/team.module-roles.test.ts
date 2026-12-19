@@ -68,7 +68,7 @@ describe('managing a module\'s team members', () => {
   const ctx = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, {
     actor,
     vault,
-    adminUrl: 'https://admin.example.org',
+    dashUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }
   })
   const admin = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

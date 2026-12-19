@@ -24,7 +24,7 @@ export function testRuntime(env: Record<string, string> = {}, options: RuntimeOp
 }
 
 /** The container roles (SHADE_API_ROLE). */
-export type TestRole = 'admin' | 'public' | 'worker' | 'all'
+export type TestRole = 'dash' | 'public' | 'worker' | 'all'
 
 /** A runtime of the container `role`, with `env` on top. */
 export function roleRuntime(role: TestRole, options: RuntimeOptions = {}, env: Record<string, string> = {}): Runtime {

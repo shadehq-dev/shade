@@ -99,7 +99,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
 export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExportScope, plugins: readonly ExportedModule[], plan: ExportPlan) {
   const createdAt = new Date().toISOString()
   const site = await readSiteSettings(inSnapshot)
-  const address = inSnapshot.adminUrl ?? inSnapshot.apiUrl ?? null
+  const address = inSnapshot.dashUrl ?? inSnapshot.apiUrl ?? null
   // RS5d: the manifest marks each entity file's personal fields, from the declarations (a content export holds none).
   const personal = scope === 'instance' ? personalFilesOf(entityExports()) : []
   const manifestOf = (files: InstanceExportFile[]): Uint8Array => new TextEncoder().encode(`${jsonText({

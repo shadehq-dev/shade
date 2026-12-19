@@ -8,7 +8,7 @@
 //                               dist/console/rotate-secrets.mjs, dist/console/doctor.mjs, dist/console/update-preview.mjs, dist/console/install.mjs,
 //                               dist/console/migrate.mjs, dist/console/status.mjs, dist/console/schema.mjs, dist/console/env.mjs,
 //                               dist/console/module.mjs, dist/console/queue.mjs, dist/console/generate-secrets.mjs, dist/console/backup-target.mjs, and SHADE's licence beside them (decision 0005): LICENSE,
-//                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
+//                               NOTICE, the admin template's MIT notice (apps/dash/LICENSE, as NOTICE names it) and
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
 // Server packages (decision 0011) run on the API's own SDK, zod and drizzle: the server is built together with
 // one file per shared module (`shared-modules/<name>.mjs`, src/installed/package-imports.ts), with code
@@ -91,8 +91,8 @@ export function thirdPartyLicences() {
 export function writeLicences(outdir = `${root}dist`) {
   copyFileSync(`${repo}LICENSE`, `${outdir}/LICENSE`)
   copyFileSync(`${repo}NOTICE`, `${outdir}/NOTICE`)
-  mkdirSync(`${outdir}/apps/admin`, { recursive: true })
-  copyFileSync(`${repo}apps/admin/LICENSE`, `${outdir}/apps/admin/LICENSE`)
+  mkdirSync(`${outdir}/apps/dash`, { recursive: true })
+  copyFileSync(`${repo}apps/dash/LICENSE`, `${outdir}/apps/dash/LICENSE`)
   // The release keys of the image (decision 0019 point 6.1): the kernel reads this file at start, beside the bundle
   // or one folder up (its chunks), never from the environment.
   copyFileSync(`${repo}shade/kernel/modules/release-keys.json`, `${outdir}/release-keys.json`)

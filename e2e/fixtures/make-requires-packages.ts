@@ -34,7 +34,7 @@ for (const { name, version, requires, capabilities = {}, uses = [] } of packages
     ...(requires ? { requires } : {}),
     capabilities,
     uses,
-    adminPlaces: {},
+    dashPlaces: {},
     files: { 'module.mjs': manifest({ name, version, ...(requires ? { requires } : {}) }) }
   })
   const file = join(repo, `e2e/fixtures/${name}-${version}.shade-module.json`)

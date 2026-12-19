@@ -7,7 +7,7 @@ decides, as built. The architecture test that holds the code to it is described 
 ## Layout (decision 0003 point 3)
 
 - **Features**: one folder per core feature under `shade/features/` with up to three parts: `shared/` (types and input
-  schemas, safe in the browser), `server/` (tables as `*.sql.ts`, the service), `admin/` (screens and components), and
+  schemas, safe in the browser), `server/` (tables as `*.sql.ts`, the service), `dash/` (screens and components), and
   its feature manifest, `feature.ts`, at the root of the folder. The `site/` parts left core with the site.
 - **Modules**: a ported module has a folder of its own, `shade/modules/<module>/`, holding its parts as subfolders
   (`shade/modules/team/team/…`, RS9a; `contacts` and `content` since RS9c/d); the part-to-module map is read from that folder, and `shade/exports/modules.ts`
@@ -27,8 +27,8 @@ decides, as built. The architecture test that holds the code to it is described 
 
 ## Folder rules (decision 0003 point 4)
 
-Checked by lint (`eslint.config.mjs`, `no-restricted-imports`): `shared/` imports nothing from `server/` or `admin/`;
-`admin/` never imports `server/`; a feature uses another only through its front door; core never imports a module, and
+Checked by lint (`eslint.config.mjs`, `no-restricted-imports`): `shared/` imports nothing from `server/` or `dash/`;
+`dash/` never imports `server/`; a feature uses another only through its front door; core never imports a module, and
 modules use core only through the module SDK. Every package is linted.
 
 ## The kernel and the modules (decision 0003 point 5, decision 0019 points 1 to 3)
@@ -119,7 +119,7 @@ it from `team.ts` closed an import cycle through the front door.
     merges them in memory;
   - audit (`modules/audit/audit/server/search.ts`): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an
     `AuditFilter`; `purgeAuditLog` is retention's. Alert rules pass filters (`audited({ action: [...] })`), not SQL;
-  - media (`mediaBriefsOf`), entries (`entryBriefs(db, slug, ids?)`) and kv (`readAdminKvValue`, `writeAdminKvValue`);
+  - media (`mediaBriefsOf`), entries (`entryBriefs(db, slug, ids?)`) and kv (`readDashKvValue`, `writeDashKvValue`);
   - errors cannot use the team (the team uses errors): errors defines what it asks (`TeamPeople`,
     `modules/errors/errors/server/team-people.ts`) and the team registers it at load (`modules/team/team/server/alerts.ts`).
 - **Two sides**: the team and accounts parts never import each other (`SEPARATE_PARTS` in `map.ts`). The password
@@ -139,7 +139,7 @@ again: the lowest is the **kernel** (was platform), the module manager and AI si
 capabilities layer), and the foundation is grouped into people, records and providers. The old `features/services`
 became the capability registry, `features/capabilities`, and then the provider registry, `features/providers` (item 15
 below); the client services it held next are programs since 15 November 2026, `shade/modules/programs/programs`. `PUBLIC_URL`
-is replaced by `SHADE_API_URL` and `SHADE_ADMIN_URL`. The other names: **manifest parts** with **core parts** and
+is replaced by `SHADE_API_URL` and `SHADE_DASH_URL`. The other names: **manifest parts** with **core parts** and
 **feature parts** (was "slots" and "kernel parts"), **ports** and **drivers**, the **content API** (was "read API"),
 the **team** (was "editors"), **users** (was "visitor accounts", since renamed accounts, below), **container role** in
 full. On 2 December 2026 the layers (kernel, foundation, business, content, content-delivery, management, entry) gave
@@ -201,13 +201,13 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | `uploadedModuleOf`, `stopUploadedModule`, `removeUploadedModule`, `reloadUploadedModules` and the other `*Uploaded*` services; `UploadedModuleInfo` and `InstalledModuleInfo.uploaded` | `untrustedModuleOf`, `stopUntrustedModule`, `removeUntrustedModule`, `reloadUntrustedModules`, `*Untrusted*`; `UntrustedModuleInfo`, `InstalledModuleInfo.untrusted` | 4 (done) |
 | `ModuleFile` (format 1), `checkModuleFile`, `installModuleFile`, `UploadCapability` and the other `Upload*` schemas | `SandboxPackageFile`, `checkSandboxPackage`, `installSandboxPackage`, `SandboxCapability`, `Sandbox*` | 4 (done) |
 | `getUploadSettings`, `UploadSettings` and its `allowUploads`; the server package install's `acceptFullAccess` | `getUntrustedModuleSettings`, `UntrustedModuleSettings`, `allowUntrusted`; `acceptTrusted` | 4 (done) |
-| `shade/modules/accounts/accounts/` (the team), `server/users.ts`, `users.sql.ts`, `admin/pages/users.vue`, `UserFormModal.vue`, `UserPasswordModal.vue`; `apps/api/src/http/controllers/users.ts`; e2e `users.spec.ts`, `users-account.spec.ts` | `shade/modules/team/team/`, `server/team.ts`, `team.sql.ts`, `admin/pages/team.vue`, `TeamMemberFormModal.vue`, `TeamMemberPasswordModal.vue`; `controllers/team.ts`; `team.spec.ts`, `team-account.spec.ts` | 6 (done) |
+| `shade/modules/accounts/accounts/` (the team), `server/users.ts`, `users.sql.ts`, `dash/pages/users.vue`, `UserFormModal.vue`, `UserPasswordModal.vue`; `apps/api/src/http/controllers/users.ts`; e2e `users.spec.ts`, `users-account.spec.ts` | `shade/modules/team/team/`, `server/team.ts`, `team.sql.ts`, `dash/pages/team.vue`, `TeamMemberFormModal.vue`, `TeamMemberPasswordModal.vue`; `controllers/team.ts`; `team.spec.ts`, `team-account.spec.ts` | 6 (done) |
 | the team's table `users` (`users` in Drizzle; its constraints and every foreign key to it) | `team_members` (`teamMembers`); `auth_*` keep their `user_id` columns (Better Auth's `userId`) | 6 (done) |
 | the team's actions and audit actions `users.*` (`users.read`, `users.manage`, `users.login`…); audit target `user` | `team.*`; `team-member` | 6 (done) |
 | the admin API `/api/users/…` and the admin's `/users` screen (Users, NL Gebruikers) | `/api/team/…` and `/team` (Team, NL Team) | 6 (done) |
 | `UserRole`, `User`, `UserSummary`, `UserName`, `CreateUserInput`, `UpdateUserInput`, `UserListQuery`; `createUser`, `listUsers`, `updateUser`, `deleteUser`, `getCurrentUser`; `createEditorAuth`, `EditorAuth`, `editorAuthPath`; the hash lines `editors` and `visitors` | `TeamRole`, `TeamMember`, `TeamMemberSummary`, `TeamMemberName`, `CreateTeamMemberInput`, `UpdateTeamMemberInput`, `TeamListQuery`; `createTeamMember`, `listTeamMembers`, `updateTeamMember`, `deleteTeamMember`, `getCurrentTeamMember`; `createTeamAuth`, `TeamAuth`, `teamAuthPath`; `team` and `users` | 6 (done) |
 | the SDK's `userReference` (a team member's column) | `teamMemberReference` | 6 (done) |
-| `shade/features/visitors/` (`server/visitors.ts`, `visitors.sql.ts`, `groups.ts`, `shared/visitors.ts`, `shared/groups.ts`, `admin/pages/visitors.vue`, `VisitorGroupsModal.vue`), `kernel/modules/visitor-groups.ts`, `controllers/visitors.ts` | `shade/modules/accounts/accounts/` (`users.ts`, `users.sql.ts`, `roles.ts`, `shared/users.ts`, `shared/roles.ts`, `admin/pages/users.vue`, `UserRolesModal.vue`), `kernel/modules/user-roles.ts`, `controllers/users.ts` | 7 (done) |
+| `shade/features/visitors/` (`server/visitors.ts`, `visitors.sql.ts`, `groups.ts`, `shared/visitors.ts`, `shared/groups.ts`, `dash/pages/visitors.vue`, `VisitorGroupsModal.vue`), `kernel/modules/visitor-groups.ts`, `controllers/visitors.ts` | `shade/modules/accounts/accounts/` (`users.ts`, `users.sql.ts`, `roles.ts`, `shared/users.ts`, `shared/roles.ts`, `dash/pages/users.vue`, `UserRolesModal.vue`), `kernel/modules/user-roles.ts`, `controllers/users.ts` | 7 (done) |
 | the tables `visitors`, `visitor_sessions`, `visitor_accounts`, `visitor_verifications`, `visitor_memberships`; columns `visitor_id`, `group_name`, `given_by_user`, `given_by_visitor` | `users`, `user_sessions`, `user_accounts`, `user_verifications`, `user_memberships`; `user_id`, `role`, `given_by_team_member`, `given_by_user` | 7 (done) |
 | actions and audit actions `visitors.groups`, `visitors.*`; audit target `visitor` | `users.roles`, `users.*`; `user` | 7 (done) |
 | the admin API `/api/visitors/…` (`/groups`, `/:id/groups`, `/:id/groups/:membership`) and the admin's `/visitors` screen | `/api/users/…` (`/roles`, `/:id/roles`, `/:id/roles/:membership`) and `/users` | 7 (done) |
@@ -224,7 +224,7 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | the website module's deploys: `website_deploys`, `websiteDeploys`, `website.deploys.read`, `website.deploys.trigger`, `/api/plugins/website/deploys` and `…/deploys/report`, the Deploys screen, "Deploy now" | its builds: `website_builds` (the module's migration 0001), `websiteBuilds`, `website.builds.read`, `website.builds.trigger`, `/api/plugins/website/builds` and `…/builds/report`, the Builds screen (NL Builds), "Rebuild now" | 9 (done) |
 | the website module's `deployWebhookUrl` | `buildHookUrl` | 9 (done) |
 | the action `site.read` (stored in custom roles and refusals) | `content.read` (migration 0019) | 10 (done) |
-| `PUBLIC_URL`; the service context's `publicUrl` | `SHADE_API_URL` and `SHADE_ADMIN_URL`; `apiUrl` and `adminUrl` | 10 (done) |
+| `PUBLIC_URL`; the service context's `publicUrl` | `SHADE_API_URL` and `SHADE_DASH_URL`; `apiUrl` and `dashUrl` | 10 (done) |
 | the port `storage` (`ctx.storage`), `StorageDriver`, `createLocalStorage`, `createS3Storage`, `media/server/storage/` | `files` (`ctx.files`), `FilesDriver`, `createLocalFiles`, `createS3Files`, `media/server/files/` | 11 (done) |
 | `WorkerChecks`, `WorkerCheckResult`, `createWorkerChecks({ workerUrl, maxWorkers })`, `accessibility-worker.ts` | `ThreadChecks`, `ThreadCheckResult`, `createThreadChecks({ threadUrl, maxThreads })`, `accessibility-thread.ts` (since replaced by thread tasks, point 5) | 11 (done) |
 | the content API's shapes `PublicPage`, `PublicPageSummary`, `PublicSiteData`, `PublicMedia`, `PublicEntry`, `PublicAddress`, `PublicLanguages`, `PublicSettings`, `PublicSeo`, `PublicForm`, `PublicFormField`, `PublicBlockType`, `PublicConsentCategory`, `PublicEntryListQuery`, `PublicEntryListOptions` | `Published*` | 10 (done) |
@@ -249,7 +249,7 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 The first renames only touched names nothing stores or signs. Building the capabilities declaration
 ([0011](../docs/decisions/0011-trusted-and-untrusted-modules.md)) added the manifest's and the packages' `capabilities`, a server
 package's signed `uses` and `bundled`, and removed the manifest's `services` key. A package without its signed
-`capabilities`, `uses` and `adminPlaces` is refused; the signed `abilities` of older server packages, their kinds
+`capabilities`, `uses` and `dashPlaces` is refused; the signed `abilities` of older server packages, their kinds
 (`jobs`, `outsideSources`, `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`…) and the reading
 of them (`capabilitiesFromAbilities`, `capabilitiesFromLegacyFile`) are gone. (`greeter-signed.shade-plugin.json`
 was re-signed with a new test key, so its code calls `shade.kv`.) `uploaded_plugin_data` moved into `module_kv`

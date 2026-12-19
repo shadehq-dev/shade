@@ -158,7 +158,7 @@ GET /api/packages/outbound                                          401       40
 GET /api/packages/server                                          401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/packages/server/:name/:version/*                         401       401  404    404    401  401   401  401       401         401 401       401        404
 GET /api/packages/server/:name/kept                               401       401  403    403    401  401   401  401       401         401 401       401        404
-GET /api/packages/server/admin                                    401       401  200    200    401  401   401  401       401         401 401       401        200
+GET /api/packages/server/dash                                    401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/packages/processes                                         401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/packages/sandbox-probe/open                                404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/packages/trust                                             401       401  403    403    401  401   401  401       401         401 401       200        200

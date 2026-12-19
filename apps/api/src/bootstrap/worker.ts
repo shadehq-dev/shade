@@ -389,7 +389,7 @@ export function watchForWorker(runtime: Runtime, options: { holder?: string, clo
  */
 export async function startRoleWork(runtime: Runtime, options: BackgroundOptions = {}): Promise<() => Promise<void>> {
   if (runtime.config.runsBackground) return startBackground(runtime, options)
-  if (runtime.config.serveAdmin) {
+  if (runtime.config.serveDash) {
     const stop = watchForWorker(runtime, options)
     return async () => stop()
   }

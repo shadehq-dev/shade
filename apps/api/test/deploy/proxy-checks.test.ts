@@ -5,7 +5,7 @@ import { clockCheck, parseProxy, proxyChecks, proxyDomains, type ProxyProbes } f
 
 const NOW = new Date('2026-11-18T12:00:00Z')
 const days = (count: number) => new Date(NOW.getTime() + count * 24 * 60 * 60 * 1000)
-const ENV = { SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: 'https://admin.example.com', SHADE_ACCOUNT_URL: 'https://www.example.com' }
+const ENV = { SHADE_API_URL: 'https://api.example.com', SHADE_DASH_URL: 'https://dash.example.com', SHADE_ACCOUNT_URL: 'https://www.example.com' }
 const PROXY = { host: 'caddy', port: 8443 }
 
 function probes(overrides: Partial<ProxyProbes> = {}): ProxyProbes {
@@ -36,18 +36,18 @@ describe('the doctor\'s proxy checks', () => {
     })
     expect(checks['proxy-certificates']).toMatchObject({ status: 'failed' })
     expect(checks['proxy-certificates']!.message).toMatch(/api\.example\.com: not trusted \(UNABLE_TO_VERIFY_LEAF_SIGNATURE\); www\.example\.com: expires in 13 days/)
-    expect(checks['proxy-certificates']!.message).not.toContain('admin.example.com')
+    expect(checks['proxy-certificates']!.message).not.toContain('dash.example.com')
   })
 
   it('fails a domain that does not answer, or answers with a server error', async () => {
     const checks = await byName({
       get: async (_host, _port, domain, path) => {
         if (domain === 'www.example.com') return { status: 502, body: 'Bad Gateway' }
-        if (domain === 'admin.example.com') throw new Error('connect ECONNREFUSED')
+        if (domain === 'dash.example.com') throw new Error('connect ECONNREFUSED')
         return { status: path === '/health' ? 503 : 200, body: '' }
       }
     })
-    expect(checks['proxy-domains']!.message).toMatch(/admin\.example\.com: connect ECONNREFUSED; www\.example\.com answered 502/)
+    expect(checks['proxy-domains']!.message).toMatch(/dash.example\.com: connect ECONNREFUSED; www\.example\.com answered 502/)
     expect(checks['proxy-health']).toMatchObject({ status: 'failed', message: expect.stringContaining('api.example.com/health answers 503') as string })
   })
 
@@ -70,7 +70,7 @@ describe('the doctor\'s proxy checks', () => {
   })
 
   it('checks only https addresses, each domain once', () => {
-    expect(proxyDomains({ SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: '', SHADE_ACCOUNT_URL: 'https://api.example.com' })).toEqual(['api.example.com'])
+    expect(proxyDomains({ SHADE_API_URL: 'https://api.example.com', SHADE_DASH_URL: '', SHADE_ACCOUNT_URL: 'https://api.example.com' })).toEqual(['api.example.com'])
     expect(proxyDomains({ SHADE_API_URL: 'http://localhost:4000' })).toEqual([])
   })
 

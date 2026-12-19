@@ -40,7 +40,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
   (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (shade-frontend's `packages/render/src/account.ts`, `downloadData`).
-- Admin: `shade/features/privacy/admin/pages/privacy.vue`.
+- Admin: `shade/features/privacy/dash/pages/privacy.vue`.
 - Addresses inside stored JSON (events, webhook and channel deliveries, module backups): `mentionsAddress(column, email)`
   (`server/mentions.ts`) finds a whole address in any string value or object key. It scans the column's JSON text for
   the address first (`~*`) and walks the values and keys only of the rows that hold it, so a look-up no longer walks

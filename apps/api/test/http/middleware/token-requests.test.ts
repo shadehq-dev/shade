@@ -40,7 +40,7 @@ describe('recording tokens\' calls', () => {
   function app(record: (call: TokenCall) => void) {
     const runtime = {
       db: test.db,
-      config: { APP_SECRET: SECRET, apiUrl: 'https://admin.example.test', adminUrl: 'https://admin.example.test' },
+      config: { APP_SECRET: SECRET, apiUrl: 'https://admin.example.test', dashUrl: 'https://admin.example.test' },
       reportError: async () => {},
       tokenRequests: { record, flush: async () => {} }
     } as unknown as Runtime

@@ -56,7 +56,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   [Writing a module](https://docs.shadehq.dev/developers/modules).
 - **App setup** (`apps/api/src/bootstrap/app.ts` and the route groups in `apps/api/src/routes/`): request id, logger, secure headers, body limit, CORS for
   `/api/v1/account/*`, role-based mounting (the `worker` container role mounts `/health` only). Config in `apps/api/src/config.ts` (`SHADE_API_ROLE`,
-  `SHADE_API_URL`, `SHADE_ADMIN_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0016). The `public` role's 404 for admin screens is
+  `SHADE_API_URL`, `SHADE_DASH_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0016). The `public` role's 404 for admin screens is
   `apps/api/src/bootstrap/app.ts` (route groups per role). Client IP: `requestMeta` in `apps/api/src/http/middleware/auth.ts`,
   with `clientIp` and `rateLimitSubject` in `apps/api/src/http/client-ip.ts`: per-IP limits count an IPv6 address by
   its /64 and an IPv4-mapped IPv6 address (`::ffff:203.0.113.7`, `::ffff:cb00:7107`) as its IPv4 address, which is
@@ -270,7 +270,7 @@ Facts the guide used to give, kept here for developers.
   (`/api/v1/account/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`) and `/api/v1/account/*`, which
   allow credentials for that origin and refuse a request from another site.
   Admin routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
-  CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_ADMIN_URL`, else `SHADE_API_URL`): host and
+  CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_DASH_URL`, else `SHADE_API_URL`): host and
   origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's
   session routes (sign-in and module routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"
   when `Origin` is not the admin's origin or `Sec-Fetch-Site: cross-site`; requests without those headers (scripts, CLI

@@ -59,7 +59,7 @@ const markRaw = sqlOn(marker)
 // Roles `admin` and `public` (an instance's two serving roles), without a worker: its background work would add its own
 // statements to every call's window. `public` answers the module routes of visitors (the cart).
 const environment = { SHADE_PROXY_SECRET: PROXY_SECRET, SHADE_LIMIT_ENTRIES: '1000000' }
-const { child } = await startApi(info, PORT, 'admin', environment)
+const { child } = await startApi(info, PORT, 'dash', environment)
 const { child: publicChild } = await startApi(info, PORT + 1, 'public', environment)
 const publicBase = `http://127.0.0.1:${PORT + 1}`
 const base = `http://127.0.0.1:${PORT}`
@@ -70,7 +70,7 @@ const readHeaders = { authorization: `Bearer ${info.token}` }
 // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
 const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': info.apiUrl, 'x-shade-proxy-secret': PROXY_SECRET, 'x-shade-client-ip': clientIp() }, body: JSON.stringify(info.admin) })
 if (login.status !== 200) throw new Error(`The admin could not sign in (${login.status})`)
-const adminHeaders = { cookie: login.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; '), origin: info.apiUrl }
+const dashHeaders = { cookie: login.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; '), origin: info.apiUrl }
 
 /** A call to the API; the body is read to the end, so the time includes it. */
 async function call(method: string, path: string, headers: Record<string, string>, body?: unknown): Promise<{ status: number, bytes: number, headers: Headers, text: string }> {
@@ -164,12 +164,12 @@ if (scale === 1) {
   await measure(K, 'Website read model: an item page', async run => http('GET', `${content}/website/pages/by-slug?slug=berichten/${slugAt(run)}`, readHeaders)())
   await measure(K, 'Website read model: /layout', http('GET', `${content}/website/layout?locale=nl`, readHeaders))
   await measure(K, 'Website read model: /pages (every address)', http('GET', `${content}/website/pages`, readHeaders), { runs: 3 })
-  await measure(K, 'Admin: /api/auth/me', http('GET', '/api/auth/me', adminHeaders))
-  await measure(K, 'Admin: posts list', http('GET', '/api/collections/website-posts?perPage=20', adminHeaders))
-  await measure(K, 'Admin: posts list with search', http('GET', '/api/collections/website-posts?perPage=20&search=werkplaats', adminHeaders))
-  await measure(K, 'Admin: products list', http('GET', '/api/collections/commerce-products?perPage=20', adminHeaders))
-  await measure(K, 'Admin: media list (48)', http('GET', '/api/media?perPage=48', adminHeaders))
-  await measure(K, 'Admin: audit log', http('GET', '/api/audit?perPage=20', adminHeaders))
+  await measure(K, 'Admin: /api/auth/me', http('GET', '/api/auth/me', dashHeaders))
+  await measure(K, 'Admin: posts list', http('GET', '/api/collections/website-posts?perPage=20', dashHeaders))
+  await measure(K, 'Admin: posts list with search', http('GET', '/api/collections/website-posts?perPage=20&search=werkplaats', dashHeaders))
+  await measure(K, 'Admin: products list', http('GET', '/api/collections/commerce-products?perPage=20', dashHeaders))
+  await measure(K, 'Admin: media list (48)', http('GET', '/api/media?perPage=48', dashHeaders))
+  await measure(K, 'Admin: audit log', http('GET', '/api/audit?perPage=20', dashHeaders))
   const wrong = { 'content-type': 'application/json', 'origin': info.apiUrl, 'x-shade-proxy-secret': PROXY_SECRET }
   const signIn = (password: string) => async () => {
     // The load test talks to the instance it started itself, on 127.0.0.1 (`base` above).
@@ -199,16 +199,16 @@ const nextDraft = () => {
   return id
 }
 const TOP = 'Referrer scans'
-await measure(TOP, 'Move an entry to the trash', async run => http('DELETE', `/api/collections/website-posts/${sample.draftIds[run]}`, adminHeaders)(),
-  { before: async () => {}, after: async (run) => { await call('POST', `/api/trash/entries/website-posts/${sample.draftIds[run]}/restore`, adminHeaders) } })
-await measure(TOP, 'Media usage check (an image used by many posts)', http('GET', `/api/media/${sample.mediaId}/usage`, adminHeaders))
+await measure(TOP, 'Move an entry to the trash', async run => http('DELETE', `/api/collections/website-posts/${sample.draftIds[run]}`, dashHeaders)(),
+  { before: async () => {}, after: async (run) => { await call('POST', `/api/trash/entries/website-posts/${sample.draftIds[run]}/restore`, dashHeaders) } })
+await measure(TOP, 'Media usage check (an image used by many posts)', http('GET', `/api/media/${sample.mediaId}/usage`, dashHeaders))
 const [category] = await raw(`select id from commerce_categories limit 1`)
 await measure(TOP, 'What refers to this (a category)', only(() => findReferrers(db, 'commerce-categories', category!.id!)))
 await measure(TOP, 'What refers to this (a post)', only(() => findReferrers(db, 'website-posts', sample.postId)))
 
 const COUNT = 'Counting on writes'
 let created = 0
-await measure(COUNT, 'Create an entry under an entries limit', async () => http('POST', '/api/collections/website-posts', adminHeaders, { data: { title: `Perf ${++created}`, slug: `perf-${Date.now()}-${created}` } })())
+await measure(COUNT, 'Create an entry under an entries limit', async () => http('POST', '/api/collections/website-posts', dashHeaders, { data: { title: `Perf ${++created}`, slug: `perf-${Date.now()}-${created}` } })())
 const kvCtx = as('queue-probe')
 const kvKeys = Math.round(900 * scale)
 for (let n = 0; n < kvKeys; n++) await moduleKv(kvCtx).set(`seed/${n}`, { n })
@@ -220,7 +220,7 @@ const fileCount = Math.round(100 * scale)
 for (let n = 0; n < fileCount; n++) await moduleFiles(filesCtx).put(`seed/${n}.pdf`, fileBytes, { contentType: 'application/pdf' })
 let fileWrites = 0
 await measure(COUNT, 'A file upload under a quota', only(() => moduleFiles(filesCtx).put(`perf/${++fileWrites}.pdf`, fileBytes, { contentType: 'application/pdf' })), { note: `${fileCount} files` })
-await measure(COUNT, 'The Usage page', http('GET', '/api/settings/usage', adminHeaders))
+await measure(COUNT, 'The Usage page', http('GET', '/api/settings/usage', dashHeaders))
 await measure(COUNT, 'The Usage numbers in process (getUsage)', only(() => getUsage(seedCtx)))
 
 const PM = 'Module manager'
@@ -231,26 +231,26 @@ await measure(PM, 'One outbound call by a plugin (stand-in network)', only(() =>
 restore()
 
 const PR = 'Privacy'
-await measure(PR, 'Look up the personal data of one address', http('POST', '/api/privacy/find', adminHeaders, { email: 'klant-4@voorbeeld.test' }))
-await measure(PR, 'Erase the personal data of one address', async run => http('POST', '/api/privacy/erase', adminHeaders, { email: `klant-${run + 1}@voorbeeld.test` })(), { runs: 3, warm: false })
+await measure(PR, 'Look up the personal data of one address', http('POST', '/api/privacy/find', dashHeaders, { email: 'klant-4@voorbeeld.test' }))
+await measure(PR, 'Erase the personal data of one address', async run => http('POST', '/api/privacy/erase', dashHeaders, { email: `klant-${run + 1}@voorbeeld.test` })(), { runs: 3, warm: false })
 
 const RT = 'Retention'
 let preview = ''
 await measure(RT, '"Check what goes" preview', async () => {
-  const answer = await call('GET', '/api/retention/preview', adminHeaders)
+  const answer = await call('GET', '/api/retention/preview', dashHeaders)
   preview = answer.text
   return { status: answer.status, bytes: answer.bytes }
 }, { runs: 3 })
 let purged = ''
 await measure(RT, 'One purge', async () => {
-  const answer = await call('POST', '/api/retention/run', adminHeaders)
+  const answer = await call('POST', '/api/retention/run', dashHeaders)
   purged = answer.text
   return { status: answer.status, bytes: answer.bytes }
 }, { runs: 1, warm: false, note: `preview ${preview}; purged ${purged}` })
 samples.at(-1)!.note = `preview ${preview}; purge ${purged}`
 
 const LOCK = 'Publish lock and cache'
-await measure(LOCK, 'Publish a post with addresses (alone)', async () => http('POST', `/api/collections/website-posts/${nextDraft()}/publish`, adminHeaders, {})(), { runs: 3, warm: false })
+await measure(LOCK, 'Publish a post with addresses (alone)', async () => http('POST', `/api/collections/website-posts/${nextDraft()}/publish`, dashHeaders, {})(), { runs: 3, warm: false })
 // What the publish hands to the background now: following the addresses, in process, as the publish's subscriber does.
 const movable = (await raw(`select id from website_posts where status = 'published' and slug like 'bericht-%' order by slug limit 12`)).map(row => row.id!)
 const moveSlug = async (id: string) => {
@@ -295,7 +295,7 @@ for (let run = 0; run < 3; run++) {
   const from = await mark()
   const started = performance.now()
   const times = await Promise.all([a, b].map(async (id) => {
-    const answer = await call('POST', `/api/collections/website-posts/${id}/publish`, adminHeaders, {})
+    const answer = await call('POST', `/api/collections/website-posts/${id}/publish`, dashHeaders, {})
     return { ms: performance.now() - started, status: answer.status }
   }))
   const to = await mark()
@@ -310,7 +310,7 @@ console.error(`[perf] ${LOCK} / two at once: ${pairs.note}`)
 // 50 simultaneous reads of one popular key just after a publish: how many statements, against one cold read.
 const stampede: Sample = { area: LOCK, item: '50 simultaneous reads of one key just after a publish', scale, runs: [] }
 for (let run = 0; run < 3; run++) {
-  await call('POST', `/api/collections/website-posts/${nextDraft()}/publish`, adminHeaders, {})
+  await call('POST', `/api/collections/website-posts/${nextDraft()}/publish`, dashHeaders, {})
   const from = await mark()
   const started = performance.now()
   const answers = await Promise.all(Array.from({ length: 50 }, () => call('GET', `${content}/collections/website-posts?perPage=20&page=1`, readHeaders)))
@@ -340,8 +340,8 @@ await measure(ML, 'The Lists screen (listBulkLists)', only(() => listBulkLists(s
 
 const SR = 'Search'
 await measure(SR, 'Content API: a common word', http('GET', `${content}/collections/website-posts?search=werkplaats&perPage=20`, readHeaders))
-await measure(SR, 'Admin: a common word in the entries list', http('GET', '/api/collections/website-posts?perPage=20&search=werkplaats', adminHeaders))
-await measure(SR, 'Admin: the search palette', http('GET', '/api/search/entries?q=werkplaats', adminHeaders))
+await measure(SR, 'Admin: a common word in the entries list', http('GET', '/api/collections/website-posts?perPage=20&search=werkplaats', dashHeaders))
+await measure(SR, 'Admin: the search palette', http('GET', '/api/search/entries?q=werkplaats', dashHeaders))
 
 const API = 'Content API'
 const repeated: Sample = { area: API, item: 'A repeated read of the same list', scale, runs: [] }

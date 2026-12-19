@@ -67,7 +67,7 @@ describe('moduleCache (decision 0007 point 3)', () => {
     trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     ...(cache ? { cache } : {})
   })

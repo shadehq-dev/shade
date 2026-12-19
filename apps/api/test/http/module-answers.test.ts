@@ -204,7 +204,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0013 point 18
           { method: 'GET', path: '/count', auth: 'public' },
           { method: 'GET', path: '/page', auth: 'public' }
         ],
-        adminPages: [],
+        dashPages: [],
         code: 'export default {}'
       } as never
     }, {

@@ -717,7 +717,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  *    every module's tables are.
  *
  * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0012) are checked by their feature part and
- * shown by the admin: development modules' built in by its Nuxt module (`apps/admin/modules/shade-installed-modules.ts`),
+ * shown by the admin: development modules' built in by its Nuxt module (`apps/dash/modules/shade-installed-modules.ts`),
  * server packages' read from the API at runtime.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing module leaves the
  * registries untouched.

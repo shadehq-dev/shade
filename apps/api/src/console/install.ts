@@ -3,7 +3,7 @@
  * runs inside SHADE's image. The `shade` script on the server (deploy/server/shade) runs it as root with /etc/shade
  * mounted, then starts the containers; nothing here talks to Docker.
  *
- *   install --api-domain <domain> --email <address> --image <ref> [--admin-domain <domain>] [--site-domain <domain>]
+ *   install --api-domain <domain> --email <address> --image <ref> [--dash-domain <domain>] [--site-domain <domain>]
  *           [--small] [--staging | --acme-server <url>] [--force] [--dir /etc/shade]
  *   install --refresh --image <ref> [--dir /etc/shade]
  *
@@ -34,11 +34,11 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import { PRESET_IDS, type PresetId } from '@shadestack/core/schema'
 import type { ServerDomains, ServerProfile } from '../deploy/routes.ts'
-import { ACME_SERVER, ADMIN_COOKIE, caddyfile, LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../deploy/caddy.ts'
+import { ACME_SERVER, DASH_COOKIE, caddyfile, LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../deploy/caddy.ts'
 import { envFileText } from '../env-file.ts'
 
 const USAGE = [
-  'usage: install --api-domain <domain> --email <address> --image <ref> [--admin-domain <domain>] [--site-domain <domain>]',
+  'usage: install --api-domain <domain> --email <address> --image <ref> [--dash-domain <domain>] [--site-domain <domain>]',
   '               [--small] [--staging | --acme-server <url>] [--preset <website|shop|bookings|bare>] [--force] [--dir /etc/shade]',
   '       install --refresh --image <ref> [--dir /etc/shade]'
 ].join('\n')
@@ -83,7 +83,7 @@ export const LOCAL_CADDYFILE = '# Your own additions, imported by the Caddyfile;
 export function parseDomain(flag: string, value: string | undefined): string | undefined {
   if (value === undefined || value === '') return undefined
   const domain = value.trim().toLowerCase()
-  if (!DOMAIN.test(domain)) throw new Error(`${flag}: "${value}" is not a domain name (such as admin.example.com, without https:// or a path)`)
+  if (!DOMAIN.test(domain)) throw new Error(`${flag}: "${value}" is not a domain name (such as dash.example.com, without https:// or a path)`)
   return domain
 }
 
@@ -102,7 +102,7 @@ export function settingsText(settings: ServerSettings): string {
     `SHADE_IMAGE=${settings.image}`,
     `SHADE_PROFILE=${settings.profile}`,
     `SHADE_API_DOMAIN=${domains.api}`,
-    `SHADE_ADMIN_DOMAIN=${domains.admin ?? ''}`,
+    `SHADE_DASH_DOMAIN=${domains.dash ?? ''}`,
     `SHADE_SITE_DOMAIN=${domains.site ?? ''}`,
     `SHADE_ACME_EMAIL=${settings.email}`,
     `SHADE_ACME_SERVER=${settings.caServer}`,
@@ -121,9 +121,9 @@ export function readSettings(text: string): Omit<ServerSettings, 'image'> {
   if (!EMAIL.test(email)) throw new Error('.env has no valid SHADE_ACME_EMAIL')
   const caServer = env.SHADE_ACME_SERVER ?? ''
   if (!ACME_SERVER.test(caServer)) throw new Error('.env has no SHADE_ACME_SERVER (an https address)')
-  const admin = parseDomain('SHADE_ADMIN_DOMAIN', env.SHADE_ADMIN_DOMAIN)
+  const dash = parseDomain('SHADE_DASH_DOMAIN', env.SHADE_DASH_DOMAIN)
   const site = parseDomain('SHADE_SITE_DOMAIN', env.SHADE_SITE_DOMAIN)
-  return { profile, email, caServer, domains: { api, ...admin ? { admin } : {}, ...site ? { site } : {} } }
+  return { profile, email, caServer, domains: { api, ...dash ? { dash } : {}, ...site ? { site } : {} } }
 }
 
 /** The files SHADE's image writes again at every update: the compose file, the Caddyfile and the settings. */
@@ -137,7 +137,7 @@ export function generatedFiles(settings: ServerSettings, deployDir: string): Ser
 }
 
 /** The admin's stickiness policy with the secret the cookie is keyed with, read by Caddy alone (the Caddyfile imports the file). */
-const lbCookieFile = (): ServerFile => ({ path: 'caddy/lb-cookie', text: `lb_policy cookie ${ADMIN_COOKIE} ${password()}\n`, mode: 0o600, owner: 'caddy', secret: true })
+const lbCookieFile = (): ServerFile => ({ path: 'caddy/lb-cookie', text: `lb_policy cookie ${DASH_COOKIE} ${password()}\n`, mode: 0o600, owner: 'caddy', secret: true })
 
 /** An env file of one database role's address (SHADE_ENV_FILE lists it after shade.env), for SHADE's user. */
 const roleEnvFile = (path: string, note: string, line: string): ServerFile => ({
@@ -162,7 +162,7 @@ export function secretFiles(settings: ServerSettings & { preset?: string }): Ser
       text: envFileText(`https://${domains.api}`, {
         databaseUrl: `postgres://shade_app:${db}@postgres:5432/shade`,
         redisUrl: `redis://:${redis}@redis:6379`,
-        ...domains.admin ? { adminUrl: `https://${domains.admin}` } : {},
+        ...domains.dash ? { dashUrl: `https://${domains.dash}` } : {},
         ...domains.site ? { accountUrl: `https://${domains.site}` } : {},
         ...preset ? { preset } : {},
         server: profile === 'split' ? { rehearsalDatabaseUrl: `postgres://rehearsal:${rehearsal}@postgres-rehearsal:5432/rehearsal` } : {}
@@ -258,7 +258,7 @@ export function install(options: InstallOptions, deps: InstallDeps): void {
     else put(dir, file, deps)
   }
   deps.out(`Wrote the server's files in ${dir}${kept.length ? `, keeping ${kept.join(', ')} as they were` : ''}.`)
-  if (kept.includes('shade.env')) deps.out('shade.env was kept: if a domain changed, change SHADE_API_URL, SHADE_ADMIN_URL and SHADE_ACCOUNT_URL in it too.')
+  if (kept.includes('shade.env')) deps.out('shade.env was kept: if a domain changed, change SHADE_API_URL, SHADE_DASH_URL and SHADE_ACCOUNT_URL in it too.')
 }
 
 /** `shade update`: the compose file, the Caddyfile and the image, from the new image; no secret is touched, but the stickiness policy file is made when it is missing. */
@@ -283,7 +283,7 @@ export function main(argv: string[], deps: InstallDeps): number {
       strict: true,
       options: {
         'api-domain': { type: 'string' },
-        'admin-domain': { type: 'string' },
+        'dash-domain': { type: 'string' },
         'site-domain': { type: 'string' },
         'email': { type: 'string' },
         'image': { type: 'string' },
@@ -304,9 +304,9 @@ export function main(argv: string[], deps: InstallDeps): number {
     }
     const api = parseDomain('--api-domain', values['api-domain'])
     if (!api) throw new Error(`--api-domain is required\n${USAGE}`)
-    const admin = parseDomain('--admin-domain', values['admin-domain'])
+    const dash = parseDomain('--dash-domain', values['dash-domain'])
     const site = parseDomain('--site-domain', values['site-domain'])
-    if (site && (site === api || site === admin)) throw new Error('--site-domain must differ from the API\'s and the admin\'s domains')
+    if (site && (site === api || site === dash)) throw new Error('--site-domain must differ from the API\'s and the admin\'s domains')
     const email = values.email?.trim() ?? ''
     if (!EMAIL.test(email)) throw new Error(`--email is required: where Let's Encrypt writes about the certificates\n${USAGE}`)
     if (values.staging && values['acme-server']) throw new Error('Give --staging or --acme-server, not both')
@@ -321,7 +321,7 @@ export function main(argv: string[], deps: InstallDeps): number {
       profile: values.small ? 'small' : 'split',
       email,
       caServer,
-      domains: { api, ...admin && admin !== api ? { admin } : {}, ...site ? { site } : {} },
+      domains: { api, ...dash && dash !== api ? { dash } : {}, ...site ? { site } : {} },
       ...preset ? { preset } : {}
     }, deps)
     return 0

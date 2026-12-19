@@ -375,7 +375,7 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
         version: installed.version,
         capabilities: sandboxNames(previous),
         hosts: hostsOf(previous),
-        adminPages: (installed.manifest.adminPages ?? []).map(page => page.title.en)
+        dashPages: (installed.manifest.dashPages ?? []).map(page => page.title.en)
       }
     : null
   // The consent generated from the declaration (decision 0011): each capability, with what is new marked.
@@ -394,7 +394,7 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     hosts,
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     on: file.on,
-    adminPages: file.adminPages.map(page => page.title.en),
+    dashPages: file.dashPages.map(page => page.title.en),
     installed: before,
     asksForMore: !before || capabilities.asksForMore || newRoutesOrEvents,
     consent: capabilities,

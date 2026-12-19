@@ -24,7 +24,7 @@ const pkg = (version: string, capabilities: ModulePackageFile['capabilities'] = 
   description: 'Test only',
   capabilities,
   uses: [],
-  adminPlaces: {},
+  dashPlaces: {},
   files: { 'module.mjs': code.replace('\'1.0.0\'', `'${version}'`) }
 })
 
@@ -48,20 +48,20 @@ describe('loading installed packages (decisions 0011, 0009)', () => {
   })
 
   it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0012)', async () => {
-    const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
-    const withAdmin = (version: string, adminPlaces: ModulePackageFile['adminPlaces'] = {}): ModulePackageFile => {
+    const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "dash/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "dash/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
+    const withDash = (version: string, dashPlaces: ModulePackageFile['dashPlaces'] = {}): ModulePackageFile => {
       // Its declaration names the places too (for information); here only the signed list of places differs.
-      const base = pkg(version, { ...declared, adminPlaces: line(['panels posts', 'widgets to-ship']) })
-      return { ...base, adminPlaces, files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', `${admin}server: {`) } }
+      const base = pkg(version, { ...declared, dashPlaces: line(['panels posts', 'widgets to-ship']) })
+      return { ...base, dashPlaces, files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', `${admin}server: {`) } }
     }
-    const listed = await importModulePackages(unpackModulePackages([withAdmin('2.0.0', { widgets: ['to-ship'], panels: ['posts'] })], join(root, 'places-listed')))
+    const listed = await importModulePackages(unpackModulePackages([withDash('2.0.0', { widgets: ['to-ship'], panels: ['posts'] })], join(root, 'places-listed')))
     expect(listed.refused).toEqual([])
     // The consent screen showed the widget only: the panel beside the posts was never shown, so the package does not load.
-    const hiding = await importModulePackages(unpackModulePackages([withAdmin('2.0.1', { widgets: ['to-ship'] })], join(root, 'places-hiding')))
+    const hiding = await importModulePackages(unpackModulePackages([withDash('2.0.1', { widgets: ['to-ship'] })], join(root, 'places-hiding')))
     expect(hiding.loaded).toEqual([])
     expect(hiding.refused).toEqual([{ name: 'wish-list', version: '2.0.1', reason: 'capabilities', detail: expect.stringContaining('panels: posts') }])
     // A package whose list is empty shows in none.
-    const none = await importModulePackages(unpackModulePackages([withAdmin('2.0.2')], join(root, 'places-none')))
+    const none = await importModulePackages(unpackModulePackages([withDash('2.0.2')], join(root, 'places-none')))
     expect(none.refused).toEqual([{ name: 'wish-list', version: '2.0.2', reason: 'capabilities', detail: expect.stringContaining('widgets: to-ship; panels: posts') }])
   })
 })

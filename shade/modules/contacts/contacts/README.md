@@ -37,7 +37,7 @@ this module (`linkSignedInAccount`), so the always-on module needs no switched o
   rows), `findOrAddContact`, `confirmContact`.
 - API: `GET /api/contacts` (`page`, `perPage`, `search`) and `GET /api/contacts/:id`, session only
   (`apps/api/src/http/controllers/contacts.ts`).
-- Admin: `admin/pages/contacts/index.vue` (the list, in Settings → People) and `admin/pages/contacts/[id].vue` (a contact
+- Admin: `dash/pages/contacts/index.vue` (the list, in Settings → People) and `dash/pages/contacts/[id].vue` (a contact
   with every module's panel: the `admin` part's `contactPanels`, `ModuleContactPanelProps`, each shown to who may
   perform its `requires`).
 
@@ -49,7 +49,7 @@ this module (`linkSignedInAccount`), so the always-on module needs no switched o
   to; the contacts linked to an account are found by the account's address.
 - `shade/test/modules/accounts/accounts/server/accounts.test.ts`: signing in confirms the contact and links it.
 - `shade/test/kernel/modules/loader.test.ts`: a table referring to contacts needs an erasing source.
-- `shade/test/modules/packages/packages/server/admin-parts.test.ts`: `contactPanels` are checked and listed as places.
+- `shade/test/modules/packages/packages/server/dash-parts.test.ts`: `contactPanels` are checked and listed as places.
 - The first accounts' tests: commerce's and appointments' `test/server/service.test.ts` (orders and bookings by contact,
   the panels' routes, privacy).
 - No browser test of the People screen yet.

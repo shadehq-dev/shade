@@ -47,7 +47,7 @@ jobs:
         with:
           name: e2e-build
           path: |
-            apps/admin/.output
+            apps/dash/.output
             apps/api/dist
           include-hidden-files: true
           retention-days: 1
@@ -64,8 +64,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { area: admin, shard: 1/2 }
-          - { area: admin, shard: 2/2 }
+          - { area: dash, shard: 1/2 }
+          - { area: dash, shard: 2/2 }
           - { area: modules, shard: 1/1 }
     # The browser tests' databases are made on the same test server (docker compose `postgres-test`).
     steps:

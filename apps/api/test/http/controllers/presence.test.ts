@@ -29,7 +29,7 @@ describe('who else has an entry open, over the API', () => {
     await loadEntryProbe(test)
     setModuleSwitch([])
     redis = testRedis()
-    const options = { env: { SHADE_API_URL: ADMIN }, plugins: 'none' as const, frontendOrigins: [], adminFrames: [], teamAuth: ADMIN }
+    const options = { env: { SHADE_API_URL: ADMIN }, plugins: 'none' as const, frontendOrigins: [], dashFrames: [], teamAuth: ADMIN }
     one = testApp(test.db, { ...options, redis: redis.connect('one') })
     two = testApp(test.db, { ...options, redis: redis.connect('two') })
     const system = systemContext(test.db)
@@ -95,7 +95,7 @@ describe('who else has an entry open, over the API', () => {
   })
 
   it('takes streams during the drain and refuses them, marked, once the listener has closed', async () => {
-    const runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN, redis: redis.connect('three') })
+    const runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, plugins: 'none', frontendOrigins: [], dashFrames: [], teamAuth: ADMIN, redis: redis.connect('three') })
     const draining = createApp(runtime)
     runtime.lifecycle.stopping = true
     const during = await send(draining, path(), { headers: { ...as('anna'), accept: 'text/event-stream' } })

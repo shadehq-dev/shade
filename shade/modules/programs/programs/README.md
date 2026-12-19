@@ -113,7 +113,7 @@ What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is 
   above `CEILINGS.program`; `assertSignedIn` refuses it. `programs.read` and `programs.manage` are core actions
   in the `admin` and `in-person` classes, so no module, program, token or AI holds them. A person's name
   may not start with `program:`. The API does not count a program's refusals as an account's.
-- The admin screen: `shade/modules/programs/programs/admin/pages/programs.vue` and
+- The admin screen: `shade/modules/programs/programs/dash/pages/programs.vue` and
   `components/ProgramApprovalModal.vue` (the passkey through `usePasskeyAssertion`), texts under `programs.*`; its
   sidebar entry `app.nav.programs`. The API tokens screen shows a program's token as acting as the program, with a
   link to Programs instead of **Revoke**.

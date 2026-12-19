@@ -17,7 +17,7 @@ import { uninstallModule } from '../../../../../modules/packages/packages/server
 import { moduleKv } from '../../../../../modules/kv/kv/server/kv.ts'
 import { readCounter } from '../../../../../kernel/counters/index.ts'
 import { purgeKvKeys } from '../../../../../modules/kv/kv/server/purge.ts'
-import { writeAdminKvValue } from '../../../../../modules/kv/kv/server/admin-values.ts'
+import { writeDashKvValue } from '../../../../../modules/kv/kv/server/admin-values.ts'
 import { recordSpans } from '../../../../testing/trace.ts'
 import { holdLock } from '../../../../testing/locks.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
@@ -342,7 +342,7 @@ describe('moduleKv (decision 0013)', () => {
     await own('shop').set('fresh', 1)
     await own('shop').set('stale', 1)
     // An admin's own values for the module's admin page are core's, not the module's data: never purged (review F3).
-    await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
+    await writeDashKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
     // A module that declares no retention keeps its keys until it is uninstalled, however old.
     await own('counter').set('stale', 1)
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`

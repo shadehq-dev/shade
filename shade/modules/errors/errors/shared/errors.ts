@@ -102,7 +102,7 @@ export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
 /** The places of the admin a module's screen parts fill (decision 0012), each in an error boundary of its own. */
 export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const
-export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
+export type DashPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
  * What the admin reports when a module's dashboard widget, entry panel or settings section fails in an editor's

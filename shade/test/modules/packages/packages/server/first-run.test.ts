@@ -33,7 +33,7 @@ const leafletsModule = defineModule({ name: 'leaflets', version: '1.2.0', descri
 
 const pkg = (name: string, version: string) => ({
   format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
-  capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' }
+  capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' }
 })
 const signedLeaflets = signModuleFile(pkg('leaflets', '1.2.0'), main.privateKeyPem, 'main')
 

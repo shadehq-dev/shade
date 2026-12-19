@@ -4,7 +4,7 @@
  * readable by its owner only.
  *
  * Usage (on the server, in the production container: `node console/new-env-file.mjs …`):
- *   pnpm env:new /etc/shade/shade.env --url https://admin.example.com
+ *   pnpm env:new /etc/shade/shade.env --url https://dash.example.com
  *
  * Refuses to overwrite a file (a new APP_SECRET would sign everyone out and make stored secrets unreadable).
  */
@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { envFileText } from '../env-file.ts'
 
-const USAGE = 'usage: new-env-file <path> [--url https://admin.example.com]'
+const USAGE = 'usage: new-env-file <path> [--url https://dash.example.com]'
 
 /** Writes the file; refuses an existing one. Returns what to tell the user. */
 export function writeEnvFile(path: string, apiUrl: string): string {
@@ -32,7 +32,7 @@ export function main(argv: string[]): number {
   try {
     const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { url: { type: 'string' } } })
     path = positionals[0]
-    url = (values.url ?? 'https://admin.example.com').replace(/\/+$/, '')
+    url = (values.url ?? 'https://dash.example.com').replace(/\/+$/, '')
     if (!path) throw new Error(USAGE)
   } catch (error) {
     console.error((error as Error).message)

@@ -20,7 +20,7 @@ const LIVE = 'https://acme-v02.api.letsencrypt.org/directory'
 const caddyfile = (ca: string) => `{\n\temail ops@example.com\n\tacme_ca ${ca}\n}\n`
 
 // The stand-in docker. Containers are `id-<service>`, plus `id-<service>-new` once Compose was asked to scale the service,
-// and any named in STUB_EXTRA (`admin-b`). STUB_SAME lists the containers that already have the settings Compose would
+// and any named in STUB_EXTRA (`dash-b`). STUB_SAME lists the containers that already have the settings Compose would
 // give them (none by default, so every container is to be replaced), STUB_STALE_IMAGE those made from another image than
 // the tag names now, STUB_STOPPED those that are not running, STUB_RESTARTS those that restarted, STUB_NO_SECOND makes a
 // scale-up create nothing. STUB_MARKED_OLD and STUB_MARKED_NEW list (comma separated) the releases the operator steps of
@@ -37,7 +37,7 @@ listed() { for c in $(echo "$STUB_EXTRA" | tr ',' ' '); do [ "\${c%%-*}" != "$1"
 in_list() { case ",$2," in *",$1,"*) return 0 ;; esac; return 1; }
 case "$1 $2" in
   'compose version') echo 2.30.0 ;;
-  'compose config') case "$*" in *--hash*) echo "$last want-$last" ;; *--images*) echo "ref-$last" ;; *--services*) printf 'caddy\\npostgres\\nredis\\nadmin\\npublic\\nworker\\n' ;; esac ;;
+  'compose config') case "$*" in *--hash*) echo "$last want-$last" ;; *--images*) echo "ref-$last" ;; *--services*) printf 'caddy\\npostgres\\nredis\\ndash\\npublic\\nworker\\n' ;; esac ;;
   'compose ps') case "$*" in
     *--services*) echo caddy ;;
     *' -q'*)
@@ -138,8 +138,8 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
     // Every Compose call reads the new settings while .env still holds the old ones; only the look at what runs (before
     // anything changes) asks Compose about the running containers with the old ones.
-    expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps --no-recreate --scale admin=2 admin')
-    expect(result.calls).not.toMatch(/docker compose (?!--env-file)(?!version)(?!ps -q (?:admin|public|worker)\n)/)
+    expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps --no-recreate --scale dash=2 dash')
+    expect(result.calls).not.toMatch(/docker compose (?!--env-file)(?!version)(?!ps -q (?:dash|public|worker)\n)/)
   })
 
   it('does not reload the old Caddy when the release recreates Caddy anyway', () => {
@@ -161,7 +161,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('leaves .env naming the image that runs when the update stops, and runs again towards the new image', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'admin-new' })
+    const result = run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'dash-new' })
     expect(result.status).toBe(1)
     expect(result.out).toContain(`roll forward with: shade update --image ${NEW}`)
     expect(result.out).toContain(`To go back: shade update --image ${OLD}`)
@@ -200,18 +200,18 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('says what the containers run while an update is pending', () => {
     server(LIVE)
-    run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'admin-new' })
+    run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'dash-new' })
     const again = run(['update'], { STUB_RUNNING: `public=${OLD},worker=${OLD}` })
-    expect(again.out).toContain(`Updating to ${NEW}; running now: admin runs ${NEW}; public, worker run ${OLD}.`)
+    expect(again.out).toContain(`Updating to ${NEW}; running now: dash runs ${NEW}; public, worker run ${OLD}.`)
   }, 60_000)
 
   it('keeps a healthy container of two running ones though it restarted once, and stops the other', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-b', STUB_SAME: 'admin-b', STUB_RESTARTS: 'admin-b' })
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'dash-b', STUB_SAME: 'dash-b', STUB_RESTARTS: 'dash-b' })
     expect(result.status, result.out).toBe(0)
-    expect(result.calls).toContain('docker stop id-admin\n')
-    expect(result.calls).not.toContain('rm -f id-admin-b')
-    expect(result.calls).not.toContain('docker stop id-admin-b')
+    expect(result.calls).toContain('docker stop id-dash\n')
+    expect(result.calls).not.toContain('rm -f id-dash-b')
+    expect(result.calls).not.toContain('docker stop id-dash-b')
   })
 
   const BREAKING = { STUB_MARKED_NEW: '0.2.0', STUB_BEFORE_ID: 'sha-old' }
@@ -261,19 +261,19 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     server(LIVE)
     const result = run(['update', '--image', NEW, '--maintenance'], BREAKING)
     expect(result.status, result.out).toBe(0)
-    const on = result.calls.indexOf('exec -T admin node console/maintenance.mjs on --message')
+    const on = result.calls.indexOf('exec -T dash node console/maintenance.mjs on --message')
     const stop = result.calls.indexOf('stop worker')
-    const admin = result.calls.indexOf('up -d --no-deps admin')
+    const dash = result.calls.indexOf('up -d --no-deps dash')
     const worker = result.calls.indexOf('up -d --no-deps worker')
-    const off = result.calls.indexOf('exec -T admin node console/maintenance.mjs off')
+    const off = result.calls.indexOf('exec -T dash node console/maintenance.mjs off')
     expect(on).toBeGreaterThan(-1)
     expect(stop).toBeGreaterThan(on)
-    expect(admin).toBeGreaterThan(stop)
-    expect(worker).toBeGreaterThan(admin)
+    expect(dash).toBeGreaterThan(stop)
+    expect(worker).toBeGreaterThan(dash)
     expect(off).toBeGreaterThan(worker)
     expect(result.calls).not.toContain('stop public')
     expect(result.calls).not.toContain('--scale')
-    expect(result.out).toContain('Updating admin in place (maintenance is on)')
+    expect(result.out).toContain('Updating dash in place (maintenance is on)')
     expect(result.out).not.toContain('earlier update left')
     // By the time it switches maintenance off, .env names the new image.
     expect(result.calls).toContain(`env-at-off ${NEW}`)
@@ -293,7 +293,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('resumes a halfway update under maintenance, and a plain run then asks for the flag again', () => {
     server(LIVE)
-    const stopped = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'admin' })
+    const stopped = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'dash' })
     expect(stopped.status).toBe(1)
     expect(env('.env.new')).toContain(`SHADE_IMAGE=${NEW}`)
     // Without the flag the pending update is still the marked release, whose running image does not carry the mark.
@@ -315,13 +315,13 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     server(LIVE)
     const result = run(['update', '--image', NEW], { STUB_MARKED_OLD: '0.1.0', STUB_MARKED_NEW: '0.1.0', STUB_BEFORE_ID: 'sha-old' })
     expect(result.status, result.out).toBe(0)
-    expect(result.calls).toContain('--scale admin=2')
+    expect(result.calls).toContain('--scale dash=2')
     expect(result.calls).not.toContain('maintenance.mjs')
   })
 
   it('leaves maintenance on, and says how to roll forward with the flag, when a container does not get healthy', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'admin' })
+    const result = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'dash' })
     expect(result.status).toBe(1)
     expect(result.calls).toContain('maintenance.mjs on')
     expect(result.calls).not.toContain('maintenance.mjs off')
@@ -337,7 +337,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     expect(result.out).toContain('Maintenance could not be switched on')
     expect(result.out).toContain('the new Caddyfile is already live')
     expect(result.calls).not.toContain('stop worker')
-    expect(result.calls).not.toContain('up -d --no-deps admin')
+    expect(result.calls).not.toContain('up -d --no-deps dash')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
   })
 
@@ -346,7 +346,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     const result = run(['update', '--image', NEW, '--maintenance'], { ...BREAKING, STUB_EXEC_FAIL: 'maintenance.mjs off' })
     expect(result.status).toBe(1)
     expect(result.out).toContain('maintenance could not be switched off')
-    expect(result.out).toContain('docker compose exec admin node console/maintenance.mjs off')
+    expect(result.out).toContain('docker compose exec dash node console/maintenance.mjs off')
     expect(result.out).toContain(`SHADE runs ${NEW}.`)
     expect(result.calls).toContain('docker run --rm ' + NEW + ' cat /app/deploy/shade')
     expect(env()).toContain(`SHADE_IMAGE=${NEW}`)
@@ -354,7 +354,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('goes back when asked to: .env.new goes away and .env keeps the old image', () => {
     server(LIVE)
-    run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'admin-new' })
+    run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'dash-new' })
     const back = run(['update', '--image', OLD], { STUB_IMAGE: OLD })
     expect(back.status, back.out).toBe(0)
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
@@ -366,7 +366,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     const result = run(['update', '--image', NEW], { STUB_PROFILE: 'small' })
     expect(result.status, result.out).toBe(0)
     expect(result.calls).toContain('--env-file .env.new up -d --no-deps --no-recreate --scale shade=2 shade')
-    expect(result.calls).not.toContain('--no-deps admin')
+    expect(result.calls).not.toContain('--no-deps dash')
   })
 
   it('does not leave a pending update behind when the new compose file or Caddyfile is refused', () => {
@@ -384,7 +384,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
     server(LIVE)
     const result = run(['update', '--image', NEW])
     expect(result.status, result.out).toBe(0)
-    for (const role of ['admin', 'public', 'worker']) {
+    for (const role of ['dash', 'public', 'worker']) {
       const scale = result.calls.indexOf(`--scale ${role}=2 ${role}`)
       const stop = result.calls.indexOf(`docker stop id-${role}\n`)
       expect(scale, role).toBeGreaterThan(-1)
@@ -392,7 +392,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
       expect(result.calls, role).toContain(`docker rm id-${role}\n`)
     }
     // One role at a time, in order: the admin's old container is gone before the public one gets a second.
-    expect(result.calls.indexOf('docker stop id-admin\n')).toBeLessThan(result.calls.indexOf('--scale public=2'))
+    expect(result.calls.indexOf('docker stop id-dash\n')).toBeLessThan(result.calls.indexOf('--scale public=2'))
     expect(result.calls.indexOf('docker stop id-public\n')).toBeLessThan(result.calls.indexOf('--scale worker=2'))
   })
 
@@ -401,8 +401,8 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
     writeFileSync(at(dir, 'meminfo'), meminfo(400 * 1024))
     const result = run(['update', '--image', NEW])
     expect(result.status, result.out).toBe(0)
-    expect(result.out).toContain('Not enough free memory for a second admin container (about 512 MB needed, 400 MB free)')
-    expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps admin\n')
+    expect(result.out).toContain('Not enough free memory for a second dash container (about 512 MB needed, 400 MB free)')
+    expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps dash\n')
     expect(result.calls).not.toContain('--scale')
     expect(result.calls).not.toContain('docker stop')
   })
@@ -412,7 +412,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
     writeFileSync(at(dir, 'meminfo'), meminfo(600 * 1024))
     const split = run(['update', '--image', NEW])
     expect(split.status, split.out).toBe(0)
-    expect(split.calls).toContain('--scale admin=2 admin')
+    expect(split.calls).toContain('--scale dash=2 dash')
     const small = run(['update', '--image', NEW], { STUB_PROFILE: 'small' })
     expect(small.status, small.out).toBe(0)
     expect(small.out).toContain('Not enough free memory for a second shade container (about 768 MB needed, 600 MB free)')
@@ -429,9 +429,9 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
 
   it('leaves the old container running and removes the new one when the new one does not get healthy', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'admin-new' })
+    const result = run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'dash-new' })
     expect(result.status).toBe(1)
-    expect(result.calls).toContain('docker rm -f id-admin-new')
+    expect(result.calls).toContain('docker rm -f id-dash-new')
     expect(result.calls).not.toContain('docker stop')
     expect(result.calls).not.toContain('--scale public')
   })
@@ -442,7 +442,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
     expect(result.status, result.out).toBe(0)
     expect(result.out).toContain('worker already runs the new settings')
     expect(result.calls).not.toContain('--scale worker')
-    expect(result.calls).toContain('--scale admin=2')
+    expect(result.calls).toContain('--scale dash=2')
   })
 
   it('names the restarts of Postgres, Valkey and Caddy before it starts, and does them after the SHADE containers, Caddy last', () => {
@@ -450,7 +450,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
     const result = run(['update', '--image', NEW])
     expect(result.status, result.out).toBe(0)
     for (const service of ['postgres', 'redis', 'caddy']) expect(result.out).toContain(`This release also restarts ${service}, after SHADE's containers`)
-    expect(result.out.lastIndexOf('This release also restarts')).toBeLessThan(result.out.indexOf('Updating admin'))
+    expect(result.out.lastIndexOf('This release also restarts')).toBeLessThan(result.out.indexOf('Updating dash'))
     const at = (needle: string) => result.calls.lastIndexOf(needle)
     expect(at('--scale worker=2')).toBeLessThan(at('up -d --no-deps postgres'))
     expect(at('up -d --no-deps postgres')).toBeLessThan(at('up -d --no-deps redis'))
@@ -470,66 +470,66 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
 describe.skipIf(!hasShell)('shade update, after an update that stopped halfway', { timeout: 90_000 }, () => {
   it('removes a stopped container an earlier update left, and takes the second container as the new one', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-left', STUB_STOPPED: 'admin-left' })
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'dash-left', STUB_STOPPED: 'dash-left' })
     expect(result.status, result.out).toBe(0)
-    expect(result.calls).toContain('docker rm -f id-admin-left')
-    expect(result.out).toContain('Removing a stopped admin container an earlier update left')
-    expect(result.calls.indexOf('docker rm -f id-admin-left')).toBeLessThan(result.calls.indexOf('--scale admin=2'))
-    expect(result.calls).toContain('docker stop id-admin\n')
-    expect(result.calls).not.toContain('docker stop id-admin-left')
+    expect(result.calls).toContain('docker rm -f id-dash-left')
+    expect(result.out).toContain('Removing a stopped dash container an earlier update left')
+    expect(result.calls.indexOf('docker rm -f id-dash-left')).toBeLessThan(result.calls.indexOf('--scale dash=2'))
+    expect(result.calls).toContain('docker stop id-dash\n')
+    expect(result.calls).not.toContain('docker stop id-dash-left')
   })
 
   it('keeps the container that is current of two running ones, and stops the other', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-b', STUB_SAME: 'admin-b' })
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'dash-b', STUB_SAME: 'dash-b' })
     expect(result.status, result.out).toBe(0)
-    expect(result.out).toContain('admin has 2 containers')
-    expect(result.calls).toContain('docker stop id-admin\n')
-    expect(result.calls).not.toContain('docker stop id-admin-b')
-    expect(result.calls).not.toContain('--scale admin=2')
+    expect(result.out).toContain('dash has 2 containers')
+    expect(result.calls).toContain('docker stop id-dash\n')
+    expect(result.calls).not.toContain('docker stop id-dash-b')
+    expect(result.calls).not.toContain('--scale dash=2')
   })
 
   it('keeps the others, and removes the container that is current, when it never gets healthy', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW, '--timeout', '0'], {
-      STUB_EXTRA: 'admin-b',
-      STUB_SAME: 'admin-b',
-      STUB_UNHEALTHY: 'admin-b'
+      STUB_EXTRA: 'dash-b',
+      STUB_SAME: 'dash-b',
+      STUB_UNHEALTHY: 'dash-b'
     })
     expect(result.status).toBe(1)
-    expect(result.calls).toContain('docker rm -f id-admin-b')
-    expect(result.calls).not.toContain('docker stop id-admin\n')
+    expect(result.calls).toContain('docker rm -f id-dash-b')
+    expect(result.calls).not.toContain('docker stop id-dash\n')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
   })
 
   it('recreates in place when two containers run and none is current', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-b' })
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'dash-b' })
     expect(result.status, result.out).toBe(0)
-    expect(result.out).toContain('admin has 2 containers and none is current')
-    expect(result.calls).toContain('up -d --no-deps admin\n')
-    expect(result.calls).not.toContain('--scale admin=2')
+    expect(result.out).toContain('dash has 2 containers and none is current')
+    expect(result.calls).toContain('up -d --no-deps dash\n')
+    expect(result.calls).not.toContain('--scale dash=2')
   })
 })
 
 describe.skipIf(!hasShell)('shade update, a tag that names another image', { timeout: 90_000 }, () => {
   it('leaves a container alone when its settings and its image are the ones the tag names', () => {
     server(LIVE)
-    const same = run(['update', '--image', NEW], { STUB_SAME: 'admin' })
-    expect(same.out).toContain('admin already runs the new settings')
-    expect(same.calls).not.toContain('--scale admin=2')
+    const same = run(['update', '--image', NEW], { STUB_SAME: 'dash' })
+    expect(same.out).toContain('dash already runs the new settings')
+    expect(same.calls).not.toContain('--scale dash=2')
   })
 
   it('replaces a container whose settings match but whose image is not the one the tag names now', () => {
     server(LIVE)
-    const rebuilt = run(['update', '--image', NEW], { STUB_SAME: 'admin', STUB_STALE_IMAGE: 'admin' })
+    const rebuilt = run(['update', '--image', NEW], { STUB_SAME: 'dash', STUB_STALE_IMAGE: 'dash' })
     expect(rebuilt.status, rebuilt.out).toBe(0)
-    expect(rebuilt.calls).toContain('--scale admin=2 admin')
+    expect(rebuilt.calls).toContain('--scale dash=2 dash')
   })
 
   it('does not claim success when a container runs another image than the tag names', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_STALE_IMAGE: 'admin-new,public-new,worker-new' })
+    const result = run(['update', '--image', NEW], { STUB_STALE_IMAGE: 'dash-new,public-new,worker-new' })
     expect(result.status).toBe(1)
     expect(result.out).toContain('The update did not take effect')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
@@ -539,11 +539,11 @@ describe.skipIf(!hasShell)('shade update, a tag that names another image', { tim
 describe.skipIf(!hasShell)('shade update, a new container that goes wrong', { timeout: 90_000 }, () => {
   it('stops, with the old container kept, when the new one restarted', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_RESTARTS: 'admin-new' })
+    const result = run(['update', '--image', NEW], { STUB_RESTARTS: 'dash-new' })
     expect(result.status).toBe(1)
-    expect(result.out).toContain('The new admin container restarted (2 times)')
+    expect(result.out).toContain('The new dash container restarted (2 times)')
     expect(result.calls).not.toContain('docker stop')
-    expect(result.calls).toContain('docker rm -f id-admin-new')
+    expect(result.calls).toContain('docker rm -f id-dash-new')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
   })
 
@@ -551,7 +551,7 @@ describe.skipIf(!hasShell)('shade update, a new container that goes wrong', { ti
     server(LIVE)
     const result = run(['update', '--image', NEW], { STUB_NO_SECOND: '1' })
     expect(result.status).toBe(1)
-    expect(result.out).toContain('admin did not get a second container')
+    expect(result.out).toContain('dash did not get a second container')
     expect(result.calls).not.toContain('docker stop')
   })
 })
@@ -592,7 +592,7 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
     expect(result.status, result.out).toBe(0)
     const up = result.calls.split('\n').filter(line => / up -d/.test(line))
     expect(up).toHaveLength(2)
-    expect(up[0]).toMatch(/up -d postgres redis admin public worker$/)
+    expect(up[0]).toMatch(/up -d postgres redis dash public worker$/)
     expect(up[1]).toMatch(/up -d caddy$/)
     expect(result.out.indexOf('worker is healthy')).toBeLessThan(result.out.indexOf('caddy is healthy'))
   })
@@ -694,7 +694,7 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
       SHADE_ADMIN_PASSWORD: 'a-very-long-password'
     })
     expect(result.status, result.out).toBe(0)
-    expect(result.calls).toContain('compose exec -T admin node console/create-admin.mjs --email owner@example.com --name The Owner --password-stdin')
+    expect(result.calls).toContain('compose exec -T dash node console/create-admin.mjs --email owner@example.com --name The Owner --password-stdin')
     expect(result.out).toContain('the first admin is owner@example.com')
     expect(result.out).not.toContain('CREATE THE OWNER ACCOUNT')
   })
@@ -707,7 +707,7 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
       SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
     })
     expect(result.status, result.out).toBe(0)
-    expect(result.calls).toContain('compose exec -T admin node console/backup-target.mjs set --url s3://backups/shade --access-key-id AKIAEXAMPLE --secret-stdin')
+    expect(result.calls).toContain('compose exec -T dash node console/backup-target.mjs set --url s3://backups/shade --access-key-id AKIAEXAMPLE --secret-stdin')
   })
 })
 

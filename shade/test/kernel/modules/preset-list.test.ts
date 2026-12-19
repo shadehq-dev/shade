@@ -18,7 +18,7 @@ const operator = generateModuleKeys()
 const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as const }]
 
 // Two official packages: signups builds on leaflets (decision 0012).
-const websitePackage = { format: 2, kind: 'package', name: 'leaflets', version: '1.2.0', shade: '*', description: 'The leaflets module.', capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } }
+const websitePackage = { format: 2, kind: 'package', name: 'leaflets', version: '1.2.0', shade: '*', description: 'The leaflets module.', capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' } }
 const formsPackage = { ...websitePackage, kind: 'package', name: 'signups', version: '1.0.3', requires: { leaflets: '^1.0.0' } }
 const signedLeaflets = signModuleFile(websitePackage, main.privateKeyPem, 'main')
 const signedSignups = signModuleFile(formsPackage, main.privateKeyPem, 'main')

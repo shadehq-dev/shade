@@ -49,8 +49,8 @@ Why, and the rules: decision [0004 point 15](../../../../docs/decisions/0004-an-
   `SHADE_LIMIT_API_REQUESTS_PER_MONTH`: a whole number from 1, or empty for none), `server.ts` (`setLimits`), `http/middleware/usage.ts` (`countRequests` on
   the content and user routes), `GET /api/settings/usage` (`http/controllers/settings.ts`), the gauges
   `shade_limit_used` and `shade_limit_max` (`metrics/collectors.ts`).
-- Admin: `admin/components/UsageCard.vue` (Settings, `#usage`), `admin/components/LimitsBanner.vue` (both layouts, at
-  80% and 100%, for `settings.read`, asked every 5 minutes), texts in `admin/locales`.
+- Admin: `dash/components/UsageCard.vue` (Settings, `#usage`), `dash/components/LimitsBanner.vue` (both layouts, at
+  80% and 100%, for `settings.read`, asked every 5 minutes), texts in `dash/locales`.
 
 ## Tests
 

@@ -60,7 +60,7 @@ export const sandboxProbe = untrustedModuleOf({
       { method: 'GET', path: '/open', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000 } },
       { method: 'POST', path: '/editors', auth: 'session' }
     ],
-    adminPages: [],
+    dashPages: [],
     code: 'export default {}'
   } as never
 }, {

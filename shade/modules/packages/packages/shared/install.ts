@@ -1,4 +1,4 @@
-import type { ModuleAdminPlaces } from './admin-parts.ts'
+import type { ModuleDashPlaces } from './dash-parts.ts'
 import type { CapabilityConsent } from './capabilities.ts'
 import type { ModuleChangelogEntry } from './changelog.ts'
 import type { ModulePackageSummary } from './packages.ts'
@@ -45,8 +45,8 @@ export interface InstallConsent {
   requires: { name: string, range: string, installed: string }[]
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
   /** Where it shows in the admin besides its pages (decision 0012), for information; and those new since. */
-  adminPlaces: ModuleAdminPlaces | null
-  newAdminPlaces: ModuleAdminPlaces
+  dashPlaces: ModuleDashPlaces | null
+  newDashPlaces: ModuleDashPlaces
   /** What changed since the installed version, newest first; none for a new install or a package without a changelog. */
   changelog: ModuleChangelogEntry[]
   /** Made for a later SHADE (batch UP2): the SHADE versions it waits for, staged until SHADE starts on one; else null. */
@@ -70,8 +70,8 @@ export function packageInstallConsent(summary: ModulePackageSummary, path: 'pack
     newUses: summary.newUses,
     requires: summary.requires,
     sharedUses: summary.sharedUses,
-    adminPlaces: summary.adminPlaces,
-    newAdminPlaces: summary.newAdminPlaces,
+    dashPlaces: summary.dashPlaces,
+    newDashPlaces: summary.newDashPlaces,
     changelog: summary.changelog,
     staged: summary.staged ? summary.shade : null
   }
@@ -94,8 +94,8 @@ export function sandboxInstallConsent(consent: ModuleConsent): InstallConsent {
     newUses: [],
     requires: [],
     sharedUses: [],
-    adminPlaces: null,
-    newAdminPlaces: {},
+    dashPlaces: null,
+    newDashPlaces: {},
     changelog: consent.changelog,
     staged: null
   }

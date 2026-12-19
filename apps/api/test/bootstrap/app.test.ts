@@ -126,7 +126,7 @@ describe('api app', () => {
     })
 
     it('admin role does not serve visitor routes', async () => {
-      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/account/bookings/book', { method: 'POST' })
+      const res = await app({ SHADE_API_ROLE: 'dash' }).request('/api/v1/account/bookings/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })
 

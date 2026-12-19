@@ -6,7 +6,7 @@ import { build, type Plugin } from 'esbuild'
 // Every feature's part of the manifest, so the checks and the capabilities below see them all.
 import '../../exports/manifest-parts.ts'
 import { signModuleFile } from '../../modules/packages/packages/server/signatures.ts'
-import { adminFilesOf, adminPlacesOf } from '../../modules/packages/packages/shared/admin-parts.ts'
+import { dashFilesOf, dashPlacesOf } from '../../modules/packages/packages/shared/dash-parts.ts'
 import { MAX_CHANGELOG_NOTES, MAX_CHANGELOG_VERSIONS, type ModuleChangelogEntry } from '../../modules/packages/packages/shared/changelog.ts'
 import { ModulePackageFile } from '../../modules/packages/packages/shared/packages.ts'
 import { capabilitiesBeyond, derivedCapabilities, missingCapabilityMessages, resolveCapabilities } from '../../kernel/modules/capabilities/index.ts'
@@ -14,17 +14,17 @@ import type { ShadeModule } from '../../kernel/modules/define.ts'
 import { requiredModules } from '../../kernel/modules/requires.ts'
 import { folderProblems, validateModule } from '../../kernel/modules/loader.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
-import { compileAdminPages, topBarProblems } from './admin.ts'
+import { compileDashPages, topBarProblems } from './dash.ts'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
 
 /*
  * Packaging a module (decision 0011, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-module.json`.
  * Its `files` mirror the module's folder, so installing is unpacking them: `module.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
- * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0012)
+ * (`dash-dist/`, tools/dash.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0012)
  * with the admin texts, and the site and shared parts as sources, which the site build
  * compiles with the site (roadmap 15.3). Next to them, `capabilities`: its capabilities declaration resolved, what
- * the consent screen is generated from (decision 0011), `uses`: what its own actor may do, `adminPlaces`: where it
+ * the consent screen is generated from (decision 0011), `uses`: what its own actor may do, `dashPlaces`: where it
  * shows in the admin besides its pages, for information there (decision 0012), and `bundled`: the packages bundled
  * into module.mjs, for the approval flow's advisory check (decision 0011). Signed like the files of decision 0011:
  * Ed25519 over the canonical JSON without its signature.
@@ -218,22 +218,22 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   if (readers.length) {
     throw new Error(`Module "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Modules screen and SHADE stores them encrypted; getModuleSettings(ctx, name) gives them to the module.`)
   }
-  const files: Record<string, string> = { 'module.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, adminFilesOf(plugin.admin)) }
+  const files: Record<string, string> = { 'module.mjs': bundled.outputFiles[0]!.text, ...await compileDashPages(dir, plugin.name, dashFilesOf(plugin.admin)) }
   for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'locales', 'site', 'shared']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }
-  const adminSources = Object.fromEntries([...new Set([...filesUnder(dir, 'admin'), ...adminFilesOf(plugin.admin)])]
+  const adminSources = Object.fromEntries([...new Set([...filesUnder(dir, 'admin'), ...dashFilesOf(plugin.admin)])]
     .filter(path => /\.(vue|ts|tsx|js|mjs)$/.test(path) && existsSync(join(dir, path)))
     .map(path => [path, readFileSync(join(dir, path), 'utf8')]))
-  const shippedSources = Object.fromEntries(Object.entries(files).filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'module.mjs' && !path.startsWith('admin-dist/')))
+  const shippedSources = Object.fromEntries(Object.entries(files).filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'module.mjs' && !path.startsWith('dash-dist/')))
   const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...adminSources })
   if (testImports.length) {
     throw new Error(`Module "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a module's context); use it in *.test.ts files and e2e/ only.`)
   }
   const barProblems = topBarProblems(plugin.admin?.pages ?? [], adminSources)
   if (barProblems.length) {
-    throw new Error(`Module "${plugin.name}"'s admin pages must start with the admin's top bar, <AdminTopBar :title="…"> in the panel's header (its own buttons in the bar's right slot): ${barProblems.join('; ')}.`)
+    throw new Error(`Module "${plugin.name}"'s admin pages must start with the admin's top bar, <DashTopBar :title="…"> in the panel's header (its own buttons in the bar's right slot): ${barProblems.join('; ')}.`)
   }
   for (const warning of buildWarnings(dir, plugin, files['module.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
   const notice = experimentalNoticeOf(plugin, options.contract ?? SDK_CONTRACT)
@@ -249,12 +249,12 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   // What it may do, for the consent screen; signed with the rest, and checked again when it loads.
   const capabilities = declaredCapabilities(plugin)
   const uses = [...new Set<string>(plugin.uses ?? [])].sort()
-  const adminPlaces = adminPlacesOf(plugin.admin)
+  const dashPlaces = dashPlacesOf(plugin.admin)
   const requires = requiredModules(plugin)
   const bundledPackages = bundledPackagesOf(Object.keys(bundled.metafile.inputs))
   const changelogFile = join(dir, 'CHANGELOG.md')
   const changelog = existsSync(changelogFile) ? changelogFromMarkdown(readFileSync(changelogFile, 'utf8'), plugin.name) : []
-  return ModulePackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, adminPlaces, bundled: bundledPackages, ...(changelog.length ? { changelog } : {}), files })
+  return ModulePackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, dashPlaces, bundled: bundledPackages, ...(changelog.length ? { changelog } : {}), files })
 }
 
 /**
@@ -263,7 +263,7 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
  * folder and screens mention, which the compiled screens no longer show.
  */
 function buildWarnings(dir: string, plugin: ShadeModule, code: string, contract: SdkContract): string[] {
-  const sources = new Set([...filesUnder(dir, 'admin'), ...adminFilesOf(plugin.admin)].filter(path => /\.(vue|ts|js|mjs)$/.test(path)))
+  const sources = new Set([...filesUnder(dir, 'admin'), ...dashFilesOf(plugin.admin)].filter(path => /\.(vue|ts|js|mjs)$/.test(path)))
   const host: Record<string, string[]> = {}
   for (const path of sources) {
     const file = join(dir, path)

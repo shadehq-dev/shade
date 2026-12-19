@@ -25,7 +25,7 @@ postal addresses and `mainLocation`.
   `mainLocation(ctx)` for modules (no permission: the business's own address).
 - API: `GET /api/locations`, `POST /api/locations`, `PUT /api/locations/:id` (with `baseUpdatedAt`), `DELETE
   /api/locations/:id` (`apps/api/src/http/controllers/locations.ts`).
-- Admin: `admin/pages/locations.vue` (Settings → Locations).
+- Admin: `dash/pages/locations.vue` (Settings → Locations).
 - SDK (experimental): the shared names above in `@shadestack/module-sdk/shared`, and `mainLocation` in `/server`.
 - IP addresses: `server/ip-countries.ts`: `countryOfIp(ip)` (the two-letter code, or null; the address is never kept),
   looked up on the instance in DB-IP's IP to Country Lite (CC BY 4.0, credited in `NOTICE`), shipped as

@@ -176,8 +176,8 @@ export async function freshInstanceCheck(env: NodeJS.ProcessEnv, read: {
     try {
       if (await read.hasOwner()) parts.push('An owner exists.')
       else {
-        const adminUrl = (env.SHADE_ADMIN_URL?.trim() || env.SHADE_API_URL?.trim() || '').replace(/\/+$/, '')
-        parts.push(`No owner yet: this instance is fresh. Create the owner at ${adminUrl ? `${adminUrl}/create-owner` : `the admin’s /create-owner`} (the admin container's log prints the one-time code).`)
+        const dashUrl = (env.SHADE_DASH_URL?.trim() || env.SHADE_API_URL?.trim() || '').replace(/\/+$/, '')
+        parts.push(`No owner yet: this instance is fresh. Create the owner at ${dashUrl ? `${dashUrl}/create-owner` : `the admin’s /create-owner`} (the admin container's log prints the one-time code).`)
         worse('warning')
       }
     } catch (error) {

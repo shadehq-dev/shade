@@ -6,7 +6,7 @@ import { fromZodError, notFound, parseInput } from '../../../../kernel/errors.ts
 import { assertCan } from '../../../../kernel/permissions.ts'
 import { isInstalledModuleOn } from '../../../../kernel/modules/switch.ts'
 import { buildEntrySchema } from '../../../../modules/content/entries/shared/index.ts'
-import { adminPageKey, SaveUntrustedModulePageInput, type SandboxAdminPage, type UntrustedModulePage, type UntrustedModulePageLink } from '../shared/untrusted.ts'
+import { dashPageKey, SaveUntrustedModulePageInput, type SandboxDashPage, type UntrustedModulePage, type UntrustedModulePageLink } from '../shared/untrusted.ts'
 // The kv part registers its bridge with this module at load (RS9g), so it is not imported here.
 import { kvBridge } from './capability-bridges.ts'
 import { untrustedModules } from './untrusted.sql.ts'
@@ -19,19 +19,19 @@ import { db } from './data.ts'
  * code reads it with `shade.kv.get('admin:<slug>')`. No module code runs in the admin.
  */
 
-const linkOf = (plugin: string, page: SandboxAdminPage): UntrustedModulePageLink => ({
+const linkOf = (plugin: string, page: SandboxDashPage): UntrustedModulePageLink => ({
   plugin,
   slug: page.slug,
   title: page.title,
   icon: page.icon ?? 'i-lucide-puzzle'
 })
 
-const schemaOf = (page: SandboxAdminPage) =>
+const schemaOf = (page: SandboxDashPage) =>
   buildEntrySchema({ fields: page.fields }, 'publish')
 
-async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
+async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxDashPage> {
   const [row] = await db(ctx).select({ manifest: untrustedModules.manifest }).from(untrustedModules).where(eq(untrustedModules.name, plugin))
-  const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
+  const page = row?.manifest.dashPages?.find(candidate => candidate.slug === slug)
   if (!page) throw notFound({ key: 'packages.errors.pageNotFound' }, 'Page not found')
   return page
 }
@@ -40,7 +40,7 @@ async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promis
 export async function listUntrustedModulePages(ctx: ServiceContext): Promise<UntrustedModulePageLink[]> {
   assertCan(ctx.actor, 'packages.manage')
   const rows = await db(ctx).select({ name: untrustedModules.name, manifest: untrustedModules.manifest }).from(untrustedModules).orderBy(asc(untrustedModules.name))
-  return rows.filter(row => isInstalledModuleOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
+  return rows.filter(row => isInstalledModuleOn(row.name)).flatMap(row => (row.manifest.dashPages ?? []).map(page => linkOf(row.name, page)))
 }
 
 /** One admin page with its fields and what was saved. Permission: `packages.manage`. NOT_FOUND. */
@@ -49,7 +49,7 @@ export async function getUntrustedModulePage(ctx: ServiceContext, plugin: string
   const page = await pageOf(ctx, plugin, slug)
   const kv = kvBridge()
   if (!kv) throw new Error('The kv part is not loaded, so no admin page values can be read')
-  const stored = await kv.readAdminValue(ctx, plugin, adminPageKey(slug))
+  const stored = await kv.readDashValue(ctx, plugin, dashPageKey(slug))
   return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored?.value as Record<string, unknown> | undefined) ?? {}, updatedAt: stored?.updatedAt.toISOString() ?? null }
 }
 
@@ -72,7 +72,7 @@ export async function saveUntrustedModulePage(ctx: ServiceContext, plugin: strin
     // An admin's save, not the module's: kept as a plain value of its own, whatever the key held, never expiring.
     const kv = kvBridge()
     if (!kv) throw new Error('The kv part is not loaded, so no admin page values can be saved')
-    await kv.writeAdminValue(withDb(ctx, tx), plugin, adminPageKey(slug), value, baseUpdatedAt)
+    await kv.writeDashValue(withDb(ctx, tx), plugin, dashPageKey(slug), value, baseUpdatedAt)
     await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.page', targetType: 'package', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} module`, meta: { page: slug } })
   })
   return getUntrustedModulePage(ctx, plugin, slug)

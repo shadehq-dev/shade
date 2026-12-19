@@ -90,8 +90,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
     `SITE_ERROR_BODY_LIMIT`, `AlertRuleText`, `AlertRulesView` (each rule with its texts), `UpdateAlertRulesInput`, `SecurityAlert` (with its rule's title),
     exported via `@shadestack/core/schema`.
-  - `admin/pages/errors.vue` (the Errors screen; Resolve with `errors.manage`), `admin/components/ErrorAlertSettings.vue`
-    (the Settings card; switches with `errors.manage`), `admin/locales/{en,nl}.json`.
+  - `dash/pages/errors.vue` (the Errors screen; Resolve with `errors.manage`), `dash/components/ErrorAlertSettings.vue`
+    (the Settings card; switches with `errors.manage`), `dash/locales/{en,nl}.json`.
 - **Kernel:** `errors.read` and `errors.manage` in `shade/kernel/actions.ts` (class `admin`, so `CEILINGS.member`
   refuses them for custom roles and `CEILINGS.ai` for the AI; `errors.manage` is not a read action, so read tokens
   never have it). `assertCan` throws `permissionRefused(action, …, plugin?)`, and `refusedAction(error)` reads the
@@ -132,13 +132,13 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `POST /api/errors/module-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a module's dashboard
     widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
-    `reportModulePartError` with `moduleHasAdminPart` (`shade/modules/packages/packages/server/admin-parts.ts`): any
+    `reportModulePartError` with `moduleHasDashPart` (`shade/modules/packages/packages/server/dash-parts.ts`): any
     signed-in editor, for a part a trusted module has while it is on (NOT_FOUND otherwise),
     stored as `package:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the admin's path
     without query string, never who reported it; its fingerprint includes the part, so it never lands in a group the
     module's server code made; past `PLUGIN_PART_GROUPS_PER_HOUR` (50) new groups in an hour the rest share one
     overflow group.
-    Answers 204. The admin's side: `ModulePart` and `reportModulePartError` (`apps/admin/app/utils/module-parts.ts`),
+    Answers 204. The admin's side: `ModulePart` and `reportModulePartError` (`apps/dash/app/utils/module-parts.ts`),
     once per part and message while the admin is open.
   - `POST /api/v1/account/errors` in `routes/account.ts` (public role, in the OpenAPI document): `siteOrigin` (the
     Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
@@ -174,7 +174,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 | An untrusted module's calls and outgoing requests | 600 a minute per module, across every container | `CALL_LIMIT` (`apps/api/src/sandbox/bridge.ts`) |
 | A rate-limited request while Redis does not answer | 503 with `Retry-After: 5`, in the log at most every 5 seconds | `RATE_LIMIT_UNAVAILABLE` (`protection.ts`), `UNAVAILABLE_REPORT_INTERVAL_MS` (`http/errors.ts`) |
 | An error sent outside | 5 seconds, a warning at most once a minute | `ERROR_SEND_TIMEOUT_MS` (`forwarding.ts`) |
-- The `limits` alert rule (decision 0004 point 15.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/modules/operations/limits/server/limits.test.ts`.
+- The `limits` alert rule (decision 0004 point 15.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `dash/locales`. Tested in `shade/test/modules/operations/limits/server/limits.test.ts`.
 
 ## Security checks and release gates (decision 0018 point 9)
 

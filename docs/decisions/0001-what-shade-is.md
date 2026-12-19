@@ -236,7 +236,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
      a frontend, calling the **user API**; "visitor" still means anyone on the site, signed in or not, and the code's
      names for that keep the word.
    - **Domain** `shadehq.dev`: the site at `www.`, the docs at `docs.`, SHADE's own instance at `admin.`; examples
-     reach an instance at an `admin.` host (`admin.example.com`).
+     reach an instance at an `admin.` host (`dash.example.com`).
    - **npm scope** `@shadestack`, the core package `@shadestack/core` (so no import reads `core/core`); the others keep
      their names under it. **GitHub organisation** `shadehq-dev`, which every link, checkout and published package's
      metadata point at.

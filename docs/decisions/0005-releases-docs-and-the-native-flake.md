@@ -21,7 +21,7 @@ stable release" the same day. Old 0024's scope `@shadecms` (core `@shadecms/shad
 replaced by old 0074; its consequence about Coolify variables is history, as SHADE is host-neutral. Old 0045's docs
 address is now `docs.shadehq.dev` (old 0074). Old 0023 point 6's "their server and Coolify app" is now their server,
 however it runs Docker. **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`):
-`SHADE_API_URL` and `SHADE_ADMIN_URL` (was `PUBLIC_URL`); **team** (was editors) and **accounts** (was visitors with an
+`SHADE_API_URL` and `SHADE_DASH_URL` (was `PUBLIC_URL`); **team** (was editors) and **accounts** (was visitors with an
 account), so the `shade_account.*` cookies are the accounts'; trusted and untrusted plugins, **server packages** and
 **sandbox packages**; **deploy** means only shipping a new SHADE image.
 
@@ -183,7 +183,7 @@ and checking the native path needs Linux (WSL2 with Nix on Windows) while CI is 
   npm, the reason to keep them together is gone.
 - **Split the plugin SDK out** (0016 point 12): it re-exports core's services, shares core's version and is tested
   against core's contract, so nearly every change would be two pull requests; npm and `shade-plugin init` suffice.
-- **Split the admin app out** (0016 point 12): its screens live in each feature's `admin/` folder, next to the server
+- **Split the admin app out** (0016 point 12): its screens live in each feature's `dash/` folder, next to the server
   code ([0003](0003-the-code-and-the-api.md) point 20); a separate repository would undo that.
 - **Give each kit package its own repository** (0016 point 12): `render`, `tree`, `expressions` and `styles` change
   together; most changes would become several pull requests.

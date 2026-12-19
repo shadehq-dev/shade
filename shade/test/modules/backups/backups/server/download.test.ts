@@ -76,7 +76,7 @@ describe('downloading a backup (decision 0007 point 10)', () => {
     trace,
     actor,
     via: 'admin',
-    files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     cache: ports.cache,
     messages: ports.messages,

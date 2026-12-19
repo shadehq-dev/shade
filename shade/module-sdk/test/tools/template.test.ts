@@ -18,8 +18,8 @@ describe('a new plugin repository (shade-module init)', () => {
     const written = createModuleRepository('opening-times', dir)
     expect(written).toEqual(expect.arrayContaining([
       'package.json', 'README.md', '.gitignore', 'tsconfig.json', 'module.ts', 'module.test.ts',
-      'shared/schema.ts', 'server/routes.ts', 'server/service.ts', 'admin/OpeningTimesPage.vue',
-      'admin/locales/en.json', 'admin/locales/nl.json'
+      'shared/schema.ts', 'server/routes.ts', 'server/service.ts', 'dash/OpeningTimesPage.vue',
+      'dash/locales/en.json', 'dash/locales/nl.json'
     ]))
 
     const [loaded] = await loadDevModules([dir])
@@ -28,7 +28,7 @@ describe('a new plugin repository (shade-module init)', () => {
     expect(loaded!.plugin.admin?.pages?.[0]?.path).toBe('/modules/opening-times/opening-times')
 
     const pkg = await buildModulePackage(dir)
-    expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['module.mjs', 'admin-dist/admin/OpeningTimesPage.mjs', 'admin-dist/style.css', 'admin/locales/nl.json', 'shared/schema.ts']))
+    expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['module.mjs', 'dash-dist/dash/OpeningTimesPage.mjs', 'dash-dist/style.css', 'dash/locales/nl.json', 'shared/schema.ts']))
   })
 
   it('depends on the SDK from npm in the SHADE range and needs no .npmrc (decision 0005)', () => {
@@ -40,7 +40,7 @@ describe('a new plugin repository (shade-module init)', () => {
 
   it('gives the texts in both languages, with the same keys', () => {
     const dir = join(scratch, 'shade-module-opening-times')
-    const keys = (language: string) => Object.keys(JSON.parse(readFileSync(join(dir, `admin/locales/${language}.json`), 'utf8')).openingTimes as object).sort()
+    const keys = (language: string) => Object.keys(JSON.parse(readFileSync(join(dir, `dash/locales/${language}.json`), 'utf8')).openingTimes as object).sort()
     expect(keys('nl')).toEqual(keys('en'))
   })
 

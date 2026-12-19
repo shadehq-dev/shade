@@ -35,7 +35,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0011)', ()
       active: []
     })
     // In Dutch too, and the other way round.
-    expect(validateCapabilities({ adminPages: required({}, ['Cards']) }, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards requires the adminPages capability, which only untrusted modules have'])
+    expect(validateCapabilities({ dashPages: required({}, ['Cards']) }, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards requires the dashPages capability, which only untrusted modules have'])
   })
 
   it('skips an optional capability its trust does not allow, and says why (trust)', () => {
@@ -47,12 +47,12 @@ describe('validateCapabilities: trust, optional and skipped (decision 0011)', ()
   })
 
   describe('the matrix of need, trust and allowed for', () => {
-    // A definition of each kind that may be optional: email (both), webhooks (trusted), and adminPages made optional for the
+    // A definition of each kind that may be optional: email (both), webhooks (trusted), and dashPages made optional for the
     // test (untrusted only; its own definition may not be optional).
-    const adminPages = capabilityDefinition('adminPages')!
-    registerCapability({ ...adminPages, canBeOptional: true } as CapabilityDefinition)
-    afterAll(() => registerCapability(adminPages))
-    const byAllowed: Record<string, CapabilityName> = { both: 'email', trusted: 'webhooks', untrusted: 'adminPages' }
+    const dashPages = capabilityDefinition('dashPages')!
+    registerCapability({ ...dashPages, canBeOptional: true } as CapabilityDefinition)
+    afterAll(() => registerCapability(dashPages))
+    const byAllowed: Record<string, CapabilityName> = { both: 'email', trusted: 'webhooks', untrusted: 'dashPages' }
     const cases = (['required', 'optional'] as const).flatMap(need => (['untrusted', 'trusted'] as const).flatMap(trust => (['untrusted', 'trusted', 'both'] as const).map((allowed) => {
       const fits = allowed === 'both' || allowed === trust
       return { need, trust, capability: byAllowed[allowed]!, expected: fits ? 'active' : need === 'required' ? 'refused' : 'skipped (trust)' }
@@ -127,7 +127,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0011)', ()
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted').active, name).toEqual([name])
     }
     // So are the entries carried from the trusted modules' manifest parts.
-    for (const name of ['personalData', 'allowedSources', 'sharedCollections', 'adminPlaces', 'teamRoles'] as const) {
+    for (const name of ['personalData', 'allowedSources', 'sharedCollections', 'dashPlaces', 'teamRoles'] as const) {
       expect(validateCapabilities({ [name]: required() }, 'untrusted').refused, name).toHaveLength(1)
     }
   })
@@ -172,9 +172,9 @@ describe('validateCapabilities: trust, optional and skipped (decision 0011)', ()
 
 describe('trust as one property of a capability (decision 0011 point 11, batch B4a of decision 0002)', () => {
   it('gives every capability one untrusted property: false, true, only, or the limits of what an untrusted module may have', () => {
-    const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'adminPages', 'accounts'] as const)
+    const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'dashPages', 'accounts'] as const)
       .map(name => [name, typeof capabilityDefinition(name)?.untrusted === 'function' ? 'limits' : capabilityDefinition(name)?.untrusted]))
-    expect(kinds).toEqual({ http: 'limits', schedule: 'limits', kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, adminPages: 'only', accounts: false })
+    expect(kinds).toEqual({ http: 'limits', schedule: 'limits', kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, dashPages: 'only', accounts: false })
     // The limits apply to untrusted modules only: a trusted module's account route and socket are its own.
     expect(validateCapabilities({ http: required({}, ['GET /mine (account)']), realtime: required({}, ['socket /rooms/:room (public)']) }, 'trusted').refused).toEqual([])
     expect(validateCapabilities({ realtime: required({}, ['GET /board', 'socket /rooms/:room (public)']) }, 'untrusted', {}, 'readme-cards').refused)
@@ -240,8 +240,8 @@ describe('asksForMore: what an update asks again (decision 0011)', () => {
   it('asks nothing when an update takes something away, or adds admin places', () => {
     const { process: _process, ...less } = before
     expect(asksForMore(before, { ...less, network: required({ hosts: [] }, []), kv: kv(500) })).toEqual([])
-    expect(asksForMore(before, { ...before, adminPlaces: required({}, ['widgets cards', 'settings general']) })).toEqual([])
-    expect(asksForMore({ ...before, adminPlaces: required({}, ['widgets cards']) }, { ...before, adminPlaces: required({}, ['widgets cards', 'widgets more']) })).toEqual([])
+    expect(asksForMore(before, { ...before, dashPlaces: required({}, ['widgets cards', 'settings general']) })).toEqual([])
+    expect(asksForMore({ ...before, dashPlaces: required({}, ['widgets cards']) }, { ...before, dashPlaces: required({}, ['widgets cards', 'widgets more']) })).toEqual([])
   })
 })
 

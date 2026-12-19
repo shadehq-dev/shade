@@ -69,7 +69,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
       stream being read 6 hours.
   - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
     variants as jsonb, created by/at, `deleted_at`/`deleted_by` while in the trash) and `media_locales` (alt text per language, deleted with the item).
-  - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
+  - `dash/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
     `MediaPicker.vue`, `MediaThumb.vue` (the preview per kind in the grid, list, picker and details: image on a
     checkerboard, a video's frame or player, a font's sample, an icon), `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`),
     `utils/media-library.ts` (the library's views and tile sizes, `MEDIA_VIEWS` and `MEDIA_TILE_SIZES`, remembered
@@ -157,7 +157,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   replaced by a photo and back; a hostile one refused by key with its name and line, nothing stored. `s3.test.ts`: an
   SVG gets `Content-Disposition: attachment`. shade-frontend's `packages/astro/test/static-host/files.test.ts`: `_headers` gives
   `/media/*.svg` the SVG policy.
-- `shade/test/modules/media/media/admin/utils/media-library.test.ts`: a remembered view or tile size is read back;
+- `shade/test/modules/media/media/dash/utils/media-library.test.ts`: a remembered view or tile size is read back;
   nothing stored, an unknown value or blocked storage gives the default.
 - `e2e/tests/media.spec.ts` also: a wide SVG logo's tile shows it whole (`object-fit: contain`); the tile sizes
   (*Small*, *Medium*, *Large tiles*, a labelled group of pressed buttons) change the grid's columns, work from the
@@ -182,7 +182,7 @@ Facts the guide used to give, kept here for developers.
   ceiling refuses them; the read-scope API token used by site builds reads media
   (`getPublicMedia` needs `media.read`). The admin's media screen is route `/media`, shown with `media.read`; the
   upload area needs `media.upload`; the detail panel sends only changed fields; the picker is `MediaPicker.vue`, used
-  by `FieldImage` and `FieldFile`; texts in `shade/modules/media/media/admin/locales/{en,nl}.json`.
+  by `FieldImage` and `FieldFile`; texts in `shade/modules/media/media/dash/locales/{en,nl}.json`.
 - Upload rules: `MAX_UPLOAD_BYTES` 20 MB per file, video and audio `MAX_PLAYABLE_UPLOAD_BYTES` 100 MB, a request up
   to 200 MB in total; type sniffing: MP4 an `ftyp` box at offset 4 with a video brand (not audio-only `M4A ` or
   QuickTime), WebM an EBML header with the

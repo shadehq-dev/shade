@@ -28,7 +28,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const run = (...args: string[]) => main([...args, '--dir', dir], deps)
 const read = (path: string) => readFileSync(join(dir, path), 'utf8')
-const installArgs = ['--api-domain', 'api.example.com', '--admin-domain', 'admin.example.com', '--site-domain', 'www.example.com', '--email', 'ops@example.com', '--image', IMAGE]
+const installArgs = ['--api-domain', 'api.example.com', '--dash-domain', 'dash.example.com', '--site-domain', 'www.example.com', '--email', 'ops@example.com', '--image', IMAGE]
 
 describe('shade install\'s files', () => {
   it('writes SHADE\'s env file with the passwords Postgres and Redis get, and the domains as SHADE\'s addresses', () => {
@@ -51,7 +51,7 @@ describe('shade install\'s files', () => {
     expect(read('postgres-password')).toMatch(/^[0-9a-f]{64}$/)
     expect(read('postgres-password')).not.toBe(read('shade-db-password'))
     expect(env.APP_SECRET!.length).toBeGreaterThanOrEqual(32)
-    expect([env.SHADE_API_URL, env.SHADE_ADMIN_URL, env.SHADE_ACCOUNT_URL]).toEqual(['https://api.example.com', 'https://admin.example.com', 'https://www.example.com'])
+    expect([env.SHADE_API_URL, env.SHADE_DASH_URL, env.SHADE_ACCOUNT_URL]).toEqual(['https://api.example.com', 'https://dash.example.com', 'https://www.example.com'])
     // The container role is the compose file's.
     expect(env.SHADE_API_ROLE).toBeUndefined()
     expect(new URL(env.SHADE_BACKUP_REHEARSAL_DATABASE_URL!).password).toBe(read('rehearsal-password'))
@@ -92,7 +92,7 @@ describe('shade install\'s files', () => {
     expect(read('caddy/Caddyfile')).toContain(`acme_ca ${LETS_ENCRYPT}`)
     const settings = parseEnv(read('.env'))
     expect(settings).toMatchObject({ COMPOSE_PROJECT_NAME: 'shade', COMPOSE_PROFILES: 'proxy', SHADE_IMAGE: IMAGE, SHADE_PROFILE: 'split', SHADE_API_DOMAIN: 'api.example.com' })
-    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_admin [0-9a-f]{64}\n$/)
+    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_dash [0-9a-f]{64}\n$/)
     for (const secret of ['shade-db-password', 'shade-db-owner-password', 'shade-db-backup-password', 'postgres-password', 'rehearsal-password', 'caddy/lb-cookie']) {
       for (const file of ['.env', 'compose.yml', 'caddy/Caddyfile']) expect(read(file), `${secret} in ${file}`).not.toContain(read(secret))
     }
@@ -170,7 +170,7 @@ describe('shade update\'s files', () => {
     // `.env` keeps naming the running image until `shade update` has succeeded and moves `.env.new` over it.
     expect(parseEnv(read('.env')).SHADE_IMAGE).toBe(IMAGE)
     expect(parseEnv(read('.env.new')).SHADE_IMAGE).toBe('ghcr.io/shadehq-dev/shade:0.2.0')
-    expect(parseEnv(read('.env.new')).SHADE_ADMIN_DOMAIN).toBe('admin.example.com')
+    expect(parseEnv(read('.env.new')).SHADE_DASH_DOMAIN).toBe('dash.example.com')
     expect(read('caddy/Caddyfile.new')).toContain(LETS_ENCRYPT_STAGING)
     expect(read('shade.env')).toBe(env)
   })
@@ -182,7 +182,7 @@ describe('shade update\'s files', () => {
     expect(read('caddy/lb-cookie')).toBe(secret)
     rmSync(join(dir, 'caddy', 'lb-cookie'))
     expect(run('--refresh', '--image', IMAGE)).toBe(0)
-    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_admin [0-9a-f]{64}\n$/)
+    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_dash [0-9a-f]{64}\n$/)
     expect(read('caddy/lb-cookie')).not.toBe(secret)
     expect(owners.get('caddy/lb-cookie')).toEqual(OWNERS.caddy)
   })

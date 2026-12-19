@@ -43,9 +43,9 @@ it can't be switched off from Settings until its routes, schedules and queues ar
 - `server/kept-data.ts`: privacy finds and erases the deliveries whose message names an address
   (`channel-deliveries`), and retention purges the log (30 days by default, at least 7).
 - `server/secrets-rotation.ts`: `countOldChannelSecrets` and `resealChannelSecrets` for `rotate-secrets`.
-- The admin screen: `admin/pages/channels.vue` (Settings, Connections, Channels), texts under `channels.*`. Its delivery log, status cells,
+- The admin screen: `dash/pages/channels.vue` (Settings, Connections, Channels), texts under `channels.*`. Its delivery log, status cells,
   copying a secret, reloading the form and removing a channel are the admin's `useDeliveryLog`
-  (`apps/admin/app/composables/useDeliveryLog.ts`), shared with Webhooks.
+  (`apps/dash/app/composables/useDeliveryLog.ts`), shared with Webhooks.
 - API (`apps/api/src/http/controllers/channels.ts`, mounted at `/api/channels`): `GET /kinds`, `GET /`, `POST /`,
   `PUT /:id`, `DELETE /:id`, `POST /:id/test`, `GET /:id/deliveries?page=`,
   `POST /:id/deliveries/:delivery/resend`.

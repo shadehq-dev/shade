@@ -28,7 +28,7 @@ describe('security.txt', () => {
   })
 
   it('is served on every role as plain text, with the SHADE project\'s contact by default', async () => {
-    for (const role of ['all', 'admin', 'public']) {
+    for (const role of ['all', 'dash', 'public']) {
       const response = await app({ SHADE_API_ROLE: role }).request('/.well-known/security.txt')
       expect(response.status, role).toBe(200)
       expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')

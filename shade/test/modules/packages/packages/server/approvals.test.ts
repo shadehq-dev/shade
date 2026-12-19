@@ -45,7 +45,7 @@ const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {})
   description: 'A module to approve',
   capabilities: {},
   uses: [],
-  adminPlaces: {},
+  dashPlaces: {},
   bundled: ['lodash@4.17.20', 'zod-extra@1.0.0'],
   files: { 'module.mjs': 'import { readFile } from "node:fs/promises"\nexport default { name: "approve-probe", version: "1.0.0", description: "x" }\nconst docs = "https://example.org/docs"\n' },
   ...changes

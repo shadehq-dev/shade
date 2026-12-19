@@ -1,5 +1,5 @@
 import { optimize } from '@tailwindcss/node'
-import { MODULE_ROOT_ATTRIBUTE } from '../../modules/packages/packages/shared/admin-host.ts'
+import { MODULE_ROOT_ATTRIBUTE } from '../../modules/packages/packages/shared/dash-host.ts'
 
 /*
  * A package's stylesheet, scoped to the module's own markup (decision 0012). The admin links it into every screen

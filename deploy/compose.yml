@@ -1,14 +1,14 @@
 # SHADE's production setup, the one an instance starts from (decision 0018): Postgres, Redis (work in flight: leases,
 # the queue, messages between containers, counters and the cache; decision 0007), and the image's three container roles
-# as separate containers (decision 0004): `admin` (the team, the admin screens, the content API, the data API, MCP,
+# as separate containers (decision 0004): `dash` (the team, the dash screens, the content API, the data API, MCP,
 # uploads), `public` (visitor-facing routes, and the content API for read tokens) and `worker` (core's and plugins'
-# schedules and other background work; it serves only /health). Every instance has a worker: the admin never runs
+# schedules and other background work; it serves only /health). Every instance has a worker: the dash never runs
 # schedules itself, and says on every screen when no worker answers. More `public` or `worker` copies may run
 # (`docker compose up -d --scale worker=2`): a schedule runs on one worker per due time, holding a Redis lease. The
 # small profile, compose.small.yml, runs the three roles in one `all` container instead, with what that gives up.
 # Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server of your own. On
 # Coolify it needs SHADE_IMAGE (the release to run) and one domain, given to the `router` service: SHADE_API_URL and
-# SHADE_ADMIN_URL then default to https://<that domain> (SERVICE_FQDN_ROUTER, without the internal port that
+# SHADE_DASH_URL then default to https://<that domain> (SERVICE_FQDN_ROUTER, without the internal port that
 # SERVICE_URL_ROUTER_8080 carries). Elsewhere set SHADE_IMAGE and SHADE_API_URL (in production SHADE refuses to start
 # without an address). Set the other variables below in Coolify's environment (or a `.env` next to this file, never
 # committed) when you want them. No variable here is written in Compose's required form (a colon and a question mark):
@@ -19,23 +19,23 @@
 # The secrets are generated on the first start (decision 0004 point 17): `secrets` runs once before anything else and
 # writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres's roles, the rehearsal's Postgres and Redis, one file
 # each, into five volumes by who reads them: `secrets` (APP_SECRET and the passwords of the database role SHADE runs as
-# and Redis: every API container), `secrets-owner` (the database owner's password: the admin, which migrates),
-# `secrets-backup` (the backup key and the rehearsal's password: the admin and the worker, and the rehearsal's
-# Postgres; the admin loads no password from it), `secrets-backup-role` (the backup role's password: the worker) and
+# and Redis: every API container), `secrets-owner` (the database owner's password: the dash, which migrates),
+# `secrets-backup` (the backup key and the rehearsal's password: the dash and the worker, and the rehearsal's
+# Postgres; the dash loads no password from it), `secrets-backup-role` (the backup role's password: the worker) and
 # `secrets-database` (Postgres's superuser password: Postgres only). Postgres reads its three roles' passwords too, never
 # the backup key. Every later start reads the same files. A variable you set (APP_SECRET,
 # SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, SHADE_DB_OWNER_PASSWORD, SHADE_DB_BACKUP_PASSWORD,
 # REHEARSAL_POSTGRES_PASSWORD, REDIS_PASSWORD) wins over its file; removing it later brings back the generated one. A password you set goes into a
 # connection address as it is, so it must be URL-safe: letters and digits only (`openssl rand -hex 32`). Keep a copy of
 # APP_SECRET and SHADE_BACKUP_KEY apart from the server: a lost server takes the volumes with it, no backup opens without
-# the key, and its sealed values not without APP_SECRET (`node console/doctor.mjs` in the admin container says which
+# the key, and its sealed values not without APP_SECRET (`node console/doctor.mjs` in the dash container says which
 # secrets were generated, and whether the owner confirmed a copy).
 #
 # Where the built-in backups go and the bucket's keys are kept in the same `secrets-backup` volume, once an operator
-# sets them in the admin container: `node console/backup-target.mjs set --url s3://<bucket>/<prefix> --access-key-id
+# sets them in the dash container: `node console/backup-target.mjs set --url s3://<bucket>/<prefix> --access-key-id
 # <id> [--endpoint <url>] [--region <region>] [--path-style]`, which asks for the secret access key without echo,
 # checks the bucket, writes `backup-target.json` whole (readable by the image's user only) and audits the change; then
-# restart the admin and the worker. So the public container never holds them, even where the host gives every container
+# restart the dash and the worker. So the public container never holds them, even where the host gives every container
 # every variable (Coolify does): the public role ignores every SHADE_BACKUP_* it is given. SHADE_BACKUP_URL and the
 # bucket's keys set in the environment still work, and win over the file, as a set secret does.
 #
@@ -43,10 +43,10 @@
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy
 #   (Coolify's Traefik reaches the `router` below, the one service with a domain: it sends `/api/v1/account/*` to
-#   `public` and the rest to `admin`; `admin`, `public` and the worker get no domain). A server-rendered frontend
+#   `public` and the rest to `dash`; `dash`, `public` and the worker get no domain). A server-rendered frontend
 #   reads the content API from `public`'s own domain with a read token; builds (build tokens,
-#   `/api/v1/content/module-sites`) and programs keep the admin's domain, so never route `/api/v1/content` on the
-#   admin's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0018 point 11) is internal only too:
+#   `/api/v1/content/module-sites`) and programs keep the dash's domain, so never route `/api/v1/content` on the
+#   dash's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0018 point 11) is internal only too:
 #   never publish it or give it a domain; Prometheus reaches it on this network;
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
 #   server packages) and a tmpfs for `/tmp`;
@@ -56,7 +56,7 @@
 # - memory, CPU and process limits on every container;
 # - restart unless stopped, and the image's health check: `/health`, the readiness answer (200 only when Postgres and Redis
 #   answer, the image's migrations are applied and the container is not stopping; `/health/live` only says the process
-#   runs). `public` and `worker` start once the admin, which migrates, is healthy; on a host that starts them
+#   runs). `public` and `worker` start once the dash, which migrates, is healthy; on a host that starts them
 #   differently they wait for the migrations themselves (SHADE_MIGRATION_WAIT_MS, 5 minutes). Every service gets a stop
 #   grace over SHADE_DRAIN_DELAY_MS plus SHADE_STOP_GRACE_MS. One compose resource restarts in a few seconds on update; rolling updates need
 #   more than one `public` container behind the proxy, or separate resources per role (decision 0004 point 13.5).
@@ -83,8 +83,8 @@ x-api: &api
   cpus: 1
   pids_limit: 256
   # A stopping container turns /health to 503, keeps serving for SHADE_DRAIN_DELAY_MS (3 seconds), then finishes its
-  # requests and background work within SHADE_STOP_GRACE_MS (30 seconds; 120 on admin, which takes uploads; decision
-  # 0004 point 13), then exits. The grace is a little over both together (40 seconds; admin 130). Raise them together.
+  # requests and background work within SHADE_STOP_GRACE_MS (30 seconds; 120 on dash, which takes uploads; decision
+  # 0004 point 13), then exits. The grace is a little over both together (40 seconds; dash 130). Raise them together.
   stop_grace_period: 40s
   depends_on:
     secrets:
@@ -100,7 +100,7 @@ services:
   # /app/secrets on first use: owned by the image's `node` user and group (uid and gid 1000), mode 750. Each file is
   # readable by that user only, Redis's password by the group too, which Redis joins below; Postgres reads its passwords
   # as root, before its entrypoint drops to its own user. Every other container mounts only the volumes it needs,
-  # read-only, but for the admin's `secrets-backup`, where the backup-target command writes.
+  # read-only, but for the dash's `secrets-backup`, where the backup-target command writes.
   secrets:
     image: ${SHADE_IMAGE}${SHADE_IMAGE_DIGEST:+@${SHADE_IMAGE_DIGEST}}
     build:
@@ -137,8 +137,8 @@ services:
   # The instance's database. The image's bootstrap user (`postgres`) is a superuser and is used only for the init script
   # below, which runs when the volume is first filled and creates SHADE's three roles (decision 0007 point 9; none a
   # superuser, none may create databases or roles or replicate) and the database:
-  # - `shade` owns the database and every table, and alone changes them: the admin's migrations and the console's
-  #   migrate and restore (DATABASE_OWNER_URL, the admin only). `unaccent`, which the migrations ask for, is a trusted
+  # - `shade` owns the database and every table, and alone changes them: the dash's migrations and the console's
+  #   migrate and restore (DATABASE_OWNER_URL, the dash only). `unaccent`, which the migrations ask for, is a trusted
   #   extension that a database's owner may create;
   # - `shade_app` runs everything else (DATABASE_URL, every API container): it owns nothing and has no BYPASSRLS, so
   #   row-level security applies to it, and reads and writes the rows of every table the owner makes, a plugin's too
@@ -249,12 +249,12 @@ services:
       timeout: 5s
       retries: 20
 
-  admin:
+  dash:
     <<: *api
-    # 3 s of drain delay and the admin's 120 s deadline, with a margin.
+    # 3 s of drain delay and the dash's 120 s deadline, with a margin.
     stop_grace_period: 130s
     environment:
-      SHADE_API_ROLE: admin
+      SHADE_API_ROLE: dash
       # The instance's secrets (see the top of this file): an address without a password takes its generated one.
       SHADE_SECRETS_DIR: /app/secrets
       DATABASE_URL: postgres://shade_app@postgres:5432/shade
@@ -267,7 +267,7 @@ services:
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
+      SHADE_DASH_URL: ${SHADE_DASH_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_PRESET: ${SHADE_PRESET:-}
@@ -289,7 +289,7 @@ services:
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
-      # Built-in backups (decision 0007 point 9): the admin takes the backup before it applies a new image's migrations (it migrates),
+      # Built-in backups (decision 0007 point 9): the dash takes the backup before it applies a new image's migrations (it migrates),
       # so it needs the target too. Off until there is a target: the backup-target command's file (see the top of this
       # file) or these variables, which win over it.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
@@ -320,7 +320,7 @@ services:
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
+      SHADE_DASH_URL: ${SHADE_DASH_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_PRESET: ${SHADE_PRESET:-}
@@ -354,7 +354,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      admin:
+      dash:
         condition: service_healthy
 
   worker:
@@ -373,7 +373,7 @@ services:
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
+      SHADE_DASH_URL: ${SHADE_DASH_URL:-${SHADE_API_URL:-${SERVICE_FQDN_ROUTER:+https://${SERVICE_FQDN_ROUTER}}}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_PRESET: ${SHADE_PRESET:-}
@@ -394,7 +394,7 @@ services:
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
       MIGRATE_ON_START: 'false'
       STORAGE_DRIVER: local
-      # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
+      # Its own copy of the server packages, unpacked at every start: never the dash's, which it would empty.
       MODULE_PACKAGES_DIR: /app/packages/module-packages
       # Built-in backups (decision 0007 point 9), taken by this container: off until there is a target (the backup-target
       # command's file, or SHADE_BACKUP_URL, which wins over it). The database and the media on the data volume,
@@ -415,7 +415,7 @@ services:
       # Its password is the rehearsal Postgres's, set or generated.
       SHADE_BACKUP_REHEARSAL_DATABASE_URL: postgres://rehearsal@postgres-rehearsal:5432/rehearsal
       REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
-    # The admin's data volume: the media its schedules clean up (left-behind files, retention).
+    # The dash's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:
       - data:/app/data
       - secrets:/app/secrets/app:ro
@@ -431,15 +431,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      # The admin migrates; the worker starts on the migrated database.
-      admin:
+      # The dash migrates; the worker starts on the migrated database.
+      dash:
         condition: service_healthy
 
   # The one address in front of SHADE: Coolify's proxy gives the domain to this service alone
   # (SERVICE_FQDN_ROUTER, the domain without the port, becomes SHADE_API_URL below), and this Caddy sends
-  # `/api/v1/account/*` to `public` and everything else to `admin`, from the same routes `shade install` writes for
+  # `/api/v1/account/*` to `public` and everything else to `dash`, from the same routes `shade install` writes for
   # an own server (apps/api/src/deploy/caddy.ts, copied into the `router-caddyfile` config below). HTTP only:
-  # Coolify's proxy holds the certificate. Neither `admin` nor `public` gets a domain, so nothing needs a path, a port
+  # Coolify's proxy holds the certificate. Neither `dash` nor `public` gets a domain, so nothing needs a path, a port
   # or a "strip prefix" setting. During an update it also retries reads and answers "starting" instead of a bare 502.
   # It has no secret, no volume and no published port.
   router:
@@ -517,7 +517,7 @@ services:
         	}
         	handle {
         		reverse_proxy {
-        			dynamic a admin 4000 {
+        			dynamic a dash 4000 {
         				refresh 1s
         			}
         			lb_try_duration 15s

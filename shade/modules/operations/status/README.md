@@ -24,8 +24,8 @@ team: the System status page in the guide. A part of the `operations` module, wh
     sent, so it counts in both.
 - `apps/api`: `GET /api/status` (`http/controllers/status.ts`; `here` from `runsBackground`, `backups` when
   `SHADE_BACKUP_URL` is set).
-- Admin: `admin/pages/status.vue` (`/status`, `errors.read`), in the settings area's Records and safety group (`admin/nav.ts`);
-  texts in `admin/locales`, the sidebar's label as `app.nav.status`. Refresh reads again; nothing on it changes anything.
+- Admin: `dash/pages/status.vue` (`/status`, `errors.read`), in the settings area's Records and safety group (`dash/nav.ts`);
+  texts in `dash/locales`, the sidebar's label as `app.nav.status`. Refresh reads again; nothing on it changes anything.
 
 ## Tests
 

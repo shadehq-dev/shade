@@ -14,10 +14,10 @@ import { routesFor, upstreamAddresses, type ProxyRoute, type ProxyUpstream, type
 /** Where the files are inside Caddy's container (deploy/server/compose.yml mounts them). */
 export const CADDY_CONFIG_FILE = '/etc/caddy/Caddyfile'
 export const CADDY_LOCAL_FILE = '/etc/caddy/Caddyfile.local'
-/** The admin's stickiness policy with its secret in it, one line `lb_policy cookie shade_admin <secret>` (`shade install` writes it, mode 600, Caddy's own; the Caddyfile imports it, as Caddy reads no secret from a file by itself). */
+/** The admin's stickiness policy with its secret in it, one line `lb_policy cookie shade_dash <secret>` (`shade install` writes it, mode 600, Caddy's own; the Caddyfile imports it, as Caddy reads no secret from a file by itself). */
 export const CADDY_LB_COOKIE_FILE = '/etc/caddy/lb-cookie'
 /** The cookie that keeps a browser on one admin container while two run. */
-export const ADMIN_COOKIE = 'shade_admin'
+export const DASH_COOKIE = 'shade_dash'
 export const CADDY_DATA_DIR = '/data'
 /** The admin API's socket: in a tmpfs of Caddy's container, so no other container reaches it. */
 export const CADDY_ADMIN_SOCKET = '/run/caddy/admin.sock'
@@ -162,7 +162,7 @@ function unavailableLines(routes: ProxyRoute[]): string[] {
   const failed = '{err.status_code} in [502, 503]'
   const safe = '{http.request.method} in ["GET", "HEAD", "OPTIONS"]'
   // The admin's own domain serves its screens and its API: the API gets JSON, the screens text.
-  const formats: { when: string[], json: boolean }[] = routes[0]!.domain === 'admin'
+  const formats: { when: string[], json: boolean }[] = routes[0]!.domain === 'dash'
     ? [{ when: [`path('/api/*')`], json: true }, { when: [], json: false }]
     : [{ when: [], json: true }]
   const lines = [tab(1, 'handle_errors {')]
@@ -210,7 +210,7 @@ function upstreamLines({ to: upstream, domain }: ProxyRoute, { host, port }: Ups
     tab(3, `dynamic a ${host} ${port} {`),
     tab(4, 'refresh 1s'),
     tab(3, '}'),
-    ...(upstream === 'admin' && domain === 'admin' ? [tab(3, `import ${CADDY_LB_COOKIE_FILE}`)] : []),
+    ...(upstream === 'dash' && domain === 'dash' ? [tab(3, `import ${CADDY_LB_COOKIE_FILE}`)] : []),
     tab(3, 'lb_try_duration 15s'),
     tab(3, 'lb_try_interval 50ms'),
     tab(3, 'lb_retry_match {'),

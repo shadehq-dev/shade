@@ -84,7 +84,7 @@ export async function twoFactor(c: Ctx) {
  * only while no team member exists. Otherwise NOT_FOUND, as if the route did not exist.
  */
 async function assertOwnerSetupHere(c: Ctx): Promise<void> {
-  const admin = new URL(c.var.runtime.config.adminUrl).host
+  const admin = new URL(c.var.runtime.config.dashUrl).host
   if (new URL(c.req.url).host !== admin || !await ownerSetupOpen(c.var.ctx)) throw notFound({ key: 'common.errors.notFound' }, 'Not found')
 }
 
@@ -182,17 +182,17 @@ export async function betterAuth(c: Ctx, next: Next) {
   if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed({ db: c.var.runtime.db }, auth, c.req.raw.headers)
   const response = await handleTeamAuth(auth, c.req.raw)
   // A provider's answer that ends on the sign-in page with `?error=` was refused: audited like a wrong password.
-  if (endpoint.startsWith(OIDC_CALLBACK) && isRefusedSignIn(response, c.var.runtime.config.adminUrl)) {
+  if (endpoint.startsWith(OIDC_CALLBACK) && isRefusedSignIn(response, c.var.runtime.config.dashUrl)) {
     await oidcSignInFailed(c.var.ctx, { provider: endpoint.slice(OIDC_CALLBACK.length), ip: requestMeta(c).ip })
   }
   return response
 }
 
 /** Whether Better Auth's answer to a provider's callback sends the browser back to the sign-in page with an error. */
-function isRefusedSignIn(response: Response, adminUrl: string): boolean {
+function isRefusedSignIn(response: Response, dashUrl: string): boolean {
   const location = response.headers.get('location')
   if (!location) return response.status >= 400
-  const url = new URL(location, adminUrl)
+  const url = new URL(location, dashUrl)
   return url.pathname === '/login' && url.searchParams.has('error')
 }
 

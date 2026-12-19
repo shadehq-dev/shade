@@ -75,8 +75,8 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `GET /api/v1/account/session`, `POST /api/v1/account/sign-in`, `sign-up`, `sign-out`, `password-reset`,
     `password-reset/confirm` and `account/delete`, beside `account/confirm`; 404 while accounts are off, the site's
     origin only, each limited per IP (`account.auth.<action>`) and sign-in, sign-up and reset links per address too.
-  - `admin/pages/accounts.vue` (the Accounts screen, route `/accounts`), `admin/components/AccountRolesModal.vue`,
-    `admin/locales/{en,nl}.json`.
+  - `dash/pages/accounts.vue` (the Accounts screen, route `/accounts`), `dash/components/AccountRolesModal.vue`,
+    `dash/locales/{en,nl}.json`.
 - **Runtime**: `apps/api/src/bootstrap/runtime.ts` creates the account auth lazily with `APP_SECRET`,
   `SHADE_ACCOUNT_URL` (else `SHADE_API_URL`) as base URL, the site origin and `sendAccountMail`.
 - **API routes** (`apps/api/src/routes/account.ts`, actions in `http/controllers/accounts.ts` and `privacy.ts`):
@@ -245,7 +245,7 @@ Accounts bundled together: a customer company, club or school: never a tenant (n
 - API: the team's `/api/organisations` (`routes/api.ts`, session only) and `/api/accounts/:id/organisations`; the
   account API's `/api/v1/account/organisations` (`routes/account.ts`, the site's origin only, limits
   `account.organisations.read` and `.write`), both in `http/controllers/organisations.ts`.
-- Admin: `admin/pages/organisations/index.vue` (the list, starting one) and `[id].vue` (members with their Membership,
+- Admin: `dash/pages/organisations/index.vue` (the list, starting one) and `[id].vue` (members with their Membership,
   invitations, renaming, deleting after a confirm that names what goes); the Accounts screen's setting and an account's
   Organisations dialog.
 

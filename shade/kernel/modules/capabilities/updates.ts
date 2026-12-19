@@ -6,13 +6,13 @@ import type { CapabilityData, CapabilityName, CapabilityNeed, CapabilityRefusalR
  * What an update asks for beyond what was agreed to (decision 0011 point 12), as `<capability>: <what>`; empty when it
  * asks nothing again: a new capability, a new line (route, host, schedule, role, ability, table…), an optional one made
  * required, and what the definition calls wider (more memory, a higher quota). Taking something away asks nothing, and
- * neither does the entry for information (`adminPlaces`).
+ * neither does the entry for information (`dashPlaces`).
  */
 export function asksForMore(prev: ResolvedCapabilities, next: ResolvedCapabilities): string[] {
   const more: string[] = []
   for (const name of capabilityNames()) {
     const after = next[name]
-    if (!after || name === 'adminPlaces') continue
+    if (!after || name === 'dashPlaces') continue
     const before = prev[name]
     if (!before) {
       more.push(`${name}: new`)

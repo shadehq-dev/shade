@@ -129,13 +129,13 @@ export interface ModuleCapabilities {
   /** The team roles of `permissions.roles` (module roles): what each holds and manages. */
   teamRoles?: CapabilityEntry
   /** Information only: asks nothing again. */
-  adminPlaces?: CapabilityEntry
+  dashPlaces?: CapabilityEntry
   /** Its consent categories or its exemption (decision 0017 point 6), as lines; from the manifest's `consent`. */
   consent?: CapabilityEntry
   /** The client's programs it calls through the host (`callProgram`, decision 0006 point 2), by name. Trusted modules only. */
   programs?: CapabilityEntry & { names: string[] }
   /** Untrusted modules only: admin pages described with fields. */
-  adminPages?: CapabilityEntry
+  dashPages?: CapabilityEntry
 }
 
 /** A capability's name. */
@@ -144,8 +144,8 @@ export type CapabilityName = keyof ModuleCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'channels', 'subscribe', 'realtime', 'notify', 'email',
-  'accounts', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
-  'programs', 'adminPages'
+  'accounts', 'content', 'rebuild', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'dashPlaces',
+  'programs', 'dashPages'
 ] as const satisfies readonly CapabilityName[]
 
 /** One capability as resolved: its need, its parameters normalised, and the lines the consent shows. */

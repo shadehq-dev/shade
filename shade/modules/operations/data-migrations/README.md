@@ -20,7 +20,7 @@ tasks on Settings and registers the modules' manifest parts.
   longer counts it), `modules.manage`, audited as `data-migrations.<verb>`, each in a transaction with the task's row
   locked (`lockDataMigration`, `updateDataMigration` of the kernel's runner). The API's `GET /api/data-migrations` and
   `POST /api/data-migrations/:id/{pause,resume,retry}` (`apps/api/src/http/controllers/data-migrations.ts`); the card
-  `admin/components/DataMigrationsCard.vue`, which looks again every 2 seconds while a task is pending or running.
+  `dash/components/DataMigrationsCard.vue`, which looks again every 2 seconds while a task is pending or running.
 - `server/manifest.ts`: the manifest parts `dataMigrations` (a trusted module's tasks, id `<plugin>:<name>`) and
   `contractAfter`.
 - `shared/data-migrations.ts`: `DataMigrationView` and the states (`pending`, `running`, `done`, `failed`, `paused`).

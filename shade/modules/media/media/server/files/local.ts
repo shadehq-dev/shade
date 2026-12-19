@@ -7,7 +7,7 @@ import type { FilesDriver } from './types.ts'
 export interface LocalFilesOptions {
   /** Absolute directory where files are written, e.g. `/data/uploads`. Created if missing. */
   root: string
-  /** Public URL that maps to `root`, without trailing slash, e.g. `https://admin.example.com/uploads`. */
+  /** Public URL that maps to `root`, without trailing slash, e.g. `https://dash.example.com/uploads`. */
   publicBaseUrl: string
 }
 

@@ -115,21 +115,21 @@ describe('KEEP_ALIVE_TIMEOUT_MS', () => {
 })
 
 describe('the stop deadline and the drain delay (decision 0004 point 13)', () => {
-  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.com' }
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://dash.example.com' }
 
-  it.each([['admin', 120_000], ['all', 120_000], ['public', 30_000], ['worker', 30_000]])('gives the %s role a deadline of %i ms by default in production', (role, ms) => {
+  it.each([['dash', 120_000], ['all', 120_000], ['public', 30_000], ['worker', 30_000]])('gives the %s role a deadline of %i ms by default in production', (role, ms) => {
     expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_ROLE: role }).stopGraceMs).toBe(ms)
   })
 
   it('gives every role 30 seconds outside production, so Ctrl-C in development does not wait for an upload', () => {
-    for (const role of ['admin', 'all', 'public', 'worker']) {
+    for (const role of ['dash', 'all', 'public', 'worker']) {
       expect(loadConfig({ ...env, SHADE_API_ROLE: role }).stopGraceMs, role).toBe(30_000)
       expect(loadConfig({ ...env, NODE_ENV: 'development', SHADE_API_ROLE: role }).stopGraceMs, role).toBe(30_000)
     }
   })
 
   it('takes SHADE_STOP_GRACE_MS for any role', () => {
-    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_ROLE: 'admin', SHADE_STOP_GRACE_MS: '45000' }).stopGraceMs).toBe(45_000)
+    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_ROLE: 'dash', SHADE_STOP_GRACE_MS: '45000' }).stopGraceMs).toBe(45_000)
     expect(loadConfig({ ...env, SHADE_API_ROLE: 'public', SHADE_STOP_GRACE_MS: '60000' }).stopGraceMs).toBe(60_000)
   })
 
@@ -293,10 +293,10 @@ describe('an empty value is unset, so a variable\'s default applies', () => {
   })
 
   it('keeps a value that is set', () => {
-    const config = loadConfig({ ...SET, PORT: '8080', HOST: '127.0.0.1', SHADE_API_ROLE: 'admin', REDIS_PREFIX: 'test:' })
+    const config = loadConfig({ ...SET, PORT: '8080', HOST: '127.0.0.1', SHADE_API_ROLE: 'dash', REDIS_PREFIX: 'test:' })
     expect(config.PORT).toBe(8080)
     expect(config.HOST).toBe('127.0.0.1')
-    expect(config.SHADE_API_ROLE).toBe('admin')
+    expect(config.SHADE_API_ROLE).toBe('dash')
     expect(config.REDIS_PREFIX).toBe('test:')
   })
 
@@ -316,7 +316,7 @@ describe('the API\'s address in production', () => {
       expect(problems[0]).toContain('SHADE_API_URL: not set')
       expect(problems[0]).toContain('give the router service a domain')
     }
-    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_URL: 'https://admin.example.com' }).apiUrl).toBe('https://admin.example.com')
+    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_URL: 'https://dash.example.com' }).apiUrl).toBe('https://dash.example.com')
   })
 
   it('still starts on localhost in development and in tests', () => {
@@ -361,7 +361,7 @@ describe('the refused start, grouped by family', () => {
 })
 
 describe('the development-only variables in a release build', () => {
-  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.com' }
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://dash.example.com' }
 
   it('refuses SHADE_DEV_MODULES and SHADE_TEST_ENTITIES when the image marker says release build', () => {
     for (const extra of [{ SHADE_DEV_MODULES: '../dev-module' }, { SHADE_TEST_ENTITIES: 'true' }, { SHADE_DEV_MODULES: '../dev-module', SHADE_TEST_ENTITIES: '1' }]) {

@@ -27,7 +27,7 @@ What [Data retention](https://docs.shadehq.dev/guide/people-and-security/retenti
   expired keys ([kv](https://docs.shadehq.dev/developers/kv)).
 - API: `GET /api/retention`, `PATCH /api/retention` (`{ days: { <key>: n } }`, the kinds sent), `GET /api/retention/preview` and
   `POST /api/retention/run` (both answer `{ <key>: count }`), `apps/api/src/http/controllers/retention.ts`.
-- Admin: `shade/features/retention/admin/components/RetentionSettings.vue`, used on the Settings page: the kinds grouped
+- Admin: `shade/features/retention/dash/components/RetentionSettings.vue`, used on the Settings page: the kinds grouped
   by `plugin` (a module kind's view names its module, set when the manifest registers it), SHADE's own first.
 
 ## Tests

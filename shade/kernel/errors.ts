@@ -3,7 +3,7 @@ import type * as z from 'zod'
 
 /**
  * A message by key (decision 0003 point 19): `{ key: 'media.errors.tooLarge', params: { file: 'photo.jpg', mb: 20 } }`. The key
- * is one of the admin's texts (a feature's `admin/locales`, a module's under its own name: `<module>.errors.…`), which the admin
+ * is one of the admin's texts (a feature's `dash/locales`, a module's under its own name: `<module>.errors.…`), which the admin
  * shows in the editor's language with the values filled in; the English sentence beside it stays for the log and the
  * API's other clients.
  */
@@ -37,7 +37,7 @@ export class ShadeError extends Error {
 /**
  * An error helper (decision 0003 point 19): by key, `notFound({ key, params }, 'English sentence')`; with nothing, `notFound()`,
  * its own sentence by its key in the shell's texts (`common.errors.*`). A sentence alone (`notFound` with a string) is
- * left for modules' `errors.nl.json`; core's messages all have a key (`apps/admin/test/checks/messages.test.ts`).
+ * left for modules' `errors.nl.json`; core's messages all have a key (`apps/dash/test/checks/messages.test.ts`).
  */
 export interface ErrorHelper {
   (message?: string): ShadeError

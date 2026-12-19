@@ -18,7 +18,7 @@ const run = (argv: string[], files: Record<string, string> = {}) => {
   return { code: runEnv(argv, deps), out, err }
 }
 
-const VALID = 'DATABASE_URL=postgres://shade:db-password-1@localhost:5432/shade\nAPP_SECRET=the app secret of at least thirty-two characters\nREDIS_URL=redis://:redis-password-1@localhost:6379\nSHADE_API_URL=https://admin.example.com\n'
+const VALID = 'DATABASE_URL=postgres://shade:db-password-1@localhost:5432/shade\nAPP_SECRET=the app secret of at least thirty-two characters\nREDIS_URL=redis://:redis-password-1@localhost:6379\nSHADE_API_URL=https://dash.example.com\n'
 
 describe('env', () => {
   it('lists every variable the API reads with its description, whether it is a secret and whether it is required', () => {
@@ -62,7 +62,7 @@ describe('env', () => {
   })
 
   it('flags a file without SHADE_API_URL, which production refuses to start without', () => {
-    const without = VALID.replace('SHADE_API_URL=https://admin.example.com\n', '')
+    const without = VALID.replace('SHADE_API_URL=https://dash.example.com\n', '')
     const { code, out } = run(['--check', 'site.env', '--json'], { 'site.env': without })
     expect(code).toBe(1)
     const { problems } = JSON.parse(out[0]!) as { problems: { name: string | null, message: string }[] }
@@ -89,7 +89,7 @@ SHADE_DEV_MODULES=../modules/sample
   })
 
   it('takes the secrets a file leaves to SHADE_SECRETS_DIR as generated on the first start, and says which were set', () => {
-    const file = 'SHADE_SECRETS_DIR=/app/secrets\nDATABASE_URL=postgres://shade@postgres:5432/shade\nREDIS_URL=redis://redis:6379\nREDIS_PASSWORD=redis-password-1\nSHADE_API_URL=https://admin.example.com\n'
+    const file = 'SHADE_SECRETS_DIR=/app/secrets\nDATABASE_URL=postgres://shade@postgres:5432/shade\nREDIS_URL=redis://redis:6379\nREDIS_PASSWORD=redis-password-1\nSHADE_API_URL=https://dash.example.com\n'
     const { code, out } = run(['--check', 'shade.env', '--json'], { 'shade.env': file })
     expect(code).toBe(0)
     const report = JSON.parse(out[0]!) as { ok: boolean, secrets: { name: string, origin: string }[] }

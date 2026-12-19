@@ -162,7 +162,7 @@ export interface Runtime {
    * The origins modules' admin screens frame (decision 0012: the website module's Preview address), for the admin's
    * Content-Security-Policy; kept like `siteOrigin`, and read again when a module is switched (`plugins`).
    */
-  adminFrames(): Promise<string[]>
+  dashFrames(): Promise<string[]>
   /**
    * The instance's Redis (decision 0007): the six ports for work in flight (leases, queue, messages, counters, cache, breakers)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
@@ -273,7 +273,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     siteOrigin: site.get,
     siteTimeZone: timeZone.get,
     frontendOrigins: frontends.get,
-    adminFrames: frames.get,
+    dashFrames: frames.get,
     previews,
     ...(threadTasks ? { threadTasks } : {}),
     errorReporter: createErrorReporter(config),
@@ -284,7 +284,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return redis
     },
     get auth() {
-      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, previousSecrets: config.APP_SECRET_PREVIOUS, baseURL: config.adminUrl, oidc: config.oidc })
+      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, previousSecrets: config.APP_SECRET_PREVIOUS, baseURL: config.dashUrl, oidc: config.oidc })
       return auth
     },
     get accountAuth() {
@@ -320,7 +320,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         atStart = found
         // Only the admin role migrates, like core, after the backup; the others wait for its modules' migrations too
         // (decision 0004 point 13.2), not ready meanwhile.
-        const migrate = config.MIGRATE_ON_START && config.serveAdmin
+        const migrate = config.MIGRATE_ON_START && config.serveDash
         if (!migrate) await waitForMigrations(runtime, { modules: moduleMigrationSources(list, { moduleDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
         return loadModules(list, { db, migrate, moduleDirs: dirs, ...migrate ? { owner: runtime.ownerDb, backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
@@ -329,7 +329,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         throw error
       }).then(async (loaded) => {
         // The modules' roles, kept as their custom roles, by the admin container role (decision 0010).
-        if (config.serveAdmin) await syncModuleRoles({ db }, loaded.plugins)
+        if (config.serveDash) await syncModuleRoles({ db }, loaded.plugins)
         // Custom roles (decision 0010), once the modules registered their actions.
         await loadCustomRoles({ db })
         // Which switchable modules are off (decision 0003 point 20.5), before anything is served; a stored row naming no

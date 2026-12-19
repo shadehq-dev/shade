@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generateModuleKeys, signatureOf } from '../../../modules/packages/packages/server/signatures.ts'
 import { asksForMore } from '../../../kernel/modules/capabilities/index.ts'
-import { compileAdminPages } from '../../tools/admin.ts'
+import { compileDashPages } from '../../tools/dash.ts'
 import { buildModulePackage, bundledPackagesOf, changelogFromMarkdown, loadModuleManifest, neededDeclaration, signModulePackage } from '../../tools/package.ts'
 
 // Core's fixture module: server code, a table with its migration, an admin page with texts, a site head part.
@@ -21,10 +21,10 @@ describe('packaging a module (decision 0011)', () => {
     expect(paths).toEqual(expect.arrayContaining([
       'module.mjs',
       'migrations/meta/_journal.json',
-      'admin-dist/admin/ProbePage.mjs',
-      'admin-dist/style.css',
-      'admin/locales/en.json',
-      'admin/locales/nl.json',
+      'dash-dist/dash/ProbePage.mjs',
+      'dash-dist/style.css',
+      'dash/locales/en.json',
+      'dash/locales/nl.json',
       'site/Head.astro',
       'site/index.ts',
       'shared/actions.ts'
@@ -261,16 +261,16 @@ describe('packaging a module (decision 0011)', () => {
 
   it('compiles admin pages to modules that take Vue, components and composables from the admin', async () => {
     const { files } = await buildModulePackage(probe)
-    const page = files['admin-dist/admin/ProbePage.mjs']!
+    const page = files['dash-dist/dash/ProbePage.mjs']!
     // Nothing to resolve in the browser: Vue and the auto-imported names are read from the admin's host global.
     expect(page).not.toMatch(/\bfrom\s*["']|\bimport\s*\(/)
-    expect(page).toContain('globalThis.__shadeAdmin.vue')
-    expect(page).toContain('globalThis.__shadeAdmin.imports')
-    expect(page).toContain('globalThis.__shadeAdmin.resolveComponent')
+    expect(page).toContain('globalThis.__shadeDash.vue')
+    expect(page).toContain('globalThis.__shadeDash.imports')
+    expect(page).toContain('globalThis.__shadeDash.resolveComponent')
     // The default export's name is the minifier's, which may hold a `$`.
     expect(page).toMatch(/export\s*\{\s*[\w$]+ as default\s*\}/)
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
-    const css = files['admin-dist/style.css']!
+    const css = files['dash-dist/style.css']!
     // In the admin's utilities layer, and only inside the module's own markup (decision 0012): never on the admin's
     // own screens, and inside its markup after the admin's classes, at their specificity.
     const root = ':where([data-shade-module=dev-probe])'
@@ -288,24 +288,24 @@ describe('packaging a module (decision 0011)', () => {
     const { files, capabilities } = await buildModulePackage(slots)
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
     for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {
-      const module = files[`admin-dist/admin/${name}.mjs`]!
+      const module = files[`dash-dist/dash/${name}.mjs`]!
       expect(module, name).toMatch(/export\s*\{\s*[\w$]+ as default\s*\}/)
       for (const [, from] of module.matchAll(/\bfrom\s*["']([^"']+)["']/g)) expect(from, name).toMatch(/^\.\.\/chunks\//)
       expect(module, name).not.toMatch(/\bimport\s*\(/)
     }
-    const chunks = Object.entries(files).filter(([path]) => path.startsWith('admin-dist/chunks/')).map(([, text]) => text).join('\n')
-    expect(chunks).toContain('globalThis.__shadeAdmin.imports')
-    expect(chunks).toContain('globalThis.__shadeAdmin.resolveComponent')
-    // Its forms are the admin's own field components, found by name on the host (ADMIN_HOST_COMPONENTS).
-    expect(files['admin-dist/admin/FormPage.mjs']).toContain('"FieldForm"')
-    expect(files['admin-dist/admin/SettingsSection.mjs']).toContain('"FieldForm"')
+    const chunks = Object.entries(files).filter(([path]) => path.startsWith('dash-dist/chunks/')).map(([, text]) => text).join('\n')
+    expect(chunks).toContain('globalThis.__shadeDash.imports')
+    expect(chunks).toContain('globalThis.__shadeDash.resolveComponent')
+    // Its forms are the admin's own field components, found by name on the host (DASH_HOST_COMPONENTS).
+    expect(files['dash-dist/dash/FormPage.mjs']).toContain('"FieldForm"')
+    expect(files['dash-dist/dash/SettingsSection.mjs']).toContain('"FieldForm"')
     // Admin parts ask nothing: they act in the admin with the editor's own rights, listed for information only
-    // (adminPlaces); its session routes are in http, its team roles in teamRoles (module roles).
-    expect(Object.keys(capabilities ?? {})).toEqual(['http', 'teamRoles', 'adminPlaces'])
+    // (dashPlaces); its session routes are in http, its team roles in teamRoles (module roles).
+    expect(Object.keys(capabilities ?? {})).toEqual(['http', 'teamRoles', 'dashPlaces'])
     expect(asksForMore({ http: capabilities!.http, teamRoles: capabilities!.teamRoles }, capabilities!)).toEqual([])
     // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
     // 0012): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
-    const css = files['admin-dist/style.css']!
+    const css = files['dash-dist/style.css']!
     const root = ':where([data-shade-module=slot-probe])'
     const hidden = css.indexOf(`${root} .hidden{display:none}`)
     const wide = css.indexOf(`@media (min-width:48rem){${root} .md\\:block{display:block}`)
@@ -318,17 +318,17 @@ describe('packaging a module (decision 0011)', () => {
 
   it('builds Tailwind’s own keyframes, and refuses a global name of the module’s own without its prefix (decision 0012)', async () => {
     const dir = join(scratch, 'spin-probe')
-    mkdirSync(join(dir, 'admin'), { recursive: true })
-    const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
+    mkdirSync(join(dir, 'dash'), { recursive: true })
+    const page = (style: string) => writeFileSync(join(dir, 'dash', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
     // `@keyframes spin` in the module's <style> would redefine the admin's spinner on every screen.
     page('@keyframes spin { to { opacity: 0 } }')
-    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/module "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)
+    await expect(compileDashPages(dir, 'spin-probe', ['dash/Spin.vue'])).rejects.toThrow(/module "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)
     page('@font-face { font-family: "Public Sans"; src: url(x.woff2) }')
-    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/module "spin-probe".*font family "Public Sans"/)
+    await expect(compileDashPages(dir, 'spin-probe', ['dash/Spin.vue'])).rejects.toThrow(/module "spin-probe".*font family "Public Sans"/)
     // Its own name, with the prefix, builds; so do Tailwind's `animate-spin` and `shadow-sm`, whose `@keyframes spin`
     // and `@property --tw-shadow` are the admin's own.
     page('@keyframes spin-probe-spin { to { opacity: 0 } }\n.slow { animation: 3s spin-probe-spin }')
-    const css = (await compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue']))['admin-dist/style.css']!
+    const css = (await compileDashPages(dir, 'spin-probe', ['dash/Spin.vue']))['dash-dist/style.css']!
     expect(css).toMatch(/@keyframes spin\{/)
     expect(css).toMatch(/@keyframes spin-probe-spin\{/)
     expect(css).toContain('@property --tw-shadow')

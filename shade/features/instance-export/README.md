@@ -47,7 +47,7 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
     `moduleSettingsWithoutSecrets`, `moduleTables`, `moduleOwnedRows` (`packages/server/export-data.ts`).
   - Action `instance.export` (`kernel/actions.ts`): the admin role only; never a custom role's (`team/shared/roles.ts`),
     a module's, a token's or MCP's (classes `admin`, `in-person` and `reauth`; `CEILINGS`).
-  - Admin: `admin/components/InstanceExportCard.vue` on the Settings screen (under Backups), which opens the admin app's
+  - Admin: `dash/components/InstanceExportCard.vue` on the Settings screen (under Backups), which opens the admin app's
     `TakeDataModal` (kind `instance`) with the warning: signing in again, then a form post the browser saves as it
     streams.
 - **Console:** `apps/api/src/console/export.ts` (`export --content --out <file>|-`) and `import.ts`

@@ -6,7 +6,7 @@
 // no browser tests (docs, unit tests, scripts the browser tests don't use), the specs of the features it touched, or
 // the full suite. Whatever it can't place runs the full suite, so a change is never let through by an unknown path.
 // The full suite always runs for what every spec stands on: the kernel, signing in (team, accounts), the API's routes and
-// middleware, the admin's shell, the e2e harness, migrations, dependencies and the deploy files. It also says when the
+// middleware, the dash's shell, the e2e harness, migrations, dependencies and the deploy files. It also says when the
 // site's browser tests (`pnpm test:e2e` in site/) must run: when what the site reads changed.
 //
 // `--targeted` is for each batch of a series (AGENTS.md): instead of the full suite for what every spec stands on, it
@@ -98,7 +98,7 @@ export const FEATURE_SPECS = {
   'terms': ['privacy', 'retention'],
   // Tax (decision 0002 point 21.6): the VAT rates screen.
   'tax': ['vat-rates'],
-  'settings': ['settings', 'modules', 'maintenance', 'i18n', 'languages', 'admin-address'],
+  'settings': ['settings', 'modules', 'maintenance', 'i18n', 'languages', 'dash-address'],
   'trash': ['trash'],
   'webhooks': ['webhooks'],
   // Channels (decision 0013): the team's chats.
@@ -123,7 +123,7 @@ export const CONTROLLER_FEATURES = {
  * The API's controllers every spec stands on (signing in, the team, accounts, the admin's files, icons, realtime updates, the
  * content API): changed, the full suite runs.
  */
-export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'accounts']
+export const FULL_CONTROLLERS = ['dash', 'auth', 'content', 'icons', 'sockets', 'team', 'accounts']
 
 /**
  * The fixture modules the e2e instance installs (`e2e/server.ts`, `e2e/site-server.ts`), from
@@ -153,8 +153,8 @@ export const FULL_SUITE_SPECS = ['appearance', 'gallery', 'login', 'password-lin
  */
 export const SMOKE_SPECS = ['entries', 'login', 'installed-modules', 'modules-untrusted']
 
-/** The sidebar's code: the specs that read it, which the admin's shell alone doesn't name (i18n reads its links by language). */
-const SIDEBAR = /^apps\/admin\/app\/(?:layouts\/default\.vue|utils\/(?:build-admin-nav|sidebar-groups)\.ts)$/
+/** The sidebar's code: the specs that read it, which the dash's shell alone doesn't name (i18n reads its links by language). */
+const SIDEBAR = /^apps\/dash\/app\/(?:layouts\/default\.vue|utils\/(?:build-dash-nav|sidebar-groups)\.ts)$/
 export const SIDEBAR_SPECS = ['sidebar', 'i18n', 'zz-a11y']
 
 /** What covers @shadestack/svg (packages/svg), which core's media library checks every uploaded SVG with. */
@@ -182,7 +182,7 @@ const FULL = [
   [/^shade\/(?:modules\/accounts\/accounts|modules\/team\/team)\//, 'signing in, which every spec does first (team, accounts)'],
   [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$|^shade\/modules\/[^/]+\/[^/]+\/feature\.ts$|^shade\/fields\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
-  [/^apps\/admin\//, 'the admin\'s shell'],
+  [/^apps\/dash\//, 'the admin\'s shell'],
   [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
   [/^scripts\/(e2e-(build|lock|shard)|locked)\./, 'the harness\'s build, lock or shards'],

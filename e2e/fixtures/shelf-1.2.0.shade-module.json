@@ -14,7 +14,7 @@
     }
   },
   "uses": [],
-  "adminPlaces": {},
+  "dashPlaces": {},
   "files": {
     "module.mjs": "export default {\"description\":\"For the e2e tests of decision 0012\",\"shade\":\"*\",\"name\":\"shelf\",\"version\":\"1.2.0\"}\n"
   },

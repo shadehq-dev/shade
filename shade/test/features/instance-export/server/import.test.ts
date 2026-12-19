@@ -79,10 +79,10 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via,
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     vault,
-    adminUrl: 'https://admin.example.com'
+    dashUrl: 'https://dash.example.com'
   })
   const fromSource = () => context(source, sourceRoot)
   const intoTarget = () => context(target, targetRoot)
@@ -136,7 +136,7 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     // The fixture is on in memory only, not in the modules table: the export says it was off.
     expect(result).toMatchObject({ entries: 4, media: 1, settingsLeft: [], modulesOn: [] })
     const [audited] = (await listAudit(intoTarget(), { action: 'instance.import' })).items
-    expect(audited).toMatchObject({ meta: { entries: 4, media: 1, from: 'https://admin.example.com' } })
+    expect(audited).toMatchObject({ meta: { entries: 4, media: 1, from: 'https://dash.example.com' } })
 
     // An export of the second instance holds what the first one's did.
     const again = await exportOf(intoTarget())

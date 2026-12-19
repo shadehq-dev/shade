@@ -199,7 +199,7 @@ services:
 /** The sign-in, the read token and what the probe needs of the admin's page: made once, through Caddy like anyone's. */
 async function prepare(port, agent) {
   const small = values.small
-  const service = small ? 'shade' : 'admin'
+  const service = small ? 'shade' : 'dash'
   const password = randomBytes(18).toString('base64url')
   const created = compose(['exec', '-T', service, 'node', 'console/create-admin.mjs', '--email', 'check@example.test', '--name', 'Update check', '--password-stdin'], { input: `${password}\n`, allowFail: true })
   if (created.status !== 0) throw new Error('create-admin failed')
@@ -277,7 +277,7 @@ async function main() {
   put('/etc/shade/pebble/config.json', PEBBLE_CONFIG)
   put('/etc/shade/compose.override.yml', OVERRIDE)
   inside(['sh', '-c', 'docker run --rm shade-update-check:from cat /app/deploy/shade > /usr/local/bin/shade && chmod 755 /usr/local/bin/shade'])
-  const installed = inside(['shade', 'install', '--api-domain', API_DOMAIN, '--admin-domain', ADMIN_DOMAIN, '--email', 'check@example.test', '--image', 'shade-update-check:from', '--acme-server', 'https://pebble:14000/dir', ...values.small ? ['--small'] : []], { allowFail: true })
+  const installed = inside(['shade', 'install', '--api-domain', API_DOMAIN, '--dash-domain', ADMIN_DOMAIN, '--email', 'check@example.test', '--image', 'shade-update-check:from', '--acme-server', 'https://pebble:14000/dir', ...values.small ? ['--small'] : []], { allowFail: true })
   if (installed.status !== 0) throw new Error(`shade install failed:\n${installed.stderr}\n${installed.stdout.split('\n').slice(-15).join('\n')}`)
 
   const agent = pool()

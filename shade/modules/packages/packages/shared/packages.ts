@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { ModuleChangelog, type ModuleChangelogEntry } from './changelog.ts'
 import { listCoreActions, mayHold } from '../../../../kernel/permissions.ts'
 import type { ResolvedCapabilities } from '../../../../kernel/modules/capabilities/index.ts'
-import { ModuleAdminPlaces } from './admin-parts.ts'
+import { ModuleDashPlaces } from './dash-parts.ts'
 import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabilities.ts'
 
 /*
@@ -91,7 +91,7 @@ export const ModulePackageFile = z.object({
    * written by `shade-module build` and covered by the signature: the consent screen lists it for information, and the
    * API refuses the package when its manifest shows in more places.
    */
-  adminPlaces: ModuleAdminPlaces,
+  dashPlaces: ModuleDashPlaces,
   /** What changed in each version, newest first (`shared/changelog.ts`), from its CHANGELOG.md; covered by the signature. */
   changelog: ModuleChangelog.optional(),
   /** Path inside the module's folder → contents (UTF-8 text). `module.mjs` is the manifest and server code. */
@@ -216,9 +216,9 @@ export interface ModulePackageSummary {
    * Where it shows in the admin besides its pages (decision 0012), for information: no new data access, so nothing
    * is asked again for them.
    */
-  adminPlaces: ModuleAdminPlaces
+  dashPlaces: ModuleDashPlaces
   /** Those the installed version did not show in; all of them for a new install. */
-  newAdminPlaces: ModuleAdminPlaces
+  newDashPlaces: ModuleDashPlaces
   /** The modules it builds on (decision 0012): each with the versions it works with and the version installed. */
   requires: { name: string, range: string, installed: string }[]
   /**

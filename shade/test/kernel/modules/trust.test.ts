@@ -19,7 +19,7 @@ const releaseKeys = generateModuleKeys()
 const releaseKeyList = [{ id: 'main', publicKey: releaseKeys.publicKey, slot: 'main' as const }]
 
 /** A server package (format 2) as `shade-module build` writes it, before signing. */
-const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } }
+const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' } }
 /** A sandbox package (format 1). */
 const sandboxPackage = { format: 1, formatVersion: 2, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], code: 'export default {}' }
 

@@ -27,8 +27,8 @@ process; untrusted ones run in a sandbox with only the capabilities they declare
 | `server/network.ts`, `outbound-limits.ts`, `connections.ts`, `module-socket.ts`, `oauth.ts` | Outbound hosts and limits, long-lived connections, module sockets, the OAuth2 client. |
 | `server/process-status.ts`, `health.ts`, `alerts.ts` | Process state, health measured by SHADE, alerts. |
 | `server/secrets-rotation.ts` | Sealing every stored secret again after `APP_SECRET` changes. |
-| `server/catalogue.ts`, `build-hooks.ts`, `advisories.ts`, `admin-parts.ts`, `manifest.ts` | The module catalogue and first-run step, build hooks, advisories, admin places, the manifest read. |
-| `admin/` | `pages/modules.vue`, `pages/setup.vue`, `pages/module-settings/[name].vue`, `pages/module-pages/[name]/[slug].vue`, and the install, turn-off, uninstall, approval, health, processes and outbound-calls components. |
+| `server/catalogue.ts`, `build-hooks.ts`, `advisories.ts`, `dash-parts.ts`, `manifest.ts` | The module catalogue and first-run step, build hooks, advisories, admin places, the manifest read. |
+| `dash/` | `pages/modules.vue`, `pages/setup.vue`, `pages/module-settings/[name].vue`, `pages/module-pages/[name]/[slug].vue`, and the install, turn-off, uninstall, approval, health, processes and outbound-calls components. |
 
 Related code elsewhere:
 
@@ -37,7 +37,7 @@ Related code elsewhere:
 - `shade/module-sdk/`: the SDK, its `contract.json` and the changelog written from it.
 - `apps/api/src/bootstrap/runtime.ts`: loads server packages at start and reloads untrusted ones after a change.
 - `apps/api/src/http/controllers/module-catalog.ts`, `untrusted-modules.ts`: the routes under `/api/packages/*`.
-- `apps/admin/modules/shade-installed-modules.ts`: mounts every module's admin pages and locales.
+- `apps/dash/modules/shade-installed-modules.ts`: mounts every module's admin pages and locales.
 - `shade/test/testing/fixtures/modules/`: core's fixture modules. SHADE ships no module of its own.
 
 ## Tests

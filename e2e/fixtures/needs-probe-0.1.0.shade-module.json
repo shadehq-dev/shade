@@ -9,7 +9,7 @@
   },
   "capabilities": {},
   "uses": [],
-  "adminPlaces": {},
+  "dashPlaces": {},
   "files": {
     "module.mjs": "export default {\"description\":\"For the e2e tests of decision 0012\",\"shade\":\"*\",\"name\":\"needs-probe\",\"version\":\"0.1.0\",\"requires\":{\"absent-probe\":\"^1.0.0\"}}\n"
   },

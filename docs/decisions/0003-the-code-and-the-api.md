@@ -84,7 +84,7 @@ like a plugin's health and alert (point 20).
     Public routes get rate limits, idempotency keys and webhook signature checks as middleware.
 12. **One module reads the environment** (`config.ts`); console commands read through it. The system's own variables
     the sandbox passes to workerd (PATH and the like) are not configuration. The addresses are
-    `SHADE_API_URL` (where the API answers) and `SHADE_ADMIN_URL` (where the team opens the admin and where the team's
+    `SHADE_API_URL` (where the API answers) and `SHADE_DASH_URL` (where the team opens the admin and where the team's
     emails link; it defaults to the API's, so one address is enough), both without a path. A frontend's own
     `SHADE_API_URL` names the same thing as that frontend reaches it; `SHADE_ACCOUNT_URL` and `ACCOUNT_API_URL` stay the
     frontend's settings, and the site's own address is the Site URL setting
@@ -133,7 +133,7 @@ like a plugin's health and alert (point 20).
     note ([0012](0012-the-module-sdk-and-how-modules-connect.md)). The history is squashed into one baseline (17
     November 2026, and again just before 0.1.0). What applied migrations' tags and earlier audit entries' summaries say
     keeps its old name, and test names change with the code they test. A plugin package built before the capabilities
-    declaration is refused, without its signed capabilities, uses and adminPlaces ([0011](0011-trusted-and-untrusted-modules.md)). Every earlier name and
+    declaration is refused, without its signed capabilities, uses and dashPlaces ([0011](0011-trusted-and-untrusted-modules.md)). Every earlier name and
     the pull request that changed it: `shade/ARCHITECTURE.md`, "Earlier names".
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**, and so may each validation issue; the API sends them
@@ -261,7 +261,7 @@ like a plugin's health and alert (point 20).
 | A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/test/modules/content/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Database code or secrets reaching the browser | Folder rules in lint | `pnpm lint`; no test |
 | A rename dropping a custom role's actions or a stored name | Until 0.1.0 nothing is stored to drop: renames are made in the schema and the baseline is generated from it; a database with an earlier history is refused (point 18, 0004 point 6) | `shade/test/kernel/db/migrate.test.ts`: "fails with a reset message when core's history lacks the baseline" |
-| A key the admin has no text for (point 19) | The admin falls back to the sentence; the test fails on a missing key or a fixed sentence without one | `apps/admin/test/checks/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)", "sends no fixed sentence without its key" |
+| A key the admin has no text for (point 19) | The admin falls back to the sentence; the test fails on a missing key or a fixed sentence without one | `apps/dash/test/checks/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)", "sends no fixed sentence without its key" |
 | A plugin's key landing in another's or core's texts (point 19.3) | `checkPluginTexts` refuses a key not under the plugin's name | `shade/module-sdk/test/tools/texts.test.ts`: "says what is missing or left over" |
 | Clients that read only the message losing it (point 19.1) | The English sentence stays beside the key | `apps/api/test/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
 | A switched-off feature still answering (point 20.5) | Its routes, screens, schedules, queues and listeners are gated by the switch every container follows; a plugin's call into it is refused | `apps/api/test/routes/modules.test.ts`, `shade/test/kernel/module-switch.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`, `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`, `shade/test/kernel/queue/queue.test.ts`, `e2e/tests/modules.spec.ts` |

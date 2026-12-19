@@ -10,8 +10,8 @@ export const pagesProbe = {
   name: 'pages-probe',
   version: '0.1.0',
   description: 'Test only: an untrusted module with an admin page.',
-  capabilities: { http: {}, kv: { data: { personal: 'none', purpose: 'The banner an editor set' } }, adminPages: {} },
-  adminPages: [{
+  capabilities: { http: {}, kv: { data: { personal: 'none', purpose: 'The banner an editor set' } }, dashPages: {} },
+  dashPages: [{
     slug: 'banner',
     title: { en: 'Notice banner', nl: 'Mededelingsbalk' },
     icon: 'i-lucide-megaphone',

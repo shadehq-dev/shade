@@ -11,13 +11,13 @@ import type { DataContext } from '../../../../kernel/data/module-data.ts'
  */
 
 /**
- * Where an admin's own values live among a module's keys (`admin:<page>`, the module manager's `adminPageKey`). They
+ * Where an admin's own values live among a module's keys (`admin:<page>`, the module manager's `dashPageKey`). They
  * are core's, not the module's data: kv's retention purge leaves them alone (review F3).
  */
 export const ADMIN_KV_PREFIX = 'admin:'
 
 /** The value kept under `key` for the module, as a plain value of its own (not an account's), with when it was written; null when there is none. */
-export async function readAdminKvValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null> {
+export async function readDashKvValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null> {
   const d = moduleKvData
   const [stored] = await db(ctx).select({ value: d.value, updatedAt: d.updatedAt }).from(d).where(and(eq(d.module, plugin), eq(d.key, key), isNull(d.accountId)))
   return stored ?? null
@@ -28,7 +28,7 @@ export async function readAdminKvValue(ctx: DataContext, plugin: string, key: st
  * caller's transaction. With `baseUpdatedAt` (when the value the admin's page loaded was written, null for none), a
  * value written since is not overwritten: CONFLICT `common.errors.changedMeanwhile`.
  */
-export async function writeAdminKvValue(ctx: DataContext, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void> {
+export async function writeDashKvValue(ctx: DataContext, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void> {
   if (!key.startsWith(ADMIN_KV_PREFIX)) throw new Error(`An admin's value is kept under ${ADMIN_KV_PREFIX}…, not ${key}`)
   const d = moduleKvData
   const [current] = await db(ctx).select({ updatedAt: d.updatedAt }).from(d).where(and(eq(d.module, plugin), eq(d.key, key))).for('update')

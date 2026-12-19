@@ -105,7 +105,7 @@ export type { SpanAttributes as ModuleSpanAttributes, TraceFn as ModuleTrace } f
 export type { KvValue, ModuleKv } from '../modules/kv/kv/server/kv.ts'
 export type { ModuleFile, ModuleFileInfo, ModuleFiles } from '../modules/files/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0012).
-export type { ModuleAdmin, ModuleAdminPage, ModuleListAction, ModulePanel, ModuleSettingsSection, ModuleSidebarEntry, ModuleSidebarGroup, ModuleWidget, ModuleWidgetSize } from '../modules/packages/packages/shared/index.ts'
+export type { ModuleDash, ModuleDashPage, ModuleListAction, ModulePanel, ModuleSettingsSection, ModuleSidebarEntry, ModuleSidebarGroup, ModuleWidget, ModuleWidgetSize } from '../modules/packages/packages/shared/index.ts'
 // The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
 export type { ModuleEntryColumn, ModuleEntryColumnValues, ModuleEntrySlot } from '../modules/packages/packages/shared/index.ts'
 // What waits for the editor in the module, in the Inbox (decision 0012 point 12).
@@ -180,7 +180,7 @@ export function actAsModule<C extends ServiceContext>(ctx: C): C {
  * custom roles, `packages.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
  * save through core's `PUT /api/packages/catalog/<name>/settings`, which checks it itself.)
  */
-export function assertModuleAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
+export function assertModuleDash(ctx: Pick<ServiceContext, 'actor'>): void {
   assertCan(ctx.actor, 'packages.manage')
 }
 export { SHADE_VERSION } from '../kernel/version.ts'

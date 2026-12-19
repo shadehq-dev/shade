@@ -1,5 +1,5 @@
 // @ts-check
-// Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
+// Lints everything outside apps/dash (which has its own Nuxt-aware config). Same style as the dash, plus the
 // folder rules of decision 0003 (browser parts never reach server code), decision 0011 (core never
 // names a module: scripts/installed-module-names.mjs) and decision 0007 (only the API's Redis driver imports a Redis client).
 import { existsSync, readFileSync } from 'node:fs'
@@ -47,7 +47,7 @@ const NO_ENGINE = {
 /*
  * Modules reach SHADE only through its module SDK package, `@shadestack/module-sdk/*` (decisions 0011, 0012), as they do
  * from their own repositories: no relative import leaves the module's folder, and no other SHADE package is used.
- * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
+ * DEEP is for files in a part folder (server/, shared/, dash/, site/), ROOT for the manifest and its test.
  */
 const sdkOnly = levels => ({
   regex: `^(([.][.]/){${levels}}|@shadestack/core($|/))`,
@@ -57,12 +57,12 @@ const SDK_DEEP = sdkOnly(2)
 const SDK_ROOT = sdkOnly(1)
 
 const SHARED_RULE = {
-  group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],
+  group: ['**/server', '**/server/**', '**/dash', '**/dash/**', '**/site', '**/site/**', ...SERVER_ONLY],
   message: 'shared/ is browser-safe: types and input schemas only (decision 0003).'
 }
 const BROWSER_RULE = {
   group: [...SERVER_PARTS, ...SERVER_ONLY],
-  message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0003). Use shared/ or the API.'
+  message: 'dash/ and site/ run in the browser or the site build: no server code (decision 0003). Use shared/ or the API.'
 }
 
 /*
@@ -81,12 +81,12 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
 /*
  * Type-aware rules (engineering-principles.md, "Type safety"): nothing typed `any` flows on unchecked, and no promise is
  * left unhandled. They need each file's TypeScript project, so they run on the TypeScript files a package's tsconfig
- * holds; the browser parts of features (typechecked by the admin's Nuxt project) and the scripts outside any tsconfig
+ * holds; the browser parts of features (typechecked by the dash's Nuxt project) and the scripts outside any tsconfig
  * are left out.
  */
 const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
 const UNTYPED_FILES = [
-  'shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/modules/*/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/modules/content/fields/*/admin/**',
+  'shade/features/*/dash/**', 'shade/modules/*/*/dash/**', 'shade/modules/content/fields/*/dash/**', 'shade/test/features/*/dash/**', 'shade/test/modules/*/*/dash/**', 'shade/test/business/*/dash/**', 'shade/test/modules/content/fields/*/dash/**',
   'shade/test/testing/fixtures/modules/*/site/**', 'shade/module-sdk/site.ts'
 ]
 const typeAware = [{
@@ -119,7 +119,7 @@ export default createConfigForNuxt({
   }
 }).append(
   {
-    ignores: ['apps/admin/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
+    ignores: ['apps/dash/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
       'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {
@@ -144,7 +144,7 @@ export default createConfigForNuxt({
   },
   {
     // Page files are named after their route, as in the app's own pages/ folder.
-    files: ['shade/features/*/admin/pages/**/*.vue', 'shade/modules/*/*/admin/pages/**/*.vue'],
+    files: ['shade/features/*/dash/pages/**/*.vue', 'shade/modules/*/*/dash/pages/**/*.vue'],
     rules: { 'vue/multi-word-component-names': 'off' }
   },
   {
@@ -162,7 +162,7 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, SHARED_RULE)
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/modules/*/*/admin/**', 'shade/modules/content/fields/*/admin/**', 'shade/module-sdk/site.ts'],
+    files: ['shade/features/*/dash/**', 'shade/modules/*/*/dash/**', 'shade/modules/content/fields/*/dash/**', 'shade/module-sdk/site.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, BROWSER_RULE)
   },
@@ -174,12 +174,12 @@ export default createConfigForNuxt({
   // Tests may load the fixture modules (that is what they are for); everything else about their part still holds.
   { files: TEST_FOLDERS, rules: restrict(INSIDE, NO_ENGINE) },
   { files: ['shade/test/features/*/shared/**/*.test.ts', 'shade/test/modules/*/*/shared/**/*.test.ts', 'shade/test/business/*/shared/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, SHARED_RULE) },
-  { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/modules/*/*/admin/**/*.test.ts', 'shade/test/business/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, BROWSER_RULE) },
+  { files: ['shade/test/features/*/dash/**/*.test.ts', 'shade/test/modules/*/*/dash/**/*.test.ts', 'shade/test/business/*/dash/**/*.test.ts', 'shade/test/fields/*/dash/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, BROWSER_RULE) },
   // Core's fixture modules are written like any module: only the SDK, and the browser parts' own rules on top.
   { files: ['shade/test/testing/fixtures/modules/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
   { files: ['shade/test/testing/fixtures/modules/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
   { files: ['shade/test/testing/fixtures/modules/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
-  { files: ['shade/test/testing/fixtures/modules/*/admin/**', 'shade/test/testing/fixtures/modules/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  { files: ['shade/test/testing/fixtures/modules/*/dash/**', 'shade/test/testing/fixtures/modules/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
   // The API's sources never import the test-only entry points: `@shadestack/core/testing` carries what only tests use
   // (tables for fixtures, test clocks, switches set by hand), `/db/testing` the test databases (step 4, batch C3).
   {

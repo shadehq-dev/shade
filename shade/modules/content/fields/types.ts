@@ -4,7 +4,7 @@ import type { ColumnPlan, ColumnType, EntrySchemaMode, TablePlan } from './plan.
 
 /*
  * A field type is one folder under shade/fields/<kind>/ (decision 0003): `shared.ts` (descriptor, validation,
- * columns, checks, admin behaviour — browser-safe), `server.ts` (row mapping, filters, references) and `admin/`
+ * columns, checks, admin behaviour — browser-safe), `server.ts` (row mapping, filters, references) and `dash/`
  * (the editor component). The content engine looks types up by kind instead of switching over them; it only
  * knows the three structures a type can have: columns of its own, nested fields in the same table (`group`) or a
  * child table (`repeater`), and a join table to another collection (`relation` with `many`).
@@ -68,7 +68,7 @@ interface ValidateContext {
 /** The browser-safe part of a field type: `fields/<kind>/shared.ts`. */
 export interface SharedFieldType<F extends FieldDescriptor = FieldDescriptor> {
   kind: F['kind']
-  /** Admin component that edits it, found in `fields/<kind>/admin/` (several kinds may share one). */
+  /** Admin component that edits it, found in `fields/<kind>/dash/` (several kinds may share one). */
   component: string
   /** A plain value in one column: may be indexed, unique, filtered and sorted. */
   scalar?: boolean

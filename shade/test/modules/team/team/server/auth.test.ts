@@ -87,16 +87,16 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
     'better-auth/api': ['APIError', 'createAuthMiddleware', 'isAPIError'],
     'better-auth/crypto': ['verifyJWT']
   },
-  'shade/modules/team/team/admin/composables/usePasskeys.ts': {
+  'shade/modules/team/team/dash/composables/usePasskeys.ts': {
     '@better-auth/passkey/client': ['passkeyClient'],
     'better-auth/client': ['createAuthClient']
   },
   // Only to replace Better Auth's broadcast channel with one that never writes to localStorage (decision 0010 point 14).
-  'shade/modules/team/team/admin/utils/auth-storage.ts': {
+  'shade/modules/team/team/dash/utils/auth-storage.ts': {
     'better-auth/client': ['kBroadcastChannel']
   },
   // Its test drives Better Auth's real broadcast channel to prove the guard swallows the write.
-  'shade/test/modules/team/team/admin/utils/auth-storage.test.ts': {
+  'shade/test/modules/team/team/dash/utils/auth-storage.test.ts': {
     'better-auth/client': ['getGlobalBroadcastChannel', 'kBroadcastChannel']
   }
 }

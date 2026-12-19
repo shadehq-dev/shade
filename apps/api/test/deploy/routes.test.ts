@@ -14,10 +14,10 @@ import { testRuntime } from '../testing/runtime.ts'
  * the docs' example of it and the API's real routes must agree.
  */
 
-const EXAMPLE = { api: 'api.example.com', admin: 'admin.example.com', site: 'www.example.com' }
+const EXAMPLE = { api: 'api.example.com', dash: 'dash.example.com', site: 'www.example.com' }
 const SETTINGS = { email: 'ops@example.com', caServer: LETS_ENCRYPT }
 
-function app(role: 'admin' | 'public') {
+function app(role: 'dash' | 'public') {
   return createApp(testRuntime({ SHADE_API_ROLE: role }, { redis: memoryRedis() }))
 }
 
@@ -33,7 +33,7 @@ const pattern = (path: string) => path.replace(/\{([^}]+)\}/g, ':$1')
 
 describe('the proxy\'s routes', () => {
   it('sends every operation of the versioned API to a container role that serves it', () => {
-    const served = { admin: app('admin').routes, public: app('public').routes }
+    const served = { dash: app('dash').routes, public: app('public').routes }
     const operations = Object.entries((JSON.parse(openApiJson()) as { paths: Record<string, Record<string, unknown>> }).paths)
       .flatMap(([path, methods]) => Object.keys(methods).map(method => ({ method: method.toUpperCase(), path })))
     expect(operations.length).toBeGreaterThan(10)
@@ -45,29 +45,29 @@ describe('the proxy\'s routes', () => {
     expect(unserved).toEqual([])
   })
 
-  it('sends the account API to the public role, which serves it, and never to the admin, which does not', async () => {
+  it('sends the account API to the public role, which serves it, and never to the dash, which does not', async () => {
     const user = PROXY_ROUTES.find(route => route.name === 'account-api')!
     expect(user.to).toBe('public')
     const signIn = `${user.pathPrefix}sign-in`
     expect(upstreamOf(signIn)).toBe('public')
     const notFound = (res: Response) => res.status === 404
     expect(notFound(await app('public').request(signIn, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }))).toBe(false)
-    expect(notFound(await app('admin').request(signIn, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }))).toBe(true)
+    expect(notFound(await app('dash').request(signIn, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }))).toBe(true)
     // The site's own domain sends the same path to the same place.
     expect(PROXY_ROUTES.find(route => route.name === 'site-account-api')).toMatchObject({ pathPrefix: user.pathPrefix, to: 'public' })
   })
 
-  it.each(['admin', 'public'] as const)('serves the readiness answer the doctor asks through the proxy on the %s container', async (role) => {
+  it.each(['dash', 'public'] as const)('serves the readiness answer the doctor asks through the proxy on the %s container', async (role) => {
     expect((await app(role).request(PROXY_HEALTH_PATH)).status).not.toBe(404)
   })
 
   it('finds every container of a role by its name, once a second, and runs no active health check', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
-    // Four routes: the api's account route (public) and catch-all (admin), the admin domain's (admin), the site's account route (public).
-    expect(file.match(/dynamic a admin 4000 \{\n\t+refresh 1s\n\t+\}/g)).toHaveLength(2)
+    // Four routes: the api's account route (public) and catch-all (dash), the dash domain's (dash), the site's account route (public).
+    expect(file.match(/dynamic a dash 4000 \{\n\t+refresh 1s\n\t+\}/g)).toHaveLength(2)
     expect(file.match(/dynamic a public 4000 \{\n\t+refresh 1s\n\t+\}/g)).toHaveLength(2)
     expect(file).not.toMatch(/health_uri|health_interval|unhealthy_status/)
-    expect(file).not.toContain('http://admin:4000')
+    expect(file).not.toContain('http://dash:4000')
     expect(file).not.toContain('http://public:4000')
   })
 
@@ -79,16 +79,16 @@ describe('the proxy\'s routes', () => {
   /** The block of one host, up to the next. */
   const block = (file: string, host: string) => file.slice(file.indexOf(`\n${host} {`)).split('\n}\n')[0]!
 
-  it('keeps a browser on one admin with a signed cookie on the admin domain only, never on uploads, the content API or MCP of the API domain', () => {
+  it('keeps a browser on one dash with a signed cookie on the dash domain only, never on uploads, the content API or MCP of the API domain', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
     expect(file.match(/import \/etc\/caddy\/lb-cookie/g)).toHaveLength(1)
     expect(file).not.toContain('{file.')
-    expect(block(file, 'admin.example.com')).toContain('import /etc/caddy/lb-cookie')
+    expect(block(file, 'dash.example.com')).toContain('import /etc/caddy/lb-cookie')
     expect(block(file, 'api.example.com')).not.toContain('lb_policy')
     expect(block(file, 'www.example.com')).not.toContain('lb_policy')
     // The secret is in the imported file, never in the Caddyfile (Caddy reads no secret from a file by itself).
     expect(file).not.toContain('lb_policy')
-    // With no domain of its own for the admin there is none.
+    // With no domain of its own for the dash there is none.
     expect(caddyfile(SETTINGS, { api: 'api.example.com' }, 'split')).not.toContain('lb-cookie')
   })
 
@@ -111,15 +111,15 @@ describe('the proxy\'s routes', () => {
     expect(unanswered).toMatch(/ 502\n/)
   })
 
-  it('speaks the API error shape on the API domain and the admin API, text on the admin screens, and nothing on the operator site', () => {
+  it('speaks the API error shape on the API domain and the dash API, text on the dash screens, and nothing on the operator site', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
     const key = '"key":"api.errors.starting"'
     expect(block(file, 'api.example.com')).toContain(key)
     expect(block(file, 'api.example.com')).toContain('"code":"BAD_GATEWAY"')
-    const admin = block(file, 'admin.example.com')
-    expect(admin).toContain(`path('/api/*')`)
-    expect(admin.indexOf(key)).toBeLessThan(admin.indexOf('respond "Starting, back in a moment." 503'))
-    expect(admin).toContain('respond "Starting, back in a moment." 503')
+    const dash = block(file, 'dash.example.com')
+    expect(dash).toContain(`path('/api/*')`)
+    expect(dash.indexOf(key)).toBeLessThan(dash.indexOf('respond "Starting, back in a moment." 503'))
+    expect(dash).toContain('respond "Starting, back in a moment." 503')
     // The site's domain: only its account API (SHADE's), so a site container that is down says nothing of "starting".
     const site = block(file, 'www.example.com')
     expect(site).toContain(`(path('/api/v1/account/*'))`)
@@ -131,9 +131,9 @@ describe('the proxy\'s routes', () => {
   it('leaves out the routes of a domain the instance does not have, and sends the small profile to its one container', () => {
     expect(routesFor({ api: 'api.example.com' }).map(({ route }) => route.name)).toEqual(['account-api', 'api'])
     const small = caddyfile(SETTINGS, { api: 'api.example.com' }, 'small')
-    expect(upstreamAddresses('small').admin).toEqual({ host: 'shade', port: 4000 })
+    expect(upstreamAddresses('small').dash).toEqual({ host: 'shade', port: 4000 })
     expect(small).toContain('dynamic a shade 4000 {')
-    expect(small).not.toMatch(/dynamic a (admin|public) /)
+    expect(small).not.toMatch(/dynamic a (dash|public) /)
     expect(small).not.toContain('www.')
   })
 
@@ -147,9 +147,9 @@ describe('the proxy\'s routes', () => {
     expect(file).toContain('encode zstd gzip')
   })
 
-  it('keeps Caddy\'s admin API on a socket inside its container, takes no Docker socket and trusts no forwarded header', () => {
+  it('keeps Caddy\'s dash API on a socket inside its container, takes no Docker socket and trusts no forwarded header', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
-    expect(file).toMatch(/^\tadmin unix\/\/run\/caddy\/admin\.sock$/m)
+    expect(file).toMatch(/^\tadmin unix\/\/run\/caddy\/admin.sock$/m)
     expect(file.match(/^\tadmin /gm)).toHaveLength(1)
     expect(file).not.toMatch(/docker|trusted_proxies|:2019/i)
     // Inside the container the ports deploy/server/compose.yml publishes as 80 and 443.
@@ -186,7 +186,7 @@ describe('the proxy\'s routes', () => {
 describe('the router\'s Caddyfile behind Coolify\'s proxy', () => {
   const file = behindProxyCaddyfile()
 
-  it('listens on one HTTP port for any host, with no certificates, no admin API and no Alt-Svc', () => {
+  it('listens on one HTTP port for any host, with no certificates, no dash API and no Alt-Svc', () => {
     expect(file).toMatch(/^\tauto_https off$/m)
     expect(file).toMatch(/^\tadmin off$/m)
     // One site, whatever the host; the only other block is the global options.
@@ -194,10 +194,10 @@ describe('the router\'s Caddyfile behind Coolify\'s proxy', () => {
     expect(file).not.toMatch(/Alt-Svc|acme|email|https_port|Caddyfile\.local|lb-cookie/)
   })
 
-  it('sends the account API to public and everything else to admin, from the same routes and upstream settings as the own server\'s', () => {
+  it('sends the account API to public and everything else to dash, from the same routes and upstream settings as the own server\'s', () => {
     expect(file.indexOf('handle /api/v1/account/* {')).toBeLessThan(file.indexOf('\thandle {'))
     expect(file).toMatch(/handle \/api\/v1\/account\/\* \{\n\t\treverse_proxy \{\n\t\t\tdynamic a public 4000 \{/)
-    expect(file).toMatch(/\thandle \{\n\t\treverse_proxy \{\n\t\t\tdynamic a admin 4000 \{/)
+    expect(file).toMatch(/\thandle \{\n\t\treverse_proxy \{\n\t\t\tdynamic a dash 4000 \{/)
     // The retries and "starting" answers of an update come with them.
     expect(file.match(/lb_retry_match/g)).toHaveLength(2)
     expect(file).toContain('Retry-After 5')

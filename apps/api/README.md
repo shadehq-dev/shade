@@ -68,13 +68,13 @@ webhook signature checks as middleware (`http/middleware/`).
   and holds none of their settings, whatever its host gives it. The doctor's `backup-target` check and the Backups card
   say where the target comes from, never a key.
 - `SHADE_API_URL`: where the API answers (payment webhooks, the content API, files, `security.txt`).
-- `SHADE_ADMIN_URL`: where the team opens the admin, and where the links in the team's emails go (resetting a
+- `SHADE_DASH_URL`: where the team opens the admin, and where the links in the team's emails go (resetting a
   password, confirming an address: they open admin screens); defaults to `SHADE_API_URL`. Both without a path. On the
-  service context: `ctx.apiUrl` and `ctx.adminUrl`.
+  service context: `ctx.apiUrl` and `ctx.dashUrl`.
 - A frontend's own `SHADE_API_URL` names the same thing as that frontend reaches it (often an address inside the host's
   network); `SHADE_ACCOUNT_URL` (where visitors' browsers reach the account API) and `ACCOUNT_API_URL` (where the site's
   Caddy forwards them) stay the frontend's settings.
-- Deployments set `SHADE_API_URL` (and `SHADE_ADMIN_URL` when the admin has its own subdomain, routed to the same
+- Deployments set `SHADE_API_URL` (and `SHADE_DASH_URL` when the admin has its own subdomain, routed to the same
   containers); `.env.example`, `deploy/compose.yml` and the deployment guide say so.
 
 ## Serving the admin (decision 0003 point 13)

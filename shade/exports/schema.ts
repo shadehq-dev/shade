@@ -35,11 +35,11 @@ export { type MaintenanceInfo, SetMaintenanceInput } from '../modules/operations
 export { type ThirdPartyLicence } from '../modules/settings/settings/shared/about.ts'
 // Modules: packages, the admin host and the trust approval.
 export {
-  ADMIN_HOST_GLOBAL,
-  adminFilesOf,
-  adminPartsView,
+  DASH_HOST_GLOBAL,
+  dashFilesOf,
+  dashPartsView,
   ApproveModuleInput,
-  hasAdminPlaces,
+  hasDashPlaces,
   inboxItemsOf,
   searchItemsOf,
   SEARCH_SOURCE_LIMIT,
@@ -51,7 +51,7 @@ export {
   MAX_PLUGIN_PACKAGE_BYTES,
   MAX_SANDBOX_PACKAGE_BYTES,
   MODULE_ROOT_ATTRIBUTE,
-  type ModuleAdmin,
+  type ModuleDash,
   type ModuleEntryColumnView,
   type ModuleEntrySlotProps,
   type ModuleEntrySlotView,
@@ -60,7 +60,7 @@ export {
   type ModuleSearchItem,
   type ModuleSearchSourceView,
   type InstalledModuleInfo,
-  type ModulePackageAdmin,
+  type ModulePackageDash,
   ModulePackageFile,
   type ModulePackageLeftOut,
   type ModulePackageSite,
@@ -105,13 +105,13 @@ export { ChannelInput, UpdateChannelInput } from '../modules/channels/channels/s
 export { EventDeliveriesQuery } from '../kernel/events/shared/events.ts'
 export { ApproveProgramInput, RegisterProgramInput } from '../modules/programs/programs/shared/programs.ts'
 export { UpdateRetentionInput } from '../features/retention/shared/retention.ts'
-export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../modules/admin-shell/dashboard/shared/dashboard.ts'
+export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../modules/dash-shell/dashboard/shared/dashboard.ts'
 export { ConsentReceiptInput, ConsentReceiptLookup } from '../features/consent/shared/consent.ts'
 // The published consent category's shape is the public site data's (content delivery, RS9e).
 export { PublishedConsentCategory } from '../modules/delivery/content-delivery/shared/index.ts'
 export { PersonQuery } from '../features/privacy/shared/privacy.ts'
 // Errors, backups, limits, tax and ids.
-export { type AdminPartKind, type BackgroundWorkStatus, ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../modules/errors/errors/shared/errors.ts'
+export { type DashPartKind, type BackgroundWorkStatus, ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../modules/errors/errors/shared/errors.ts'
 export { BackupManifest, UpdateBackupSettingsInput } from '../modules/backups/backups/shared/backups.ts'
 export { type LimitName } from '../modules/operations/limits/shared/limits.ts'
 export { VatNumberCheckInput, VatRateChange } from '../modules/business/tax/shared/settings.ts'

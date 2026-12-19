@@ -405,7 +405,7 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
     await emitEvent(withDb(ctx, tx), 'packages.module.settings-changed', { type: 'package', id: name }, { plugin: name, changed })
     return changed
   })
-  // A module's settings may hold an address the admin frames (the website module's Preview address, `adminFrames`):
+  // A module's settings may hold an address the admin frames (the website module's Preview address, `dashFrames`):
   // every container reads the framed origins again (decision 0007 point 3).
   if (saved) {
     announce(ctx, 'site', 'module-settings')

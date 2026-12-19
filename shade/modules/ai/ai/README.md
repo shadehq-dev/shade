@@ -26,9 +26,9 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   required). The
   shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/modules/delivery/content-delivery/shared/ai-changes.ts`,
   shared with the admin's screen.
-- Admin: `shade/modules/ai/ai/admin/pages/ai-changes.vue`, locales in `shade/modules/ai/ai/admin/locales`; its entry is in
-  `shade/modules/ai/ai/admin/nav.ts` (in Content), and the changes awaiting review are a source of the Inbox
-  (`shade/modules/ai/ai/admin/inbox.ts`: `countAiChangesAwaiting` and `aiChangesInbox`, the newest 20, at
+- Admin: `shade/modules/ai/ai/dash/pages/ai-changes.vue`, locales in `shade/modules/ai/ai/dash/locales`; its entry is in
+  `shade/modules/ai/ai/dash/nav.ts` (in Content), and the changes awaiting review are a source of the Inbox
+  (`shade/modules/ai/ai/dash/inbox.ts`: `countAiChangesAwaiting` and `aiChangesInbox`, the newest 20, at
   `GET /api/ai-changes/count` and `GET /api/ai-changes/inbox`). A row's menu opens the entry in its editor, shows the changes
   against the version before, **publishes** the AI's version (the entry's own publish route with `versionId`: it goes live
   as the person who clicks, who needs the collection's publish action; the AI never can, decision 0002 point 3, proven by

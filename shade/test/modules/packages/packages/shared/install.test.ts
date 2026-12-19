@@ -31,8 +31,8 @@ const summary: ModulePackageSummary = {
   uses: ['media.read'],
   newUses: ['media.read'],
   asksForMore: true,
-  adminPlaces: { widgets: ['cards'] },
-  newAdminPlaces: { widgets: ['cards'] },
+  dashPlaces: { widgets: ['cards'] },
+  newDashPlaces: { widgets: ['cards'] },
   requires: [{ name: 'shelf', range: '^1.0.0', installed: '1.2.0' }],
   sharedUses: [],
   changelog: [{ version: '1.1.0', notes: 'Cards for posts.' }]
@@ -47,7 +47,7 @@ const sandbox: ModuleConsent = {
   hosts: [],
   routes: [],
   on: ['entries.entry.published'],
-  adminPages: [],
+  dashPages: [],
   installed: null,
   asksForMore: true,
   consent: capabilities('untrusted'),
@@ -65,7 +65,7 @@ describe('the one install screen\'s consent', () => {
       replacesDevelopment: true,
       uses: ['media.read'],
       requires: [{ name: 'shelf' }],
-      adminPlaces: { widgets: ['cards'] },
+      dashPlaces: { widgets: ['cards'] },
       changelog: [{ version: '1.1.0', notes: 'Cards for posts.' }]
     })
     expect(packageInstallConsent({ ...summary, signedBy: null }, 'approval').signer).toEqual({ status: 'approval', key: null })
@@ -82,9 +82,9 @@ describe('the one install screen\'s consent', () => {
       losesSignature: true,
       uses: [],
       requires: [],
-      adminPlaces: null
+      dashPlaces: null
     })
-    expect(sandboxInstallConsent({ ...sandbox, installed: { version: '1.0.0', capabilities: [], hosts: [], adminPages: [] } }).previousVersion).toBe('1.0.0')
+    expect(sandboxInstallConsent({ ...sandbox, installed: { version: '1.0.0', capabilities: [], hosts: [], dashPages: [] } }).previousVersion).toBe('1.0.0')
   })
 
   it('starts each optional switch where it was, and agrees to every required capability and the optional ones switched on', () => {

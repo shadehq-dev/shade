@@ -38,9 +38,9 @@ export interface KvBridge {
   /** One `kv.*` call of an untrusted module, answered by kv's own service as the module itself. */
   moduleKv(ctx: ServiceContext): BridgeModuleKv
   /** What an admin page saved under `admin:<slug>`. */
-  readAdminValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null>
+  readDashValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null>
   /** Saves an admin page's values under `admin:<slug>`. */
-  writeAdminValue(ctx: DataContext, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void>
+  writeDashValue(ctx: DataContext, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void>
 }
 
 /** The notify part's bridge: a sandbox package's notifications to the admins, and cancelling them. */

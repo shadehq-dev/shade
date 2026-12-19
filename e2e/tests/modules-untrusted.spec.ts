@@ -167,8 +167,8 @@ test('shows the admin page of an uploaded module and keeps what is saved for the
     name: 'stations',
     version: '1.0.0',
     description: 'Weather stations',
-    capabilities: { kv: { data: { personal: 'none', purpose: 'The station it shows' } }, adminPages: {} },
-    adminPages: [{
+    capabilities: { kv: { data: { personal: 'none', purpose: 'The station it shows' } }, dashPages: {} },
+    dashPages: [{
       slug: 'settings',
       title: { en: 'Weather stations', nl: 'Weerstations' },
       icon: 'i-lucide-map-pin',

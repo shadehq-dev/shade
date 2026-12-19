@@ -80,7 +80,7 @@ describe('validateModule', () => {
   })
 
   it('rejects admin pages outside /modules/<name>/', () => {
-    expect(() => validateModule(testModule('my-shop', { admin: { pages: [{ path: '/orders', file: 'src/admin/Orders.vue' }] } })))
+    expect(() => validateModule(testModule('my-shop', { admin: { pages: [{ path: '/orders', file: 'src/dash/Orders.vue' }] } })))
       .toThrow(/admin page "\/orders"/)
   })
 

@@ -8,17 +8,17 @@ import { HEALTH_PATH } from '../routes/web.ts'
  * apps/api/test/deploy/routes.test.ts holds the three together and checks each route against the real app.
  *
  * The domains:
- * - `api`: SHADE_API_URL's host. The team's API, the content API, MCP, uploads and the admin screens go to the admin
+ * - `api`: SHADE_API_URL's host. The team's API, the content API, MCP, uploads and the dash screens go to the dash
  *   container; the account API (`/api/v1/account/*`) to the public one. Never `/api/v1/content` to public here: build tokens
  *   are refused there (deploy/compose.yml's notes).
- * - `admin`: SHADE_ADMIN_URL's host, when the admin has an address of its own: the same admin container.
+ * - `dash`: SHADE_DASH_URL's host, when the dash has an address of its own: the same dash container.
  * - `site`: the site's domain, when SHADE serves one: the site's container, and its account API to public, so visitors'
  *   sign-in cookies stay on the site's own domain (SHADE_ACCOUNT_URL).
  * The worker gets no route: it serves only its health check.
  */
 
-export type ProxyDomain = 'api' | 'admin' | 'site'
-export type ProxyUpstream = 'admin' | 'public' | 'site'
+export type ProxyDomain = 'api' | 'dash' | 'site'
+export type ProxyUpstream = 'dash' | 'public' | 'site'
 
 export interface ProxyRoute {
   /** A short name for the route. */
@@ -31,8 +31,8 @@ export interface ProxyRoute {
 
 export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { name: 'account-api', domain: 'api', pathPrefix: `${ACCOUNT_API_PREFIX}/`, to: 'public' },
-  { name: 'api', domain: 'api', to: 'admin' },
-  { name: 'admin', domain: 'admin', to: 'admin' },
+  { name: 'api', domain: 'api', to: 'dash' },
+  { name: 'dash', domain: 'dash', to: 'dash' },
   { name: 'site-account-api', domain: 'site', pathPrefix: `${ACCOUNT_API_PREFIX}/`, to: 'public' },
   { name: 'site', domain: 'site', to: 'site' }
 ]
@@ -52,14 +52,14 @@ export interface UpstreamAddress {
 /** The upstreams' addresses on the compose network. The site's container is the operator's own (compose.override.yml). */
 export function upstreamAddresses(profile: ServerProfile): Record<ProxyUpstream, UpstreamAddress> {
   return profile === 'small'
-    ? { admin: { host: 'shade', port: 4000 }, public: { host: 'shade', port: 4000 }, site: { host: 'site', port: 8080 } }
-    : { admin: { host: 'admin', port: 4000 }, public: { host: 'public', port: 4000 }, site: { host: 'site', port: 8080 } }
+    ? { dash: { host: 'shade', port: 4000 }, public: { host: 'shade', port: 4000 }, site: { host: 'site', port: 8080 } }
+    : { dash: { host: 'dash', port: 4000 }, public: { host: 'public', port: 4000 }, site: { host: 'site', port: 8080 } }
 }
 
-/** The instance's domains: the API's always, the admin's and the site's when they have their own. */
+/** The instance's domains: the API's always, the dash's and the site's when they have their own. */
 export interface ServerDomains {
   api: string
-  admin?: string
+  dash?: string
   site?: string
 }
 

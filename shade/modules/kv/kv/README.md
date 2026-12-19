@@ -24,7 +24,7 @@ points 9 and 14.
   minutes on the worker container role): expired keys only. Keys not written within the module's declared retention
   kind (`capabilities.kv.data.retention`) go with retention's own purge (`features/retention/README.md`).
 - `shade/modules/kv/kv/server/manifest.ts`: the `kv` capability and its parameters.
-- `shade/modules/kv/kv/server/admin-values.ts`: `readAdminKvValue` and `writeAdminKvValue`, the values an untrusted
+- `shade/modules/kv/kv/server/admin-values.ts`: `readDashKvValue` and `writeDashKvValue`, the values an untrusted
   module's admin page saves (`ADMIN_KV_PREFIX`, `admin:`).
 - Untrusted modules: `kv.get|set|delete|list|increment` on the sandbox bridge, through the `shade` module's `kv`,
   answered by `moduleKv` as the module itself (`modules/packages/packages/README.md`, Untrusted modules).

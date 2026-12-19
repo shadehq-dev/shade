@@ -54,7 +54,7 @@ describe('the references index (RS5f)', () => {
 
   const context = (): ServiceContext => testContext(test.db, {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context()

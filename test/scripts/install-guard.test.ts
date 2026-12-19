@@ -10,7 +10,7 @@ const inWorkspace = (file: string) => (file === resolve(workspace, 'pnpm-workspa
 describe('the install guard (scripts/install-guard.mjs, .pnpmfile.cjs)', () => {
   it('refuses an install started inside shade/ when the workspace above lists it', () => {
     expect(installProblem(shade, shade, inWorkspace)).toContain('install there (cd .. && pnpm install), not inside shade/')
-    expect(installProblem(shade, resolve(shade, 'apps/admin'), inWorkspace)).toContain('not inside shade/')
+    expect(installProblem(shade, resolve(shade, 'apps/dash'), inWorkspace)).toContain('not inside shade/')
   })
 
   it('lets the workspace\'s own install run it', () => {

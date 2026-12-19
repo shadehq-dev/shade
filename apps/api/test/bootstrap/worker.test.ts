@@ -30,7 +30,7 @@ function instance(clock: ManualClock): RedisPorts {
 }
 
 /** A container of `role` on the instance's Redis, without modules. */
-function container(role: 'admin' | 'worker' | 'all', redis: RedisPorts, clock: ManualClock): Runtime {
+function container(role: 'dash' | 'worker' | 'all', redis: RedisPorts, clock: ManualClock): Runtime {
   const runtime = roleRuntime(role, { redis, clock })
   const loaded: LoadedModules = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
   return Object.assign(runtime, { plugins: async () => loaded })
@@ -59,7 +59,7 @@ describe('startBackground', () => {
   it('shows the admin a clear error when no worker heartbeat has come in for two minutes', async () => {
     const clock = manualClock(1_000_000)
     const redis = instance(clock)
-    const admin = container('admin', redis, clock)
+    const admin = container('dash', redis, clock)
     // No worker yet: the error, with nothing seen.
     expect(await status(admin, 'admin', clock)).toEqual({ running: false })
     const worker = container('worker', redis, clock)
@@ -145,7 +145,7 @@ describe('startBackground', () => {
   it('keeps the heartbeat of either worker: one worker of several is enough', async () => {
     const clock = manualClock(1_000_000)
     const redis = instance(clock)
-    const admin = container('admin', redis, clock)
+    const admin = container('dash', redis, clock)
     const stops = await Promise.all(['worker-1', 'worker-2'].map(holder => startBackground(container('worker', redis, clock), { holder, clock, include: () => false })))
     await stops[0]!()
     await clock.advance(5 * 60_000)
@@ -168,7 +168,7 @@ describe('the missing worker in the error log (decision 0018)', () => {
   it('records that background work is not running once an hour across the admin containers, never before two minutes', async () => {
     const clock = manualClock(Date.UTC(2026, 9, 22, 9, 30))
     const redis = instance(clock)
-    const admins = [container('admin', redis, clock), container('admin', redis, clock)].map(runtime => Object.assign(runtime, { db: test.db }))
+    const admins = [container('dash', redis, clock), container('dash', redis, clock)].map(runtime => Object.assign(runtime, { db: test.db }))
     const stops = admins.map((runtime, index) => watchForWorker(runtime, { holder: `admin-${index}`, clock }))
     const logged = () => test.owner.select().from(tables.errorLog)
     // A worker starting beside the admin has two minutes before anything is said.
