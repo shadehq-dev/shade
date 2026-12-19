@@ -149,7 +149,7 @@ describe('the proxy\'s routes', () => {
 
   it('keeps Caddy\'s dash API on a socket inside its container, takes no Docker socket and trusts no forwarded header', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
-    expect(file).toMatch(/^	admin unix\/\/run\/caddy\/admin.sock$/m)
+    expect(file).toMatch(/^\tadmin unix\/\/run\/caddy\/admin.sock$/m)
     expect(file.match(/^\tadmin /gm)).toHaveLength(1)
     expect(file).not.toMatch(/docker|trusted_proxies|:2019/i)
     // Inside the container the ports deploy/server/compose.yml publishes as 80 and 443.
