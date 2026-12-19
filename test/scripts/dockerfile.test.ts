@@ -44,7 +44,7 @@ describe('apps/api/Dockerfile', () => {
     }
   })
 
-  it('installs only the API and the admin with what they use', () => {
+  it('installs only the API and the dash with what they use', () => {
     expect(dockerfile).toMatch(/pnpm install --frozen-lockfile --filter "@shadestack\/api\.\.\." --filter "@shadestack\/admin\.\.\."/)
   })
 
