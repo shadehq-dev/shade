@@ -62,7 +62,7 @@ trigger, errors) come in part 4.
   immediate subscriber, no external view, no webhook. The audit module's in-transaction subscriber
   (`modules/audit/audit/server/audit.ts`) writes `audit_log` in the same transaction; with no subscriber the kernel
   refuses the record (it throws), never drops it. `AuditAction` and `AuditInput` live here too.
-- `shade/kernel/events/refusals.ts` (RS4d, decision 0018 point 6, [0019](../../../docs/decisions/0019-kernel-modules-and-flavours.md)
+- `shade/kernel/events/refusals.ts` (RS4d, decision 0018 point 6, [0019](../../../docs/decisions/0019-kernel-modules-and-presets.md)
   point 9.1): the refusal on the bus. `kernel.refusal.recorded` is declared `immediateOnly` and `coreOnly` (only
   core's subscribers hear it; a plugin's `on` for it is refused). `recordRefusal(ctx, refusal)` emits it through
   `emitImmediate` and never throws or changes the answer; `recordModuleRefusal(ctx, refusal, now)` keeps the SDK's

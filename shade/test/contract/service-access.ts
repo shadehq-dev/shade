@@ -44,7 +44,7 @@ const CORE_WORK = 'core\'s own work outside a request (a job or the server), wit
 
 export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // Permission checks first.
-  applyConfiguredFlavour: checks({ catalogue: null }, {}),
+  applyConfiguredPreset: checks({ catalogue: null }, {}),
   approvalPasskeyOptions: checks({ approvalsOn: true }, {}),
   approvalReview: checks({ approvalsOn: true }, {}, 'x'),
   approveModulePackage: checks({ approvalsOn: true }, {}, 'x', {}),
@@ -82,7 +82,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   recordBackupTargetChange: checks({ target: null, endpoint: null }),
   assertModuleAdmin: checks(),
   cataloguePackageFile: checks({ catalogue: null, approvalsOn: false }, 'pages'),
-  installFlavour: checks({ flavour: 'bare' }, { catalogue: null }),
+  installPreset: checks({ preset: 'bare' }, { catalogue: null }),
   checkAlerts: checks(),
   capabilityStates: checks('weather'),
   checkSandboxPackage: checks(),
@@ -197,8 +197,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   sendTestMessage: checks(),
   startContentExport: checks(),
   importContent: checks({ paths: [], size: () => 0, read: async () => new Uint8Array() }),
-  // RS6f: the sample content's import, state and removal (`packages.manage`, like the flavour install).
-  importSampleContent: checks({ flavour: 'bare' }, { catalogue: null }),
+  // RS6f: the sample content's import, state and removal (`packages.manage`, like the preset install).
+  importSampleContent: checks({ preset: 'bare' }, { catalogue: null }),
   sampleContentState: checks(),
   removeSampleContent: checks(),
   listAuditActions: checks(),

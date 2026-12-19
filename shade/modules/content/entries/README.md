@@ -51,4 +51,4 @@ Related code elsewhere: `apps/api/src/http/controllers/collections.ts`, `content
 - [0010 Permissions](../../../../docs/decisions/0010-permissions.md): collection actions, field rules, entry limits.
 - [0012 The plugin SDK and how plugins connect](../../../../docs/decisions/0012-the-module-sdk-and-how-modules-connect.md): modules' collections and checks.
 - [0007 Postgres and Redis](../../../../docs/decisions/0007-postgres-and-redis.md): export and import.
-- [0019 Kernel, modules and flavours](../../../../docs/decisions/0019-kernel-modules-and-flavours.md): the content module's permissions and the scoped handle.
+- [0019 Kernel, modules and presets](../../../../docs/decisions/0019-kernel-modules-and-presets.md): the content module's permissions and the scoped handle.

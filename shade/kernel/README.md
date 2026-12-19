@@ -42,7 +42,7 @@ slot set by `SHADE_TEST_SLOT`.
 - [0003 The code and the API](../../docs/decisions/0003-the-code-and-the-api.md): error messages by key, naming.
 - [0010 Permissions](../../docs/decisions/0010-permissions.md): principals, actions, grants, conditions.
 - [0007 Postgres and Redis](../../docs/decisions/0007-postgres-and-redis.md): Redis behind the ports, the database's roles, the doctor.
-- [0019 Kernel, modules and flavours](../../docs/decisions/0019-kernel-modules-and-flavours.md): the scoped handle, row-level security, the module switch and fault boundary.
+- [0019 Kernel, modules and presets](../../docs/decisions/0019-kernel-modules-and-presets.md): the scoped handle, row-level security, the module switch and fault boundary.
 - [0018 Errors, alerts and security testing](../../docs/decisions/0018-errors-alerts-and-security-testing.md): logs, traces, metrics, circuit breakers.
 - [0013 Capabilities SHADE gives plugins](../../docs/decisions/0013-capabilities-shade-gives-modules.md): schedules, processes, thread tasks.
 - [0014 One event bus and realtime](../../docs/decisions/0014-one-event-bus-and-realtime.md): long-lived connections.

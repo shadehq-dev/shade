@@ -349,7 +349,7 @@ describe('the doctor command', () => {
       'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
       'ok       kept-copy: The owner confirmed on 2026-11-21T10:00:00.000Z that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.',
       'ok       account-route: Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.',
-      'ok       catalogue: SHADE_MODULE_CATALOGUE is not set: no first-run step; a flavour install uses the project\'s default catalogue address.',
+      'ok       catalogue: SHADE_MODULE_CATALOGUE is not set: no first-run step; a preset install uses the project\'s default catalogue address.',
       'Every check passed.'
     ])
   })
@@ -432,10 +432,10 @@ describe('the catalogue check (batch RS6c, audit E3)', () => {
     sequence: 4,
     date: '2026-12-16',
     packages: [{ name: 'website', version: '1.2.0', sha256: '0'.repeat(64), shade: '*', signer: 'main' }],
-    flavours: []
+    presets: []
   }, main.privateKeyPem, 'main')
 
-  it('is ok when no catalogue is set: a flavour install uses the default address', async () => {
+  it('is ok when no catalogue is set: a preset install uses the default address', async () => {
     const never = async (): Promise<unknown> => {
       throw new Error('must not be called')
     }
@@ -451,7 +451,7 @@ describe('the catalogue check (batch RS6c, audit E3)', () => {
   it('fails when the index fails its signature, warns when the catalogue is unreachable', async () => {
     setReleaseKeysForTesting([{ id: 'main', publicKey: main.publicKey, slot: 'main' }])
     const stranger = generateModuleKeys()
-    const forged = signModuleFile({ kind: 'index', sequence: 4, date: '2026-12-16', packages: [], flavours: [] }, stranger.privateKeyPem, 'main')
+    const forged = signModuleFile({ kind: 'index', sequence: 4, date: '2026-12-16', packages: [], presets: [] }, stranger.privateKeyPem, 'main')
     expect((await catalogueCheck({ SHADE_MODULE_CATALOGUE: 'https://catalogue.example.test' }, async () => forged)).status).toBe('failed')
     const unreachable = async (): Promise<unknown> => {
       throw new Error('connect ECONNREFUSED')

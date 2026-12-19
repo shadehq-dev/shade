@@ -4,7 +4,7 @@
 condition on a plugin's own actions, which comes with the first plugin that filters by it (point 8). How it is built:
 `shade/kernel/README.md` (permissions and `can()`), `shade/modules/team/team/README.md` (roles, plugin roles, groups,
 member runs and API tokens), `shade/modules/content/entries/README.md` (field rules and entry limits) and
-`shade/modules/accounts/accounts/README.md` (account roles). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1, 6 and 7; the body changes with the batch that builds each (point 1 is built). Changes: [history](history/0010.md).
+`shade/modules/accounts/accounts/README.md` (account roles). Amended by [0019](0019-kernel-modules-and-presets.md) (accepted 2 December 2026, to be built): points 1, 6 and 7; the body changes with the batch that builds each (point 1 is built). Changes: [history](history/0010.md).
 
 ## Context
 Better Auth signs people in ([0009](0009-signing-in.md)); everything that decides what someone may do stays out of it.
@@ -180,7 +180,7 @@ only because the email service checked no permission. Plugins had their own acto
 16. **A system actor for core's own work.** Work no person started acts as the system, never as a made-up admin or as
     nobody, so the audit log tells it from a person and a bug in it cannot do what an admin can.
     - 16.1. A `system` role holds the actions core's background work needs, each declared by the module that owns it
-      as a `system` grant ([0019](0019-kernel-modules-and-flavours.md) point 1.3; reading content,
+      as a `system` grant ([0019](0019-kernel-modules-and-presets.md) point 1.3; reading content,
       media, settings, the error log and plugins; updating settings; managing plugins; sending core's email), and
       reads every collection, never writing, publishing or deleting one or holding a plugin's actions. A new
       background job adds what it needs to its module's declaration in the same change. Anything else is refused like any actor, and

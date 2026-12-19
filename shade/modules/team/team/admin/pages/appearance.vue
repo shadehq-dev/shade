@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PRESETS, contrastFailures, resolveTheme, type PresetId, type Theme } from '../../shared/appearance.ts'
+import { THEME_PRESETS, contrastFailures, resolveTheme, type ThemePresetId, type Theme } from '../../shared/appearance.ts'
 
 // How the admin looks for this team member (decision 0012 point 12): a preset, then a few values on top. The screen
 // shows the theme as it is picked (useAppearance.preview) and puts the saved one back when it is left unsaved.
@@ -14,15 +14,15 @@ await appearance.load().catch(() => null)
 const saved = computed(() => appearance.appearance.value?.theme ?? resolveTheme({}).theme)
 const draft = ref<Theme>({ ...saved.value })
 
-const presetIds = Object.keys(PRESETS) as PresetId[]
+const presetIds = Object.keys(THEME_PRESETS) as ThemePresetId[]
 /** The preset the draft still equals, if any: changing a value on top leaves none picked ("Your own values"). */
-const presetId = computed<PresetId | 'custom'>(() => presetIds.find(id => JSON.stringify(PRESETS[id]) === JSON.stringify(draft.value)) ?? 'custom')
+const presetId = computed<ThemePresetId | 'custom'>(() => presetIds.find(id => JSON.stringify(THEME_PRESETS[id]) === JSON.stringify(draft.value)) ?? 'custom')
 const presetItems = computed(() => [
   ...presetIds.map(id => ({ value: id, label: t(`team.appearance.presets.${id}.name`), description: t(`team.appearance.presets.${id}.description`) })),
   ...(presetId.value === 'custom' ? [{ value: 'custom', label: t('team.appearance.custom.name'), description: t('team.appearance.custom.description') }] : [])
 ])
 function pick(value: string) {
-  if (value !== 'custom') draft.value = { ...PRESETS[value as PresetId] }
+  if (value !== 'custom') draft.value = { ...THEME_PRESETS[value as ThemePresetId] }
 }
 
 // The accent is typed as a colour; the field holds what was typed, the theme only a valid colour (or none).

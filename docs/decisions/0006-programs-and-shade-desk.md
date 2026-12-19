@@ -1,6 +1,6 @@
 # 0006 — Programs beside an instance, and Shade Desk
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: SHADE's side of programs (points 2.4 to 2.8). The host for client code (point 2) is built but not yet released; Shade Desk (point 3) is in its own repository. How SHADE's side is built: `shade/modules/programs/programs/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 2.4 and 2.6; the body changes with the batch that builds each. Changes: [history](history/0006.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: SHADE's side of programs (points 2.4 to 2.8). The host for client code (point 2) is built but not yet released; Shade Desk (point 3) is in its own repository. How SHADE's side is built: `shade/modules/programs/programs/README.md`. Amended by [0019](0019-kernel-modules-and-presets.md) (accepted 2 December 2026, to be built): points 2.4 and 2.6; the body changes with the batch that builds each. Changes: [history](history/0006.md).
 
 ## Context
 A client's project sometimes needs code SHADE should not run itself: another language, long-running work, a program
@@ -73,7 +73,7 @@ where Shade Desk belongs.
         answer, each call in the program's log. Core calls it, and so do trusted plugins through the plugin SDK, only
         for the programs their `programs` capability names ([0011](0011-trusted-and-untrusted-modules.md)). The SDK's
         testing entry has a fake host for their tests.
-    - **2.6 Trust and isolation.** Programs are their own case, not a trust level ([0019](0019-kernel-modules-and-flavours.md)
+    - **2.6 Trust and isolation.** Programs are their own case, not a trust level ([0019](0019-kernel-modules-and-presets.md)
       point 7): no program is called trusted, and SHADE registers every approved program's declaration with the host as
       it is. *As built (16 December 2026):* the `trusted` flag and the gVisor path are gone from the registration and the
       host's records; every program runs in a plain container as a non-root user, with every capability dropped, no new

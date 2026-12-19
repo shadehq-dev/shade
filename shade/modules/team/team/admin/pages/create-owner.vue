@@ -29,7 +29,7 @@ async function onSubmit() {
     const { repeat: _repeat, ...body } = state
     await $fetch('/api/auth/owner-setup', { method: 'POST', body })
     await session.fetch({ force: true })
-    // After the owner is made, the first run (batch RS6d) leads: language, then a flavour. `SHADE_FLAVOUR` chose
+    // After the owner is made, the first run (batch RS6d) leads: language, then a preset. `SHADE_PRESET` chose
     // already at the sign-in above, so the step then answers done and this leads home instead.
     await navigateTo('/first-run')
   } catch (error) {

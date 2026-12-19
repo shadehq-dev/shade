@@ -184,11 +184,11 @@ export function contrastFailures(theme: Pick<Theme, 'accent' | 'ground'>): Contr
 
 // --- Presets ---
 
-export const PresetId = z.enum(['sheet', 'quiet', 'console', 'layered', 'signal', 'rail'])
-export type PresetId = z.infer<typeof PresetId>
+export const ThemePresetId = z.enum(['sheet', 'quiet', 'console', 'layered', 'signal', 'rail'])
+export type ThemePresetId = z.infer<typeof ThemePresetId>
 
 /** The presets that ship with core, as data. The values of Quiet, Console, Layered, Signal and Rail follow the Appearance board. */
-export const PRESETS: Record<PresetId, Theme> = {
+export const THEME_PRESETS: Record<ThemePresetId, Theme> = {
   sheet: { mode: 'system', accent: null, ground: '#ededed', corners: 10, density: 'standard', labels: 'sans', sidebar: 'expanded', activeSection: 'pill', cards: 'filled' },
   quiet: { mode: 'light', accent: null, ground: '#fafafa', corners: 8, density: 'roomy', labels: 'sans', sidebar: 'expanded', activeSection: 'pill', cards: 'filled' },
   console: { mode: 'dark', accent: null, ground: '#ededed', corners: 6, density: 'compact', labels: 'mono', sidebar: 'expanded', activeSection: 'outline', cards: 'outlined' },
@@ -197,7 +197,7 @@ export const PRESETS: Record<PresetId, Theme> = {
   rail: { mode: 'light', accent: null, ground: '#fcfcfc', corners: 8, density: 'standard', labels: 'sans', sidebar: 'rail', activeSection: 'pill', cards: 'filled' }
 }
 
-export const DEFAULT_PRESET: PresetId = 'sheet'
+export const DEFAULT_THEME_PRESET: ThemePresetId = 'sheet'
 
 /** Where the theme in use comes from. */
 export type ThemeSource = 'own' | 'team' | 'preset'
@@ -206,7 +206,7 @@ export type ThemeSource = 'own' | 'team' | 'preset'
 export function resolveTheme(levels: { own?: Theme | null, team?: Theme | null }): { theme: Theme, source: ThemeSource } {
   if (levels.own) return { theme: levels.own, source: 'own' }
   if (levels.team) return { theme: levels.team, source: 'team' }
-  return { theme: PRESETS[DEFAULT_PRESET], source: 'preset' }
+  return { theme: THEME_PRESETS[DEFAULT_THEME_PRESET], source: 'preset' }
 }
 
 /** What the API answers: both levels and the one in use, so the admin can apply it. */

@@ -475,18 +475,18 @@ export {
 } from '../modules/packages/packages/server/module-pages.ts'
 export { adminFrameOrigins, moduleHasAdminPart } from '../modules/packages/packages/server/admin-parts.ts'
 export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, moduleSetupOpen, readModuleCatalogue, type CatalogueConfig } from '../modules/packages/packages/server/catalogue.ts'
-// The first run on the owner link and `SHADE_FLAVOUR` (decision 0019 point 5.5, batch RS6d).
-export { applyConfiguredFlavour, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../modules/packages/packages/server/first-run.ts'
-// The flavours, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
-export { installFlavour, InstallFlavourInput, type FlavourConfig } from '../modules/packages/packages/server/flavour.ts'
-// RS6f: a flavour's sample content, imported from the catalogue's signed file and removed in one action.
+// The first run on the owner link and `SHADE_PRESET` (decision 0019 point 5.5, batch RS6d).
+export { applyConfiguredPreset, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../modules/packages/packages/server/first-run.ts'
+// The presets, the catalogue's fetch and the install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c).
+export { installPreset, InstallPresetInput, type PresetConfig } from '../modules/packages/packages/server/preset.ts'
+// RS6f: a preset's sample content, imported from the catalogue's signed file and removed in one action.
 export { importSampleContent, ImportSampleInput, type SampleImportReport } from '../modules/packages/packages/server/sample.ts'
 export { removeSampleContent, sampleContentState, type SampleContentState, type SampleRemoval } from '../features/instance-export/server/sample.ts'
-export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, fetchRevocationList, type CatalogueSource } from '../modules/packages/packages/server/catalogue-fetch.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchPresetList, fetchRevocationList, type CatalogueSource } from '../modules/packages/packages/server/catalogue-fetch.ts'
 // Offline (batch RS6e): the mirror's daily revocation fetch, and `shade module install <file>` through the upload's path.
 export { revocationFetchSchedule, REVOCATION_FETCH_INTERVAL_MS, type RevocationFetchConfig } from '../modules/packages/packages/server/revocation-fetch.ts'
 export { installModulePackageFromFile } from '../modules/packages/packages/server/console-install.ts'
-export { checkFlavourList, verifyFlavourList, type FlavourList, type FlavourListModule, type FlavourManifestLike, type FlavourPlan } from '../kernel/modules/flavour-list.ts'
+export { checkPresetList, verifyPresetList, type PresetList, type PresetListModule, type PresetManifestLike, type PresetPlan } from '../kernel/modules/preset-list.ts'
 export { instanceTrust } from '../modules/packages/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export {

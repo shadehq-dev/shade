@@ -49,7 +49,7 @@ const indexFile = (sequence = 1) => signModuleFile({
     { name: 'readme-cards', version: '1.0.0', sha256: packageHash(signedPackage), shade: '^1.0.0', signer: 'main' },
     { name: 'old-cards', version: '0.9.0', sha256: packageHash(revokedPackage), shade: '^1.0.0', signer: 'main' }
   ],
-  flavours: []
+  presets: []
 }, main.privateKeyPem, 'main')
 
 /** A signed revocation list. */
@@ -72,23 +72,23 @@ describe('verifyCatalogueIndex', () => {
   })
 
   it('refuses a forged index: another key under the release key’s name, or a byte changed after signing', () => {
-    expect(() => verifyCatalogueIndex(signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-16', packages: [], flavours: [] }, stranger.privateKeyPem, 'main'), releaseKeys)).toThrow(/not signed by a release key/)
+    expect(() => verifyCatalogueIndex(signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-16', packages: [], presets: [] }, stranger.privateKeyPem, 'main'), releaseKeys)).toThrow(/not signed by a release key/)
     const signed = indexFile()
     const tampered = { ...signed, packages: [{ name: 'readme-cards', version: '1.0.0', sha256: '0'.repeat(64), shade: '^1.0.0', signer: 'main' }] }
     expect(() => verifyCatalogueIndex(tampered, releaseKeys)).toThrow(/not signed by a release key/)
   })
 
   it('refuses an index signed by an operator key: only release keys sign the index', () => {
-    const byOperator = signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-16', packages: [], flavours: [] }, operator.privateKeyPem, 'rg-digital')
+    const byOperator = signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-16', packages: [], presets: [] }, operator.privateKeyPem, 'rg-digital')
     expect(() => verifyCatalogueIndex(byOperator, releaseKeys)).toThrow(/not signed by a release key/)
-    // An unsigned one, and one of another kind (a signed flavour is no index).
-    expect(() => verifyCatalogueIndex({ kind: 'index', sequence: 1, date: '2026-12-16', packages: [], flavours: [] }, releaseKeys)).toThrow(/not valid/)
-    expect(() => verifyCatalogueIndex(signModuleFile({ kind: 'flavour', sequence: 1, date: '2026-12-16' }, main.privateKeyPem, 'main'), releaseKeys)).toThrow(/not valid/)
+    // An unsigned one, and one of another kind (a signed preset is no index).
+    expect(() => verifyCatalogueIndex({ kind: 'index', sequence: 1, date: '2026-12-16', packages: [], presets: [] }, releaseKeys)).toThrow(/not valid/)
+    expect(() => verifyCatalogueIndex(signModuleFile({ kind: 'preset', sequence: 1, date: '2026-12-16' }, main.privateKeyPem, 'main'), releaseKeys)).toThrow(/not valid/)
   })
 
   it('refuses a malformed index: a bad range, a short hash, an unknown signer, a package listed twice', () => {
     const entry = { name: 'readme-cards', version: '1.0.0', sha256: packageHash(signedPackage), shade: '^1.0.0', signer: 'main' }
-    const file = (packages: unknown[]) => signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-16', packages, flavours: [] }, main.privateKeyPem, 'main')
+    const file = (packages: unknown[]) => signModuleFile({ kind: 'index', sequence: 1, date: '2026-12-16', packages, presets: [] }, main.privateKeyPem, 'main')
     expect(() => verifyCatalogueIndex(file([{ ...entry, shade: 'not-a-range' }]), releaseKeys)).toThrow(/not valid/)
     expect(() => verifyCatalogueIndex(file([{ ...entry, sha256: 'abcd' }]), releaseKeys)).toThrow(/not valid/)
     expect(() => verifyCatalogueIndex(file([{ ...entry, signer: 'someone-else' }]), releaseKeys)).toThrow(/no release key/)
@@ -127,8 +127,8 @@ describe('checkIndexedPackage', () => {
     const byBackup = signModuleFile(serverPackage, backup.privateKeyPem, 'backup')
     // Same content signed by the backup key: the hash matches an entry for it, the signer does not.
     expect(checkIndexedPackage(byBackup, { ...entry, sha256: packageHash(byBackup) }, '1.2.3', releaseKeys)).toEqual({ problem: expect.stringMatching(/signed by "backup"/) })
-    // A signed flavour file is no package.
-    expect(checkIndexedPackage(signModuleFile({ kind: 'flavour', name: 'website' }, main.privateKeyPem, 'main'), entry, '1.2.3', releaseKeys)).toEqual({ problem: expect.stringMatching(/not a package/) })
+    // A signed preset file is no package.
+    expect(checkIndexedPackage(signModuleFile({ kind: 'preset', name: 'website' }, main.privateKeyPem, 'main'), entry, '1.2.3', releaseKeys)).toEqual({ problem: expect.stringMatching(/not a package/) })
   })
 })
 

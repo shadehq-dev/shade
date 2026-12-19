@@ -8,12 +8,12 @@ import { keyFingerprintFull, packageHash, verifiedSigner, type TrustedModuleKey 
 /*
  * The signed catalogue index and the signed revocation list (decision 0019 points 5, 6.4 and 6.5, batch RS6b): the
  * formats the release job writes and an instance checks, as canonical JSON signed by a release key of the image —
- * `kind` inside the signed bytes says what a file is (`package`, `flavour`, `sample`, `index`, `revocations`), so a
+ * `kind` inside the signed bytes says what a file is (`package`, `preset`, `sample`, `index`, `revocations`), so a
  * signed file of one kind is never read as another. Only release keys sign an index or a list; an operator's key
  * signs packages only.
  *
  * - The **index** (`index.json`, read from the catalogue — a folder in the image or, from RS6c, the address): per
- *   package its name, version, SHA-256, SHADE range and signer, per flavour its manifest (RS6c), with a sequence
+ *   package its name, version, SHA-256, SHADE range and signer, per preset its manifest (RS6c), with a sequence
  *   number and a date.
  * - The **revocation list** (`revocations.json`, read from the image at start and, from RS6e, from the catalogue once
  *   a day): revoked key ids with the full SHA-256 fingerprint of each revoked public key, and revoked package
@@ -26,7 +26,7 @@ import { keyFingerprintFull, packageHash, verifiedSigner, type TrustedModuleKey 
  */
 
 /** The `kind` inside the signed bytes of every file the release job signs. */
-export const SIGNED_KINDS = ['package', 'flavour', 'sample', 'index', 'revocations'] as const
+export const SIGNED_KINDS = ['package', 'preset', 'sample', 'index', 'revocations'] as const
 
 /** The catalogue's index file, and the image's revocation list file, as the release job writes them. */
 export const INDEX_FILE = 'index.json'
@@ -64,8 +64,8 @@ export interface CatalogueIndex {
   sequence: number
   date: string
   packages: CatalogueIndexEntry[]
-  /** The flavours' manifests (RS6c): opaque here, the field is fixed now so the format doesn't change then. */
-  flavours: unknown[]
+  /** The presets' manifests (RS6c): opaque here, the field is fixed now so the format doesn't change then. */
+  presets: unknown[]
   /** The release key id whose signature verified the list. */
   signedBy: string
 }
@@ -83,7 +83,7 @@ const IndexFile = z.object({
   sequence: Sequence,
   date: DateText,
   packages: z.array(IndexPackage).max(1000),
-  flavours: z.array(z.record(z.string(), z.unknown())).max(100).default([]),
+  presets: z.array(z.record(z.string(), z.unknown())).max(100).default([]),
   signature
 }).strict()
 
@@ -107,7 +107,7 @@ export function verifyCatalogueIndex(json: unknown, releaseKeys: readonly Releas
     if (seen.has(at)) throw new Error(`The catalogue index lists ${at} twice`)
     seen.add(at)
   }
-  return { sequence: file.sequence, date: file.date, packages: file.packages, flavours: file.flavours, signedBy: signer }
+  return { sequence: file.sequence, date: file.date, packages: file.packages, presets: file.presets, signedBy: signer }
 }
 
 /** The index's entry for a package, by name and version (any version of the name when `version` is left out). */
@@ -119,7 +119,7 @@ export function indexEntryOf(index: CatalogueIndex, name: string, version?: stri
  * Checks a fetched package against its index entry (decision 0019 point 5): the package's hash against the index,
  * its own signature against the entry's signer (a release key), its name and version against the entry, and its
  * SHADE range — the file's own and the index's — against the running SHADE (`compat.ts`). `{ problem }` says which
- * check failed; the flavour's version range is checked when the flavour's list is read (RS6c).
+ * check failed; the preset's version range is checked when the preset's list is read (RS6c).
  */
 export function checkIndexedPackage(file: Readonly<Record<string, unknown>>, entry: CatalogueIndexEntry, shadeVersion: string, releaseKeys: readonly ReleaseKey[]): { ok: true, signer: string } | { problem: string } {
   if (file.kind !== 'package') return { problem: 'it is not a package (its signed bytes say another kind)' }

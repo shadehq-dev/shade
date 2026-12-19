@@ -26,11 +26,11 @@ if (can('packages.manage')) {
  */
 const { data: layout, error: layoutError, refresh } = await useFetch<DashboardLayoutView>('/api/dashboard/layout', { key: 'dashboard:layout' })
 
-// RS6f: the flavour's sample content, when it was taken, is removed in one action from here.
+// RS6f: the preset's sample content, when it was taken, is removed in one action from here.
 const sampleTotal = ref(0)
 if (can('packages.manage')) {
   try {
-    sampleTotal.value = (await $fetch<{ total: number }>('/api/packages/flavours/sample')).total
+    sampleTotal.value = (await $fetch<{ total: number }>('/api/packages/presets/sample')).total
   } catch {
     // The control stays hidden when the state cannot be read.
   }
@@ -41,7 +41,7 @@ async function removeSample() {
   if (!ok) return
   removingSample.value = true
   try {
-    await $fetch('/api/packages/flavours/sample/remove', { method: 'POST' })
+    await $fetch('/api/packages/presets/sample/remove', { method: 'POST' })
     sampleTotal.value = 0
     toast.add({ title: t('app.dashboard.sample.removed'), color: 'success' })
   } catch (error) {

@@ -14,7 +14,7 @@ export { CreateTeamGroupInput, UpdateTeamGroupInput } from '../modules/team/team
 export { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../modules/team/team/shared/take-data.ts'
 // Shared building blocks: ids, lists, errors, the actor and content sources.
 export { Actor, TeamRole, Via } from '../kernel/actor.ts'
-export { Appearance, DEFAULT_PRESET, PRESETS, PresetId, SetAppearanceInput, Theme, MAX_PINNED_PAGES, PinnedPages, SetPinnedPagesInput, contrastFailures, resolveColours, resolveTheme, themeProperties, type ThemeColours } from '../modules/team/team/shared/index.ts'
+export { Appearance, DEFAULT_THEME_PRESET, THEME_PRESETS, ThemePresetId, SetAppearanceInput, Theme, MAX_PINNED_PAGES, PinnedPages, SetPinnedPagesInput, contrastFailures, resolveColours, resolveTheme, themeProperties, type ThemeColours } from '../modules/team/team/shared/index.ts'
 export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slugify, ValidationIssue } from '../kernel/common.ts'
 export { ContentSource, ContentSources, withContentSources } from '../modules/content/entries/shared/content-sources.ts'
 // Entries, trash, media and the content the site reads.
@@ -84,9 +84,9 @@ export {
   UntrustedModuleSettings,
   UpdateModuleSettingsInput
 } from '../modules/packages/packages/shared/index.ts'
-// The flavours and the first run (batches RS6c and RS6d): the flavour ids and the first run's input and views.
-export { BARE_FLAVOUR, FLAVOUR_IDS, REVOCATIONS_PATH, type FlavourId, type FlavourManifest, type FlavourInstallReport, type FlavourPackage } from '../modules/packages/packages/shared/flavour.ts'
-export { FirstRunChoice, FIRST_RUN_LANGUAGES, type FirstRunFlavour, type FirstRunOverview, type FirstRunResult } from '../modules/packages/packages/shared/first-run.ts'
+// The presets and the first run (batches RS6c and RS6d): the preset ids and the first run's input and views.
+export { BARE_PRESET, PRESET_IDS, REVOCATIONS_PATH, type PresetId, type PresetManifest, type PresetInstallReport, type PresetPackage } from '../modules/packages/packages/shared/preset.ts'
+export { FirstRunChoice, FIRST_RUN_LANGUAGES, type FirstRunPreset, type FirstRunOverview, type FirstRunResult } from '../modules/packages/packages/shared/first-run.ts'
 export { RetryOutsideServiceInput } from '../modules/operations/health/shared/health.ts'
 // Data, paths, email, mailing lists and contacts.
 export { DataItem, type DataResult, type ItemField } from '../features/data/shared/sources.ts'

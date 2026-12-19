@@ -5,13 +5,13 @@ import type { ReleaseKey } from './release-keys.ts'
 import { verifiedSigner, type TrustedModuleKey } from './signing.ts'
 
 /*
- * A flavour's sample content, as one signed file in the catalogue (decision 0019 point 5.5, batch RS6f):
- * `sample/<flavour>.json`, canonical JSON signed by a release key of the image with `kind: 'sample'` inside the
+ * A preset's sample content, as one signed file in the catalogue (decision 0019 point 5.5, batch RS6f):
+ * `sample/<preset>.json`, canonical JSON signed by a release key of the image with `kind: 'sample'` inside the
  * signed bytes, so a signature made for another kind of file is never read as sample content. The signed bytes hold
  * the whole bundle: every file of a content export (`instance-export`) by its path — the text files as their text,
  * a media original as base64 — so one signature covers all of it and the instance imports the bundle through the
  * instance import's path (`features/instance-export/server/import.ts`), recording every imported row in
- * `sample_items`. The release job (RS6h) writes the file and checks it holds nothing but the flavour's neutral
+ * `sample_items`. The release job (RS6h) writes the file and checks it holds nothing but the preset's neutral
  * sample data. Pure format and checks here; the fetch is the module manager's (`modules/packages/packages/server`), the
  * import and the removal the export module's. Server only (node:crypto through `signing.ts`).
  */
@@ -39,7 +39,7 @@ const BundleFile = z.union([z.object({ text: z.string().max(64 * 1024 * 1024) })
 
 const SampleFile = z.object({
   kind: z.literal('sample'),
-  /** The flavour's id, as its manifest in the signed index names it. */
+  /** The preset's id, as its manifest in the signed index names it. */
   id: Name,
   sequence: Sequence,
   date: DateText,
@@ -55,7 +55,7 @@ export type SampleBundleFile = { text: string } | { base64: string }
 /** The signed sample file, verified. */
 
 export interface SampleContent {
-  /** The flavour's id, as the file names it. */
+  /** The preset's id, as the file names it. */
   id: string
   sequence: number
   date: string
@@ -71,7 +71,7 @@ const releaseSignersOf = (releaseKeys: readonly ReleaseKey[]): TrustedModuleKey[
 
 /**
  * The sample file as a parsed file, verified: a release key of the image signed it (an operator's key is refused —
- * only release keys sign sample content, as the index and a flavour list), and its files are well-formed. Throws an
+ * only release keys sign sample content, as the index and a preset list), and its files are well-formed. Throws an
  * Error saying which check failed: a forged or altered file is refused, never read.
  */
 export function verifySampleContent(json: unknown, releaseKeys: readonly ReleaseKey[]): SampleContent {

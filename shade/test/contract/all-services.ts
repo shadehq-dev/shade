@@ -185,8 +185,8 @@ export { keptPackageSwitch, listModulePackages, packageJournal, stagedToSwitchIn
 export * from '../../modules/packages/packages/server/module-pages.ts'
 export * from '../../modules/packages/packages/server/admin-parts.ts'
 export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, readModuleCatalogue, type CatalogueConfig } from '../../modules/packages/packages/server/catalogue.ts'
-export { installFlavour, type FlavourConfig } from '../../modules/packages/packages/server/flavour.ts'
-export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchFlavourList, type CatalogueSource } from '../../modules/packages/packages/server/catalogue-fetch.ts'
+export { installPreset, type PresetConfig } from '../../modules/packages/packages/server/preset.ts'
+export { cataloguePolicy, catalogueSourceOf, defaultCatalogueSource, DEFAULT_CATALOGUE_ADDRESS, fetchCatalogueIndex, fetchCataloguePackage, fetchPresetList, type CatalogueSource } from '../../modules/packages/packages/server/catalogue-fetch.ts'
 export { instanceTrust, moduleTrustView, type InstanceTrustConfig } from '../../modules/packages/packages/server/trust-info.ts'
 // The approval flow (decision 0011 point 6): only while the operator switched it on (SHADE_PACKAGE_APPROVAL).
 export { approvalPasskeyOptions, approvalReview, approveModulePackage, discardPendingApproval, listPendingApprovals, reauthenticateForApproval, revokeModuleApproval, submitForApproval, teamIdentity, APPROVAL_ATTEMPTS, APPROVAL_TICKET_TTL_MS, NEEDS_SECOND_FACTOR, type ApprovalIdentity, type ApprovalReview, type ApprovalSetting } from '../../modules/packages/packages/server/approvals.ts'

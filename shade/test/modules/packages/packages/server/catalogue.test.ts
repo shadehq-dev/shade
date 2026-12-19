@@ -15,7 +15,7 @@ import { testActor, testContext } from '../../../../testing/context.ts'
 
 /*
  * The module catalogue's reader (decision 0011 point 10, amended by batch RS6c): `SHADE_MODULE_CATALOGUE` names an
- * address or a mirror folder; core reads its signed `index.json` through the catalogue's fetch and lists the flavours
+ * address or a mirror folder; core reads its signed `index.json` through the catalogue's fetch and lists the presets
  * and packages it holds, each checked against the image's release keys (RS6b). `purposes.json` is gone with the
  * first-run step it fed.
  */
@@ -46,7 +46,7 @@ const indexFile = () => signModuleFile({
     { name: 'pages', version: '1.0.0', sha256: packageHash(signedPages), shade: '*', signer: 'main' },
     { name: 'pages', version: '1.1.0', sha256: packageHash(signedPages2), shade: '*', signer: 'main' }
   ],
-  flavours: [websiteManifest]
+  presets: [websiteManifest]
 }, main.privateKeyPem, 'main')
 
 /** A mirror folder holding the signed index and the packages at the fixed paths. */
@@ -73,11 +73,11 @@ describe('the module catalogue (decision 0011 point 10, amended by RS6c)', () =>
     await test.drop()
   })
 
-  it('lists the flavours and packages of the signed index, each a release-signed package on the package path', async () => {
+  it('lists the presets and packages of the signed index, each a release-signed package on the package path', async () => {
     const dir = await mirror()
     try {
       const catalogue = await readModuleCatalogue({ releaseKeys }, { catalogue: dir })
-      expect(catalogue?.flavours).toEqual([websiteManifest])
+      expect(catalogue?.presets).toEqual([websiteManifest])
       expect(catalogue?.packages).toEqual([
         { name: 'pages', version: '1.0.0', signer: 'official', path: 'package' },
         { name: 'pages', version: '1.1.0', signer: 'official', path: 'package' }
@@ -99,7 +99,7 @@ describe('the module catalogue (decision 0011 point 10, amended by RS6c)', () =>
   })
 
   it('refuses a forged index: one signed by another key, or altered after signing', async () => {
-    const forged = await mirror(signModuleFile({ kind: 'index', sequence: 2, date: '2026-12-16', packages: [], flavours: [] }, stranger.privateKeyPem, 'main'))
+    const forged = await mirror(signModuleFile({ kind: 'index', sequence: 2, date: '2026-12-16', packages: [], presets: [] }, stranger.privateKeyPem, 'main'))
     const altered = await mirror({ ...indexFile(), sequence: 99 })
     try {
       await expect(readModuleCatalogue({ releaseKeys }, { catalogue: forged })).rejects.toThrow(/not signed by a release key/)

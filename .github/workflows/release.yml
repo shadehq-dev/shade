@@ -8,7 +8,7 @@ name: Release
 #
 # The release also runs the module catalogue's release job (decisions 0011 point 1 and 0019 point 5): the
 # workspace's `pnpm module-catalogue`, which builds each official module's package and writes the signed index,
-# flavours, sample content and revocations into a checkout of shade-catalogue. In CI the job runs it as a dry run
+# presets, sample content and revocations into a checkout of shade-catalogue. In CI the job runs it as a dry run
 # (a throwaway test key, nothing published): the real run signs with a release key that is asked for at run time
 # and never stored, so it is the maintainer's own, on their machine, against a real checkout of shade-catalogue.
 # This workflow never runs on a pull request, and no key or token but NPM_TOKEN and the run's GITHUB_TOKEN is used.
@@ -195,10 +195,10 @@ jobs:
   catalogue:
     name: Run the module catalogue's release job (a dry run here)
     # Decisions 0011 point 1 and 0019 point 5: with every release the official catalogue — the signed index,
-    # flavours, sample content and revocation list — is published to shade-catalogue, served from
+    # presets, sample content and revocation list — is published to shade-catalogue, served from
     # catalogue.shadehq.dev. The release job is the workspace's `pnpm module-catalogue`
     # (shade-workspace/scripts/module-catalogue): it builds each official module's package, signs the packages, the
-    # flavours and the sample content with a release key, and copies the signed files, and no source, into a
+    # presets and the sample content with a release key, and copies the signed files, and no source, into a
     # checkout of shade-catalogue for the maintainer to review and push. The key is asked for at run time (a pasted
     # PEM or a key file's passphrase) and never stored by the script, so the real publication is the maintainer's
     # own run on their machine; what this job runs here is the job's dry run — signed with a throwaway test key,

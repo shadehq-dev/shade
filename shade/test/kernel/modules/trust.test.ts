@@ -131,9 +131,9 @@ describe('trustOf (decision 0011)', () => {
     // Trusted with no operator key and no approval: the release key alone carries it, beside `signature`, unchanged.
     expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, trustedKeys: [] }))).toEqual({ level: 'trusted', by: 'official', key: 'main' })
     expect(trustOf(input({ file: signed, releaseKeys: releaseKeyList, approvalsOn: true }))).toMatchObject({ by: 'official' })
-    // Without `kind: "package"` the signed bytes are a flavour, a sample or an index: never an official server package.
+    // Without `kind: "package"` the signed bytes are a preset, a sample or an index: never an official server package.
     expect(trustOf(input({ file: signModuleFile(serverPackage, releaseKeys.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
-    expect(trustOf(input({ file: signModuleFile({ ...serverPackage, kind: 'flavour' }, releaseKeys.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
+    expect(trustOf(input({ file: signModuleFile({ ...serverPackage, kind: 'preset' }, releaseKeys.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
     // A release key the image doesn't carry signs nothing here; an operator-signed package is unchanged with release keys listed.
     expect(trustOf(input({ file: signModuleFile({ ...serverPackage, kind: 'package' }, stranger.privateKeyPem, 'main'), releaseKeys: releaseKeyList }))).toBeNull()
     expect(trustOf(input({ file: signModuleFile(serverPackage, keys.privateKeyPem, 'rg-digital'), releaseKeys: releaseKeyList }))).toEqual({ level: 'trusted', by: 'signature', key: 'rg-digital' })

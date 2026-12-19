@@ -1,13 +1,13 @@
 import * as z from 'zod'
 import type { InstallPath } from './install.ts'
-import type { FlavourManifest } from './flavour.ts'
+import type { PresetManifest } from './preset.ts'
 
 /*
  * The module catalogue (decision 0011 point 10, amended by batch RS6c): `SHADE_MODULE_CATALOGUE` names an address
- * (`https://catalogue.shadehq.dev` by default when a flavour is chosen) or a folder (the mirror). Core reads its
- * signed `index.json` (batch RS6b) — the flavours' manifests and the packages it holds — and nothing else: the old
- * `purposes.json` and the first-run step it fed are gone, replaced by the flavours and the install pipeline
- * (`flavour.ts`). Each chosen package still goes through the install path a manual upload takes, with its checks,
+ * (`https://catalogue.shadehq.dev` by default when a preset is chosen) or a folder (the mirror). Core reads its
+ * signed `index.json` (batch RS6b) — the presets' manifests and the packages it holds — and nothing else: the old
+ * `purposes.json` and the first-run step it fed are gone, replaced by the presets and the install pipeline
+ * (`preset.ts`). Each chosen package still goes through the install path a manual upload takes, with its checks,
  * consent and trust.
  */
 
@@ -24,9 +24,9 @@ export interface CataloguePackage {
   path: Extract<InstallPath, 'package'>
 }
 
-/** The catalogue as core reads it from the signed index: the flavours' manifests and the packages it holds. */
+/** The catalogue as core reads it from the signed index: the presets' manifests and the packages it holds. */
 export interface ModuleCatalogue {
-  flavours: FlavourManifest[]
+  presets: PresetManifest[]
   packages: CataloguePackage[]
 }
 

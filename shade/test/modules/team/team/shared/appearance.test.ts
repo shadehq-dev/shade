@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { contrastFailures, contrastRatio, lightenToContrast, PRESETS, resolveColours, resolveTheme, Theme, themeProperties, type Theme as ThemeValue } from '../../../../../modules/team/team/shared/appearance.ts'
+import { contrastFailures, contrastRatio, lightenToContrast, THEME_PRESETS, resolveColours, resolveTheme, Theme, themeProperties, type Theme as ThemeValue } from '../../../../../modules/team/team/shared/appearance.ts'
 
-const sheet = PRESETS.sheet
+const sheet = THEME_PRESETS.sheet
 const withAccent = (accent: string | null, ground = sheet.ground): ThemeValue => ({ ...sheet, accent, ground })
 
 describe('the contrast check', () => {
   it('passes the neutral theme and every preset, in light and in dark', () => {
-    for (const preset of Object.values(PRESETS)) expect(contrastFailures(preset)).toEqual([])
+    for (const preset of Object.values(THEME_PRESETS)) expect(contrastFailures(preset)).toEqual([])
     expect(Theme.safeParse(withAccent(null)).success).toBe(true)
   })
 
@@ -51,25 +51,25 @@ describe('the contrast check', () => {
 })
 
 describe('which theme applies', () => {
-  const own = PRESETS.console
-  const team = PRESETS.signal
+  const own = THEME_PRESETS.console
+  const team = THEME_PRESETS.signal
 
   it('takes own over the team over the preset, and a missing level falls through', () => {
     expect(resolveTheme({ own, team })).toEqual({ theme: own, source: 'own' })
     expect(resolveTheme({ own: null, team })).toEqual({ theme: team, source: 'team' })
     expect(resolveTheme({ team })).toEqual({ theme: team, source: 'team' })
     expect(resolveTheme({ own })).toEqual({ theme: own, source: 'own' })
-    expect(resolveTheme({})).toEqual({ theme: PRESETS.sheet, source: 'preset' })
+    expect(resolveTheme({})).toEqual({ theme: THEME_PRESETS.sheet, source: 'preset' })
   })
 })
 
 describe('what the page takes from a theme', () => {
   it('sets the accent, its label and the ground, and nothing for the neutral theme', () => {
-    const light = themeProperties(PRESETS.signal, 'light')
+    const light = themeProperties(THEME_PRESETS.signal, 'light')
     expect(light.variables).toMatchObject({ '--ui-primary': '#1d4ed8', '--ui-text-inverted': '#ffffff', '--shade-ground': '#ededed', '--ui-radius': '0.5rem' })
     expect(light.attributes).toMatchObject({ 'data-density': 'standard', 'data-sidebar': 'expanded' })
-    expect(themeProperties(PRESETS.signal, 'dark').variables['--ui-primary']).not.toBe('#1d4ed8')
-    expect(themeProperties(PRESETS.signal, 'dark').variables).not.toHaveProperty('--shade-ground')
-    expect(themeProperties(PRESETS.sheet, 'light').variables).not.toHaveProperty('--ui-primary')
+    expect(themeProperties(THEME_PRESETS.signal, 'dark').variables['--ui-primary']).not.toBe('#1d4ed8')
+    expect(themeProperties(THEME_PRESETS.signal, 'dark').variables).not.toHaveProperty('--shade-ground')
+    expect(themeProperties(THEME_PRESETS.sheet, 'light').variables).not.toHaveProperty('--ui-primary')
   })
 })

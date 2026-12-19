@@ -10,7 +10,7 @@ import * as tables from '../../../../../exports/tables-all.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../../modules/packages/packages/server/signatures.ts'
 import { revocationFetchSchedule, REVOCATION_FETCH_INTERVAL_MS } from '../../../../../modules/packages/packages/server/revocation-fetch.ts'
 import { storedRevocationState } from '../../../../../modules/packages/packages/server/revocations.ts'
-import { REVOCATIONS_PATH } from '../../../../../modules/packages/packages/shared/flavour.ts'
+import { REVOCATIONS_PATH } from '../../../../../modules/packages/packages/shared/preset.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
 
 /*

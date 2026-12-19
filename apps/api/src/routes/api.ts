@@ -13,7 +13,7 @@ import * as webhooks from '../http/controllers/webhooks.ts'
 import * as media from '../http/controllers/media.ts'
 import * as moduleCatalog from '../http/controllers/module-catalog.ts'
 import * as moduleSetup from '../http/controllers/module-setup.ts'
-import * as moduleFlavours from '../http/controllers/module-flavours.ts'
+import * as modulePresets from '../http/controllers/module-presets.ts'
 import * as firstRun from '../http/controllers/first-run.ts'
 import { moduleBodyLimit, moduleDispatcher } from '../http/controllers/modules.ts'
 import { entityRoutes } from '@shadestack/core/services'
@@ -321,22 +321,22 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The first-run step's API from the catalogue's signed index (decision 0011 point 10, amended by RS6c: the reader
   // moved from `purposes.json` to the signed `index.json`; the dashboard step that read it is gone, RS6d builds the
-  // first run on the owner link): the flavours and packages, a package's file for the usual install routes, ending the step.
+  // first run on the owner link): the presets and packages, a package's file for the usual install routes, ending the step.
   personal.group({ prefix: '/packages/setup' }, group => group
     .get('', moduleSetup.show)
     .get('/packages/:name', moduleSetup.file)
     .post('/finish', moduleSetup.finish))
 
-  // The flavour install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c): install one flavour from the
+  // The preset install pipeline (decision 0019 points 5.5 and 15.7, batch RS6c): install one preset from the
   // catalogue — its packages through the upload's path, its modules switched on, then a restart.
-  personal.group({ prefix: '/packages/flavours' }, group => group
-    .post('/install', moduleFlavours.install)
-    // RS6f: the sample content per flavour — import the flavour's signed sample file, see what is in place, remove it in one action.
-    .post('/sample', moduleFlavours.sample)
-    .get('/sample', moduleFlavours.sampleState)
-    .post('/sample/remove', moduleFlavours.removeSample))
+  personal.group({ prefix: '/packages/presets' }, group => group
+    .post('/install', modulePresets.install)
+    // RS6f: the sample content per preset — import the preset's signed sample file, see what is in place, remove it in one action.
+    .post('/sample', modulePresets.sample)
+    .get('/sample', modulePresets.sampleState)
+    .post('/sample/remove', modulePresets.removeSample))
 
-  // The first run on the owner link (decision 0019 point 5.5, batch RS6d): the language first, then one flavour
+  // The first run on the owner link (decision 0019 point 5.5, batch RS6d): the language first, then one preset
   // through the pipeline above, with the sample content checkbox (RS6f); null once the step is done.
   personal.group({ prefix: '/packages/first-run' }, group => group
     .get('', firstRun.show)

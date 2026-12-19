@@ -4,7 +4,7 @@ import { publicKeyOf } from './signing.ts'
 
 /*
  * The release keys the image carries (decision 0019 point 6.1, batch RS6a): the public keys the project signs its own
- * packages, the catalogue and the flavours with, on the maintainer's machine — a `main` and a `backup`, each with an id
+ * packages, the catalogue and the presets with, on the maintainer's machine — a `main` and a `backup`, each with an id
  * (`main`, `main-2`, …). They ship in `release-keys.json` beside this file, and SHADE reads that file at start,
  * never from the environment: a production container has no way to add a key, only a new image brings a new one.
  * Until the project's keys exist the production list is empty (`main` and `backup` null), so no package is official

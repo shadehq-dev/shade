@@ -130,8 +130,8 @@ export interface EnvFileValues {
   redisUrl?: string
   adminUrl?: string
   accountUrl?: string
-  /** `SHADE_FLAVOUR` (batch RS6d): the first run's flavour chosen without the screen, empty to ask. */
-  flavour?: string
+  /** `SHADE_PRESET` (batch RS6d): the first run's preset chosen without the screen, empty to ask. */
+  preset?: string
   /**
    * For a server `shade install` set up (deploy/server/compose.yml): the container role and migrating are the compose
    * file's, so the file leaves them out; the restore rehearsal's database, when the profile has one.
@@ -163,9 +163,9 @@ export function envFileText(apiUrl: string, values: EnvFileValues = {}): string 
     '# Where the API answers, and the team opens the admin unless SHADE_ADMIN_URL gives the admin an address of its own.',
     `SHADE_API_URL=${apiUrl}`,
     values.adminUrl ? `SHADE_ADMIN_URL=${values.adminUrl}` : '# SHADE_ADMIN_URL=https://admin.example.com',
-    '# The first run\'s flavour, chosen without the screen at the owner\'s first sign-in (batch RS6d): website, shop,',
+    '# The first run\'s preset, chosen without the screen at the owner\'s first sign-in (batch RS6d): website, shop,',
     '# bookings or bare. Empty: the first run asks.',
-    `SHADE_FLAVOUR=${values.flavour ?? ''}`,
+    `SHADE_PRESET=${values.preset ?? ''}`,
     ...server
       ? []
       : [
