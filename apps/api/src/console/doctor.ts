@@ -376,13 +376,13 @@ export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable
 /**
  * The module catalogue (batch RS6c, audit E3): when `SHADE_MODULE_CATALOGUE` names an address or a mirror folder, its
  * signed `index.json` is reachable and verifies against the image's release keys. Not set: no first-run step, and a
- * flavour install uses the default address (RS6d gates this check on `SHADE_FLAVOUR` too). Unreachable is a warning;
+ * preset install uses the default address (RS6d gates this check on `SHADE_PRESET` too). Unreachable is a warning;
  * an index that fails its signature is a failure.
  */
 export async function catalogueCheck(env: NodeJS.ProcessEnv, fetchIndex: (source: CatalogueSource) => Promise<unknown>): Promise<DoctorCheck> {
   const name = 'catalogue'
   const source = catalogueSourceOf(env.SHADE_MODULE_CATALOGUE)
-  if (!source) return check(name, 'ok', 'SHADE_MODULE_CATALOGUE is not set: no first-run step; a flavour install uses the project\'s default catalogue address.')
+  if (!source) return check(name, 'ok', 'SHADE_MODULE_CATALOGUE is not set: no first-run step; a preset install uses the project\'s default catalogue address.')
   try {
     const index = verifyCatalogueIndex(await fetchIndex(source), loadReleaseKeys())
     return check(name, 'ok', `The catalogue at ${source.kind === 'address' ? source.url.origin : source.dir} answers: index sequence ${index.sequence} of ${index.date}, signed by "${index.signedBy}".`)

@@ -4,7 +4,7 @@ import { generateModuleKeys, signModuleFile } from '../../../modules/packages/pa
 import { verifySampleContent } from '../../../kernel/modules/sample-content.ts'
 
 /*
- * The signed sample content (batch RS6f): the release job writes one `kind: 'sample'` file per flavour, signed by a
+ * The signed sample content (batch RS6f): the release job writes one `kind: 'sample'` file per preset, signed by a
  * release key, holding the content export's files whole; the instance verifies the signature and the kind before it
  * reads anything — a file signed by an operator's key, a signature made for another kind of file, or bytes altered
  * after signing are refused.
@@ -31,7 +31,7 @@ const sampleFile = (overrides: Record<string, unknown> = {}) => signModuleFile({
 }, main.privateKeyPem, 'main')
 
 describe('verifySampleContent', () => {
-  it('reads a file a release key signed: its flavour id, sequence, files and signer', () => {
+  it('reads a file a release key signed: its preset id, sequence, files and signer', () => {
     const sample = verifySampleContent(sampleFile(), releaseKeys)
     expect(sample).toMatchObject({ id: 'website', sequence: 3, date: '2026-12-16', signedBy: 'main' })
     expect(sample.files['manifest.json']).toEqual({ text: '{"format":"shade-export/2"}' })
@@ -48,8 +48,8 @@ describe('verifySampleContent', () => {
     expect(() => verifySampleContent(file, releaseKeys)).toThrow(/not signed by a release key/)
   })
 
-  it('refuses a signed file of another kind: a signature made for a flavour list is never read as sample content', () => {
-    const file = signModuleFile({ kind: 'flavour', id: 'website', sequence: 3, date: '2026-12-16', files: bundle }, main.privateKeyPem, 'main')
+  it('refuses a signed file of another kind: a signature made for a preset list is never read as sample content', () => {
+    const file = signModuleFile({ kind: 'preset', id: 'website', sequence: 3, date: '2026-12-16', files: bundle }, main.privateKeyPem, 'main')
     expect(() => verifySampleContent(file, releaseKeys)).toThrow(/not valid/)
   })
 

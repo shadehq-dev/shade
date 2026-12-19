@@ -511,14 +511,14 @@
       "keptChanged": "De module is intussen veranderd: bekijk hem opnieuw",
       "catalogueNotFound": "De modulecatalogus heeft geen pakket met die naam",
       "firstRunClosed": "De eerste keer instellen is al gedaan",
-      "noFlavour": "De index van de catalogus bevat geen geldige \"{flavour}\"",
-      "flavourList": "De lijst van \"{flavour}\" is geweigerd: {problem}",
-      "flavourPackage": "{plugin}{'@'}{version} van de flavour is geweigerd bij de controle: {problem}",
+      "noPreset": "De index van de catalogus bevat geen geldige \"{preset}\"",
+      "presetList": "De lijst van \"{preset}\" is geweigerd: {problem}",
+      "presetPackage": "{plugin}{'@'}{version} van de preset is geweigerd bij de controle: {problem}",
       "revokedHash": "Dit pakket is ingetrokken: de hash staat op de intrekkingslijst",
       "revokedKey": "Dit pakket is ingetrokken: de ondertekeningssleutel \"{key}\" staat op de intrekkingslijst",
-      "noSample": "\"{flavour}\" biedt geen voorbeeldinhoud",
-      "sampleFlavour": "Het voorbeeldbestand hoort bij \"{id}\", niet bij \"{flavour}\"",
-      "flavourEntry": "Een pakketmodule noemt versie en hash samen; een ingebouwde geen van beide"
+      "noSample": "\"{preset}\" biedt geen voorbeeldinhoud",
+      "samplePreset": "Het voorbeeldbestand hoort bij \"{id}\", niet bij \"{preset}\"",
+      "presetEntry": "Een pakketmodule noemt versie en hash samen; een ingebouwde geen van beide"
     },
     "setup": {
       "catalogueFailed": "De modulecatalogus kon niet worden opgehaald"
@@ -596,13 +596,13 @@
       "title": "Je site instellen",
       "intro": "Twee korte keuzes en je site is klaar: de taal, dan waarmee je begint.",
       "language": "Taal",
-      "flavour": "Begin met",
+      "preset": "Begin met",
       "coming": "Binnenkort",
       "sampleContent": "Voorbeeldinhoud meeneveren",
       "fetchFrom": "Modules worden opgehaald van {where}.",
       "submit": "Mijn site instellen",
-      "done": "{flavour} is ingesteld in het {language}. Herstarten…",
-      "flavours": {
+      "done": "{preset} is ingesteld in het {language}. Herstarten…",
+      "presets": {
         "website": "Website",
         "shop": "Winkel",
         "bookings": "Reserveringen",

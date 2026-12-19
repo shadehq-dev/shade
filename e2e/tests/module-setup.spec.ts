@@ -2,8 +2,8 @@ import { expect, test } from '../test.ts'
 
 /*
  * The first-run step's dashboard page is gone (decision 0011 point 10, amended by batch RS6c): `purposes.json` went
- * with it, and RS6d builds the first run on the owner link, driving the flavour install pipeline
- * (`POST /api/packages/flavours/install`). What stays is the step's API, now read from the catalogue's signed index.
+ * with it, and RS6d builds the first run on the owner link, driving the preset install pipeline
+ * (`POST /api/packages/presets/install`). What stays is the step's API, now read from the catalogue's signed index.
  * The test instance has modules installed and no catalogue, so the API says nothing to ask.
  */
 

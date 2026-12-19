@@ -93,7 +93,7 @@ export function trustOf(input: TrustInput): ModuleTrust | null {
   const signer = verifiedSigner(file, trusted)
   if (signer) return { level: 'trusted', by: 'signature', key: signer }
   // A release key signs the project's own server packages only when the signed bytes say so (`kind: "package"`,
-  // which the release job puts inside them): a signed flavour, sample or index is never an official server package.
+  // which the release job puts inside them): a signed preset, sample or index is never an official server package.
   // A revoked release key signs nothing here (filtered above, batch RS6b).
   if (file.kind === 'package') {
     const official = verifiedSigner(file, releaseSigners)

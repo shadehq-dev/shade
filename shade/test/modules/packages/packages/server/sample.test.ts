@@ -21,7 +21,7 @@ import { importSampleContent } from '../../../../../modules/packages/packages/se
 import { updateModuleSettings } from '../../../../../modules/packages/packages/server/modules.ts'
 import { removeSampleContent, sampleContentState } from '../../../../../features/instance-export/server/sample.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../../modules/packages/packages/server/signatures.ts'
-import { samplePath } from '../../../../../modules/packages/packages/shared/flavour.ts'
+import { samplePath } from '../../../../../modules/packages/packages/shared/preset.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { read, untar } from '../../../../testing/instance-export.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../../testing/fixtures/modules/entry-probe/testing.ts'
@@ -37,12 +37,12 @@ registerEntityExport(widgetsEntity, widgetsTable, widgetsExportAccess)
 registerEntityService(widgetsEntity, recordService(widgetsEntity, { table: widgetsTable, handle: moduleData('test-entities').db }))
 
 /*
- * A flavour's sample content (batch RS6f), against a local mirror: the signed index's website manifest offers sample
+ * A preset's sample content (batch RS6f), against a local mirror: the signed index's website manifest offers sample
  * content, the signed `sample/website.json` holds a content export's files whole (a release key's signature, `kind:
  * 'sample'`), and importing it goes through the instance import's path, listing every imported row in `sample_items`.
  * "Remove sample content" then deletes exactly those rows — the entries and the media to the trash, the entity row
  * through its record service — and leaves the instance as bare; the audit trail of an edit the owner made to a sample
- * page stays. A sample file signed by an operator's key, one for another flavour, or a flavour whose manifest offers
+ * page stays. A sample file signed by an operator's key, one for another preset, or a preset whose manifest offers
  * none is refused before anything is written.
  */
 
@@ -60,12 +60,12 @@ const manifest = {
   modules: ['search'],
   packages: []
 }
-const indexFile = (flavours: unknown[] = [manifest]) => signModuleFile({
+const indexFile = (presets: unknown[] = [manifest]) => signModuleFile({
   kind: 'index',
   sequence: 7,
   date: '2026-12-16',
   packages: [],
-  flavours
+  presets
 }, main.privateKeyPem, 'main')
 
 /** The sample file: the export's files whole — the text files as their text, a media original as base64. */
@@ -76,15 +76,15 @@ const sampleFileOf = (files: Map<string, Buffer>, signer: { privateKeyPem: strin
 }
 
 /** A local mirror holding the signed index and sample file at the fixed paths. */
-async function mirror(sample: unknown, flavours?: unknown[]): Promise<string> {
+async function mirror(sample: unknown, presets?: unknown[]): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'shade-sample-'))
   await mkdir(join(dir, 'sample'))
-  await writeFile(join(dir, 'index.json'), JSON.stringify(indexFile(flavours)))
+  await writeFile(join(dir, 'index.json'), JSON.stringify(indexFile(presets)))
   await writeFile(join(dir, samplePath('website')), JSON.stringify(sample))
   return dir
 }
 
-describe('the sample content per flavour (batch RS6f)', () => {
+describe('the sample content per preset (batch RS6f)', () => {
   let source: TestDatabase
   let target: TestDatabase
   let sourceRoot: string
@@ -141,7 +141,7 @@ describe('the sample content per flavour (batch RS6f)', () => {
     unregisterEntityServices()
   })
 
-  /** Sample content of the website flavour on the source: a picture, a published page, a note, the menu, a widget. */
+  /** Sample content of the website preset on the source: a picture, a published page, a note, the menu, a widget. */
   async function seed(): Promise<Map<string, Buffer>> {
     const ctx = fromSource()
     await updateSettings(ctx, { siteName: 'Voorbeeld', siteUrl: 'https://www.voorbeeld.nl', languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
@@ -164,9 +164,9 @@ describe('the sample content per flavour (batch RS6f)', () => {
     const dir = await mirror(sampleFileOf(exported))
     try {
       // The import: every row listed in sample_items, the entries and media in place.
-      const report = await importSampleContent(intoTarget(), { flavour: 'website' }, { catalogue: dir })
-      expect(report).toMatchObject({ flavour: 'website', signedBy: 'main', sequence: 3 })
-      expect(report.imported.sample).toEqual({ flavour: 'website', items: 5 })
+      const report = await importSampleContent(intoTarget(), { preset: 'website' }, { catalogue: dir })
+      expect(report).toMatchObject({ preset: 'website', signedBy: 'main', sequence: 3 })
+      expect(report.imported.sample).toEqual({ preset: 'website', items: 5 })
       const marks = await target.owner.select().from(tables.sampleItems)
       expect(marks.map(row => [row.module, row.table]).sort()).toEqual([
         ['entry-probe', 'entry_probe_menu'], ['entry-probe', 'entry_probe_notes'], ['entry-probe', 'entry_probe_pages'],
@@ -177,7 +177,7 @@ describe('the sample content per flavour (batch RS6f)', () => {
       expect((await target.owner.select().from(widgetsTable)).length).toBe(1)
       const audited = (await listAudit(intoTarget(), { action: 'packages.sample' })).items
       expect(audited.length).toBe(1)
-      expect(audited[0]).toMatchObject({ meta: { flavour: 'website', signedBy: 'main' } })
+      expect(audited[0]).toMatchObject({ meta: { preset: 'website', signedBy: 'main' } })
 
       // The owner edits a sample page: its audit entry is on the log.
       const pageId = marks.find(row => row.table === 'entry_probe_pages')!.rowId
@@ -189,7 +189,7 @@ describe('the sample content per flavour (batch RS6f)', () => {
 
       // One action removes exactly the sample rows: the page and the media to the trash, the widget through its service.
       const removal = await removeSampleContent(intoTarget())
-      expect(removal).toMatchObject({ removed: 5, alreadyGone: 0, flavours: ['website'] })
+      expect(removal).toMatchObject({ removed: 5, alreadyGone: 0, presets: ['website'] })
       expect(await target.owner.select().from(tables.sampleItems)).toEqual([])
       expect((await sampleContentState(intoTarget())).total).toBe(0)
       // The page and the note are in the trash; the menu is a singleton (it cannot be trashed), so its sample
@@ -214,32 +214,32 @@ describe('the sample content per flavour (batch RS6f)', () => {
     }
   })
 
-  it('refuses a sample file an operator key signed, one for another flavour, a flavour with none, and bare', async () => {
+  it('refuses a sample file an operator key signed, one for another preset, a preset with none, and bare', async () => {
     const exported = await seed()
     const ctx = intoTarget()
     // An operator's key signs it: only a release key's signature reads sample content.
     const dir = await mirror(sampleFileOf(exported, { privateKeyPem: operator.privateKeyPem, id: 'operator' }))
     try {
-      await expect(importSampleContent(ctx, { flavour: 'website' }, { catalogue: dir })).rejects.toThrow(/not signed by a release key/)
+      await expect(importSampleContent(ctx, { preset: 'website' }, { catalogue: dir })).rejects.toThrow(/not signed by a release key/)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
-    // Signed by the release key, but for another flavour.
+    // Signed by the release key, but for another preset.
     const other = await mirror({ ...sampleFileOf(exported), id: 'shop' })
     try {
-      await expect(importSampleContent(ctx, { flavour: 'website' }, { catalogue: other })).rejects.toThrow(/not valid|not signed/)
+      await expect(importSampleContent(ctx, { preset: 'website' }, { catalogue: other })).rejects.toThrow(/not valid|not signed/)
     } finally {
       await rm(other, { recursive: true, force: true })
     }
     // The manifest offers no sample content.
     const none = await mirror(sampleFileOf(exported), [{ ...manifest, sampleContent: false }])
     try {
-      await expect(importSampleContent(ctx, { flavour: 'website' }, { catalogue: none })).rejects.toThrow(/no sample content/)
+      await expect(importSampleContent(ctx, { preset: 'website' }, { catalogue: none })).rejects.toThrow(/no sample content/)
     } finally {
       await rm(none, { recursive: true, force: true })
     }
-    // The bare flavour has none and fetches nothing.
-    await expect(importSampleContent(ctx, { flavour: 'bare' }, { catalogue: '/no/such/folder' })).rejects.toThrow(/no sample content/)
+    // The bare preset has none and fetches nothing.
+    await expect(importSampleContent(ctx, { preset: 'bare' }, { catalogue: '/no/such/folder' })).rejects.toThrow(/no sample content/)
     // Nothing was written.
     expect(await target.owner.select().from(tables.sampleItems)).toEqual([])
   })

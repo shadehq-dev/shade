@@ -56,8 +56,8 @@ export interface ContentImportResult {
   settingsLeft: string[]
   /** The modules the export says were on, by name: switching them on is left to the operator. */
   modulesOn: string[]
-  /** RS6f: set when a flavour's sample content was imported: the flavour and how many rows were marked in `sample_items`. */
-  sample?: { flavour: string, items: number }
+  /** RS6f: set when a preset's sample content was imported: the preset and how many rows were marked in `sample_items`. */
+  sample?: { preset: string, items: number }
 }
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
@@ -163,19 +163,19 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
 }
 
 /**
- * Imports a flavour's sample content (batch RS6f): the same checks and the same path as a content export, and every
+ * Imports a preset's sample content (batch RS6f): the same checks and the same path as a content export, and every
  * imported row — each entry, media item and entity row — is also listed in `sample_items`, so "Remove sample content"
  * deletes exactly those. The permission is the caller's: the module manager checks `packages.manage`
  * (`modules/packages/packages/server/sample.ts`) before it calls this.
  */
-export async function importSampleBundle(ctx: ServiceContext, source: ContentImportSource, flavour: string): Promise<ContentImportResult> {
-  return loadBundle(ctx, source, { flavour })
+export async function importSampleBundle(ctx: ServiceContext, source: ContentImportSource, preset: string): Promise<ContentImportResult> {
+  return loadBundle(ctx, source, { preset })
 }
 
 /** The module a collection belongs to: the installed module whose manifest lists it (`core` for a built-in one). */
 const collectionModuleOf = (slug: string): string => installedModules().find(module => module.collections?.some(collection => collection.slug === slug))?.name ?? 'core'
 
-async function loadBundle(ctx: ServiceContext, source: ContentImportSource, mark?: { flavour: string }): Promise<ContentImportResult> {
+async function loadBundle(ctx: ServiceContext, source: ContentImportSource, mark?: { preset: string }): Promise<ContentImportResult> {
   if (!source.paths.includes('manifest.json')) throw refused('the file has no manifest.json: it is not an export of SHADE')
   const parsed = ContentManifest.safeParse(await jsonOf(source, 'manifest.json'))
   if (!parsed.success) throw refused(`its manifest.json is not a content export's (${INSTANCE_EXPORT_FORMAT}, scope "content")`)
@@ -266,7 +266,7 @@ async function loadBundle(ctx: ServiceContext, source: ContentImportSource, mark
     }
     if (mark) {
       marked = marks.length
-      await tx.insert(sampleItems).values(marks.map(row => ({ flavour: mark.flavour, ...row })))
+      await tx.insert(sampleItems).values(marks.map(row => ({ preset: mark.preset, ...row })))
     }
     for (const { name } of manifest.plugins) {
       const path = `modules/${name}/settings.json`
@@ -279,12 +279,12 @@ async function loadBundle(ctx: ServiceContext, source: ContentImportSource, mark
       action: 'instance.import',
       targetType: 'instance',
       summary: mark
-        ? `Loaded the ${mark.flavour} flavour's sample content (${loaded.entries} entries, ${loaded.media} media items, ${loaded.entityRows} entity rows; ${marks.length} rows marked)`
+        ? `Loaded the ${mark.preset} preset's sample content (${loaded.entries} entries, ${loaded.media} media items, ${loaded.entityRows} entity rows; ${marks.length} rows marked)`
         : `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items, ${loaded.entityRows} entity rows)`,
-      meta: { ...loaded, settingsLeft, ...(mark ? { sample: mark.flavour, marked: marks.length } : { from: manifest.address, exportedAt: manifest.createdAt, shadeVersion: manifest.shadeVersion }) }
+      meta: { ...loaded, settingsLeft, ...(mark ? { sample: mark.preset, marked: marks.length } : { from: manifest.address, exportedAt: manifest.createdAt, shadeVersion: manifest.shadeVersion }) }
     })
     return loaded
   })
   await followPublicPaths(ctx)
-  return { ...result, settingsLeft, modulesOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name), ...(mark ? { sample: { flavour: mark.flavour, items: marked } } : {}) }
+  return { ...result, settingsLeft, modulesOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name), ...(mark ? { sample: { preset: mark.preset, items: marked } } : {}) }
 }

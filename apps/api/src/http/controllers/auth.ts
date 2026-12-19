@@ -1,7 +1,7 @@
 import {
   actingAs,
   allowPasskeyAddition,
-  applyConfiguredFlavour,
+  applyConfiguredPreset,
   assertPasskeyAdditionAllowed,
   changePassword,
   confirmEmailChange,
@@ -106,11 +106,11 @@ export async function createOwnerAccount(c: Ctx) {
   const { ip } = requestMeta(c)
   await createOwner(c.var.ctx, input, { ip })
   const result = await signIn(c.var.ctx, await c.var.runtime.auth, { email: input.email, password: input.password }, c.req.raw.headers, { ip })
-  // `SHADE_FLAVOUR` (batch RS6d) makes the first run's choice at the owner's first sign-in, without the screen, never
+  // `SHADE_PRESET` (batch RS6d) makes the first run's choice at the owner's first sign-in, without the screen, never
   // adding sample content; blank means the first-run screen asks. A failure changes nothing and is logged inside.
-  if (result.value.twoFactorRequired === false && c.var.runtime.config.flavour) {
+  if (result.value.twoFactorRequired === false && c.var.runtime.config.preset) {
     const member = result.value.teamMember
-    await applyConfiguredFlavour(actingAs(c.var.ctx, { id: member.id, role: member.role, name: member.name }), { catalogue: c.var.runtime.config.moduleCatalogue, flavour: c.var.runtime.config.flavour })
+    await applyConfiguredPreset(actingAs(c.var.ctx, { id: member.id, role: member.role, name: member.name }), { catalogue: c.var.runtime.config.moduleCatalogue, preset: c.var.runtime.config.preset })
   }
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)

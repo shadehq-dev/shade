@@ -14,7 +14,7 @@ export interface ModuleManifest {
   /** The parts that make it up, by folder name. Each part is in exactly one module. */
   parts: readonly string[]
   /**
-   * On in every instance and every flavour (decision 0019 point 3). A module that is not can be switched off per
+   * On in every instance and every preset (decision 0019 point 3). A module that is not can be switched off per
    * instance; an always-on module needs one only where the architecture test's `ALWAYS_NEEDS_SWITCHED` allows it.
    */
   always: boolean

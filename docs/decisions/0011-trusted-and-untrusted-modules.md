@@ -3,7 +3,7 @@
 **Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except wiring the
 plugin catalogue into a release (point 10). How it is built: `shade/modules/packages/packages/README.md` (its "Details
 from decision 0011" hold what left this record), `shade/kernel/README.md`, `shade/modules/errors/errors/README.md` and
-`shade/modules/audit/audit/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1, 5 and 10; the body changes with the batch that builds each. Changes: [history](history/0011.md).
+`shade/modules/audit/audit/README.md`. Amended by [0019](0019-kernel-modules-and-presets.md) (accepted 2 December 2026, to be built): points 1, 5 and 10; the body changes with the batch that builds each. Changes: [history](history/0011.md).
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
@@ -24,7 +24,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 
 ## What it decides
 1. **Two kinds of module, named by what they are given.** Trusted and untrusted are their only names.
-   - **Trusted**: a server package a release key of the image signed — **official**, [0019](0019-kernel-modules-and-flavours.md)
+   - **Trusted**: a server package a release key of the image signed — **official**, [0019](0019-kernel-modules-and-presets.md)
      point 6.1 — or a trusted key signed (point 5) or an admin approved (point 6). "Official" names the signer, never a
      kind of trust: an official package is trusted exactly as a signed one, with no operator key and no approval. It runs in the API's
      process, with its own tables, migrations, routes, schedules, admin screens, collections, site part and MCP tools,
@@ -32,7 +32,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      itself, its hosts), not what its code can do, and the consent says plainly that it can read and change everything.
      Its `ctx.db` runs as the module, and row-level security lets it reach only its own tables (and SHADE's data only
      through the SDK's services); that catches a module's mistakes, not a hostile module, which could get around it
-     from inside the process ([0019](0019-kernel-modules-and-flavours.md) point 8.2.1, built 3 December 2026).
+     from inside the process ([0019](0019-kernel-modules-and-presets.md) point 8.2.1, built 3 December 2026).
    - **Untrusted**: a sandbox package, run in `workerd` behind a gate (point 7), reaching only what its declaration lists
      and the admin approved. A sandbox package is always untrusted, whoever signed it.
    - A server package neither signed by a trusted key nor approved does not run: its Node code cannot be sandboxed.
@@ -64,7 +64,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    every instance also trusts, so a lost or leaked main key is replaced at once. A leaked key is removed from every
    instance and a new one made. A client who leaves signs with a key of
    their own. The project's own packages are signed with the **release key** on the maintainer's machine
-   ([0019](0019-kernel-modules-and-flavours.md) point 6.1, built 16 December 2026): the image carries its public
+   ([0019](0019-kernel-modules-and-presets.md) point 6.1, built 16 December 2026): the image carries its public
    keys — a `main` and a `backup` — in `shade/kernel/modules/release-keys.json`, read at start and never from the
    environment, so a new key comes only with a new image; a server package a release key signed (`kind: "package"`
    inside the signed bytes) is official: trusted, with no operator key and no approval. The Plugins screen shows admins, in plain words, what each kind may do and how many run, and in details the

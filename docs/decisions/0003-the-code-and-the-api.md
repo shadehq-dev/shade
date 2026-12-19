@@ -1,6 +1,6 @@
 # 0003 — The code: TypeScript, one core by feature, kernel and modules, locked boxes and the API app
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except a rebuild request when a feature the site uses is switched off (point 20.5), counting the errors of a feature's listeners and routes with a threshold per feature (point 20.6), and hosting the admin's static files apart from the API (point 13). How it is built: `shade/ARCHITECTURE.md` (layout, kernel and modules, front doors, owners' services, every earlier name), `scripts/architecture/README.md` (the architecture test and its baseline), `apps/api/README.md` (the API's layout, addresses, versions, contract snapshot and OpenAPI document), `shade/kernel/README.md` (error messages by key), `shade/modules/settings/settings/README.md` (the module switch's screen, its table and reads in `shade/kernel/README.md`) and `shade/modules/operations/health/README.md` (module health; the fault boundary itself in `shade/kernel/README.md`). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026): points 3, 5 to 9 and 20; the body changes with the batch that builds each. Points 5 to 9 and 20.4 follow it since 2 December 2026 (the kernel, the module manifests and the architecture test); point 3 and the rest of point 20 change with later batches. Changes: [history](history/0003.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except a rebuild request when a feature the site uses is switched off (point 20.5), counting the errors of a feature's listeners and routes with a threshold per feature (point 20.6), and hosting the admin's static files apart from the API (point 13). How it is built: `shade/ARCHITECTURE.md` (layout, kernel and modules, front doors, owners' services, every earlier name), `scripts/architecture/README.md` (the architecture test and its baseline), `apps/api/README.md` (the API's layout, addresses, versions, contract snapshot and OpenAPI document), `shade/kernel/README.md` (error messages by key), `shade/modules/settings/settings/README.md` (the module switch's screen, its table and reads in `shade/kernel/README.md`) and `shade/modules/operations/health/README.md` (module health; the fault boundary itself in `shade/kernel/README.md`). Amended by [0019](0019-kernel-modules-and-presets.md) (accepted 2 December 2026): points 3, 5 to 9 and 20; the body changes with the batch that builds each. Points 5 to 9 and 20.4 follow it since 2 December 2026 (the kernel, the module manifests and the architecture test); point 3 and the rest of point 20 change with later batches. Changes: [history](history/0003.md).
 
 ## Context
 The code went through several shapes. The backend was ported to Go in phase 11 and the port reverted as a whole; only
@@ -36,12 +36,12 @@ like a plugin's health and alert (point 20).
    (no database code or secrets in the browser); a feature uses another only through its front door (point 6); core
    never imports a plugin, and plugins use core only through the plugin SDK
    ([0012](0012-the-module-sdk-and-how-modules-connect.md)). Every package is linted.
-5. **The kernel and the modules** (the layers went on 2 December 2026, [0019](0019-kernel-modules-and-flavours.md)
+5. **The kernel and the modules** (the layers went on 2 December 2026, [0019](0019-kernel-modules-and-presets.md)
    point 1). Core is the **kernel** (the service context, errors, permissions, the database, the plugin loader, the
    vault, the background-work runners and the ports as interfaces only; [0007](0007-postgres-and-redis.md),
    [0013](0013-capabilities-shade-gives-modules.md) points 12 and 21) with its **runtime library** (errors, logging,
    traces, metrics, time, ids and formats: kernel files that load only each other), the **modules**
-   ([0019](0019-kernel-modules-and-flavours.md) points 2 and 3), each made of one or more parts and either always on or
+   ([0019](0019-kernel-modules-and-presets.md) points 2 and 3), each made of one or more parts and either always on or
    switched, and the **entry points** (the packages' assembly). The kernel imports no module. A part uses the kernel
    and the front doors of the parts its feature manifest names (point 20.4), whatever their module; no module imports
    an entry point. An always-on module needs a switched one only where the map names the pair with its reason, a list
@@ -165,12 +165,12 @@ like a plugin's health and alert (point 20).
       that shows in a measured hot path, the owner offers a service that returns the joined shape. Alert rules pass
       filters, not SQL. Where a lower part needs a higher one's answer (errors needs the team's people), it defines the
       question and the higher part registers the answer. Postgres holds the same line under row-level security
-      ([0019](0019-kernel-modules-and-flavours.md) point 8.2): a part opens one of its tables to another module only by
+      ([0019](0019-kernel-modules-and-presets.md) point 8.2): a part opens one of its tables to another module only by
       declaring it in its `feature.ts` (`policies`, with the verbs and why), and the declarations are the exceptions to
       this point. As built (3 December 2026), core declares none between its own modules: every cross-module read goes
       through the owner's front door; the declared exceptions are the kernel's for plugins' tables (the plugin
       manager's backup, export and clean-up, content's collection tables, accounts' scope and profile tables) and the
-      search index, which is open to every module ([0019](0019-kernel-modules-and-flavours.md) point 8.2.1).
+      search index, which is open to every module ([0019](0019-kernel-modules-and-presets.md) point 8.2.1).
     - 20.3. **Events where the caller needs no answer.** A part that only tells others something happened emits an
       event (written in its transaction and heard by subscribers, [0014](0014-one-event-bus-and-realtime.md)) instead
       of calling into them. A call stays a call where the caller needs the answer in its transaction (a publish check, a

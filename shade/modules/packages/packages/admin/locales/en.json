@@ -511,14 +511,14 @@
       "keptChanged": "The module changed meanwhile: look at it again",
       "catalogueNotFound": "The module catalogue has no such package",
       "firstRunClosed": "The first run is already done",
-      "noFlavour": "The catalogue's index lists no valid \"{flavour}\" flavour",
-      "flavourList": "The \"{flavour}\" flavour's list is refused: {problem}",
-      "flavourPackage": "The flavour's {plugin}{'@'}{version} failed its check: {problem}",
+      "noPreset": "The catalogue's index lists no valid \"{preset}\" preset",
+      "presetList": "The \"{preset}\" preset's list is refused: {problem}",
+      "presetPackage": "The preset's {plugin}{'@'}{version} failed its check: {problem}",
       "revokedHash": "This package is revoked: its hash is on the revocation list",
       "revokedKey": "This package is revoked: its signing key \"{key}\" is on the revocation list",
-      "noSample": "The \"{flavour}\" flavour offers no sample content",
-      "sampleFlavour": "The sample file is for the flavour \"{id}\", not \"{flavour}\"",
-      "flavourEntry": "A package module names its version and hash together; a built-in one neither"
+      "noSample": "The \"{preset}\" preset offers no sample content",
+      "samplePreset": "The sample file is for the preset \"{id}\", not \"{preset}\"",
+      "presetEntry": "A package module names its version and hash together; a built-in one neither"
     },
     "setup": {
       "catalogueFailed": "The module catalogue could not be fetched"
@@ -596,13 +596,13 @@
       "title": "Set up your site",
       "intro": "Two quick choices and your site is ready: the language, then what to start with.",
       "language": "Language",
-      "flavour": "Start with",
+      "preset": "Start with",
       "coming": "Coming soon",
       "sampleContent": "Include sample content",
       "fetchFrom": "Packages are fetched from {where}.",
       "submit": "Set up my site",
-      "done": "{flavour} is set up in {language}. Restarting…",
-      "flavours": {
+      "done": "{preset} is set up in {language}. Restarting…",
+      "presets": {
         "website": "Website",
         "shop": "Shop",
         "bookings": "Bookings",

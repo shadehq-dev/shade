@@ -155,13 +155,13 @@ ${written}`).toBe(written)
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
     expect([worker.SHADE_BACKUP_KEEP_DAILY, worker.SHADE_BACKUP_KEEP_WEEKLY, worker.SHADE_BACKUP_KEEP_MONTHLY]).toEqual(['7', '4', '6'])
     for (const role of API) expect([services[role]!.environment?.SHADE_PACKAGE_APPROVAL, services[role]!.environment?.SHADE_OIDC_REQUIRED], role).toEqual(['false', 'false'])
-    // SHADE_FLAVOUR (batch RS6d) passes through empty by default ("ask" on the first run), and a set value wins.
+    // SHADE_PRESET (batch RS6d) passes through empty by default ("ask" on the first run), and a set value wins.
     for (const file of ['compose.yml', 'compose.small.yml'] as const) {
       const own = template(file)
       const roles = file === 'compose.yml' ? API : (['shade'] as const)
-      for (const role of roles) expect(own[role]!.environment?.SHADE_FLAVOUR, `${file} ${role}`).toBe('')
-      const withFlavour = template(file, { SHADE_FLAVOUR: 'website' })
-      for (const role of roles) expect(withFlavour[role]!.environment?.SHADE_FLAVOUR, `${file} ${role}`).toBe('website')
+      for (const role of roles) expect(own[role]!.environment?.SHADE_PRESET, `${file} ${role}`).toBe('')
+      const withPreset = template(file, { SHADE_PRESET: 'website' })
+      for (const role of roles) expect(withPreset[role]!.environment?.SHADE_PRESET, `${file} ${role}`).toBe('website')
     }
     // The image is a plain reference Coolify lists as a variable, the release to run; SHADE_IMAGE_DIGEST is optional and
     // pins it (`image@sha256:…` when set, the tag as it is when empty).

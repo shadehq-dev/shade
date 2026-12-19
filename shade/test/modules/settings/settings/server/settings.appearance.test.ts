@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../../exports/tables-all.ts'
-import { PRESETS } from '../../../../../modules/team/team/shared/appearance.ts'
+import { THEME_PRESETS } from '../../../../../modules/team/team/shared/appearance.ts'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../../kernel/permissions.ts'
@@ -26,33 +26,33 @@ describe('the admin theme', () => {
   it('falls back to the Sheet preset, then the team default, then their own theme', async () => {
     const admin = await member('admin')
     const editor = await member('editor')
-    expect(await getAppearance(editor)).toMatchObject({ own: null, team: null, source: 'preset', theme: PRESETS.sheet })
-    expect(await setTeamAppearance(admin, { theme: PRESETS.signal })).toMatchObject({ source: 'team', theme: PRESETS.signal })
-    expect(await getAppearance(editor)).toMatchObject({ source: 'team', theme: PRESETS.signal })
-    expect(await setOwnAppearance(editor, { theme: PRESETS.console })).toMatchObject({ source: 'own', theme: PRESETS.console, team: PRESETS.signal })
+    expect(await getAppearance(editor)).toMatchObject({ own: null, team: null, source: 'preset', theme: THEME_PRESETS.sheet })
+    expect(await setTeamAppearance(admin, { theme: THEME_PRESETS.signal })).toMatchObject({ source: 'team', theme: THEME_PRESETS.signal })
+    expect(await getAppearance(editor)).toMatchObject({ source: 'team', theme: THEME_PRESETS.signal })
+    expect(await setOwnAppearance(editor, { theme: THEME_PRESETS.console })).toMatchObject({ source: 'own', theme: THEME_PRESETS.console, team: THEME_PRESETS.signal })
     expect(await getAppearance(admin)).toMatchObject({ source: 'team' })
     expect(await setOwnAppearance(editor, { theme: null })).toMatchObject({ source: 'team' })
   })
 
   it('lets the team default be saved only with the settings permission', async () => {
     const editor = await member('editor')
-    await expectCode(setTeamAppearance(editor, { theme: PRESETS.signal }), 'FORBIDDEN')
+    await expectCode(setTeamAppearance(editor, { theme: THEME_PRESETS.signal }), 'FORBIDDEN')
     expect(await getAppearance(editor)).toMatchObject({ team: null })
   })
 
   it('refuses a theme that is hard to read, on either level', async () => {
     const admin = await member('admin')
-    const pale = { ...PRESETS.sheet, accent: '#ffd400' }
+    const pale = { ...THEME_PRESETS.sheet, accent: '#ffd400' }
     await expectCode(setOwnAppearance(admin, { theme: pale }), 'VALIDATION')
     await expectCode(setTeamAppearance(admin, { theme: pale }), 'VALIDATION')
   })
 
   it('is written only by its own route, never by a settings update', async () => {
     const admin = await member('admin')
-    await updateSettings(admin, { siteName: 'Acme', teamTheme: PRESETS.signal } as never)
+    await updateSettings(admin, { siteName: 'Acme', teamTheme: THEME_PRESETS.signal } as never)
     expect(await getAppearance(admin)).toMatchObject({ team: null })
-    await setTeamAppearance(admin, { theme: PRESETS.signal })
+    await setTeamAppearance(admin, { theme: THEME_PRESETS.signal })
     await updateSettings(admin, { siteName: 'Acme BV' })
-    expect(await getAppearance(admin)).toMatchObject({ team: PRESETS.signal })
+    expect(await getAppearance(admin)).toMatchObject({ team: THEME_PRESETS.signal })
   })
 })

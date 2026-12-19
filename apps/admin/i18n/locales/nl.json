@@ -220,10 +220,10 @@
       "intro": "Dit is wat er speelt.",
       "sample": {
         "title": "Voorbeeldinhoud aanwezig ({count} items)",
-        "description": "De voorbeeldpagina's, -berichten, -afbeeldingen en -formulieren van de flavour staan op deze instance. Verwijder ze in één actie — wat je zelf maakte blijft.",
+        "description": "De voorbeeldpagina's, -berichten, -afbeeldingen en -formulieren van de preset staan op deze instance. Verwijder ze in één actie — wat je zelf maakte blijft.",
         "remove": "Voorbeeldinhoud verwijderen",
         "removeTitle": "De voorbeeldinhoud verwijderen?",
-        "removeDescription": "Elke pagina, bericht, afbeelding en formulier die de voorbeeldinhoud van de flavour importeerde wordt verwijderd (naar de prullenbak waar de module die heeft). Wat je zelf maakte blijft.",
+        "removeDescription": "Elke pagina, bericht, afbeelding en formulier die de voorbeeldinhoud van de preset importeerde wordt verwijderd (naar de prullenbak waar de module die heeft). Wat je zelf maakte blijft.",
         "removed": "De voorbeeldinhoud is verwijderd",
         "removeFailed": "De voorbeeldinhoud kon niet worden verwijderd"
       },

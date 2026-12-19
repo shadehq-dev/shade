@@ -13,35 +13,35 @@ import { db } from './data.ts'
 import { sampleItems } from './sample-items.sql.ts'
 
 /*
- * The sample content's state and its removal (batch RS6f): a flavour's signed sample file imports every row it holds
+ * The sample content's state and its removal (batch RS6f): a preset's signed sample file imports every row it holds
  * through the instance import's path, and each row is listed in `sample_items`. "Remove sample content" deletes
  * exactly those rows — through each module's own service, so an entry or a media item goes to the trash where its
  * module has one, and an entity row through its record service — and leaves everything the owner made meanwhile.
  * The audit trail of an edited sample page stays: removal only adds the deletion's own audit entry, it never touches
- * another's. Permission: `packages.manage` (the sample content arrived with the flavour).
+ * another's. Permission: `packages.manage` (the sample content arrived with the preset).
  */
 
-/** The sample content in place: how many rows, per flavour. */
+/** The sample content in place: how many rows, per preset. */
 export interface SampleContentState {
   total: number
-  flavours: { flavour: string, items: number }[]
+  presets: { preset: string, items: number }[]
 }
 
-/** What a removal did: the rows deleted (or already gone), per flavour. */
+/** What a removal did: the rows deleted (or already gone), per preset. */
 export interface SampleRemoval {
   removed: number
   /** Rows whose row was already gone (the owner deleted it): the mark is taken, nothing was deleted. */
   alreadyGone: number
-  flavours: string[]
+  presets: string[]
 }
 
 /** The sample content in place, for the dashboard's "Remove sample content". */
 export async function sampleContentState(ctx: ServiceContext): Promise<SampleContentState> {
   assertCan(ctx.actor, 'packages.manage')
-  const rows = await db(ctx).select({ flavour: sampleItems.flavour }).from(sampleItems)
+  const rows = await db(ctx).select({ preset: sampleItems.preset }).from(sampleItems)
   const counts = new Map<string, number>()
-  for (const row of rows) counts.set(row.flavour, (counts.get(row.flavour) ?? 0) + 1)
-  return { total: rows.length, flavours: [...counts.entries()].map(([flavour, items]) => ({ flavour, items })) }
+  for (const row of rows) counts.set(row.preset, (counts.get(row.preset) ?? 0) + 1)
+  return { total: rows.length, presets: [...counts.entries()].map(([preset, items]) => ({ preset, items })) }
 }
 
 /** A field's empty value: what clearing a singleton's sample content leaves in it. */
@@ -125,8 +125,8 @@ export async function removeSampleContent(ctx: ServiceContext): Promise<SampleRe
       action: 'packages.remove-sample',
       targetType: 'instance',
       summary: `Removed the sample content: ${removed} rows deleted${alreadyGone ? `, ${alreadyGone} already gone` : ''}`,
-      meta: { removed, alreadyGone, flavours: [...new Set(rows.map(row => row.flavour))] }
+      meta: { removed, alreadyGone, presets: [...new Set(rows.map(row => row.preset))] }
     })
-    return { removed, alreadyGone, flavours: [...new Set(rows.map(row => row.flavour))] }
+    return { removed, alreadyGone, presets: [...new Set(rows.map(row => row.preset))] }
   })
 }

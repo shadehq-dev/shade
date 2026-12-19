@@ -11,7 +11,7 @@ import { withDb, inTransaction } from '../../../../kernel/context.ts'
 import type { OutboundSeams } from '../../../../kernel/outbound.ts'
 import type { ModuleCatalogue } from '../shared/catalogue.ts'
 import { FinishModuleSetupInput } from '../shared/catalogue.ts'
-import { FlavourManifest } from '../shared/flavour.ts'
+import { PresetManifest } from '../shared/preset.ts'
 import { catalogueSourceOf, fetchCatalogueIndex, fetchCataloguePackage } from './catalogue-fetch.ts'
 import { moduleSetup } from './catalogue.sql.ts'
 import { modulePackages } from './packages.sql.ts'
@@ -20,10 +20,10 @@ import { db } from './data.ts'
 
 /*
  * The module catalogue and its first-run step's API (decision 0011 point 10, amended by batch RS6c).
- * `SHADE_MODULE_CATALOGUE` names an address (the default when a flavour is chosen and nothing is set) or a folder
+ * `SHADE_MODULE_CATALOGUE` names an address (the default when a preset is chosen and nothing is set) or a folder
  * (the mirror); core reads the signed `index.json` there through the catalogue's fetch (`catalogue-fetch.ts`) — the
- * flavours' manifests and the packages, each checked against the image's release keys (batch RS6b). The old
- * `purposes.json` is gone: the step lists the flavours, and a flavour installs through the pipeline (`flavour.ts`).
+ * presets' manifests and the packages, each checked against the image's release keys (batch RS6b). The old
+ * `purposes.json` is gone: the step lists the presets, and a preset installs through the pipeline (`preset.ts`).
  * The dashboard step that read `purposes.json` is gone too (RS6d builds the first run on the owner link); this API
  * stays for it.
  */
@@ -47,7 +47,7 @@ async function folderHasCatalogue(dir: string): Promise<boolean> {
 }
 
 /**
- * Reads the catalogue: its flavours and packages from the signed index, verified against the image's release keys.
+ * Reads the catalogue: its presets and packages from the signed index, verified against the image's release keys.
  * Null when no source is configured, or a folder that is missing or holds no index. A broken or forged index is an
  * error naming it: the operator pointed at the wrong place, or the catalogue was altered.
  */
@@ -56,13 +56,13 @@ export async function readModuleCatalogue(ctx: Pick<ServiceContext, 'releaseKeys
   if (!source) return null
   if (source.kind === 'folder' && !await folderHasCatalogue(source.dir)) return null
   const index = verifyCatalogueIndex(await fetchCatalogueIndex(source, seams), ctx.releaseKeys ?? [])
-  const flavours: ModuleCatalogue['flavours'] = []
-  for (const raw of index.flavours) {
-    const parsed = FlavourManifest.safeParse(raw)
-    if (parsed.success) flavours.push(parsed.data)
+  const presets: ModuleCatalogue['presets'] = []
+  for (const raw of index.presets) {
+    const parsed = PresetManifest.safeParse(raw)
+    if (parsed.success) presets.push(parsed.data)
   }
   return {
-    flavours,
+    presets,
     packages: index.packages.map(entry => ({ name: entry.name, version: entry.version, signer: 'official' as const, path: 'package' as const }))
   }
 }

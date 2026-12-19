@@ -1150,8 +1150,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "flavour": {
-          "name": "flavour",
+        "preset": {
+          "name": "preset",
           "type": "text",
           "primaryKey": false,
           "notNull": true

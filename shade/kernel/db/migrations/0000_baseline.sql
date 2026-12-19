@@ -158,7 +158,7 @@ CREATE TABLE "consent_receipts" (
 --> statement-breakpoint
 CREATE TABLE "sample_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"flavour" text NOT NULL,
+	"preset" text NOT NULL,
 	"module" text NOT NULL,
 	"table" text NOT NULL,
 	"row_id" text NOT NULL,

@@ -220,10 +220,10 @@
       "intro": "Here is what is going on.",
       "sample": {
         "title": "Sample content in place ({count} items)",
-        "description": "The flavour's sample pages, posts, images and forms are on this instance. Remove them in one action — what you made yourself stays.",
+        "description": "The preset's sample pages, posts, images and forms are on this instance. Remove them in one action — what you made yourself stays.",
         "remove": "Remove sample content",
         "removeTitle": "Remove the sample content?",
-        "removeDescription": "Every page, post, image and form the flavour's sample content imported is deleted (to the trash where the module has one). What you made yourself stays.",
+        "removeDescription": "Every page, post, image and form the preset's sample content imported is deleted (to the trash where the module has one). What you made yourself stays.",
         "removed": "The sample content was removed",
         "removeFailed": "The sample content could not be removed"
       },

@@ -1,4 +1,4 @@
-# 0019 — A small kernel, first-party modules and flavours
+# 0019 — A small kernel, first-party modules and presets
 
 **Status: Accepted** (2 December 2026, Dimitri; point 15 on 3 December 2026; point 15.8's rename landed 17 December 2026). Built: point 3.1's move (contacts are in their own folder; since RS10a `business` also has its switch with the fiscal-records guard), point 2.5 (the country contract in `business`'s `country` part and the `country-nl` module, RS10b), the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`), point 1.1's jobs (the queue's outbox, relay and modules' jobs, and the data-migration runner, are the kernel's; their screens and admin actions are the operations module's: `shade/kernel/queue/README.md`, `shade/kernel/upgrades/README.md`) and its event bus (the catalogue, emitting one in its change's transaction, subscriptions and their delivery, and the `events` table, are the kernel's: `shade/kernel/events/`; the failed-deliveries screen and resend are the errors module's, reading the kernel's records through its front door) and its module switch, fault boundary and provider readiness (the `module_switches` and `provider_settings` tables, where a row naming no module stops the start, and the round that pauses a failing module, counting errors and raising its alert through ports the errors part sets, audited through the audit part's writer; the health screens and the settings screens stay in their modules: `shade/kernel/README.md`, `shade/kernel/providers/README.md`); point 1.3 for permissions (each module declares its own actions, default grants, system grants and steps in a `shared/permissions.ts`, gathered in `shade/exports/permissions.ts`; the kernel keeps the mechanism, `modules.manage` and no module's list) and, since RS10f, for the context (`kernel/service-ports.ts`: the service ports are registered with the kernel at start, and the kernel's `ServiceContext` names no module); point 8.3's cost (the principal and a module's capability state are read once per request or queued job's try, and dropped when it ends, so one long try keeps its reads until it ends, as a request does; a schedule run is a transaction and keeps nothing: `shade/kernel/README.md`); point 8.1's scoped handle, in part (the kernel's handle, scoped to an owner, `kernel` or `package:<name>`, and the one tenant, `main`, which it sets on the connection inside each statement's transaction; the contexts the kernel makes for its own work and for modules carry it (the system's, the root's, and a module's for the caller or as itself), and the content API's reads run in one read-only transaction as the kernel; a request's own context, and with it the admin's routes and the public routes outside the content API, still carries the unscoped handle: request contexts are scoped as modules move onto their `db(ctx)` accessors, before row-level security is turned on; the architecture test refuses the driver, the client and `.$client` outside the files that open and close pools before any context exists, and the scope's settings named anywhere but the handle's own file, or a role named outside the kernel; each module's front door takes the caller's context and runs its statements through its own `db(ctx)`, so they run as that module, and the architecture test refuses a front-door function that takes a handle first, a module reaching another's accessor, and `ctx.db` in module code outside the files a list that only shrinks names; the policies of point 8.2 read the settings: `shade/kernel/README.md`); point 8.2's row-level security and point 12's tenant check (every table under it, by owner and tenant, deny by default, the start and `doctor` checking it: `shade/kernel/README.md`, "Row-level security"); point 9's audit and refusals on the bus (RS4b–RS4d), point 6.1's release keys and the catalogue's release job (RS6a, RS6h), point 7's programs in their own module (RS10e); the modules are ported (RS9a–RS10f, the module manager being `packages`), and the SDK contract is frozen for the tag (0012). Point 15's rename landed 17 December 2026 — "plugin" names nothing of SHADE's: repositories `shade-module-<name>`, the SDK `@shadestack/module-sdk`, `.shade-module.json` and `module.mjs`, the principal `package:<name>` — and amended the records it names in place: [0011](0011-trusted-and-untrusted-modules.md) points 1, 2, 3, 10, 16 and 17 and its title, [0012](0012-the-module-sdk-and-how-modules-connect.md) points 2 and 23 and its title, [0013](0013-capabilities-shade-gives-modules.md)'s title, [0010](0010-permissions.md) points 1 and 26, [0002](0002-what-belongs-in-core.md) points 3, 5 and 19, [0001](0001-what-shade-is.md) point 4. The record amends
 [0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12, 19 and 24;
@@ -13,8 +13,8 @@ points 4, 5 and 7; and [0018](0018-errors-alerts-and-security-testing.md) point 
 permission model and the one event bus where they differ from points 1, 8 and 9 below. The trust refactor of
 [0002](0002-what-belongs-in-core.md) point 7 stays, for the operator's own plugins; that point only gains the official
 signer beside it (point 6). Each amendment is made in the pull request that builds it, not before. The plan is
-shade-workspace `plans/restructure-kernel-modules-flavours-2026-12-01.md`; the audit that maps every part of SHADE to
-its module and flavour, with the evaluation's performance items and gaps, the measured baseline and Dimitri's answers to
+shade-workspace `plans/restructure-kernel-modules-presets-2026-12-01.md`; the audit that maps every part of SHADE to
+its module and preset, with the evaluation's performance items and gaps, the measured baseline and Dimitri's answers to
 its questions, is shade-workspace `plans/restructure-audit-2026-12-02.md`, kept there because the baseline is internal.
 Changes: [history](history/0019.md).
 
@@ -26,8 +26,8 @@ touching every layer it crosses. Setting up a website today takes a key pair of 
 signing the website and forms packages, and installing them by hand.
 
 Dimitri asked on 1 December 2026 for one more change of shape before 0.1.0: a small kernel, everything else a module,
-instances described as flavours, and the security rules applied in one place so they hold the same way in every module
-and flavour. On 2 December he kept the official plugins out of the image: it stays minimal, and people install what they
+instances described as presets, and the security rules applied in one place so they hold the same way in every module
+and preset. On 2 December he kept the official plugins out of the image: it stays minimal, and people install what they
 need by following the guide. He accepted it that day, with his answers to the audit's questions. Nothing is in
 production, so no migration is needed. It changes the shape only: the stack, the container roles and the features stay.
 
@@ -65,8 +65,8 @@ production, so no migration is needed. It changes the shape only: the stack, the
    [0003](0003-the-code-and-the-api.md) point 20.5 does for features today.
    1. Contacts ("one contact per person, kept by core", [0002](0002-what-belongs-in-core.md) point 24) are a module of
       their own, always on, because forms and privacy's look-up and erasure go through them. The
-      business layer is off in the website and bare flavours, and on wherever a flavour or a plugin needs it: the shop
-      and bookings flavours, or a plugin that says so. It stays on while it holds fiscal records in retention.
+      business layer is off in the website and bare presets, and on wherever a preset or a plugin needs it: the shop
+      and bookings presets, or a plugin that says so. It stays on while it holds fiscal records in retention.
       *As built (17 December 2026, batch RS10a):* `business` has its switch (`switch: true`), and switching it off is
       refused (CONFLICT, saying until when) while any fiscal record is within its retention period — the first
       built-in user of the kernel's generic switch-off guard hook (`registerSwitchOffGuard`), and the dependents
@@ -79,35 +79,35 @@ production, so no migration is needed. It changes the shape only: the stack, the
    2. They reach SHADE through the public SDK only, as any plugin does, and core's code and tests still name none
       ([0011](0011-trusted-and-untrusted-modules.md) point 3 holds). A change to the SDK lands in them in the same step.
    3. Each package names the SHADE versions it works with, and installing refuses a mismatch, as today.
-5. **Flavours are signed data in the official catalogue.**
-   1. A flavour is a manifest: the official packages it installs, with version ranges, the default language, default
+5. **Presets are signed data in the official catalogue.**
+   1. A preset is a manifest: the official packages it installs, with version ranges, the default language, default
       settings (point 3's switches among them) and optional sample content: a few neutral pages, products or a service,
       marked as samples and removable in one action. First: website, shop, bookings; "bare" installs nothing.
-   2. The official catalogue is a static index of the official packages, with their hashes, and of the flavours,
+   2. The official catalogue is a static index of the official packages, with their hashes, and of the presets,
       signed by the release key (point 6), published again with every release of an official package and of SHADE,
       so a plugin's fix never waits for an image. The image ships no package.
-   3. On the first run the owner chooses a flavour or bare. The instance sets the language first, then fetches the
+   3. On the first run the owner chooses a preset or bare. The instance sets the language first, then fetches the
       packages, checks each against the index and its signature, and installs them in the order their requirements
       give, along the path a manual upload takes, then restarts itself as an admin's restart does
       ([0004](0004-an-instance.md) point 7). Packages are kept in the database, so a restart downloads nothing.
-   4. An unattended install names its flavour in the environment. An offline one points at a mirror of the catalogue
-      or installs a package file from the console. The docs stay the guide, and a flavour is its one-step path.
-   5. The fetch is the owner's choice ([0001](0001-what-shade-is.md) point 10): only after a flavour or a catalogue
+   4. An unattended install names its preset in the environment. An offline one points at a mirror of the catalogue
+      or installs a package file from the console. The docs stay the guide, and a preset is its one-step path.
+   5. The fetch is the owner's choice ([0001](0001-what-shade-is.md) point 10): only after a preset or a catalogue
       install is chosen, through the kernel's outbound path, sending nothing about the instance. Bare calls nothing.
    6. This replaces the first-run catalogue of [0011](0011-trusted-and-untrusted-modules.md) point 10: its purposes
-      become flavours, and the folder in the image becomes the mirror.
+      become presets, and the folder in the image becomes the mirror.
    7. The catalogue's signed files, and no source, are published in a public repository of their own and served from
       the project's own address in the EU by default, with GitHub as a fallback the owner can allow. Every plugin in
-      a public flavour has a public source repository before that flavour ships.
+      a public preset has a public source repository before that preset ships.
    8. *As built (16 December 2026, batch RS6h):* the release job is the workspace's `pnpm module-catalogue`
       (`shade-workspace/scripts/module-catalogue`): it builds each official module with `shade-module build --release`
       (a direct `fetch` in the module's own code is an error in a release build, a warning otherwise), signs the
-      packages, the flavours, the sample content and the revocation list with the release key asked for at run time
+      packages, the presets, the sample content and the revocation list with the release key asked for at run time
       (never stored by the script), writes the index and the revocation list, and copies the signed files, and no
       source, into a checkout of `shade-catalogue` for the maintainer to push; a dry run signs with a throwaway test
       key. The website module's Google-Fonts import goes through the SDK's network capability (`moduleFetch`).*
 6. **Trust by who signed, never by where a package lives.**
-   1. **Official**: the project signs its packages, the catalogue and the flavours with a release key when it
+   1. **Official**: the project signs its packages, the catalogue and the presets with a release key when it
       releases them, on the maintainer's own machine: the main key never on a server, the backup kept offline
       ([0011](0011-trusted-and-untrusted-modules.md) point 5). The image carries the public keys only, a
       main and a backup; a new key comes only with a new image. An official server package installs trusted with no
@@ -232,8 +232,8 @@ production, so no migration is needed. It changes the shape only: the stack, the
 14. **How it is built.**
     1. In steps, each leaving every test green, browser and accessibility suites included: the kernel and its
        architecture test, the permission model, the scoped data handle, the bus with audit and refusals, the entity
-       declarations, release signing with the catalogue and the flavours, the Postgres drivers, then the modules ported,
-       the website flavour first with a full run and restore drill on the staging instance before the rest. Each step
+       declarations, release signing with the catalogue and the presets, the Postgres drivers, then the modules ported,
+       the website preset first with a full run and restore drill on the staging instance before the rest. Each step
        amends the records it changes in its own pull request.
     2. The scoped data handle may cost at most 10% on the content API and the site pages, measured against the
        baseline; past that the work stops and the trade-off goes to Dimitri. The security scans and the penetration
@@ -261,7 +261,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
     5. **Off never stops privacy or retention.** A module switched off or paused keeps its tables, and privacy's look-up
        and erasure and retention's purge still run over its data, built in or installed.
     6. **The module manager is the module `packages`.** It installs, checks, approves and removes installed modules.
-    7. **A flavour signs its resolved list.** The release job resolves a flavour into one list of modules (each
+    7. **A preset signs its resolved list.** The release job resolves a preset into one list of modules (each
        installed one with its exact version and hash, in requirement order) and signs it with the release key; the
        instance checks it again at install and fetches nothing it doesn't name (point 5).
     8. **The words change later.** "Plugin" stops naming anything of SHADE's: repositories `shade-module-<name>`, the SDK
@@ -274,7 +274,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
        (`shade-plugin`, then `shade-module`).
 
 ## Rejected alternatives
-- **Keep the layers and add flavours on top**: a flavour would still be a list of plugins over a core that holds every
+- **Keep the layers and add presets on top**: a preset would still be a list of plugins over a core that holds every
   part, and the parts it leaves out would still run their code.
 - **Build the official plugins into the image**: every instance would carry a shop and a booking system it never uses,
   and an official plugin's fix would wait for a new image. The image stays minimal (Dimitri, 2 December 2026).
@@ -292,7 +292,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
 - **Drop Redis outright**: busier instances need it for counters and fan-out, and the staging instance already runs it.
 - **Multi-tenancy now**: one instance is one business; the seam costs one field, tenancy would cost every module.
 - **Generate behaviour too**: rules that differ per entity belong in code a person reviews, not in a declaration.
-- **One rewrite**: every step ships with its tests, and the website flavour runs on staging before anything else moves.
+- **One rewrite**: every step ships with its tests, and the website preset runs on staging before anything else moves.
 
 ## Threat model
 | Threat | Answer | Test |
@@ -301,11 +301,11 @@ production, so no migration is needed. It changes the shape only: the stack, the
 | A bug in one module's policy opens another module's rows | Postgres row-level security underneath, by module and tenant, opened only by a declaration | `shade/test/kernel/upgrades/row-security.test.ts`: "gives every table of core the policies its declarations say, as the committed snapshot does", "opens a table to another owner only for the verbs declared, and shuts it again when the declaration goes"; the declarations: `architecture.test.ts`, "finds row-level policies on a table the part does not own and an unguarded table nobody listed" |
 | A plugin reads an account's password, sessions or other columns | Plugins get no policy on `accounts` or `organisation_members`; two narrow views show only the ids and the address, only to plugins whose tables refer to accounts or organisations, and only their owner writes through them; `doctor` checks their columns, barrier and writers | `shade/test/kernel/upgrades/row-security.test.ts`: "shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone"; `apps/api/test/console/doctor.database.test.ts` |
 | A table is left without row-level security | Every container's start refuses it and `doctor` names it | `row-security.test.ts`: "leaves no table of the schema without row-level security"; `apps/api/test/console/doctor.database.test.ts` |
-| A forged or altered catalogue, flavour or package | The index and every flavour are signed by the release key, every package by its signer and matched to the index's hash; one that fails is refused | To be built (today's package signatures: `shade/test/kernel/modules/trust.test.ts`) |
-| An older, vulnerable official version is offered again | The revocation list names its hash, and a list only adds; install refuses a version outside the flavour's range | To be built |
+| A forged or altered catalogue, preset or package | The index and every preset are signed by the release key, every package by its signer and matched to the index's hash; one that fails is refused | To be built (today's package signatures: `shade/test/kernel/modules/trust.test.ts`) |
+| An older, vulnerable official version is offered again | The revocation list names its hash, and a list only adds; install refuses a version outside the preset's range | To be built |
 | The release key leaks | Only the backup key can revoke the main key, and the main key can never revoke the backup; the next release and the catalogue's list carry the revocation | To be built |
 | The catalogue fetch tells someone about the instance, or reaches the server's network | A fixed address with nothing about the instance in it, through the kernel's outbound guard; bare makes no call | To be built |
-| A flavour's sample content brings personal data | Sample content is neutral and checked by the release, and is ordinary content the owner can delete | To be built |
+| A preset's sample content brings personal data | Sample content is neutral and checked by the release, and is ordinary content the owner can delete | To be built |
 | A client's server package runs in-process unsigned and unapproved | Refused at install and at every start, as today | `shade/test/kernel/modules/trust.test.ts` |
 | A sandbox package reaches past its capabilities | The gate and the host API, as today ([0011](0011-trusted-and-untrusted-modules.md) point 7) | The sandbox tests in `apps/api/test/sandbox` |
 | A change commits without its audit entry once audit hears the bus | The audit row is written in the change's transaction, before the commit | To be built |

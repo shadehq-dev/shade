@@ -3,11 +3,11 @@ import type { FirstRunOverview, FirstRunResult } from '../../shared/first-run'
 
 /**
  * The first run on the owner link (decision 0019 point 5.5, batch RS6d): after the owner account is made, this screen
- * asks the site's language first — the API sets it before any package is fetched (audit A4) — then a flavour:
+ * asks the site's language first — the API sets it before any package is fetched (audit A4) — then a preset:
  * website, or shop and bookings marked "coming" until they ship, or bare. The catalogue's fetch address is shown in
- * plain words (decision 0001 point 10), and the optional sample content (RS6f) when the flavour has some. Choosing
+ * plain words (decision 0001 point 10), and the optional sample content (RS6f) when the preset has some. Choosing
  * installs through RS6c's pipeline; the progress and the restart follow (`RestartProgress`). When the step is done
- * (or `SHADE_FLAVOUR` chose already at the owner's first sign-in), the API answers null and this leads home.
+ * (or `SHADE_PRESET` chose already at the owner's first sign-in), the API answers null and this leads home.
  */
 definePageMeta({ layout: false })
 const { t, locale } = useI18n()
@@ -22,21 +22,21 @@ if (!overview) {
 const textOf = (texts: { en: string, nl?: string } | undefined) => texts ? (texts as Record<string, string>)[locale.value] ?? texts.en : ''
 
 const language = ref(overview.languages.some(l => l.code === 'en') ? 'en' : overview.languages[0]!.code)
-const flavour = ref<string>('bare')
+const preset = ref<string>('bare')
 const sampleContent = ref(false)
 const loading = ref(false)
 const errorMessage = ref<string>()
 const result = ref<FirstRunResult>()
 const following = ref(false)
 
-const flavourTitle = (id: string, manifest: FirstRunOverview['flavours'][number]['manifest']) =>
-  manifest ? textOf(manifest.title) : t(`packages.firstRun.flavours.${id}`)
-const flavourDescription = (manifest: FirstRunOverview['flavours'][number]['manifest']) =>
+const presetTitle = (id: string, manifest: FirstRunOverview['presets'][number]['manifest']) =>
+  manifest ? textOf(manifest.title) : t(`packages.firstRun.presets.${id}`)
+const presetDescription = (manifest: FirstRunOverview['presets'][number]['manifest']) =>
   manifest?.description ? textOf(manifest.description) : undefined
-// The flavour's manifest sets the language the first run starts with (audit A4: language before any package).
-const shipped = overview.flavours.find(f => f.manifest && !f.bare)
+// The preset's manifest sets the language the first run starts with (audit A4: language before any package).
+const shipped = overview.presets.find(f => f.manifest && !f.bare)
 if (shipped?.manifest) language.value = shipped.manifest.language
-const selected = computed(() => overview.flavours.find(f => f.id === flavour.value))
+const selected = computed(() => overview.presets.find(f => f.id === preset.value))
 
 async function onSubmit() {
   loading.value = true
@@ -44,7 +44,7 @@ async function onSubmit() {
   try {
     result.value = await $fetch<FirstRunResult>('/api/packages/first-run', {
       method: 'POST',
-      body: { language: language.value, flavour: flavour.value, sampleContent: sampleContent.value }
+      body: { language: language.value, preset: preset.value, sampleContent: sampleContent.value }
     })
     // The pipeline asked for a restart (not for bare): follow it as an admin's restart does.
     if (result.value.restartRequestedAt) following.value = true
@@ -81,21 +81,21 @@ async function onSubmit() {
 
         <fieldset class="flex flex-col gap-2">
           <legend class="text-sm font-medium text-highlighted">
-            {{ t('packages.firstRun.flavour') }}
+            {{ t('packages.firstRun.preset') }}
           </legend>
           <button
-            v-for="item in overview.flavours"
+            v-for="item in overview.presets"
             :key="item.id"
             type="button"
             :disabled="!item.manifest && !item.bare"
-            :aria-pressed="flavour === item.id"
-            :data-testid="`first-run-flavour-${item.id}`"
+            :aria-pressed="preset === item.id"
+            :data-testid="`first-run-preset-${item.id}`"
             class="rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
-            :class="flavour === item.id ? 'border-primary bg-primary/5' : 'border-default'"
-            @click="flavour = item.id"
+            :class="preset === item.id ? 'border-primary bg-primary/5' : 'border-default'"
+            @click="preset = item.id"
           >
             <span class="flex items-center gap-2 font-medium text-highlighted">
-              {{ flavourTitle(item.id, item.manifest) }}
+              {{ presetTitle(item.id, item.manifest) }}
               <UBadge
                 v-if="!item.manifest && !item.bare"
                 color="neutral"
@@ -105,8 +105,8 @@ async function onSubmit() {
                 {{ t('packages.firstRun.coming') }}
               </UBadge>
             </span>
-            <span v-if="flavourDescription(item.manifest)" class="mt-1 block text-sm text-muted">
-              {{ flavourDescription(item.manifest) }}
+            <span v-if="presetDescription(item.manifest)" class="mt-1 block text-sm text-muted">
+              {{ presetDescription(item.manifest) }}
             </span>
           </button>
         </fieldset>
@@ -140,7 +140,7 @@ async function onSubmit() {
 
       <div v-else class="flex flex-col gap-4" data-testid="first-run-progress">
         <p class="text-sm text-muted">
-          {{ t('packages.firstRun.done', { flavour: result.flavour, language: result.language }) }}
+          {{ t('packages.firstRun.done', { preset: result.preset, language: result.language }) }}
         </p>
         <ul v-if="result.installed.length" class="flex flex-col gap-1 text-sm">
           <li v-for="item in result.installed" :key="item.name" :data-testid="`first-run-installed-${item.name}`">
