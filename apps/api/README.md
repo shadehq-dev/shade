@@ -46,8 +46,8 @@ webhook signature checks as middleware (`http/middleware/`).
   configuration.
 - Before `config.ts` parses it, `env-file.ts` fills what is unset (an empty value is unset) from `SHADE_ENV_FILE`, the
   repository's `.env` in development, and the instance's secrets in `SHADE_SECRETS_DIR` (decision 0004 point 17):
-  `instance-secrets.ts` reads each secret its container role loads (`SHADE_API_ROLE`: the backup key only in `admin`,
-  `worker` and `all`; the database owner's password only in `admin` and `all`, the backup role's only in `worker` and
+  `instance-secrets.ts` reads each secret its container role loads (`SHADE_API_ROLE`: the backup key only in `dash`,
+  `worker` and `all`; the database owner's password only in `dash` and `all`, the backup role's only in `worker` and
   `all`) from its folder (`app`, `owner`, `backup`, `backup-role`, `database`), or generates it there when there is none (written
   aside, synced and linked in, so containers starting at once read the same one), and gives `DATABASE_URL`,
   `DATABASE_OWNER_URL`, `DATABASE_BACKUP_URL`, `REDIS_URL` and `SHADE_BACKUP_REHEARSAL_DATABASE_URL` their generated
@@ -63,7 +63,7 @@ webhook signature checks as middleware (`http/middleware/`).
   (`show`, `set`, `clear`; the secret access key asked without echo or read from stdin, the target checked with
   `readConfig` and by listing the bucket, the change audited as the console with the address only before anything is
   saved, refused without the audit log but for `--no-audit`, a save that then fails recorded as failed) and read by
-  `env-file.ts` in `admin`, `worker` and `all`, where a variable set in the environment wins over its line. The public
+  `env-file.ts` in `dash`, `worker` and `all`, where a variable set in the environment wins over its line. The public
   role drops every `SHADE_BACKUP_*` (`env-file.ts`, and `readConfig` with `withoutBackupSettings`): it takes no backups
   and holds none of their settings, whatever its host gives it. The doctor's `backup-target` check and the Backups card
   say where the target comes from, never a key.
@@ -79,7 +79,7 @@ webhook signature checks as middleware (`http/middleware/`).
 
 ## Serving the admin (decision 0003 point 13)
 
-The admin (`apps/admin`, `nuxt generate`) is served by the API with the admin's security headers. With an admin address
+The admin (`apps/dash`, `nuxt generate`) is served by the API with the admin's security headers. With an admin address
 of its own, the same containers serve the admin and the team's API there, and an admin screen opened at the API's
 address is led there (308, path and query kept; `http/controllers/admin.ts`). In development the admin's dev server
 forwards `/api` and `/uploads` to the API, and `pnpm dev` starts both. Route tests live in `apps/api/test`; the browser
@@ -127,14 +127,14 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 
 ## Container roles (decision 0004 point 3)
 
-- **Chosen by `SHADE_API_ROLE`** (`admin`, `public`, `worker`, `all`), read in `src/config.ts`; each role mounts only its
+- **Chosen by `SHADE_API_ROLE`** (`dash`, `public`, `worker`, `all`), read in `src/config.ts`; each role mounts only its
   own route groups (`src/bootstrap/app.ts`, `src/routes/`).
-- **`admin`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
+- **`dash`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
   builds and previews, the data API (`/api/v1/data`), MCP and uploads.
 - **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment webhooks, modules'
   user and public routes), the health checks, `/.well-known/security.txt`, `/api/v1/openapi.json`, and the content API
   with its search for read tokens only (`readTokenOnly`). It answers media as addresses and reads no session. A build
-  token, a program's token and the build's `/api/v1/content/module-sites` stay on `admin`, as the data API (writes) and
+  token, a program's token and the build's `/api/v1/content/module-sites` stay on `dash`, as the data API (writes) and
   MCP do. The site's Caddyfiles route `/api/v1/user/*` to it by path (decision 0016). The site's error endpoint
   (`/api/v1/user/errors`, decision 0018) is the one core route this role gained for its own sake.
   A proxy that strips the account prefix on its way here (Coolify's "strip prefixes", with or without an
@@ -143,7 +143,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 - **`worker`**: serves `/health` and `/health/live` only. `src/bootstrap/worker.ts` starts the kernel's `Scheduler`
   (each due time on one worker, holding a Redis lease), the `ProcessSupervisor` (only here and on `all`; a singleton
   process on a lease, a `per-instance` one on every worker) and the queues (`startQueues`), and writes the heartbeat: a
-  Redis key with a time to live. The `admin` role watches for it (`watchForWorker`): with none for two minutes the admin
+  Redis key with a time to live. The `dash` role watches for it (`watchForWorker`): with none for two minutes the admin
   shows "Background work is not running" on every screen (never on `all`), and the error log gets an entry once an
   hour. The untrusted modules' sandbox and its 5-second re-read run in every role (`src/sandbox/`,
   `src/bootstrap/untrusted.ts`).
@@ -181,7 +181,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 
 ## Waiting for migrations (decision 0004 point 13.2)
 
-- Only `admin` or `all` with `MIGRATE_ON_START` migrates. Every other container waits in start-up
+- Only `dash` or `all` with `MIGRATE_ON_START` migrates. Every other container waits in start-up
   (`waitForMigrations`, `src/bootstrap/migrations.ts`), on the kernel's `pendingMigrations`
   (`shade/kernel/upgrades/README.md`): not ready, checking every 5 seconds, for at most `SHADE_MIGRATION_WAIT_MS`
   (5 minutes by default), then it stops with an error naming the first missing migration. It waits for core's first,
@@ -201,7 +201,7 @@ asks `SHADE_HEALTH_PORT` when it is set, `4000` otherwise.
 
 `src/bootstrap/shutdown.ts`, on SIGTERM, SIGINT and a restart the admin asked for (`src/bootstrap/restart.ts`), within
 `SHADE_DRAIN_DELAY_MS` (3 seconds in production, 0 in development and tests) and then `SHADE_STOP_GRACE_MS` (in
-production 120 seconds on `admin` and `all`, which take uploads, and 30 on `public` and `worker`; 30 everywhere else, so
+production 120 seconds on `dash` and `all`, which take uploads, and 30 on `public` and `worker`; 30 everywhere else, so
 Ctrl-C in development is quick), together under the container's stop grace:
 
 1. readiness turns 503 at once, and the background work starts to stop. SHADE's own not-ready answers (`starting`,

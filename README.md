@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="apps/admin/public/brand/shade-logo-white.svg"><img src="apps/admin/public/brand/shade-logo-ink.svg" alt="SHADE" height="40"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="apps/dash/public/brand/shade-logo-white.svg"><img src="apps/dash/public/brand/shade-logo-ink.svg" alt="SHADE" height="40"></picture>
 
 # SHADE
 
@@ -40,8 +40,8 @@ code.
 
 | Path | What it is |
 | --- | --- |
-| `apps/api` | The API (Hono, decision 0003); serves the admin's built files too. One image, roles `admin` (editors, content and data API, MCP) and `public` (account API, and the content API to read tokens). |
-| `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
+| `apps/api` | The API (Hono, decision 0003); serves the admin's built files too. One image, roles `dash` (editors, content and data API, MCP) and `public` (account API, and the content API to read tokens). |
+| `apps/dash` | Nuxt app: the admin screens, a single-page app built to static files. |
 | `shade/` | `@shadestack/core`: everything shared, by feature (services, tables, admin screens, blocks, the module SDK). |
 | `packages/` | `@shadestack/svg`, the SVG allow-list core's media library checks uploads against. |
 | `e2e/` | `@shadestack/e2e`: the browser tests, and the test instance that SHADE's own site and the modules' site tests run against. |
@@ -166,8 +166,8 @@ Geist Mono, come from `geist-font`. The output holds `server.mjs`, `console/`, `
 `/app` does in the image (without `console/install`, which sets up Docker Compose); `SHADE_WORKERD_PATH` names the
 patched `workerd`.
 
-The module, `services.shade.instances.<name>`, per instance: `roles` (`admin`, `public` and `worker` as systemd
-services `shade-<name>-<role>`, or `[ "all" ]`; `admin` alone migrates, as `MIGRATE_ON_START` does); its own system
+The module, `services.shade.instances.<name>`, per instance: `roles` (`dash`, `public` and `worker` as systemd
+services `shade-<name>-<role>`, or `[ "all" ]`; `dash` alone migrates, as `MIGRATE_ON_START` does); its own system
 user, state folder `/var/lib/shade/<name>` in place of `/app/data`, Postgres database (`services.postgresql`, made
 with its three roles by the oneshot `shade-<name>-database` (decision 0007 point 9): SHADE runs as `shade-<name>` over
 the local socket, so no password, and owns nothing; the owner `shade-<name>-owner` (the admin and the console) and the
@@ -176,7 +176,7 @@ backup role `shade-<name>-backup` (the worker) connect over the loopback address
 Valkey as package); `apiUrl`, `dashUrl` and `settings` (any further environment variable, as in `config.ts`; a
 secret's name is refused); `environmentFile` for secrets (`APP_SECRET` and the backup and provider secrets) and
 `redis.passwordFile`, which the Redis server reads too, both read at start; an optional `proxy = "caddy"` with the
-template's routing (`/api/v1/account` to `public`, the rest to `admin`, as `deploy/compose.yml` says). Every service is
+template's routing (`/api/v1/account` to `public`, the rest to `dash`, as `deploy/compose.yml` says). Every service is
 hardened: `ProtectSystem=strict` with only the state folder writable, `PrivateTmp`, `NoNewPrivileges`, no
 capabilities, memory limits from the small-server budget, never `MemoryDenyWriteExecute`. Readiness and shutdown are
 the image's: `/health` answers the same and `SIGTERM` drains the same.
@@ -207,7 +207,7 @@ RG Digital made the name SHADE and its logo. See [BRAND.md](BRAND.md).
 How the licence is kept (decision 0001 point 26): `package.json` `license` is `Apache-2.0` everywhere, and each
 repository has the Apache License as `LICENSE` and SHADE's `NOTICE`. `pnpm release:packages` refuses a package with
 another `license` or a licence file of its own, and checks that every packed tarball carries `LICENSE` and `NOTICE`.
-`apps/admin/LICENSE` (the MIT notice of the Nuxt UI dashboard template) stays, and `NOTICE` names it. The admin's About
+`apps/dash/LICENSE` (the MIT notice of the Nuxt UI dashboard template) stays, and `NOTICE` names it. The admin's About
 screen shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`). Contributions are
 signed off under the Developer Certificate of Origin (`git commit -s`, [CONTRIBUTING.md](CONTRIBUTING.md)). Before a
 repository goes public its whole history is scanned for secrets: `shade` on 19 October 2026 with gitleaks, with no real
