@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { moduleContentSources } from '@shadestack/core/installed'
 import type { Config } from '../../config.ts'
-import { adminPolicy } from '../csp.ts'
+import { dashPolicy } from '../csp.ts'
 import type { Ctx } from '../env.ts'
 
 /*
@@ -53,7 +53,7 @@ async function fileAt(root: string, path: string): Promise<string | null> {
 
 /** The admin screens' files, and their page for every other path. */
 export function screens(config: Config) {
-  const root = normalize(config.ADMIN_DIST)
+  const root = normalize(config.DASH_DIST)
 
   // Kept per file and framed origins: the policy lets the admin frame what modules' screens frame (a preview server),
   // whose address is a setting.
@@ -63,7 +63,7 @@ export function screens(config: Config) {
     if (cached) return cached
     const body = new Uint8Array(await readFile(file))
     const html = new TextDecoder().decode(body)
-    const policy = adminPolicy({ html, mediaBaseUrl: config.storageBaseUrl, frameOrigins, sources: moduleContentSources('admin') })
+    const policy = dashPolicy({ html, mediaBaseUrl: config.storageBaseUrl, frameOrigins, sources: moduleContentSources('admin') })
     const result = { body, policy }
     pages.set(key, result)
     return result

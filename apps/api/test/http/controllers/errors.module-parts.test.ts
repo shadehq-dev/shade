@@ -94,7 +94,7 @@ describe('the route among the admin’s routes', () => {
 
   it('refuses a report another site’s page sends, before anything is read', async () => {
     // postgres.js connects lazily: the origin check answers before the database is touched.
-    const runtime = testRuntime({ ADMIN_DIST: dist, SHADE_API_URL: 'https://admin.example.test' })
+    const runtime = testRuntime({ DASH_DIST: dist, SHADE_API_URL: 'https://admin.example.test' })
     const api = createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => 'https://www.example.test' }))
     const response = await api.request('/api/errors/module-parts', { method: 'POST', body: JSON.stringify(report), headers: { 'content-type': 'application/json', 'origin': 'https://evil.example' } })
     expect(response.status).toBe(403)

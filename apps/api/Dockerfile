@@ -28,15 +28,15 @@ COPY docs/releases/operator-steps.json docs/releases/operator-steps.json
 # Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`. hadolint
 # cannot see that version through `$(…)`, so DL3016 (pin versions in npm) is off for this line only.
 # hadolint ignore=DL3016
-RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile --filter "@shadestack/api..." --filter "@shadestack/admin..."
+RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile --filter "@shadestack/api..." --filter "@shadestack/dash..."
 # The admin screens → apps/dash/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
 # in /out/app, at the versions the repository uses.
-RUN pnpm --filter @shadestack/admin build \
+RUN pnpm --filter @shadestack/dash build \
  && pnpm --filter @shadestack/api build \
  && mkdir -p /out/app \
  && cp -r apps/api/dist/. /out/app/ \
- && cp -r apps/dash/.output/public /out/app/admin \
+ && cp -r apps/dash/.output/public /out/app/dash \
  && SHARP=$(node -p "require('./apps/api/node_modules/sharp/package.json').version") \
  && WORKERD=$(node -p "require('./apps/api/node_modules/workerd/package.json').version") \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
@@ -75,7 +75,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4000 \
-    ADMIN_DIST=/app/admin \
+    DASH_DIST=/app/dash \
     MIGRATIONS_DIR=/app/migrations \
     OPERATOR_STEPS_FILE=/app/releases/operator-steps.json \
     LOCALES_DIR=/app/locales \

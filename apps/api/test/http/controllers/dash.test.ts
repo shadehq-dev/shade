@@ -26,7 +26,7 @@ afterAll(() => rmSync(dist, { recursive: true, force: true }))
 
 // postgres.js connects lazily: none of these requests touches the database (the Site URL setting is given).
 function app(env: Record<string, string> = {}) {
-  const runtime = testRuntime({ ADMIN_DIST: dist, ...env })
+  const runtime = testRuntime({ DASH_DIST: dist, ...env })
   return createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', dashFrames: async () => ['https://www.example.test'] }))
 }
 

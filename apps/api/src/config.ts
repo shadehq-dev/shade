@@ -144,7 +144,7 @@ const Env = z.object({
   STORAGE_S3_FORCE_PATH_STYLE: bool.default(false).describe('Addresses the bucket as <endpoint>/<bucket> instead of <bucket>.<endpoint>, for a service that needs it (RustFS, MinIO).'),
   STORAGE_S3_PREFIX: z.string().default('').describe('A folder inside the media bucket that every file is stored under. Empty: the bucket\'s root.'),
 
-  ADMIN_DIST: z.string().default('../dash/.output/public').describe('The admin\'s built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin.'),
+  DASH_DIST: z.string().default('../dash/.output/public').describe('The admin\'s built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/dash.'),
 
   MIGRATE_ON_START: bool.default(false).describe('Whether this container applies core\'s and the modules\' migrations when it starts: true on the admin container only.'),
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations').describe('Core\'s migrations: the image puts them in /app/migrations. Only needed when running the built API outside the image.'),
@@ -840,7 +840,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { rele
   const refusal = devModulesRefusal(env.NODE_ENV, devModules)
   if (refusal) return { problems: [refusal] }
   // The env file (env-file.ts) never where SHADE serves files from.
-  const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.MODULE_PACKAGES_DIR]
+  const served = [value.DASH_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.MODULE_PACKAGES_DIR]
   const exposed = envFiles(env.SHADE_ENV_FILE).map(file => servedFolderProblem(file, served)).find(Boolean) ?? null
   if (exposed) return { problems: [exposed] }
   const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
@@ -853,7 +853,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { rele
   return { config: {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
-    ADMIN_DIST: resolve(value.ADMIN_DIST),
+    DASH_DIST: resolve(value.DASH_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
     OPERATOR_STEPS_FILE: resolve(value.OPERATOR_STEPS_FILE),
     LOCALES_DIR: resolve(value.LOCALES_DIR),
