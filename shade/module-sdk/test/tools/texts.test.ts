@@ -50,9 +50,9 @@ describe('a module’s texts in both admin languages', () => {
     expect(problems).toEqual(expect.arrayContaining([
       'nl.json lacks devProbe.title',
       // Text like HTML: the admin's i18n refuses the whole file, and every text of the language shows as its key.
-      'nl.json\'s devProbe.sidebar looks like HTML (<n…): the admin refuses the whole file, so write it without angle brackets',
+      'nl.json\'s devProbe.sidebar looks like HTML (<n…): the dash refuses the whole file, so write it without angle brackets',
       // A bare @ is a link to another text there: refused the same way. Written {'@'}, it is fine.
-      'nl.json\'s devProbe.help has a bare @: the admin refuses the whole file, so write it {\'@\'}',
+      'nl.json\'s devProbe.help has a bare @: the dash refuses the whole file, so write it {\'@\'}',
       'labels.nl.json lacks "Body"',
       'labels.nl.json has "Gone", which no definition shows',
       'errors.nl.json lacks "Note not found"',
