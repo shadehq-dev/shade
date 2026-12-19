@@ -92,7 +92,7 @@ describe('shade install\'s files', () => {
     expect(read('caddy/Caddyfile')).toContain(`acme_ca ${LETS_ENCRYPT}`)
     const settings = parseEnv(read('.env'))
     expect(settings).toMatchObject({ COMPOSE_PROJECT_NAME: 'shade', COMPOSE_PROFILES: 'proxy', SHADE_IMAGE: IMAGE, SHADE_PROFILE: 'split', SHADE_API_DOMAIN: 'api.example.com' })
-    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_admin [0-9a-f]{64}\n$/)
+    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_dash [0-9a-f]{64}\n$/)
     for (const secret of ['shade-db-password', 'shade-db-owner-password', 'shade-db-backup-password', 'postgres-password', 'rehearsal-password', 'caddy/lb-cookie']) {
       for (const file of ['.env', 'compose.yml', 'caddy/Caddyfile']) expect(read(file), `${secret} in ${file}`).not.toContain(read(secret))
     }
@@ -182,7 +182,7 @@ describe('shade update\'s files', () => {
     expect(read('caddy/lb-cookie')).toBe(secret)
     rmSync(join(dir, 'caddy', 'lb-cookie'))
     expect(run('--refresh', '--image', IMAGE)).toBe(0)
-    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_admin [0-9a-f]{64}\n$/)
+    expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_dash [0-9a-f]{64}\n$/)
     expect(read('caddy/lb-cookie')).not.toBe(secret)
     expect(owners.get('caddy/lb-cookie')).toEqual(OWNERS.caddy)
   })

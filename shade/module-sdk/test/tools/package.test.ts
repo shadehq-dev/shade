@@ -318,8 +318,8 @@ describe('packaging a module (decision 0011)', () => {
 
   it('builds Tailwind’s own keyframes, and refuses a global name of the module’s own without its prefix (decision 0012)', async () => {
     const dir = join(scratch, 'spin-probe')
-    mkdirSync(join(dir, 'admin'), { recursive: true })
-    const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
+    mkdirSync(join(dir, 'dash'), { recursive: true })
+    const page = (style: string) => writeFileSync(join(dir, 'dash', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
     // `@keyframes spin` in the module's <style> would redefine the admin's spinner on every screen.
     page('@keyframes spin { to { opacity: 0 } }')
     await expect(compileDashPages(dir, 'spin-probe', ['dash/Spin.vue'])).rejects.toThrow(/module "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)

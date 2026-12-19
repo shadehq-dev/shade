@@ -128,7 +128,6 @@
   "search_documents": {
     "select": [
       "accounts",
-      "dash-shell",
       "audit",
       "backups",
       "business",
@@ -136,6 +135,7 @@
       "consent",
       "contacts",
       "content",
+      "dash-shell",
       "delivery",
       "email",
       "errors",
@@ -163,20 +163,6 @@
     ],
     "delete": [
       "search"
-    ]
-  },
-  "dashboard_layouts": {
-    "select": [
-      "dash-shell"
-    ],
-    "insert": [
-      "dash-shell"
-    ],
-    "update": [
-      "dash-shell"
-    ],
-    "delete": [
-      "dash-shell"
     ]
   },
   "audit_log": {
@@ -529,6 +515,20 @@
     ],
     "delete": [
       "content"
+    ]
+  },
+  "dashboard_layouts": {
+    "select": [
+      "dash-shell"
+    ],
+    "insert": [
+      "dash-shell"
+    ],
+    "update": [
+      "dash-shell"
+    ],
+    "delete": [
+      "dash-shell"
     ]
   },
   "build_hook_deliveries": {

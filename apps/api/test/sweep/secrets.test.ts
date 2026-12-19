@@ -17,7 +17,7 @@ let base: string
 beforeAll(() => {
   base = mkdtempSync(join(tmpdir(), 'shade-secrets-'))
   mkdirSync(join(base, 'dash', '_nuxt'), { recursive: true })
-  writeFileSync(join(base, 'dash', 'index.html'), '<!DOCTYPE html><html><head></head><body>admin</body></html>')
+  writeFileSync(join(base, 'dash', 'index.html'), '<!DOCTYPE html><html><head></head><body>dash</body></html>')
   mkdirSync(join(base, 'uploads', 'media'), { recursive: true })
   writeFileSync(join(base, 'uploads', 'media', 'photo.png'), 'a stored file')
   writeFileSync(join(base, '.env'), SECRET)

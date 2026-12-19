@@ -25,7 +25,7 @@ describe('SHADE_ENV_FILE', () => {
   })
 
   it('may not lie in a folder SHADE serves', () => {
-    const served = ['/app/admin', '/app/data/uploads', '/app/data/module-packages']
+    const served = ['/app/dash', '/app/data/uploads', '/app/data/module-packages']
     expect(servedFolderProblem('/app/data/uploads/shade.env', served)).toMatch(/is inside \/app\/data\/uploads, which SHADE serves/)
     expect(servedFolderProblem('/app/dash/sub/.env', served)).toMatch(/inside \/app\/dash/)
     expect(servedFolderProblem('/etc/shade/shade.env', served)).toBeNull()

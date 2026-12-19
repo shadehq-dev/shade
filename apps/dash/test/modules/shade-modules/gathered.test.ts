@@ -3,7 +3,7 @@ import { gatheredList } from '../../../modules/shade-modules/gathered.ts'
 
 describe('a gathered list of core features’ admin files', () => {
   it('imports each file and marks its items with their feature, with forward slashes on every system', () => {
-    const contents = gatheredList('inbox', [{ file: 'C:\\shade\\modules\\ai\\ai\\admin\\inbox.ts', feature: 'ai' }, { file: '/shade/features/forms/dash/inbox.ts', feature: 'forms' }])
+    const contents = gatheredList('inbox', [{ file: 'C:\\shade\\modules\\ai\\ai\\dash\\inbox.ts', feature: 'ai' }, { file: '/shade/features/forms/dash/inbox.ts', feature: 'forms' }])
     expect(contents).toBe([
       'import inbox0 from "C:/shade/modules/ai/ai/dash/inbox.ts"',
       'import inbox1 from "/shade/features/forms/dash/inbox.ts"',

@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIELD_TYPES } from '@shadestack/core/fields'
-import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '@shadestack/core/testing'
+import { ADMIN_HOST_COMPONENTS, DASH_HOST_IMPORTS } from '@shadestack/core/testing'
 import { describe, expect, it } from 'vitest'
 
 /*
- * Server packages' admin pages are compiled against ADMIN_HOST_IMPORTS (shared/dash-host.ts in core, roadmap 15.3)
+ * Server packages' admin pages are compiled against DASH_HOST_IMPORTS (shared/dash-host.ts in core, roadmap 15.3)
  * and read those names from the admin's host (app/module-host.ts). A name the host lacks would be undefined in a page.
  * The components they build their forms with (ADMIN_HOST_COMPONENTS, decision 0012) are found by name among the
  * admin's own; a name the admin lacks would render nothing.
@@ -23,18 +23,18 @@ describe('the admin’s host for plugin pages', () => {
     const host = readFileSync(new URL('../../app/module-host.ts', import.meta.url), 'utf8')
     const block = host.slice(host.indexOf('imports: {'), host.indexOf('\n    }\n', host.indexOf('imports: {')))
     const provided = [...block.matchAll(/^\s+(\$?\w+)(?:,|:|$)/gm)].map(match => match[1]).filter(name => name !== 'imports')
-    expect(provided.sort()).toEqual([...ADMIN_HOST_IMPORTS].sort())
+    expect(provided.sort()).toEqual([...DASH_HOST_IMPORTS].sort())
   })
 
   it('has every component it promises plugins’ forms, among them every field kind’s editor', () => {
     // The admin's own components (app/components, Nuxt's names drop a folder prefix the file repeats: field/FieldForm),
-    // and the field kinds' editors (shade/modules/content/fields/<kind>/admin).
+    // and the field kinds' editors (shade/modules/content/fields/<kind>/dash).
     const fieldsDir = join(root, 'shade/modules/content/fields')
     const known = new Set([
       ...vueNames(join(root, 'apps/dash/app/components')),
       ...readdirSync(fieldsDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).flatMap((entry) => {
         try {
-          return vueNames(join(fieldsDir, entry.name, 'admin'))
+          return vueNames(join(fieldsDir, entry.name, 'dash')))
         } catch {
           return []
         }

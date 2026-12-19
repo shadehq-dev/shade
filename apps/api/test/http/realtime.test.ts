@@ -193,7 +193,7 @@ describe('realtime updates of modules’ route answers (decision 0014 point 11)'
 
   it('answers as usual while the optional realtime capability is off, and keeps how many streams one address opens in check', async () => {
     const { api } = app()
-    await test.owner.update(tables.moduleCapabilities).set({ state: 'skipped', reason: 'dash' }).where(and(eq(tables.moduleCapabilities.module, 'live-echo'), eq(tables.moduleCapabilities.capability, 'realtime')))
+    await test.owner.update(tables.moduleCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.moduleCapabilities.module, 'live-echo'), eq(tables.moduleCapabilities.capability, 'realtime')))
     const off = await stream(api, '/note?id=n1')
     expect(off.headers.get('content-type')).toContain('application/json')
     await test.owner.update(tables.moduleCapabilities).set({ state: 'active' })

@@ -41,7 +41,7 @@ describe('pnpm dev:check (scripts/dev-check.mjs)', () => {
       log: quiet
     })
     expect(result.ok).toBe(false)
-    expect(result.message).toMatch(/^Not up: admin \(no answer within 1s\)/)
+    expect(result.message).toMatch(/^Not up: dash \(no answer within 1s\)/)
     expect(result.message).toContain(`listening on ${api}`)
     expect(await answers(`http://localhost:${api}/health`)).toBe(false)
   })
