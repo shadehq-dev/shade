@@ -8,7 +8,7 @@ import { Scanner } from '@tailwindcss/oxide'
 import { build, type Plugin } from 'esbuild'
 import * as Vue from 'vue'
 import { compileScript, compileStyle, compileTemplate, parse, rewriteDefault } from 'vue/compiler-sfc'
-import { DASH_HOST_GLOBAL, ADMIN_HOST_IMPORTS, DASH_STYLE_PATH, ADMIN_VUE_IMPORTS, dashModulePath } from '../../modules/packages/packages/shared/dash-host.ts'
+import { DASH_HOST_GLOBAL, DASH_HOST_IMPORTS, DASH_STYLE_PATH, DASH_VUE_IMPORTS, dashModulePath } from '../../modules/packages/packages/shared/dash-host.ts'
 import { scopeStylesheet } from './scope-css.ts'
 
 /*
@@ -16,7 +16,7 @@ import { scopeStylesheet } from './scope-css.ts'
  * admin imports at runtime. It brings no Vue, Nuxt UI or composables of its own:
  * - `vue` is a module that reads the admin's Vue from the host global (shared/dash-host.ts), so the page and the
  *   admin share one Vue; its `resolveComponent` finds the admin's components (Nuxt UI's, SHADE's) by name;
- * - the auto-imported names (ADMIN_VUE_IMPORTS, ADMIN_HOST_IMPORTS) become reads from that host too, only where a
+ * - the auto-imported names (DASH_VUE_IMPORTS, DASH_HOST_IMPORTS) become reads from that host too, only where a
  *   page uses them without declaring them itself (esbuild's `inject`);
  * - everything else a page imports (its own components, its shared part, zod) is bundled.
  * Its CSS: the Tailwind classes its files use, compiled against the admin's theme (dash-theme.css) without the theme
@@ -37,7 +37,7 @@ const hostModules: Record<string, string> = {
     `export const resolveComponent = globalThis.${DASH_HOST_GLOBAL}.resolveComponent`,
     'export default V'
   ].join('\n'),
-  [HOST]: `export const { ${ADMIN_HOST_IMPORTS.join(', ')} } = globalThis.${DASH_HOST_GLOBAL}.imports`
+  [HOST]: `export const { ${DASH_HOST_IMPORTS.join(', ')} } = globalThis.${DASH_HOST_GLOBAL}.imports`
 }
 
 /** `vue`, `#imports` and the host itself resolve to the modules above. */
@@ -129,7 +129,7 @@ export async function compileDashPages(dir: string, name: string, pageFiles: rea
   // `inject` takes a file: the auto-imported names, re-exported from the host.
   const shimDir = mkdtempSync(join(tmpdir(), 'shade-admin-'))
   const shim = join(shimDir, 'auto-imports.js')
-  writeFileSync(shim, `export { ${ADMIN_VUE_IMPORTS.join(', ')} } from 'vue'\nexport { ${ADMIN_HOST_IMPORTS.join(', ')} } from '${HOST}'\n`)
+  writeFileSync(shim, `export { ${DASH_VUE_IMPORTS.join(', ')} } from 'vue'\nexport { ${DASH_HOST_IMPORTS.join(', ')} } from '${HOST}'\n`)
   try {
     const outdir = join(dir, '.dash-dist')
     const result = await build({

@@ -6,7 +6,7 @@ import ModuleScope from '~/components/module/ModuleScope.vue'
 /*
  * The host for server packages' admin pages (roadmap 15.3). A page compiled by `shade-module build` brings no Vue,
  * components or composables of its own: it reads them from this global, set before the admin imports a page
- * (useModulePackages). The names in `imports` are exactly ADMIN_HOST_IMPORTS (shared/dash-host.ts in core);
+ * (useModulePackages). The names in `imports` are exactly DASH_HOST_IMPORTS (shared/dash-host.ts in core);
  * module-host.test.ts checks that.
  */
 

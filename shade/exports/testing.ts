@@ -56,7 +56,7 @@ export type { TokenCall } from '../modules/team/team/server/token-requests.ts'
 export { checkAlerts } from '../modules/errors/errors/server/alerts.ts'
 
 // The admin's host components and imports for module screens.
-export { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS } from '../modules/packages/packages/shared/index.ts'
+export { DASH_HOST_COMPONENTS, DASH_HOST_IMPORTS } from '../modules/packages/packages/shared/index.ts'
 
 // The record entity of core's tests (RS5b): `test-entities.widgets`, for the browser tests' server to register too.
 export { CREATE_WIDGETS_TABLE, widgetsEntity, widgetsTable } from '../test/testing/fixtures/entities.ts'

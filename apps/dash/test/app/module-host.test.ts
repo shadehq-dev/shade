@@ -2,13 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIELD_TYPES } from '@shadestack/core/fields'
-import { ADMIN_HOST_COMPONENTS, DASH_HOST_IMPORTS } from '@shadestack/core/testing'
+import { DASH_HOST_COMPONENTS, DASH_HOST_IMPORTS } from '@shadestack/core/testing'
 import { describe, expect, it } from 'vitest'
 
 /*
  * Server packages' admin pages are compiled against DASH_HOST_IMPORTS (shared/dash-host.ts in core, roadmap 15.3)
  * and read those names from the admin's host (app/module-host.ts). A name the host lacks would be undefined in a page.
- * The components they build their forms with (ADMIN_HOST_COMPONENTS, decision 0012) are found by name among the
+ * The components they build their forms with (DASH_HOST_COMPONENTS, decision 0012) are found by name among the
  * admin's own; a name the admin lacks would render nothing.
  */
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -34,15 +34,15 @@ describe('the admin’s host for plugin pages', () => {
       ...vueNames(join(root, 'apps/dash/app/components')),
       ...readdirSync(fieldsDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).flatMap((entry) => {
         try {
-          return vueNames(join(fieldsDir, entry.name, 'dash')))
+          return vueNames(join(fieldsDir, entry.name, 'dash'))
         } catch {
           return []
         }
       })
     ])
-    expect(ADMIN_HOST_COMPONENTS.filter(name => !known.has(name))).toEqual([])
+    expect(DASH_HOST_COMPONENTS.filter(name => !known.has(name))).toEqual([])
     const editors = new Set(Object.values(FIELD_TYPES).map(type => type.component))
-    expect([...editors].filter(name => !(ADMIN_HOST_COMPONENTS as readonly string[]).includes(name))).toEqual([])
-    expect(ADMIN_HOST_COMPONENTS).toEqual(expect.arrayContaining(['FieldForm', 'FieldRenderer']))
+    expect([...editors].filter(name => !(DASH_HOST_COMPONENTS as readonly string[]).includes(name))).toEqual([])
+    expect(DASH_HOST_COMPONENTS).toEqual(expect.arrayContaining(['FieldForm', 'FieldRenderer']))
   })
 })

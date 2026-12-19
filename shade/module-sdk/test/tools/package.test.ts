@@ -296,7 +296,7 @@ describe('packaging a module (decision 0011)', () => {
     const chunks = Object.entries(files).filter(([path]) => path.startsWith('dash-dist/chunks/')).map(([, text]) => text).join('\n')
     expect(chunks).toContain('globalThis.__shadeDash.imports')
     expect(chunks).toContain('globalThis.__shadeDash.resolveComponent')
-    // Its forms are the admin's own field components, found by name on the host (ADMIN_HOST_COMPONENTS).
+    // Its forms are the admin's own field components, found by name on the host (DASH_HOST_COMPONENTS).
     expect(files['dash-dist/dash/FormPage.mjs']).toContain('"FieldForm"')
     expect(files['dash-dist/dash/SettingsSection.mjs']).toContain('"FieldForm"')
     // Admin parts ask nothing: they act in the admin with the editor's own rights, listed for information only

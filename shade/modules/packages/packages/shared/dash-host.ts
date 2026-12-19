@@ -16,7 +16,7 @@ export const DASH_HOST_GLOBAL = '__shadeDash'
  * Vue's names a page may use without importing them (the rest of Vue only through `import … from 'vue'`).
  * `resolveComponent` is the host's: it finds the admin's components by name (for render functions, table cells).
  */
-export const ADMIN_VUE_IMPORTS = [
+export const DASH_VUE_IMPORTS = [
   'computed', 'defineAsyncComponent', 'defineComponent', 'h', 'inject', 'isRef', 'markRaw', 'nextTick', 'onActivated',
   'onBeforeMount', 'onBeforeUnmount', 'onDeactivated', 'onMounted', 'onUnmounted', 'provide', 'reactive', 'readonly',
   'ref', 'resolveComponent', 'shallowRef', 'toRef', 'toRefs', 'toValue', 'unref', 'useAttrs', 'useId', 'useSlots',
@@ -28,7 +28,7 @@ export const ADMIN_VUE_IMPORTS = [
  * (permissions, confirmations, API errors, the session, languages, media). The admin provides exactly these
  * (apps/dash/app/utils/plugin-host.ts); a test checks both lists match.
  */
-export const ADMIN_HOST_IMPORTS = [
+export const DASH_HOST_IMPORTS = [
   // Nuxt, Nuxt UI, i18n, VueUse
   '$fetch', 'createError', 'definePageMeta', 'navigateTo', 'refDebounced', 'useAsyncData', 'useColorMode', 'useEventListener', 'useFetch',
   'useHead', 'useI18n', 'useNuxtApp', 'useOverlay', 'useRoute', 'useRouter', 'useSeoMeta', 'useState', 'useToast',
@@ -68,7 +68,7 @@ export const ADMIN_HOST_IMPORTS = [
  *   (other modules' entry actions or chips for an entry, batch E4: the website editor shows them in its header). The contract
  *   (module-sdk/contract.json) says which are still experimental.
  */
-export const ADMIN_HOST_COMPONENTS = [
+export const DASH_HOST_COMPONENTS = [
   'DashFormGrid', 'DashTopBar', 'EntityForm', 'EntityList', 'FieldForm', 'FieldRenderer', 'RelativeTime',
   'BarChart', 'ConnectionCard', 'ContactPanelList', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'ModuleEntrySlots', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
   'StatusBadge', 'Timeline',
