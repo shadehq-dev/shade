@@ -583,11 +583,12 @@ export function otlpHeaders(text: string): Record<string, string> | null {
   return headers
 }
 
-/** What is wrong with the addresses, or null: an address has a path, a query or a scheme other than http(s). */
+/** What is wrong with the addresses, or null: an address has a path, a query or a scheme other than http(s), and a host never holds a comma — one there means a list of addresses slipped in (Coolify's SERVICE_FQDN_* with several domains on one service is comma-separated, coollabsio/coolify#10824). */
 export function addressProblem(apiUrl: string, adminUrl: string): string | null {
   for (const [name, value] of [['SHADE_API_URL', apiUrl], ['SHADE_ADMIN_URL', adminUrl]] as const) {
     const url = new URL(value)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return `${name} must start with https:// (or http:// for a local address)`
+    if (url.host.includes(',')) return `${name} is a list of addresses ("${url.host}"), not one: set it to a single address, such as https://admin.example.com`
     if (url.pathname !== '/' || url.search || url.hash) return `${name} must be an address without a path, such as https://admin.example.com`
   }
   return null
