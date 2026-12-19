@@ -10,7 +10,7 @@ import { createOtel } from '../../src/telemetry/otel.ts'
 export function inMemoryOtel() {
   const spans = new InMemorySpanExporter()
   const logs = new InMemoryLogRecordExporter()
-  const { driver, flush, stop } = createOtel({ serviceName: 'shade-test', role: 'admin', spanProcessors: [new SimpleSpanProcessor({ exporter: spans })], logProcessors: [new SimpleLogRecordProcessor({ exporter: logs })] })
+  const { driver, flush, stop } = createOtel({ serviceName: 'shade-test', role: 'dash', spanProcessors: [new SimpleSpanProcessor({ exporter: spans })], logProcessors: [new SimpleLogRecordProcessor({ exporter: logs })] })
   const restore = configureTrace(driver)
   return {
     spans,
