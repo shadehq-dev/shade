@@ -19,7 +19,7 @@ const check = async (dir: string) => {
 
 describe('a module’s texts in both admin languages', () => {
   it('collects definition texts, not translation keys, and fixed server messages, not filled-in ones', () => {
-    const collection = { labels: { singular: 'Note', plural: 'Notes' }, admin: { group: 'bookings.group' }, fields: [{ label: 'Text', options: [{ label: 'One' }] }] }
+    const collection = { labels: { singular: 'Note', plural: 'Notes' }, dash: { group: 'bookings.group' }, fields: [{ label: 'Text', options: [{ label: 'One' }] }] }
     expect(definitionTexts([collection])).toEqual(['Note', 'Notes', 'One', 'Text'])
     mkdirSync(join(scratch, 'messages', 'server'), { recursive: true })
     writeFileSync(join(scratch, 'messages', 'server', 'x.ts'), 'throw notFound(\'Note not found\')\nthrow validation(`Too many: ${n}`)\nconst issue = { message: \'Use a date\' }\n')
@@ -38,8 +38,8 @@ describe('a module’s texts in both admin languages', () => {
   it('says what is missing or left over', async () => {
     const copy = join(scratch, 'broken')
     cpSync(probe, copy, { recursive: true })
-    writeFileSync(join(copy, 'admin', 'locales', 'labels.nl.json'), JSON.stringify({ 'Probe': 'Proef', 'Probe item': 'Proefitem', 'Probe items': 'Proefitems', 'Title': 'Titel', 'Gone': 'Weg' }))
-    writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>', help: 'Mail naam@voorbeeld.test', note: 'Mail naam{\'@\'}voorbeeld.test' } }))
+    writeFileSync(join(copy, 'dash', 'locales', 'labels.nl.json'), JSON.stringify({ 'Probe': 'Proef', 'Probe item': 'Proefitem', 'Probe items': 'Proefitems', 'Title': 'Titel', 'Gone': 'Weg' }))
+    writeFileSync(join(copy, 'dash', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>', help: 'Mail naam@voorbeeld.test', note: 'Mail naam{\'@\'}voorbeeld.test' } }))
     writeFileSync(join(copy, 'server', 'refuse.ts'), [
       'export const refuse = () => notFound(\'Note not found\')',
       // By key (decision 0003 point 19): the module's own key, in its admin texts; another's is refused.
