@@ -154,7 +154,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       requestId,
       vault,
       apiUrl: config.apiUrl,
-      adminUrl: config.adminUrl,
+      dashUrl: config.dashUrl,
       accountUrl: config.accountUrl,
       providerUrls: config.providerUrls,
       internalSmtp: config.SHADE_SMTP_ALLOW_INTERNAL,

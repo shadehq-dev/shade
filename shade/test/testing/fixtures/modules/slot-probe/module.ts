@@ -1,4 +1,4 @@
-import { assertCan, assertModuleAdmin, defineModule, validation } from '@shadestack/module-sdk/server'
+import { assertCan, assertModuleDash, defineModule, validation } from '@shadestack/module-sdk/server'
 import * as z from 'zod'
 import { collectionTables } from './server/collections.generated.sql.ts'
 import { slotNotes } from './shared/collections.ts'
@@ -23,7 +23,7 @@ const EchoInput = z.object({ name: z.string().trim().min(1, 'Fill in a name').ma
  * page, whose form is built from the admin host's field components; three dashboard widgets (one for every editor,
  * one for admins only, one that throws while it sets up); a panel beside the notes' editor, for admins only, that
  * reads the entry and changes it through the API, and one that throws while it renders; a settings section, for
- * admins only, whose check goes through a route only admins may call (`assertModuleAdmin`), and one that throws once
+ * admins only, whose check goes through a route only admins may call (`assertModuleDash`), and one that throws once
  * mounted. Two team roles on the Roles screen (module roles): a lead, who holds `read` always and `write` by default and
  * manages the leads and helpers, and a helper. The browser tests install it as a package, switched off (e2e/server.ts);
  * its spec switches it on and off again; its roles stay while it is off. No instance ever has it.
@@ -34,7 +34,7 @@ export default defineModule({
   shade: '*',
   description: 'Test only: a module in every place of the admin.',
   // What it may do (decision 0011): what its parts need, declared.
-  capabilities: { http: {}, adminPlaces: {}, teamRoles: {} },
+  capabilities: { http: {}, dashPlaces: {}, teamRoles: {} },
   permissions: {
     actions: ACTIONS,
     roles: {
@@ -62,31 +62,31 @@ export default defineModule({
         method: 'POST',
         path: '/check',
         handler: async (ctx) => {
-          assertModuleAdmin(ctx)
+          assertModuleDash(ctx)
           return { ok: true }
         }
       }
     ]
   },
   admin: {
-    locales: 'admin/locales',
-    pages: [{ path: '/modules/slot-probe/form', name: 'slot-probe-form', file: 'admin/FormPage.vue' }],
+    locales: 'dash/locales',
+    pages: [{ path: '/modules/slot-probe/form', name: 'slot-probe-form', file: 'dash/FormPage.vue' }],
     sidebar: {
       group: { label: 'slotProbe.group', icon: 'i-lucide-flask-round', section: 'insights' },
       entries: [{ label: 'slotProbe.sidebar', icon: 'i-lucide-text-cursor-input', to: '/modules/slot-probe/form', requires: 'slot-probe.read' }]
     },
     widgets: [
-      { id: 'everyone', label: 'slotProbe.widgets.everyone', file: 'admin/EveryoneWidget.vue', requires: 'content.read', size: 'medium' },
-      { id: 'admins', label: 'slotProbe.widgets.admins', file: 'admin/AdminsWidget.vue', requires: 'slot-probe.read' },
-      { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'content.read', size: 'wide' }
+      { id: 'everyone', label: 'slotProbe.widgets.everyone', file: 'dash/EveryoneWidget.vue', requires: 'content.read', size: 'medium' },
+      { id: 'admins', label: 'slotProbe.widgets.admins', file: 'dash/AdminsWidget.vue', requires: 'slot-probe.read' },
+      { id: 'broken', label: 'slotProbe.widgets.broken', file: 'dash/BrokenWidget.vue', requires: 'content.read', size: 'wide' }
     ],
     panels: [
-      { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['slot-probe-notes'], requires: 'slot-probe.read' },
-      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'admin/BrokenPanel.vue', collections: ['slot-probe-notes'], requires: 'slot-probe.read' }
+      { id: 'facts', label: 'slotProbe.panel', file: 'dash/FactsPanel.vue', collections: ['slot-probe-notes'], requires: 'slot-probe.read' },
+      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'dash/BrokenPanel.vue', collections: ['slot-probe-notes'], requires: 'slot-probe.read' }
     ],
     settings: [
-      { id: 'general', label: 'slotProbe.settings.title', file: 'admin/SettingsSection.vue' },
-      { id: 'broken', label: 'slotProbe.brokenSettings', file: 'admin/BrokenSettings.vue' }
+      { id: 'general', label: 'slotProbe.settings.title', file: 'dash/SettingsSection.vue' },
+      { id: 'broken', label: 'slotProbe.brokenSettings', file: 'dash/BrokenSettings.vue' }
     ]
   }
 })

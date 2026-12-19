@@ -1,4 +1,4 @@
-import { forbidden, getAlertRules, listAlerts, listErrors, listFailedEventDeliveries, moduleHasAdminPart, reportModulePartError, reportSiteError, resendFailedEventDelivery, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
+import { forbidden, getAlertRules, listAlerts, listErrors, listFailedEventDeliveries, moduleHasDashPart, reportModulePartError, reportSiteError, resendFailedEventDelivery, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
 import { LIMITS } from '../limits.ts'
 import { ErrorListQuery, EventDeliveriesQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import type { MiddlewareHandler } from 'hono'
@@ -53,6 +53,6 @@ export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
  * POST /api/errors/module-parts; decision 0012): any signed-in editor, for a part an installed module has. Answers 204.
  */
 export async function reportPart(c: Ctx) {
-  await reportModulePartError(c.var.ctx, await body(c, ModulePartErrorInput), moduleHasAdminPart)
+  await reportModulePartError(c.var.ctx, await body(c, ModulePartErrorInput), moduleHasDashPart)
   return c.body(null, 204)
 }

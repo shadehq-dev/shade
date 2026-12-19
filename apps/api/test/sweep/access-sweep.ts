@@ -95,7 +95,7 @@ export function accessSweep(file: string): void {
         // The approval flow's routes are served too (decision 0011 point 6): only admins reach them.
         SHADE_PACKAGE_APPROVAL: 'true'
       }, { redis: memoryRedis() })
-      Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, adminFrames: async () => [], plugins: async () => loaded })
+      Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, dashFrames: async () => [], plugins: async () => loaded })
       Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
       Object.defineProperty(runtime, 'accountAuth', { value: createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.accountUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
       api = createApp(runtime)

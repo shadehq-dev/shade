@@ -17,7 +17,7 @@ const load = async () => loaded ??= await import('./auth.ts')
 
 /** The team's sign-in, made by `createTeamAuth`: an opaque handle for the functions below. */
 export interface TeamAuth {
-  /** Where the team signs in and passkeys are bound (`SHADE_ADMIN_URL`). */
+  /** Where the team signs in and passkeys are bound (`SHADE_DASH_URL`). */
   readonly address: string
 }
 

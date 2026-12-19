@@ -96,7 +96,7 @@ describe('the worker\'s processes', () => {
   })
 
   /** A container of `role` on the test database and the instance's Redis, with the test's modules loaded. */
-  function container(role: 'admin' | 'public' | 'worker' | 'all'): Runtime {
+  function container(role: 'dash' | 'public' | 'worker' | 'all'): Runtime {
     const runtime = roleRuntime(role, { redis, clock })
     return Object.assign(runtime, { db: test.db, plugins: async () => loaded })
   }
@@ -108,7 +108,7 @@ describe('the worker\'s processes', () => {
     return thread
   }
 
-  async function startWorker(holder: string, role: 'worker' | 'admin' | 'public' = 'worker'): Promise<Runtime> {
+  async function startWorker(holder: string, role: 'worker' | 'dash' | 'public' = 'worker'): Promise<Runtime> {
     const runtime = container(role)
     stops.push(await startRoleWork(runtime, { holder, clock, include: () => false, threads: factory(holder) }))
     return runtime
@@ -184,7 +184,7 @@ describe('the worker\'s processes', () => {
   })
 
   it('never runs a process on the admin or public container role (decision 0004 point 3)', async () => {
-    const adminRole = await startWorker('a1', 'admin')
+    const adminRole = await startWorker('a1', 'dash')
     await startWorker('p1', 'public')
     await setModuleEnabled(admin(adminRole), 'process-probe', { enabled: true })
     await clock.advance(120_000)

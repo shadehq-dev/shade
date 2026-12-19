@@ -1,7 +1,7 @@
 // Core never knows a module (decision 0011): outside a module's own repository, its name may appear in
 // comments only. Two halves, both run by `pnpm lint`:
 // - `installedModuleNamesPlugin`, an ESLint rule for code (strings, template strings, names), used by eslint.config.mjs and
-//   apps/admin/eslint.config.mjs;
+//   apps/dash/eslint.config.mjs;
 // - `node scripts/installed-module-names.mjs`, the same check for every other file core has (texts, SQL, CSS, Vue and Astro
 //   templates, configuration), with their comments left out.
 // The names are the official modules' (and every module in the workspace's modules/ folder next to this repository).

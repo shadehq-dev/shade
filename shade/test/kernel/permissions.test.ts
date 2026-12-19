@@ -313,10 +313,10 @@ describe('custom roles (decision 0010)', () => {
 
   it('never grant an action that stays with admins, whatever the stored role lists', () => {
     // A role saved before an action became admin-only, or written past the role service, still lists it.
-    const adminOnly: Action[] = ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'packages.manage']
-    setCustomRoles([{ key: 'old', actions: [...adminOnly, 'media.read'] }])
+    const dashOnly: Action[] = ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'packages.manage']
+    setCustomRoles([{ key: 'old', actions: [...dashOnly, 'media.read'] }])
     const editor: Actor = { ...actor('editor'), customRole: 'old' }
-    for (const action of adminOnly) expect(can(editor, action), action).toBe(false)
+    for (const action of dashOnly) expect(can(editor, action), action).toBe(false)
     expect(can(editor, 'media.read')).toBe(true)
   })
 
@@ -428,7 +428,7 @@ describe('entry limits of custom roles (decision 0010 point 19)', () => {
  * since: `upgrades.*` (batch UP1, 24 November 2026), the admin's in person only, on every list.
  */
 const OLD = {
-  adminOnly: { actions: ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'packages.', 'modules.', 'maintenance.', 'programs.', 'roles.', 'upgrades.'] },
+  dashOnly: { actions: ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'packages.', 'modules.', 'maintenance.', 'programs.', 'roles.', 'upgrades.'] },
   moduleForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'media.delete', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'packages.', 'modules.', 'maintenance.', 'programs.', 'collections.forms.', 'upgrades.'] },
   automationForbidden: { actions: ['accounts.roles', 'accounts.organisations.manage', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import'], prefixes: ['team.', 'tokens.', 'programs.', 'maintenance.', 'upgrades.'] },
   mcpForbidden: { actions: ['email.send', 'packages.read', 'packages.manage', 'modules.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: ['upgrades.'] }
@@ -465,7 +465,7 @@ describe('the classes of every action (decision 0010 point 4)', () => {
     registerCollectionActions(catalog)
     // Since part 2 (decision 0010 point 3): `team.roles.give` is a module role's, for its own module's roles only
     // (`isAssignable` keeps it from admins' custom roles), as `manages` was.
-    for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.adminOnly, action) || action === 'team.roles.give')
+    for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.dashOnly, action) || action === 'team.roles.give')
   })
 
   it('refuses to modules and programs exactly what was forbidden to modules', () => {

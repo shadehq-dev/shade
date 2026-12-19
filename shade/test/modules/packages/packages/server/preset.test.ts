@@ -39,7 +39,7 @@ const signupsModule = defineModule({ name: 'signups', version: '1.0.3', descript
 
 const pkg = (name: string, version: string, requires?: Record<string, string>) => ({
   format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
-  ...(requires ? { requires } : {}), capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' }
+  ...(requires ? { requires } : {}), capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' }
 })
 const signedLeaflets = signModuleFile(pkg('leaflets', '1.2.0'), main.privateKeyPem, 'main')
 const signedSignups = signModuleFile(pkg('signups', '1.0.3', { leaflets: '^1.0.0' }), main.privateKeyPem, 'main')

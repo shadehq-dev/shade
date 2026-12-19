@@ -8,7 +8,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
 ## Code
 
 - One folder per kind: `shade/modules/content/fields/<kind>/shared.ts` (descriptor, Zod schema, column plan, model checks, empty
-  value, list cell), `server.ts` (row mapping, filter, references), `admin/` (component). Registries:
+  value, list cell), `server.ts` (row mapping, filter, references), `dash/` (component). Registries:
   `shade/modules/content/fields/shared.ts` (`FIELD_TYPES`, `isTranslatable`, `emptyValue`) and `shade/modules/content/fields/server/index.ts`.
   Interfaces: `shade/modules/content/fields/types.ts`, `shade/modules/content/fields/server-types.ts`; what a field produces (columns, tables,
   schema modes) in `shade/modules/content/fields/plan.ts` (decision 0008 point 5: `ColumnType`, `ColumnPlan`, `IndexPlan`, `TablePlan`
@@ -36,8 +36,8 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   `translations.ts`, `collections.ts` in `shade/modules/content/entries/server/`.
 - Value schemas: `LinkValue`, `ImageValue`, `RichTextValue` in `shade/modules/content/fields/values.ts` (`ImageValue` itself in `shade/kernel/common.ts`, which the settings use too); `Slug` and
   `Id` in `shade/kernel/common.ts`.
-- Admin: `apps/admin/app/components/field/FieldRenderer.vue`,
-  `shade/modules/content/entries/admin/components/EntryForm.vue`.
+- Admin: `apps/dash/app/components/field/FieldRenderer.vue`,
+  `shade/modules/content/entries/dash/components/EntryForm.vue`.
 - Adding a kind: a folder, its kind in `FIELD_KINDS`, one line in `fields/shared.ts` and `fields/server/index.ts`.
   Storage details and schema changes: [Collections](https://docs.shadehq.dev/developers/collections); folder layout:
   [Architecture](https://docs.shadehq.dev/developers/architecture).

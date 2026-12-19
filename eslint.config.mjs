@@ -1,5 +1,5 @@
 // @ts-check
-// Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
+// Lints everything outside apps/dash (which has its own Nuxt-aware config). Same style as the admin, plus the
 // folder rules of decision 0003 (browser parts never reach server code), decision 0011 (core never
 // names a module: scripts/installed-module-names.mjs) and decision 0007 (only the API's Redis driver imports a Redis client).
 import { existsSync, readFileSync } from 'node:fs'
@@ -119,7 +119,7 @@ export default createConfigForNuxt({
   }
 }).append(
   {
-    ignores: ['apps/admin/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
+    ignores: ['apps/dash/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
       'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {

@@ -39,7 +39,7 @@ describe('the owner\'s account on the first visit', () => {
     trace,
     actor: null,
     via: 'admin',
-    files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     cache: ports.cache,
     counters: ports.counters,

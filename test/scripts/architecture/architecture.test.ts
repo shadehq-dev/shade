@@ -235,7 +235,7 @@ ${list(found)}`).toEqual([])
 ${list(found)}`).toEqual([])
   })
 
-  // The admin auto-imports each part's composables, utils and components by name (apps/admin/modules/shade-modules.ts).
+  // The admin auto-imports each part's composables, utils and components by name (apps/dash/modules/shade-modules.ts).
   it('gives every auto-imported name in the admin from one file only', () => {
     const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
     expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
@@ -591,7 +591,7 @@ describe('the architecture checks', () => {
       { name: 'Other', typeOnly: true }
     ])
     expect(exportedNames('format-money.ts', 'export default (value: number) => String(value)')).toEqual([{ name: 'formatMoney', typeOnly: false }])
-    const files = ['modules/team/team/admin/composables/useSession.ts', 'modules/media/media/admin/components/MediaPicker.vue', 'fields/text/admin/FieldText.vue', 'modules/team/team/server/useNot.ts']
+    const files = ['modules/team/team/dash/composables/useSession.ts', 'modules/media/media/dash/components/MediaPicker.vue', 'fields/text/dash/FieldText.vue', 'modules/team/team/server/useNot.ts']
     const auto = autoImportsOf(files, file => file.endsWith('useSession.ts') ? 'export function useSession() {}' : 'export function useNot() {}')
     expect([...auto.names.keys()]).toEqual(['useSession'])
     expect([...auto.components.keys()]).toEqual(['MediaPicker', 'FieldText'])
@@ -599,10 +599,10 @@ describe('the architecture checks', () => {
 
   it('finds the auto-imports an admin file uses in its script and template, and not the names it binds itself', () => {
     const auto = autoImportsOf(
-      ['modules/team/team/admin/composables/useSession.ts', 'modules/settings/settings/admin/composables/useLanguages.ts', 'modules/media/media/admin/utils/sizes.ts', 'modules/media/media/admin/components/MediaPicker.vue', 'features/presence/admin/components/EntryPresence.vue'],
+      ['modules/team/team/dash/composables/useSession.ts', 'modules/settings/settings/dash/composables/useLanguages.ts', 'modules/media/media/dash/utils/sizes.ts', 'modules/media/media/dash/components/MediaPicker.vue', 'features/presence/dash/components/EntryPresence.vue'],
       file => file.endsWith('useSession.ts') ? 'export function useSession() {}' : file.endsWith('useLanguages.ts') ? 'export function useLanguages() {}' : 'export function sizeLabel() {}'
     )
-    const used = (text: string) => autoImportsUsed('features/entries/admin/pages/x.vue', text, auto).map(found => found.file).sort()
+    const used = (text: string) => autoImportsUsed('features/entries/dash/pages/x.vue', text, auto).map(found => found.file).sort()
     expect(used([
       '<script setup lang="ts">',
       'const session = useSession()',
@@ -614,19 +614,19 @@ describe('the architecture checks', () => {
       '  <p>useLanguages is a word here</p>',
       '</template>'
     ].join('\n'))).toEqual([
-      'features/presence/admin/components/EntryPresence.vue',
-      'modules/media/media/admin/components/MediaPicker.vue',
-      'modules/media/media/admin/utils/sizes.ts',
-      'modules/team/team/admin/composables/useSession.ts'
+      'features/presence/dash/components/EntryPresence.vue',
+      'modules/media/media/dash/components/MediaPicker.vue',
+      'modules/media/media/dash/utils/sizes.ts',
+      'modules/team/team/dash/composables/useSession.ts'
     ])
     expect(used('<script setup lang="ts">\nimport { useSession } from \'./mine\'\nuseSession()\n</script>')).toEqual([])
   })
 
   it('holds the admin\'s auto-imports to the needs, not to the front doors', () => {
-    const files = ['modules/settings/settings/admin/components/A.vue', 'modules/packages/packages/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
+    const files = ['modules/settings/settings/dash/components/A.vue', 'modules/packages/packages/dash/composables/useB.ts', 'features/presence/dash/components/C.vue', 'features/entries/dash/pages/d.vue']
     const imports = [
-      { from: 'modules/settings/settings/admin/components/A.vue', to: 'modules/packages/packages/admin/composables/useB.ts', typeOnly: false, auto: true as const },
-      { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true as const }
+      { from: 'modules/settings/settings/dash/components/A.vue', to: 'modules/packages/packages/dash/composables/useB.ts', typeOnly: false, auto: true as const },
+      { from: 'features/presence/dash/components/C.vue', to: 'features/entries/dash/pages/d.vue', typeOnly: false, auto: true as const }
     ]
     expect(check({ files, imports }).door).toEqual([])
     const sources: Record<string, string> = {
@@ -635,7 +635,7 @@ describe('the architecture checks', () => {
     }
     const parts = { settings: PARTS.settings!, packages: PARTS['packages']!, presence: PARTS.presence!, entries: PARTS.entries! }
     expect(featureFindings({ files: [...files, ...Object.keys(sources)], imports }, file => sources[file] ?? '', parts)).toContain(
-      'modules/settings/settings/admin/components/A.vue -> modules/packages/packages/admin/composables/useB.ts: modules/settings/settings/feature.ts does not list "packages" in needs'
+      'modules/settings/settings/dash/components/A.vue -> modules/packages/packages/dash/composables/useB.ts: modules/settings/settings/feature.ts does not list "packages" in needs'
     )
   })
 

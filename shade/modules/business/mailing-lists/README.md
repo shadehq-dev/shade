@@ -36,7 +36,7 @@ addresses and erased people's objections; the lists plug into it through email's
 - `server/kept-data.ts`: personal data `mailing-lists` (found and erased by the person's contacts, before the contacts;
   a person who had left keeps an objection, reported without its hash as kept) and retention `mailing-lists-pending`
   (30 days).
-- Admin: `admin/pages/email/lists/index.vue` and `admin/pages/email/lists/[plugin]/[list].vue`, on the Email screen's
+- Admin: `dash/pages/email/lists/index.vue` and `dash/pages/email/lists/[plugin]/[list].vue`, on the Email screen's
   Lists tab (email's `EmailTabs`); texts under `mailingLists.*`.
 - API: `GET /api/email/lists` and `GET /api/email/lists/:plugin/:list` (`apps/api/src/http/controllers/email.ts`).
 - SDK (`shade/module-sdk/server.ts`, experimental): the five functions and their types; the fixture `newsletter-probe`

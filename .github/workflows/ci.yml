@@ -48,7 +48,7 @@ jobs:
           node-version: 26
           cache: pnpm
 
-      # Also runs `nuxt prepare` (apps/admin postinstall), which generates the types typecheck needs.
+      # Also runs `nuxt prepare` (apps/dash postinstall), which generates the types typecheck needs.
       - run: pnpm install --frozen-lockfile
 
       - name: Typecheck (the pull request's packages and their dependents)

@@ -42,7 +42,7 @@ export function envProblems(env: NodeJS.ProcessEnv): EnvProblem[] {
   // refuse to start. Only this check is made for a file that leaves NODE_ENV out; the rest stay as `readConfig` has them.
   const production = env.NODE_ENV === undefined || env.NODE_ENV === 'production'
   if (production && !unsetEmpty(env).SHADE_API_URL && !problems.some(problem => problem.startsWith('SHADE_API_URL: '))) {
-    problems.push('SHADE_API_URL: not set. Set it to the address the API answers on (https://admin.example.com), or on Coolify give the router service a domain')
+    problems.push('SHADE_API_URL: not set. Set it to the address the API answers on (https://dash.example.com), or on Coolify give the router service a domain')
   }
   if (!problems.length) return []
   const secrets = secretsOf(env)

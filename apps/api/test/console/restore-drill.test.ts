@@ -230,7 +230,7 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     // running role, which owns nothing of what came back and may still read and write it.
     await assertRunningRole(restoredApp)
     let address = 0
-    const api = testApp(restoredApp, { env: { SHADE_API_URL: ADMIN, STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: folders.to }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN })
+    const api = testApp(restoredApp, { env: { SHADE_API_URL: ADMIN, STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: folders.to }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], dashFrames: [], teamAuth: ADMIN })
     const request = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
       api.request(path, { ...init, headers: { 'origin': ADMIN, 'x-forwarded-for': `2001:db8:${(++address).toString(16)}::1`, ...init.headers } })
     const cookie = await signInTeam(request, EMAIL)

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildModulePackage } from '../../../../../module-sdk/tools/package.ts'
-import { ADMIN_STYLE_PATH } from '../../../../../modules/packages/packages/shared/admin-host.ts'
+import { DASH_STYLE_PATH } from '../../../../../modules/packages/packages/shared/dash-host.ts'
 import type { AdvisoryList } from '../../../../../modules/packages/packages/shared/trust.ts'
 import { SHIPPED_ADVISORIES } from '../../../../../modules/packages/packages/server/advisories.ts'
 import { approvalChecks, unscopedRules } from '../../../../../modules/packages/packages/server/approval-checks.ts'
@@ -44,12 +44,12 @@ const pkg = (changes: Record<string, unknown> = {}) => ({
     http: { need: 'optional', params: {}, lines: ['GET /now (public)'] }
   },
   uses: ['collections.posts.read'],
-  adminPlaces: { widgets: ['now'] },
+  dashPlaces: { widgets: ['now'] },
   bundled: ['lodash@4.17.20', '@scope/left-pad@1.1.0', '@scope/left-pad@1.2.0', 'zod-extra@1.0.0'],
   files: {
     'module.mjs': code,
-    'admin-dist/pages/index.js': 'import "@shadestack/module-sdk/test-database"',
-    [ADMIN_STYLE_PATH]: ':where([data-shade-module="weather"]) .flex{display:flex}body{margin:0}@keyframes weather-spin{from{opacity:0}to{opacity:1}}'
+    'dash-dist/pages/index.js': 'import "@shadestack/module-sdk/test-database"',
+    [DASH_STYLE_PATH]: ':where([data-shade-module="weather"]) .flex{display:flex}body{margin:0}@keyframes weather-spin{from{opacity:0}to{opacity:1}}'
   },
   ...changes
 })
@@ -73,7 +73,7 @@ describe('approvalChecks', () => {
         { name: 'http', need: 'optional', lines: ['GET /now (public)'] }
       ],
       uses: ['collections.posts.read'],
-      adminPlaces: ['widgets: now']
+      dashPlaces: ['widgets: now']
     })
     // Bundled packages on the advisory list, scoped names and ranges included; versions outside the range aren't.
     expect(checks.vulnerable).toEqual({
@@ -161,7 +161,7 @@ describe('approvalChecks', () => {
     expect(unscopedRules('/* body{} */@font-face{font-family:weather-sans}@keyframes weather-x{from{opacity:0}}', 'weather')).toEqual([])
     // What the build makes of a real module's stylesheet (Tailwind's output included) keeps to its own markup.
     const built = await buildModulePackage(fileURLToPath(new URL('../../../../testing/fixtures/modules/package-probe', import.meta.url)))
-    const style = built.files[ADMIN_STYLE_PATH]
+    const style = built.files[DASH_STYLE_PATH]
     expect(style).toBeTruthy()
     expect(unscopedRules(style!, built.name)).toEqual([])
     expect(approvalChecks(built, SHIPPED_ADVISORIES).stylesheetScoped).toBe(true)

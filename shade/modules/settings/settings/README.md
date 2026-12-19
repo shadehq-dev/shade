@@ -34,7 +34,7 @@ code it describes.
 - **Languages** (decision 0008): `Languages` in `shared/settings.ts` (a default and up to 20 others, each once, hidden
   until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
   NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `modules/content/references`). Admin:
-  `admin/composables/useLanguages.ts`.
+  `dash/composables/useLanguages.ts`.
 - **The Site URL** (decision 0016 point 5): team members with Settings access change it (`settings.update`), everything
   else reads it. The API reads its origin once (`Runtime.siteOrigin()`) and keeps it until a change is announced on the
   `site` channel or the 60-second safety re-read, so a change on the `admin` container role reaches the `public` one's
@@ -47,9 +47,9 @@ code it describes.
   build often `http://shade-api:4000`), `SHADE_USER_URL` where visitors' browsers reach the user API, `USER_API_URL`
   where the site's Caddy forwards them; `.env.example` and the deployment guide say which is which.
 - The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `modules/content/references`).
-- **Admin**: the Settings screen is the admin app's (`apps/admin/app/pages/settings.vue`): it puts together the cards of
+- **Admin**: the Settings screen is the admin app's (`apps/dash/app/pages/settings.vue`): it puts together the cards of
   several parts above settings, so it lives in the app, which assembles them; settings keeps its own cards
-  (`admin/components/`), the About page (`admin/pages/about.vue`) and the texts (`settings.*`).
+  (`dash/components/`), the About page (`dash/pages/about.vue`) and the texts (`settings.*`).
 
 ### Tests
 
@@ -72,7 +72,7 @@ The admin's look as data (decision 0012 point 12).
   `setTeamAppearance` (`settings.update`; the team's default is the settings value `teamTheme`, which `updateSettings`
   never takes and the public settings leave out). Each save answers `getAppearance`'s shape.
 - **API**: `GET` and `PUT /api/me/appearance`, `PUT /api/settings/appearance`.
-- **Admin**: `apps/admin/app/composables/useAppearance.ts` puts the theme on the page as variables and data attributes
+- **Admin**: `apps/dash/app/composables/useAppearance.ts` puts the theme on the page as variables and data attributes
   (`layouts/default.vue`).
 
 ### Tests
@@ -103,7 +103,7 @@ What switching switchable modules off, pausing and resuming them is made of (dec
 - **What each container keeps**: `shade/kernel/module-switch.ts` (`setModuleSwitch`, `moduleState`, `isModuleOn`,
   `assertModuleOn`), re-read on the `modules` channel, every 60 seconds and after Redis comes back
   (`apps/api/src/bootstrap/follow.ts`).
-- **Admin**: `admin/components/ModuleSwitches.vue` (the Settings card, `/settings#modules`, admins: a switch per
+- **Admin**: `dash/components/ModuleSwitches.vue` (the Settings card, `/settings#modules`, admins: a switch per
   module, asking before switching off, saying what stops and that the data stays).
 - **Who may switch**: `modules.manage` is never part of a custom role, a module's, an automation token's or MCP's.
   VALIDATION for a module that has no switch, NOT_FOUND for an unknown name; a row for a module that has no
@@ -177,9 +177,9 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   still gets 401 from `/api/auth/me` and every sign-in route stays open; once the session is read, the team's API
   refuses those without `maintenance.manage`. Rebuilds are held per container: one is asked when it turns off if any
   was asked meanwhile.
-- **Admin**: `admin/components/MaintenanceSwitch.vue` (the Settings card), `apps/admin/app/components/MaintenanceBanner.vue`,
-  `apps/admin/app/pages/maintenance.vue` ("back soon"), `apps/admin/app/composables/useMaintenance.ts`, and
-  `modules/team/team/admin/composables/useSession.ts` (the refusal at sign-in).
+- **Admin**: `dash/components/MaintenanceSwitch.vue` (the Settings card), `apps/dash/app/components/MaintenanceBanner.vue`,
+  `apps/dash/app/pages/maintenance.vue` ("back soon"), `apps/dash/app/composables/useMaintenance.ts`, and
+  `modules/team/team/dash/composables/useSession.ts` (the refusal at sign-in).
 - **Frontends**: the islands' runtime says `closed` for a route call or a form sent while it is on
   (shade-frontend's `packages/render/src/island.ts`, shade-frontend's `packages/tree/src/events.ts`); `ShadeApiError.key` and `isMaintenance`
   (`shade/sdk/index.ts`).
@@ -197,4 +197,4 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 
 ## Usage limits
 
-- The Usage card (decision 0004 point 15.9) is `features/limits`' (`UsageCard`), shown on the Settings screen (`apps/admin/app/pages/settings.vue`) at `#usage` for `settings.read`.
+- The Usage card (decision 0004 point 15.9) is `features/limits`' (`UsageCard`), shown on the Settings screen (`apps/dash/app/pages/settings.vue`) at `#usage` for `settings.read`.

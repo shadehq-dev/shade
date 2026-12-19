@@ -3,25 +3,25 @@ import { defineConfig, devices } from '@playwright/test'
 import { E2E_WORKERS, e2eBaseUrl, e2ePort } from './servers.ts'
 
 // Generated once per run in the runner; workers and servers inherit the environment, so they see the same values.
-process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
+process.env.E2E_DASH_EMAIL ??= 'admin@shade.test'
 process.env.E2E_ADMIN_PASSWORD ??= randomBytes(18).toString('base64url')
 
 /**
  * The specs by area, so CI runs the areas side by side (E2E_AREA; .github/workflows/ci.yml): `modules` (installing,
- * approving and running modules, their places in the admin) and `admin`, every other spec. Each spec is in exactly
+ * approving and running modules, their places in the dash) and `admin`, every other spec. Each spec is in exactly
  * one area; without E2E_AREA every spec runs.
  */
 const AREAS: Record<string, RegExp> = {
   modules: /[\\/](modules|modules-[^\\/]+|module-[^\\/]+|installed-modules|slots)\.spec\.ts$/
 }
 const area = process.env.E2E_AREA
-if (area !== undefined && area !== 'admin' && !Object.hasOwn(AREAS, area)) throw new Error(`E2E_AREA must be admin or ${Object.keys(AREAS).join(', ')}, not "${area}"`)
-const inArea = area === undefined ? {} : area === 'admin' ? { testIgnore: Object.values(AREAS) } : { testMatch: AREAS[area] }
+if (area !== undefined && area !== 'dash' && !Object.hasOwn(AREAS, area)) throw new Error(`E2E_AREA must be dash or ${Object.keys(AREAS).join(', ')}, not "${area}"`)
+const inArea = area === undefined ? {} : area === 'dash' ? { testIgnore: Object.values(AREAS) } : { testMatch: AREAS[area] }
 
 /**
- * Browser tests against the built admin, on E2E_WORKERS workers at once (default 3), each with a server and a fresh
+ * Browser tests against the built dash, on E2E_WORKERS workers at once (default 3), each with a server and a fresh
  * database of its own (servers.ts, server.ts); the specs import `test` from test.ts, which points each worker at its
- * server. Run from the root: `pnpm test:e2e` (builds the admin first), or `pnpm test:e2e:run <spec>`.
+ * server. Run from the root: `pnpm test:e2e` (builds the dash first), or `pnpm test:e2e:run <spec>`.
  */
 export default defineConfig({
   testDir: 'tests',

@@ -37,7 +37,7 @@ customers may order without VAT stay with the module that sells.
     time zone), from every module that is on; `ossCsv` writes it for the bookkeeper.
 - API: `GET /api/tax/rates`, `PUT /api/tax/rates`, `PUT /api/tax/vies`, `GET /api/tax/oss?quarter=2026-Q4`
   (`&format=csv`) (`apps/api/src/http/controllers/tax.ts`).
-- Admin: `admin/pages/vat-rates.vue` (Settings → VAT rates): the VIES switch, the rates, the One-Stop-Shop report.
+- Admin: `dash/pages/vat-rates.vue` (Settings → VAT rates): the VIES switch, the rates, the One-Stop-Shop report.
 - SDK (experimental): the shared names in `@shadestack/module-sdk/shared`; `vatRatesAt`, `checkVatNumber`, `TaxSale`,
   `TaxSalesSource` in `/server`; the manifest part `taxSales`; `stubVies` in `/testing`.
 - Before a release: `pnpm vat-rates:check` (`scripts/vat-rates-check.ts`) says how old `EU_VAT_RATES_AS_OF` is and

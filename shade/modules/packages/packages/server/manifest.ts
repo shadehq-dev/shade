@@ -6,9 +6,9 @@ import { isCoreAction } from '../../../../kernel/permissions.ts'
 import { repeatProblems } from '../../../../kernel/modules/names.ts'
 import { registerManifestPart } from '../../../../kernel/modules/manifest-parts.ts'
 import { builtinCollections, holdsJson, type FieldDescriptor } from '../../../content/entries/shared/index.ts'
-import { adminPathProblem, ModuleAdminPart, sidebarEntriesOf, type ModuleAdmin } from '../shared/admin-parts.ts'
+import { dashPathProblem, ModuleDashPart, sidebarEntriesOf, type ModuleDash } from '../shared/dash-parts.ts'
 // The capabilities without a provider of their own, and those carried from the core parts (decision 0011).
-import { adminPlaceLines } from './capability-definitions.ts'
+import { dashPlaceLines } from './capability-definitions.ts'
 import { OAUTH_NAME, OAUTH_RESERVED_PARAMS } from '../../../../kernel/protection/oauth.ts'
 import type { ModuleOAuthProvider } from '../shared/oauth.ts'
 import { isDeclaredHost } from './network.ts'
@@ -29,20 +29,20 @@ declare module '../../../../kernel/modules/define' {
       secrets?: readonly string[]
     }
     /**
-     * Where the module appears in the admin (decision 0012; `shared/admin-parts.ts`): its pages, sidebar entries (in
+     * Where the module appears in the admin (decision 0012; `shared/dash-parts.ts`): its pages, sidebar entries (in
      * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor, panels on a
      * contact of the People screen (decision 0002 point 24.5) and sections of the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
      * perform their `requires`, settings sections to admins only; nothing shows while the module is off. Not for
      * untrusted modules, which describe their admin pages with fields instead (decision 0011).
      */
-    admin?: ModuleAdmin<N>
+    admin?: ModuleDash<N>
     /**
      * The origins the module's admin screens frame (decision 0012): the website module's Preview address, whose
      * /preview its theme screen shows. Read when the admin is served (at most every 10 seconds), with the system's
      * context made for the module (its settings), so a changed setting needs no restart; only `http(s)://host[:port]`
      * origins count. Added to the admin's `frame-src` while the module is on.
      */
-    adminFrames?: (ctx: ServiceContext) => Promise<readonly string[]>
+    dashFrames?: (ctx: ServiceContext) => Promise<readonly string[]>
     /**
      * OAuth2 providers the module connects accounts at (experimental, decision 0002 point 9.9): the authorization code
      * flow with PKCE, run by core. An admin connects an account from `/api/packages/oauth/<module>/<provider>/start`;
@@ -97,9 +97,9 @@ function requiresProblem(plugin: ShadeModule, where: string, action: string, col
 }
 
 /** The admin pages' paths and route names, and any page name used twice. */
-function adminPageProblems(admin: ModuleAdmin, name: string, problems: string[]): void {
+function dashPageProblems(admin: ModuleDash, name: string, problems: string[]): void {
   for (const page of admin.pages ?? []) {
-    const problem = adminPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
+    const problem = dashPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
     if (problem) problems.push(problem)
     // A route's name is the router's key: one without the module's name could replace a route of the admin's own.
     if (page.name !== undefined && page.name !== name && !page.name.startsWith(`${name}-`)) {
@@ -110,9 +110,9 @@ function adminPageProblems(admin: ModuleAdmin, name: string, problems: string[])
 }
 
 /** The sidebar entries' links, badges, required actions and sections. */
-function adminSidebarProblems(plugin: ShadeModule, admin: ModuleAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+function adminSidebarProblems(plugin: ShadeModule, admin: ModuleDash, collections: ReadonlySet<string>, problems: string[]): void {
   for (const entry of sidebarEntriesOf(admin)) {
-    for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', plugin.name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', plugin.name) : null]) {
+    for (const problem of [dashPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', plugin.name), entry.badge ? dashPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', plugin.name) : null]) {
       if (problem) problems.push(problem)
     }
     const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
@@ -126,13 +126,13 @@ function adminSidebarProblems(plugin: ShadeModule, admin: ModuleAdmin, collectio
 }
 
 /** The inbox sources' routes, links and required actions (decision 0012 point 12). */
-function adminInboxProblems(plugin: ShadeModule, admin: ModuleAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+function adminInboxProblems(plugin: ShadeModule, admin: ModuleDash, collections: ReadonlySet<string>, problems: string[]): void {
   for (const source of admin.inbox ?? []) {
     const where = `inbox source "${source.id}"`
     const found = [
-      adminPathProblem(`the count of ${where}`, source.count, 'badge', plugin.name),
-      adminPathProblem(`the items of ${where}`, source.items, 'badge', plugin.name),
-      adminPathProblem(where, source.to, 'link', plugin.name),
+      dashPathProblem(`the count of ${where}`, source.count, 'badge', plugin.name),
+      dashPathProblem(`the items of ${where}`, source.items, 'badge', plugin.name),
+      dashPathProblem(where, source.to, 'link', plugin.name),
       requiresProblem(plugin, where, source.requires, collections)
     ]
     for (const problem of found) if (problem) problems.push(problem)
@@ -140,11 +140,11 @@ function adminInboxProblems(plugin: ShadeModule, admin: ModuleAdmin, collections
 }
 
 /** The search sources' routes and required actions (decision 0012 point 12). */
-function adminSearchProblems(plugin: ShadeModule, admin: ModuleAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+function adminSearchProblems(plugin: ShadeModule, admin: ModuleDash, collections: ReadonlySet<string>, problems: string[]): void {
   for (const source of admin.search ?? []) {
     const where = `search source "${source.id}"`
     const found = [
-      adminPathProblem(`the route of ${where}`, source.route, 'badge', plugin.name),
+      dashPathProblem(`the route of ${where}`, source.route, 'badge', plugin.name),
       requiresProblem(plugin, where, source.requires, collections)
     ]
     for (const problem of found) if (problem) problems.push(problem)
@@ -152,9 +152,9 @@ function adminSearchProblems(plugin: ShadeModule, admin: ModuleAdmin, collection
 }
 
 /** The list actions' links and the widgets' required actions. */
-function adminActionAndWidgetProblems(plugin: ShadeModule, admin: ModuleAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+function adminActionAndWidgetProblems(plugin: ShadeModule, admin: ModuleDash, collections: ReadonlySet<string>, problems: string[]): void {
   for (const action of admin.listActions ?? []) {
-    const problem = adminPathProblem(`list action "${action.label}"`, action.to, 'link', plugin.name)
+    const problem = dashPathProblem(`list action "${action.label}"`, action.to, 'link', plugin.name)
     if (problem) problems.push(problem)
   }
   for (const widget of admin.widgets ?? []) {
@@ -164,7 +164,7 @@ function adminActionAndWidgetProblems(plugin: ShadeModule, admin: ModuleAdmin, c
 }
 
 /** The panels beside collections, and the contact and organisation panels: their required actions and collections. */
-function adminPanelProblems(plugin: ShadeModule, admin: ModuleAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+function adminPanelProblems(plugin: ShadeModule, admin: ModuleDash, collections: ReadonlySet<string>, problems: string[]): void {
   for (const panel of admin.panels ?? []) {
     const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
     if (problem) problems.push(problem)
@@ -184,7 +184,7 @@ function adminPanelProblems(plugin: ShadeModule, admin: ModuleAdmin, collections
 }
 
 /** The entry editor's and list's slots: on core's collections or the module's own; a column's route is one of the module's. */
-function adminSlotProblems(plugin: ShadeModule, admin: ModuleAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+function adminSlotProblems(plugin: ShadeModule, admin: ModuleDash, collections: ReadonlySet<string>, problems: string[]): void {
   const slots = [
     ...(admin.entryActions ?? []).map(slot => ({ where: `entry action "${slot.id}"`, ...slot })),
     ...(admin.entryChips ?? []).map(slot => ({ where: `entry chip "${slot.id}"`, ...slot })),
@@ -199,14 +199,14 @@ function adminSlotProblems(plugin: ShadeModule, admin: ModuleAdmin, collections:
     problems.push(...repeatProblems(`collection of ${slot.where}`, slot.collections ?? []))
   }
   for (const column of admin.entryColumns ?? []) {
-    const problem = adminPathProblem(`the route of entry column "${column.id}"`, column.route, 'badge', plugin.name)
+    const problem = dashPathProblem(`the route of entry column "${column.id}"`, column.route, 'badge', plugin.name)
     if (problem) problems.push(problem)
     problems.push(...repeatProblems(`filter option of entry column "${column.id}"`, (column.filter?.options ?? []).map(option => option.value)))
   }
 }
 
 /** Any id used twice within one kind of place. */
-function adminRepeatProblems(admin: ModuleAdmin, problems: string[]): void {
+function adminRepeatProblems(admin: ModuleDash, problems: string[]): void {
   problems.push(...repeatProblems('entry action', (admin.entryActions ?? []).map(slot => slot.id)))
   problems.push(...repeatProblems('entry chip', (admin.entryChips ?? []).map(slot => slot.id)))
   problems.push(...repeatProblems('entry column', (admin.entryColumns ?? []).map(column => column.id)))
@@ -230,7 +230,7 @@ registerManifestPart({
   key: 'admin',
   validate: (plugin, problems) => {
     if (plugin.admin === undefined) return
-    const parsed = ModuleAdminPart.safeParse(plugin.admin)
+    const parsed = ModuleDashPart.safeParse(plugin.admin)
     if (!parsed.success) {
       for (const issue of parsed.error.issues) problems.push(`admin${issue.path.map(part => `.${String(part)}`).join('')}: ${issue.message}`)
       return
@@ -238,7 +238,7 @@ registerManifestPart({
     const admin = plugin.admin!
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const collections = new Set([...builtinCollections.map(collection => collection.slug as string), ...own])
-    adminPageProblems(admin, plugin.name, problems)
+    dashPageProblems(admin, plugin.name, problems)
     adminSidebarProblems(plugin, admin, collections, problems)
     adminActionAndWidgetProblems(plugin, admin, collections, problems)
     adminPanelProblems(plugin, admin, collections, problems)
@@ -247,19 +247,19 @@ registerManifestPart({
     adminSearchProblems(plugin, admin, collections, problems)
     adminRepeatProblems(admin, problems)
   },
-  // Where it shows besides its pages (decision 0012), under the adminPlaces entry: for information only.
+  // Where it shows besides its pages (decision 0012), under the dashPlaces entry: for information only.
   capabilityLines: (plugin) => {
-    const lines = adminPlaceLines(plugin.admin)
-    return lines.length ? { adminPlaces: lines } : {}
+    const lines = dashPlaceLines(plugin.admin)
+    return lines.length ? { dashPlaces: lines } : {}
   }
 })
 
 registerManifestPart({
-  key: 'adminFrames',
+  key: 'dashFrames',
   validate: (plugin, problems) => {
-    if (plugin.adminFrames !== undefined && typeof plugin.adminFrames !== 'function') problems.push('adminFrames must be a function (ctx) giving origins')
+    if (plugin.dashFrames !== undefined && typeof plugin.dashFrames !== 'function') problems.push('dashFrames must be a function (ctx) giving origins')
   },
-  capabilityLines: plugin => (plugin.adminFrames ? { allowedSources: ['admin frame (from its settings)'] } : {})
+  capabilityLines: plugin => (plugin.dashFrames ? { allowedSources: ['admin frame (from its settings)'] } : {})
 })
 
 /** What is wrong with an endpoint address: https, no credentials or fragment; a server-side one on a declared host. */

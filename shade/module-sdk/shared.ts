@@ -1,6 +1,6 @@
 /*
  * The module SDK, browser-safe part (`@shadestack/module-sdk/shared`, decision 0012): what a module's `shared/` and
- * `admin/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
+ * `dash/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
  */
 // What a module's entry panels and settings sections get (decision 0012).
 export type { ModuleContactPanelProps, ModuleOrganisationPanelProps, ModulePanelProps, ModuleSettingsProps } from '../modules/packages/packages/shared/index.ts'

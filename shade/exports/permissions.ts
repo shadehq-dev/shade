@@ -2,7 +2,7 @@
  * Every module's permissions (decision 0010, decision 0019 point 1.3), gathered from the browser-safe
  * `shared/permissions.ts` each module declares them in (`defineModulePermissions`, `kernel/module.ts`). The server
  * registers them at start with the modules (`register-modules.ts`), before any module loads; the admin registers them
- * beside the modules' (`apps/admin/app/plugins/module-permissions.ts`), as `@shadestack/core/module-permissions`.
+ * beside the modules' (`apps/dash/app/plugins/module-permissions.ts`), as `@shadestack/core/module-permissions`.
  * Browser-safe: no server code.
  */
 import { accountsPermissions } from '../modules/accounts/accounts/shared/permissions.ts'

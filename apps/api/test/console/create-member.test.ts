@@ -19,9 +19,9 @@ describe('parseCreateMemberArgs', () => {
   it.each([
     [['--email', 'a@example.org', '--name', 'A'], /required/],
     [['--email', 'a@example.org', '--name', 'A', '--role', 'owner'], /--role must be one of admin, editor, ai/],
-    [['--email', 'a@example.org', '--name', 'A', '--role', 'admin', '--custom-role', 'writer'], /editors only/],
+    [['--email', 'a@example.org', '--name', 'A', '--role', 'dash', '--custom-role', 'writer'], /editors only/],
     [['--email', 'a@example.org', '--name', 'A', '--role', 'ai', '--password-stdin'], /has no password/],
-    [['--email', 'a@example.org', '--name', 'A', '--role', 'admin', '--password', 'visible-in-history'], /usage/]
+    [['--email', 'a@example.org', '--name', 'A', '--role', 'dash', '--password', 'visible-in-history'], /usage/]
   ])('refuses %j', (argv, message) => {
     expect(() => parseCreateMemberArgs(argv)).toThrow(message)
   })
@@ -64,9 +64,9 @@ describe('the create-member command', () => {
     expect(asked).toEqual([true])
     expect(out[0]).toMatch(/^Created editor ed@example\.org/)
 
-    expect(await runCreateMember(['--email', 'short@example.org', '--name', 'S', '--role', 'admin', '--password-stdin'], deps('short'))).toBe(1)
+    expect(await runCreateMember(['--email', 'short@example.org', '--name', 'S', '--role', 'dash', '--password-stdin'], deps('short'))).toBe(1)
     expect(err.join('\n')).toMatch(/password/i)
-    expect(await runCreateMember(['--email', 'empty@example.org', '--name', 'E', '--role', 'admin', '--password-stdin'], deps(''))).toBe(1)
+    expect(await runCreateMember(['--email', 'empty@example.org', '--name', 'E', '--role', 'dash', '--password-stdin'], deps(''))).toBe(1)
     expect(err.at(-1)).toBe('The password is empty')
     // The same email twice is refused by the service.
     expect(await runCreateMember(['--email', 'ed@example.org', '--name', 'Ed', '--role', 'editor', '--password-stdin'], deps())).toBe(1)

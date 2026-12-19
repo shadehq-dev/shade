@@ -82,7 +82,7 @@ async function main(argv: string[]): Promise<number> {
   if (toStdout) configureLog({ write: line => process.stderr.write(`${line}\n`) })
   const config = loadConfig()
   const db = createDb(config.DATABASE_URL, { max: 2 })
-  const ctx = consoleContext(db, 'export', undefined, { files: createFilesFor(config), apiUrl: config.apiUrl, adminUrl: config.adminUrl })
+  const ctx = consoleContext(db, 'export', undefined, { files: createFilesFor(config), apiUrl: config.apiUrl, dashUrl: config.dashUrl })
   try {
     return await runExport(argv, {
       plugins: () => loadConsoleModules(config, db),

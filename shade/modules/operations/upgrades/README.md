@@ -43,7 +43,7 @@ backups](https://docs.shadehq.dev/run/updating-and-backups).
   from this image's own release file (`MIGRATIONS_DIR`, `OPERATOR_STEPS_FILE`) against the database, compared with the
   last recorded upgrade's version; exit 2 when not ready. `--write <file>` writes this image's release file for a
   release.
-- **Admin**: `admin/components/UpdatesCard.vue`, the card on Settings (`#updates`), for `upgrades.read`: the notice
+- **Admin**: `dash/components/UpdatesCard.vue`, the card on Settings (`#updates`), for `upgrades.read`: the notice
   (off, a newer release with its notes, up to date, or the feed's problem) and the history; the preview for
   `upgrades.preview`.
 - Both actions are the admin role's only, never a token's (`admin`, `in-person`).

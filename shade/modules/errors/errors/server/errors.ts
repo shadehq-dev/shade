@@ -10,7 +10,7 @@ import { assertCan, assertSignedIn } from '../../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../../kernel/service-helpers.ts'
 import { SHADE_VERSION } from '../../../../kernel/version.ts'
 import { subscribeRefusals } from './refusals.ts'
-import { ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
+import { ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SiteErrorInput, type DashPartKind, type ErrorGroup, type ErrorAuthor, type ErrorLevel, type ErrorSource } from '../shared/errors.ts'
 // What this part keeps for how long (retention, privacy).
 import './kept-data.ts'
 import { reportOutside } from './forwarding.ts'
@@ -210,7 +210,7 @@ export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 export async function reportModulePartError(
   ctx: ServiceContext,
   input: z.input<typeof ModulePartErrorInput>,
-  knownPart: (plugin: string, part: AdminPartKind, id: string) => boolean,
+  knownPart: (plugin: string, part: DashPartKind, id: string) => boolean,
   now = new Date()
 ): Promise<void> {
   assertSignedIn(ctx.actor)

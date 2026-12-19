@@ -229,7 +229,7 @@ export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<
     title: 'A test message from SHADE',
     text: `The channel ${row.name} works: the messages it takes will arrive here.`,
     status: 'info',
-    ...(ctx.adminUrl ? { link: { label: 'Channels', url: `${ctx.adminUrl.replace(/\/+$/, '')}/channels` } } : {})
+    ...(ctx.dashUrl ? { link: { label: 'Channels', url: `${ctx.dashUrl.replace(/\/+$/, '')}/channels` } } : {})
   }
   const [deliveryId] = await inTransaction(ctx, async (inTx) => {
     const ids = await queueDeliveries(inTx, [row.id], 'core', TEST_KIND, parsed)

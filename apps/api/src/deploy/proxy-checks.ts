@@ -7,7 +7,7 @@ import { PROXY_HEALTH_PATH } from './routes.ts'
  * The doctor's checks of the proxy in front of SHADE: each domain's certificate, each domain answering
  * through the proxy, the readiness answer through it, and the proxy's own API out of reach. `shade doctor` points them at
  * Caddy on the compose network (`--proxy caddy:8443`), naming each domain as a browser does (SNI and Host), so they
- * need no DNS and no way out of the server; on another host give the proxy's address (`--proxy admin.example.com:443`).
+ * need no DNS and no way out of the server; on another host give the proxy's address (`--proxy dash.example.com:443`).
  * Read only, like the rest of the doctor.
  */
 
@@ -46,7 +46,7 @@ export function parseProxy(value: string): { host: string, port: number } {
 
 /** The domains SHADE answers on, from its addresses: the API's, the admin's and the account API's (the site's), over https. */
 export function proxyDomains(env: NodeJS.ProcessEnv): string[] {
-  const hosts = ['SHADE_API_URL', 'SHADE_ADMIN_URL', 'SHADE_ACCOUNT_URL'].flatMap((name) => {
+  const hosts = ['SHADE_API_URL', 'SHADE_DASH_URL', 'SHADE_ACCOUNT_URL'].flatMap((name) => {
     try {
       const url = new URL(env[name] ?? '')
       return url.protocol === 'https:' ? [url.hostname] : []
@@ -63,7 +63,7 @@ const reason = (error: unknown) => error instanceof Error ? error.message : Stri
 export async function proxyChecks(env: NodeJS.ProcessEnv, proxy: { host: string, port: number }, probes: ProxyProbes): Promise<ProxyCheck[]> {
   const domains = proxyDomains(env)
   if (!domains.length) {
-    return [check('proxy', 'failed', 'Not tried: none of SHADE_API_URL, SHADE_ADMIN_URL and SHADE_ACCOUNT_URL is an https address, so no domain goes through a proxy.')]
+    return [check('proxy', 'failed', 'Not tried: none of SHADE_API_URL, SHADE_DASH_URL and SHADE_ACCOUNT_URL is an https address, so no domain goes through a proxy.')]
   }
   const api = new URL(env.SHADE_API_URL ?? '').hostname || domains[0]!
   return [

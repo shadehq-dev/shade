@@ -1,9 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { describeUnlisted, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities } from '@shadestack/core/services'
+import { describeUnlisted, hasUnlistedCapabilities, unlistedDashPlaces, unlistedCapabilities } from '@shadestack/core/services'
 import { requiredModules, type DevModule, type ShadeModule } from '@shadestack/core/installed'
-import { hasAdminPlaces, type ModulePackageFile, type ModulePackageLeftOut } from '@shadestack/core/schema'
+import { hasDashPlaces, type ModulePackageFile, type ModulePackageLeftOut } from '@shadestack/core/schema'
 import { deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '@shadestack/module-sdk/contract'
 
 /*
@@ -59,8 +59,8 @@ export async function importModulePackages(unpacked: readonly { pkg: ModulePacka
       refused.push({ name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its module.mjs needs what its signed capabilities do not declare (${describeUnlisted(unlisted)}); build and sign it again with shade-module build` })
       continue
     }
-    const places = unlistedAdminPlaces(plugin, pkg)
-    if (hasAdminPlaces(places)) {
+    const places = unlistedDashPlaces(plugin, pkg)
+    if (hasDashPlaces(places)) {
       const listed = (Object.entries(places) as [string, string[]][]).map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ')
       refused.push({ name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its module.mjs shows in places of the admin its signed list does not name (${listed}); build and sign it again with shade-module build` })
       continue

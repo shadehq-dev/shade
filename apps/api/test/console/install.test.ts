@@ -28,7 +28,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const run = (...args: string[]) => main([...args, '--dir', dir], deps)
 const read = (path: string) => readFileSync(join(dir, path), 'utf8')
-const installArgs = ['--api-domain', 'api.example.com', '--admin-domain', 'admin.example.com', '--site-domain', 'www.example.com', '--email', 'ops@example.com', '--image', IMAGE]
+const installArgs = ['--api-domain', 'api.example.com', '--dash-domain', 'dash.example.com', '--site-domain', 'www.example.com', '--email', 'ops@example.com', '--image', IMAGE]
 
 describe('shade install\'s files', () => {
   it('writes SHADE\'s env file with the passwords Postgres and Redis get, and the domains as SHADE\'s addresses', () => {
@@ -51,7 +51,7 @@ describe('shade install\'s files', () => {
     expect(read('postgres-password')).toMatch(/^[0-9a-f]{64}$/)
     expect(read('postgres-password')).not.toBe(read('shade-db-password'))
     expect(env.APP_SECRET!.length).toBeGreaterThanOrEqual(32)
-    expect([env.SHADE_API_URL, env.SHADE_ADMIN_URL, env.SHADE_ACCOUNT_URL]).toEqual(['https://api.example.com', 'https://admin.example.com', 'https://www.example.com'])
+    expect([env.SHADE_API_URL, env.SHADE_DASH_URL, env.SHADE_ACCOUNT_URL]).toEqual(['https://api.example.com', 'https://dash.example.com', 'https://www.example.com'])
     // The container role is the compose file's.
     expect(env.SHADE_API_ROLE).toBeUndefined()
     expect(new URL(env.SHADE_BACKUP_REHEARSAL_DATABASE_URL!).password).toBe(read('rehearsal-password'))
@@ -170,7 +170,7 @@ describe('shade update\'s files', () => {
     // `.env` keeps naming the running image until `shade update` has succeeded and moves `.env.new` over it.
     expect(parseEnv(read('.env')).SHADE_IMAGE).toBe(IMAGE)
     expect(parseEnv(read('.env.new')).SHADE_IMAGE).toBe('ghcr.io/shadehq-dev/shade:0.2.0')
-    expect(parseEnv(read('.env.new')).SHADE_ADMIN_DOMAIN).toBe('admin.example.com')
+    expect(parseEnv(read('.env.new')).SHADE_DASH_DOMAIN).toBe('dash.example.com')
     expect(read('caddy/Caddyfile.new')).toContain(LETS_ENCRYPT_STAGING)
     expect(read('shade.env')).toBe(env)
   })

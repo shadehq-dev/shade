@@ -142,10 +142,10 @@ async function main(): Promise<void> {
       HOST: '127.0.0.1',
       PORT: port,
       MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
-      ADMIN_DIST: `${root}apps/admin/.output/public`,
+      ADMIN_DIST: `${root}apps/dash/.output/public`,
       SHADE_API_URL: `http://localhost:${port}`,
       // The server whose admin has an address of its own (servers.ts, admin-address.spec.ts).
-      SHADE_ADMIN_URL: process.env.E2E_ADMIN_ADDRESS ? `http://admin.localhost:${port}` : '',
+      SHADE_DASH_URL: process.env.E2E_ADMIN_ADDRESS ? `http://admin.localhost:${port}` : '',
       // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the modules; the backup role reads for backups.
       DATABASE_URL: asTestRole(databaseUrl, 'app'),
       DATABASE_OWNER_URL: databaseUrl,

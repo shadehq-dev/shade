@@ -26,12 +26,12 @@ other team members who have the same entry open, and tells it at once when one o
   session and the read action again on every message and every 10 seconds and ends when either fails; it ends after
   five minutes, is pinged every 25 seconds and closes with the container, as the visitors' realtime streams do
   (`http/realtime.ts`); one member keeps at most ten open per container.
-- **Admin screens:** `admin/composables/useEntryPresence.ts` (the heartbeat while the tab is visible, the stream,
-  goodbye on leaving with `keepalive`), `admin/components/EntryPresence.vue` (initials in the header, names on hover)
-  and `admin/components/EntrySavedElsewhere.vue` (`ChangedMeanwhileAlert` with the saver's name and **Reload**). They
-  plug into entries' editor through `admin/entry-editor.ts` (an `EntryEditorPart`, `apps/admin/app/utils/entry-editor-parts.ts`):
+- **Admin screens:** `dash/composables/useEntryPresence.ts` (the heartbeat while the tab is visible, the stream,
+  goodbye on leaving with `keepalive`), `dash/components/EntryPresence.vue` (initials in the header, names on hover)
+  and `dash/components/EntrySavedElsewhere.vue` (`ChangedMeanwhileAlert` with the saver's name and **Reload**). They
+  plug into entries' editor through `dash/entry-editor.ts` (an `EntryEditorPart`, `apps/dash/app/utils/entry-editor-parts.ts`):
   entries is below presence and never imports it.
-  Texts under `presence.*` (`admin/locales`), with the errors `presence.errors.unavailable` and `presence.errors.inPerson`.
+  Texts under `presence.*` (`dash/locales`), with the errors `presence.errors.unavailable` and `presence.errors.inPerson`.
 
 ## Tests
 

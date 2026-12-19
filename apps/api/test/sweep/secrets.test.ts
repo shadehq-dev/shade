@@ -16,8 +16,8 @@ let base: string
 
 beforeAll(() => {
   base = mkdtempSync(join(tmpdir(), 'shade-secrets-'))
-  mkdirSync(join(base, 'admin', '_nuxt'), { recursive: true })
-  writeFileSync(join(base, 'admin', 'index.html'), '<!DOCTYPE html><html><head></head><body>admin</body></html>')
+  mkdirSync(join(base, 'dash', '_nuxt'), { recursive: true })
+  writeFileSync(join(base, 'dash', 'index.html'), '<!DOCTYPE html><html><head></head><body>admin</body></html>')
   mkdirSync(join(base, 'uploads', 'media'), { recursive: true })
   writeFileSync(join(base, 'uploads', 'media', 'photo.png'), 'a stored file')
   writeFileSync(join(base, '.env'), SECRET)
@@ -29,11 +29,11 @@ afterAll(() => rmSync(base, { recursive: true, force: true }))
 // postgres.js connects lazily: none of these requests touches the database.
 function app() {
   const runtime = testRuntime({
-    ADMIN_DIST: join(base, 'admin'),
+    ADMIN_DIST: join(base, 'dash'),
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: join(base, 'uploads')
   })
-  return Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => [] })
+  return Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', dashFrames: async () => [] })
 }
 
 /** Ways to write "a folder or two up, then the file": plain, encoded, double-encoded, with backslashes (Windows). */
@@ -48,7 +48,7 @@ describe('files outside what the API serves', () => {
       expect(await response.text(), escape).not.toContain('never-served')
     }
     // The admin itself is still served.
-    expect(await (await api.request('/')).text()).toContain('admin')
+    expect(await (await api.request('/')).text()).toContain('dash')
   })
 
   it('never come back from the uploads', async () => {

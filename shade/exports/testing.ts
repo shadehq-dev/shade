@@ -2,7 +2,7 @@
  * `@shadestack/core/testing`: what only tests outside core use (step 4 of the inventory refactor, batch C3). The API's
  * tests and the browser tests' servers build fixtures straight on tables, call the services below a route and set the
  * permission, module and feature state the way a running instance would have it. Nothing here is for production code:
- * the API's sources and the admin's screens may not import this entry point (eslint.config.mjs, apps/admin's config).
+ * the API's sources and the admin's screens may not import this entry point (eslint.config.mjs, apps/dash's config).
  * The database helpers for tests stay in `@shadestack/core/db/testing`.
  */
 

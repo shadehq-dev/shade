@@ -23,7 +23,7 @@ beforeAll(() => {
 afterAll(() => rmSync(base, { recursive: true, force: true }))
 
 // postgres.js connects lazily: none of these requests touches the database.
-const api = () => createApp(Object.assign(testRuntime({ STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: base }), { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => [] }))
+const api = () => createApp(Object.assign(testRuntime({ STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: base }), { siteOrigin: async () => 'https://www.example.test', dashFrames: async () => [] }))
 
 describe('/uploads', () => {
   it('serves an SVG as an image, with the SVG policy: no script, no outside loads, a sandbox of its own', async () => {

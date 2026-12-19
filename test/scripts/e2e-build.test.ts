@@ -23,8 +23,8 @@ function write(root: string, files: Record<string, string>): void {
 const SOURCES = {
   'package.json': '{}',
   'pnpm-lock.yaml': 'lock: 1',
-  'apps/admin/app/app.vue': '<template />',
-  'apps/admin/LICENSE': 'MIT',
+  'apps/dash/app/app.vue': '<template />',
+  'apps/dash/LICENSE': 'MIT',
   'apps/api/src/server.ts': 'export {}',
   'shade/modules/media/media/server/media.ts': 'export {}',
   'packages/svg/src/index.ts': 'export {}',
@@ -39,31 +39,31 @@ const SOURCES = {
   'deploy/compose.yml': ''
 }
 /** A build's output, as the build leaves it. */
-const built = (root: string, name: 'admin' | 'api', content = 'built') =>
-  write(root, name === 'admin' ? { 'apps/admin/.output/public/index.html': content } : { 'apps/api/dist/server.mjs': content })
+const built = (root: string, name: 'dash' | 'api', content = 'built') =>
+  write(root, name === 'dash' ? { 'apps/dash/.output/public/index.html': content } : { 'apps/api/dist/server.mjs': content })
 
 describe('building the admin and the API only when what they are built from changed (scripts/e2e-build.mjs)', () => {
   it('reads the sources, committed or not, and leaves out what no build reads, ignored files and the other app', () => {
     const root = checkout(SOURCES)
-    write(root, { 'shade/modules/media/media/server/new.ts': 'export {}', 'apps/admin/node_modules/x/index.js': '' })
+    write(root, { 'shade/modules/media/media/server/new.ts': 'export {}', 'apps/dash/node_modules/x/index.js': '' })
     const common = ['.gitignore', 'package.json', 'packages/svg/src/index.ts', 'pnpm-lock.yaml', 'shade/modules/media/media/server/media.ts', 'shade/modules/media/media/server/new.ts']
-    expect(buildInputs(root, 'admin')).toEqual(['apps/admin/LICENSE', 'apps/admin/app/app.vue', ...common].sort())
-    expect(buildInputs(root, 'api')).toEqual(['apps/admin/LICENSE', 'apps/admin/app/app.vue', 'apps/api/src/server.ts', ...common].sort())
+    expect(buildInputs(root, 'dash')).toEqual(['apps/dash/LICENSE', 'apps/dash/app/app.vue', ...common].sort())
+    expect(buildInputs(root, 'api')).toEqual(['apps/dash/LICENSE', 'apps/dash/app/app.vue', 'apps/api/src/server.ts', ...common].sort())
   })
 
   it('hashes what the files hold: a change to a source changes it, one to a spec, test or doc does not', () => {
     const root = checkout(SOURCES)
-    const before = inputHash(root, 'admin')
+    const before = inputHash(root, 'dash')
     write(root, { 'e2e/tests/media.spec.ts': 'test(2)', 'docs/decisions/0001.md': '# 2', 'shade/test/modules/media/media/media.test.ts': 'test(2)' })
-    expect(inputHash(root, 'admin')).toBe(before)
+    expect(inputHash(root, 'dash')).toBe(before)
     write(root, { 'apps/api/src/server.ts': 'export const x = 1' })
-    expect(inputHash(root, 'admin')).toBe(before)
+    expect(inputHash(root, 'dash')).toBe(before)
     write(root, { 'shade/modules/media/media/server/media.ts': 'export const x = 1' })
-    expect(inputHash(root, 'admin')).not.toBe(before)
+    expect(inputHash(root, 'dash')).not.toBe(before)
     // A deleted source counts too.
-    const changed = inputHash(root, 'admin')
+    const changed = inputHash(root, 'dash')
     rmSync(join(root, 'packages/svg/src/index.ts'))
-    expect(inputHash(root, 'admin')).not.toBe(changed)
+    expect(inputHash(root, 'dash')).not.toBe(changed)
   })
 
   it('skips a build only when its output is the one recorded and nothing it is built from changed since', () => {
@@ -89,22 +89,22 @@ describe('building the admin and the API only when what they are built from chan
     const root = checkout(SOURCES)
     expect(buildEnv({ NUXT_PUBLIC_X: '1', NODE_ENV: 'production', VITE_Y: '2', NITRO_PRESET: 'static', SHADE_DEV_MODULES: 'a', PATH: '/bin', SHADE_TEST_SLOT: '6' }))
       .toEqual(['NITRO_PRESET=static', 'NODE_ENV=production', 'NUXT_PUBLIC_X=1', 'SHADE_DEV_MODULES=a', 'VITE_Y=2'])
-    const before = inputHash(root, 'admin', {})
-    expect(inputHash(root, 'admin', { PATH: '/bin', SHADE_TEST_SLOT: '6' })).toBe(before)
-    expect(inputHash(root, 'admin', { NUXT_PUBLIC_X: '1' })).not.toBe(before)
-    expect(inputHash(root, 'admin', { NODE_ENV: 'development' })).not.toBe(before)
+    const before = inputHash(root, 'dash', {})
+    expect(inputHash(root, 'dash', { PATH: '/bin', SHADE_TEST_SLOT: '6' })).toBe(before)
+    expect(inputHash(root, 'dash', { NUXT_PUBLIC_X: '1' })).not.toBe(before)
+    expect(inputHash(root, 'dash', { NODE_ENV: 'development' })).not.toBe(before)
     // Ignored by git, read anyway.
-    write(root, { 'apps/admin/.env': 'NUXT_PUBLIC_X=1', '.gitignore': 'node_modules\n.output\ndist\n.env\n' })
-    const withEnv = inputHash(root, 'admin', {})
+    write(root, { 'apps/dash/.env': 'NUXT_PUBLIC_X=1', '.gitignore': 'node_modules\n.output\ndist\n.env\n' })
+    const withEnv = inputHash(root, 'dash', {})
     expect(withEnv).not.toBe(before)
     write(root, { 'node_modules/.pnpm/lock.yaml': 'lockfileVersion: 9' })
-    expect(inputHash(root, 'admin', {})).not.toBe(withEnv)
+    expect(inputHash(root, 'dash', {})).not.toBe(withEnv)
   })
 
   it('copies a build another checkout made from the same inputs, and builds when an input differs', () => {
     const cache = mkdtempSync(join(tmpdir(), 'shade-e2e-cache-'))
     const runs: string[] = []
-    const run = (root: string) => (name: 'admin' | 'api') => {
+    const run = (root: string) => (name: 'dash' | 'api') => {
       runs.push(`${root}:${name}`)
       built(root, name, `built in ${root}`)
       return { status: 0 }
@@ -112,18 +112,18 @@ describe('building the admin and the API only when what they are built from chan
     // A first worktree builds both and keeps them.
     const first = checkout(SOURCES)
     buildForE2e(first, { cache, run: run(first) })
-    expect(runs).toEqual([`${first}:admin`, `${first}:api`])
+    expect(runs).toEqual([`${first}:dash`, `${first}:api`])
     // A fresh one with the same sources copies them: nothing built, its own record written.
     const second = checkout(SOURCES)
     buildForE2e(second, { cache, run: run(second) })
     expect(runs).toHaveLength(2)
     expect(readFileSync(join(second, 'apps/api/dist/server.mjs'), 'utf8')).toBe(`built in ${first}`)
     expect(buildState(second, 'api')).toMatchObject({ build: false })
-    expect(buildState(second, 'admin')).toMatchObject({ build: false })
+    expect(buildState(second, 'dash')).toMatchObject({ build: false })
     // One that changed a source of the API only: the admin copied, the API built.
     const third = checkout({ ...SOURCES, 'apps/api/src/server.ts': 'export const changed = 1' })
     buildForE2e(third, { cache, run: run(third) })
-    expect(runs).toEqual([`${first}:admin`, `${first}:api`, `${third}:api`])
+    expect(runs).toEqual([`${first}:dash`, `${first}:api`, `${third}:api`])
     // An environment variable the build reads: both built.
     const fourth = checkout(SOURCES)
     process.env.NUXT_PUBLIC_E2E_BUILD_TEST = '1'
@@ -132,7 +132,7 @@ describe('building the admin and the API only when what they are built from chan
     } finally {
       delete process.env.NUXT_PUBLIC_E2E_BUILD_TEST
     }
-    expect(runs.slice(3)).toEqual([`${fourth}:admin`, `${fourth}:api`])
+    expect(runs.slice(3)).toEqual([`${fourth}:dash`, `${fourth}:api`])
   })
 
   it('builds again over a kept build whose files changed, and keeps only the three builds of each app used last', () => {
@@ -162,7 +162,7 @@ describe('building the admin and the API only when what they are built from chan
   it('builds when it cannot tell: outside a git checkout', () => {
     const root = mkdtempSync(join(tmpdir(), 'shade-e2e-build-'))
     write(root, SOURCES)
-    built(root, 'admin')
-    expect(buildState(root, 'admin')).toMatchObject({ build: true, reason: expect.stringContaining('git') })
+    built(root, 'dash')
+    expect(buildState(root, 'dash')).toMatchObject({ build: true, reason: expect.stringContaining('git') })
   })
 })

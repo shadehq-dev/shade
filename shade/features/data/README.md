@@ -14,7 +14,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   what its settings refuse, without permission: for a module's json field check, which holds for whoever saves),
   `filterWhere` (filters to `where`). Collection sources are
   built on demand by `collectionSource` from the collection config.
-- `shade/features/data/admin/locales/{en,nl}.json`: the settings' labels (`data.parameters.*`, `data.sort.*`,
+- `shade/features/data/dash/locales/{en,nl}.json`: the settings' labels (`data.parameters.*`, `data.sort.*`,
   `data.filter.*`), which the website editor's Data tab shows.
 - Loops and bindings in node trees (decisions 0008, 0015) are the website module's to check (its `website:tree`,
   since step 4 of moving the editor's engine out of core): it looks each source an Each node or a component's

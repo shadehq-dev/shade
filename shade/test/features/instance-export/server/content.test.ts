@@ -50,10 +50,10 @@ describe('a content export (decision 0007 point 11.12)', () => {
     trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via,
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     vault,
-    adminUrl: 'https://admin.example.com'
+    dashUrl: 'https://dash.example.com'
   })
   const cli = () => context('cli')
 
@@ -99,7 +99,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
     expect(tar.length).toBe(started.bytes)
     const files = untar(tar)
     const manifest = JSON.parse(files.get('manifest.json')!.toString('utf8')) as InstanceExportManifest
-    expect(manifest).toMatchObject({ format: 'shade-export/2', scope: 'content', address: 'https://admin.example.com', plugins: [{ name: 'entry-probe' }, { name: 'shop', version: '1.2.0', trusted: true, enabled: true }] })
+    expect(manifest).toMatchObject({ format: 'shade-export/2', scope: 'content', address: 'https://dash.example.com', plugins: [{ name: 'entry-probe' }, { name: 'shop', version: '1.2.0', trusted: true, enabled: true }] })
     expect([...files.keys()]).toEqual(['README.md', ...manifest.files.map(file => file.path), 'manifest.json'])
     expect(manifest.files.map(file => file.path)).toEqual([
       ...COLLECTION_FILES,

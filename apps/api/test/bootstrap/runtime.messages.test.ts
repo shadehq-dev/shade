@@ -51,7 +51,7 @@ function container(test: TestDatabase, redis: RedisPorts, clock?: ManualClock): 
 }
 
 /** An admin's request on `runtime`'s container: its database and its messages. */
-const adminOn = (runtime: Runtime): ServiceContext => testContext(runtime.db, {
+const dashOn = (runtime: Runtime): ServiceContext => testContext(runtime.db, {
   actor: testActor('admin', 'Test'),
   messages: runtime.redis.ports.messages
 })
@@ -121,7 +121,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     const { a, b } = instance()
     await b.follow()
     expect(await b.siteOrigin()).toBe('http://localhost:4321')
-    await updateSettings(adminOn(a), { siteUrl: SITE })
+    await updateSettings(dashOn(a), { siteUrl: SITE })
     await eventually(async () => expect(await b.siteOrigin()).toBe(SITE))
   })
 
@@ -129,7 +129,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     const { a, b } = instance()
     await b.follow()
     expect(await b.siteTimeZone()).toBe('Europe/Amsterdam')
-    await updateSettings(adminOn(a), { timeZone: 'Europe/London' })
+    await updateSettings(dashOn(a), { timeZone: 'Europe/London' })
     await eventually(async () => expect(await b.siteTimeZone()).toBe('Europe/London'))
   })
 
@@ -147,7 +147,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
   it('gives another container a new custom role at once', async () => {
     const { a, b } = instance()
     await b.follow()
-    await createCustomRole(adminOn(a), { key: 'translator', name: 'Translator', grants: roleGrants({ actions: ['content.read'] }) })
+    await createCustomRole(dashOn(a), { key: 'translator', name: 'Translator', grants: roleGrants({ actions: ['content.read'] }) })
     // Container A loaded it; B's memory is its own (here they share a process, so B's is reset by hand).
     setCustomRoles([])
     expect(customRoleOf('translator')).toBeNull()
@@ -161,7 +161,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     expect(isInstalledModuleOn('message-probe')).toBe(false)
     // A's announcement is held until B's memory is set back: sent at once, B could re-read before that and the
     // message would be spent.
-    const { ctx, held, send } = holdingMessages(adminOn(a))
+    const { ctx, held, send } = holdingMessages(dashOn(a))
     await setModuleEnabled(ctx, 'message-probe', { enabled: true })
     expect(held).toContainEqual(['packages', { kind: 'enabled' }])
     // As if B still had the switch from before.
@@ -175,7 +175,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     const { a, b } = instance()
     await b.follow()
     expect(isModuleOn('webhooks')).toBe(true)
-    const { ctx, held, send } = holdingMessages(adminOn(a))
+    const { ctx, held, send } = holdingMessages(dashOn(a))
     await setModule(ctx, 'webhooks', { enabled: false })
     expect(held).toContainEqual(['modules', { kind: 'disabled' }])
     // As if B still had the switch from before.
@@ -196,7 +196,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     })
     await follower.ready
     expect(restarts).toBe(0)
-    await requestRestart(adminOn(a))
+    await requestRestart(dashOn(a))
     await eventually(() => expect(restarts).toBe(1))
     await follower.stop()
   })
@@ -206,7 +206,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     await b.follow()
     expect(await b.siteOrigin()).toBe('http://localhost:4321')
     // Changed while B's connection was down: no message reaches it.
-    await updateSettings(lost(adminOn(b)), { siteUrl: SITE })
+    await updateSettings(lost(dashOn(b)), { siteUrl: SITE })
     expect(await b.siteOrigin()).toBe('http://localhost:4321')
     // Cuts B's subscription connection, as a network failure would; the driver connects again on its own.
     const list = await admin.call('CLIENT', 'LIST', 'TYPE', 'pubsub') as string
@@ -240,7 +240,7 @@ describe('the 60-second safety re-read', () => {
     await runtime.follow()
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
     // Another container changed the Site URL and a role, and their messages were lost (no messages port).
-    const elsewhere = lost(adminOn(runtime))
+    const elsewhere = lost(dashOn(runtime))
     await updateSettings(elsewhere, { siteUrl: SITE })
     await createCustomRole(elsewhere, { key: 'translator', name: 'Translator', grants: roleGrants({ actions: ['content.read'] }) })
     setCustomRoles([])
@@ -273,7 +273,7 @@ describe('the 60-second safety re-read', () => {
     // The watchdog in another container stopped it, and the message was lost; the Site URL changed too, also unheard.
     await test.owner.update(tables.modules).set({ enabled: false }).where(eq(tables.modules.name, 'greeter'))
     await test.owner.update(tables.untrustedModules).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.untrustedModules.name, 'greeter'))
-    await updateSettings(lost(adminOn(runtime)), { siteUrl: SITE })
+    await updateSettings(lost(dashOn(runtime)), { siteUrl: SITE })
     await clock.advance(UNTRUSTED_SWITCH_REREAD_MS - 1)
     expect(reloads).toEqual([])
     await clock.advance(1)
@@ -291,7 +291,7 @@ describe('the 60-second safety re-read', () => {
     const { redis } = inMemory(clock)
     runtime = container(test, redis, clock)
     await runtime.follow()
-    await setModule(lost(adminOn(runtime)), 'files', { enabled: false })
+    await setModule(lost(dashOn(runtime)), 'files', { enabled: false })
     setModuleSwitch([])
     await clock.advance(SAFETY_REREAD_MS - 1)
     expect(isModuleOn('files')).toBe(true)
@@ -305,7 +305,7 @@ describe('the 60-second safety re-read', () => {
     runtime = container(test, redis, clock)
     await runtime.follow()
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
-    await updateSettings(lost(adminOn(runtime)), { siteUrl: SITE })
+    await updateSettings(lost(dashOn(runtime)), { siteUrl: SITE })
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
     ports.reconnect()
     await eventually(async () => expect(await runtime!.siteOrigin()).toBe(SITE))

@@ -2,7 +2,7 @@
 # shade: sets up and updates SHADE on a server of your own (shade-docs: content/2.run/2.own-server.md).
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
-#                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
+#                 [--dash-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin]
 #                 [--flavour <website|shop|bookings|bare>] [--backup-url s3://<bucket>[/<prefix>]] [--force]
 #   shade update  [--version <version> | --image <ref>] [--timeout <seconds>] [--maintenance]
 #   shade doctor  [--json]
@@ -72,8 +72,8 @@ compose() {
 
 setting() { sed -n "s/^$1=//p" "$SHADE_DIR/${COMPOSE_ENV:-.env}"; }
 
-# The container that runs the admin: `admin`, or the small profile's one `shade`.
-admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say admin; fi; }
+# The container that runs the admin: `dash`, or the small profile's one `shade`.
+admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say dash; fi; }
 
 need_root() { [ "$(id -u)" = 0 ] || fail "run it as root: sudo shade $1"; }
 
@@ -365,7 +365,7 @@ roll_service() {
   finish_roll "$service" "$wait_s" "$failure" "$new" "$old"
 }
 
-# What SHADE's containers ($1: their services) run, grouped by image: "admin runs X; public, worker run Y".
+# What SHADE's containers ($1: their services) run, grouped by image: "dash runs X; public, worker run Y".
 running_summary() {
   seen=''
   summary=''
@@ -579,7 +579,7 @@ cmd_install() {
   step_done
   # The domains must resolve before the first request; on a first install they are pointed here around now.
   step_start 'Checking the domains’ DNS'
-  for flag in --api-domain --admin-domain --site-domain; do
+  for flag in --api-domain --dash-domain --site-domain; do
     if domain=$(arg_of "$flag" "$@"); then dns_check "$domain"; fi
   done
   step_done

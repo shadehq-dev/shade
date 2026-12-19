@@ -1,4 +1,4 @@
-import { inspectModulePackage, inspectModulePackages, installModulePackage, installModulePackages, keptPackageSwitch, listModulePackages, modulePackageFile, modulePackagesAdmin, modulePackagesSite, removeModulePackage, requestRestart, switchToKeptPackage, type PackageTrustSettings } from '@shadestack/core/services'
+import { inspectModulePackage, inspectModulePackages, installModulePackage, installModulePackages, keptPackageSwitch, listModulePackages, modulePackageFile, modulePackagesDash, modulePackagesSite, removeModulePackage, requestRestart, switchToKeptPackage, type PackageTrustSettings } from '@shadestack/core/services'
 import { MAX_PACKAGES_AT_ONCE, MAX_PLUGIN_PACKAGE_BYTES, type InstallModulePackageConsent, type InstallModulePackagesInput, type SwitchKeptPackageInput } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
@@ -48,10 +48,10 @@ export async function destroy(c: Ctx) {
 }
 
 /** What the admin needs to show the loaded packages' screens: pages, sidebar, permissions, texts, stylesheet. */
-export const admin = (c: Ctx) => c.json(modulePackagesAdmin(c.var.ctx, c.var.runtime.installedPackages()))
+export const dash = (c: Ctx) => c.json(modulePackagesDash(c.var.ctx, c.var.runtime.installedPackages()))
 
 /**
- * A compiled admin file of a loaded package (`/api/packages/server/:name/:version/admin-dist/…`). The URL names the
+ * A compiled admin file of a loaded package (`/api/packages/server/:name/:version/dash-dist/…`). The URL names the
  * version, so it may be cached until the version changes; revalidated anyway, a reinstall keeps its version.
  */
 export function file(c: Ctx) {

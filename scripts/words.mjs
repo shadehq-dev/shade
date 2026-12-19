@@ -2,7 +2,7 @@
 //
 //   - the team's side never says "user" (a team member is a team member, an account is an account);
 //   - the accounts' side never says "group" (groups are the team's: sets of team members; accounts have organisations);
-//   - "member" is never bare in the texts people read (admin texts, English): say "team member" or "organisation member".
+//   - "member" is never bare in the texts people read (dash texts, English): say "team member" or "organisation member".
 //
 // Run by `pnpm lint` (`pnpm words`). Code identifiers made of several words (`teamMember`, `memberId`) are not words
 // of their own and are never flagged. Better Auth's own `user` (its model, its answers) is the one named exception,
@@ -14,16 +14,16 @@ import { dirname, join } from 'node:path'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** Where the team's side lives: its part (a module's folder since RS9a), the kernel's identity, the admin app and every part's admin screens. */
+/** Where the team's side lives: its part (a module's folder since RS9a), the kernel's identity, the dash app and every part's dash screens. */
 export const TEAM_SIDE = [
-  /^shade\/modules\/team\/team\//, /^shade\/kernel\/identity\//, /^apps\/admin\/app\//, /^apps\/admin\/test\//,
-  /^shade\/features\/[a-z-]+\/admin\//, /^shade\/modules\/[a-z-]+\/[a-z-]+\/admin\//, /^shade\/test\/modules\/team\/team\//,
+  /^shade\/modules\/team\/team\//, /^shade\/kernel\/identity\//, /^apps\/dash\/app\//, /^apps\/dash\/test\//,
+  /^shade\/features\/[a-z-]+\/dash\//, /^shade\/modules\/[a-z-]+\/[a-z-]+\/dash\//, /^shade\/test\/modules\/team\/team\//,
   /^apps\/api\/src\/http\/controllers\/(auth|team|tokens)\.ts$/
 ]
 /** Where the accounts' side lives. */
 export const ACCOUNT_SIDE = [/^shade\/modules\/accounts\//, /^shade\/test\/modules\/accounts\//]
-/** The admin texts people read, in English. */
-export const ENGLISH_TEXTS = [/\/locales\/en\.json$/, /^apps\/admin\/i18n\/locales\/en\.json$/]
+/** The dash texts people read, in English. */
+export const ENGLISH_TEXTS = [/\/locales\/en\.json$/, /^apps\/dash\/i18n\/locales\/en\.json$/]
 
 /** What may keep the word on the team's side: Better Auth's own `user`, a user agent, an icon, the README of the team. */
 const USER_OK = [

@@ -6,7 +6,7 @@ import { programActor } from '../../../../kernel/actor.ts'
 import { bumpCounter, USAGE_OWNER } from '../../../../kernel/counters/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../../kernel/db/index.ts'
 import type { Action } from '../../../../kernel/actions.ts'
-import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember, type TeamOidcSettings } from '../shared/auth.ts'
+import { DashLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember, type TeamOidcSettings } from '../shared/auth.ts'
 import type { Paginated } from '../../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -94,7 +94,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
     needsRole: row.needsRole,
     twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
-    locale: AdminLocale.safeParse(row.locale).data ?? null,
+    locale: DashLocale.safeParse(row.locale).data ?? null,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   }
@@ -193,7 +193,7 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: TeamAuth, input
  * `?error=` when the sign-in was refused there or here. NOT_FOUND for a provider that isn't set up.
  */
 export async function startOidcSignIn(ctx: ServiceContext, auth: TeamAuth, provider: string, headers: Headers): Promise<AuthResult<{ url: string }>> {
-  const admin = (ctx.adminUrl ?? auth.address).replace(/\/+$/, '')
+  const admin = (ctx.dashUrl ?? auth.address).replace(/\/+$/, '')
   try {
     const started = await startTeamOidcSignIn(auth, { provider, callbackURL: `${admin}/`, errorCallbackURL: `${admin}/login` }, headers)
     return { value: { url: started.url }, headers: started.headers }
@@ -210,7 +210,7 @@ export async function startOidcSignIn(ctx: ServiceContext, auth: TeamAuth, provi
 export function describeTeamOidc(ctx: ServiceContext, oidc: TeamOidcOptions | null | undefined, address: string): TeamOidcSettings | null {
   assertCan(ctx.actor, 'team.manage')
   if (!oidc) return null
-  const admin = (ctx.adminUrl ?? address).replace(/\/+$/, '')
+  const admin = (ctx.dashUrl ?? address).replace(/\/+$/, '')
   return {
     providers: oidc.providers.map(provider => ({ id: provider.id, redirectUri: `${admin}/api/auth/callback/${provider.id}` })),
     domains: [...oidc.domains],

@@ -49,7 +49,7 @@ async function issueLink(ctx: ServiceContext, teamMember: { id: string, email: s
     await tx.insert(teamLinks).values({ kind: 'password', key: hashOf(token), memberId: teamMember.id, expiresAt: new Date(Date.now() + validForMs) })
     return true
   })
-  return issued ? `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}` : null
+  return issued ? `${(ctx.dashUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}` : null
 }
 
 /** The member's row, held (FOR SHARE) until the transaction ends, while they are active and not an AI account. */
@@ -182,7 +182,7 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
 
   const token = randomBytes(32).toString('base64url')
   await db(ctx).insert(teamLinks).values({ kind: 'email', key: hashOf(token), memberId: teamMember.id, newEmail: email, expiresAt: new Date(Date.now() + EMAIL_MS) })
-  const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
+  const url = `${(ctx.dashUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { language, siteName } = await wordsFor(ctx, teamMember.locale)
   await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], ...await composeEmail(ctx, 'team.email-change', language, { name: teamMember.name, siteName, link: url }) }, { source: 'email-change', link: true })
   try {

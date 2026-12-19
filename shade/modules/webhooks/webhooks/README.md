@@ -47,7 +47,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   `0023_webhooks` and `0070_webhooks_send_drafts_and_event_id`.
 - The capability (`modules/packages/packages`): `webhooks: {}` sends the events the module `emits` with an external view,
   each a line of the consent (given by the `emits` part); it takes no parameters.
-- The admin screen: `shade/modules/webhooks/webhooks/admin/pages/webhooks.vue`, texts under `webhooks.*`. Its delivery log, status cells, copying the secret, reloading the form and removing an address are the admin's `useDeliveryLog` (`apps/admin/app/composables/useDeliveryLog.ts`), shared with Channels.
+- The admin screen: `shade/modules/webhooks/webhooks/dash/pages/webhooks.vue`, texts under `webhooks.*`. Its delivery log, status cells, copying the secret, reloading the form and removing an address are the admin's `useDeliveryLog` (`apps/dash/app/composables/useDeliveryLog.ts`), shared with Channels.
 - API (`apps/api/src/http/controllers/webhooks.ts`, mounted at `/api/webhooks`):
   - `GET /api/webhooks/events`, `GET /api/webhooks`, `POST /api/webhooks`, `PUT /api/webhooks/:id`,
     `DELETE /api/webhooks/:id`

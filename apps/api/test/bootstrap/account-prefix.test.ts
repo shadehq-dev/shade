@@ -6,7 +6,7 @@ import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 
-function app(role: 'admin' | 'public' | 'all') {
+function app(role: 'dash' | 'public' | 'all') {
   // No modules (their load would need the database), so a path no core route takes is a plain 404.
   const loaded: LoadedModules = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
   return createApp(Object.assign(testRuntime({ SHADE_API_ROLE: role }), { siteOrigin: async () => SITE, plugins: async () => loaded }))
@@ -16,7 +16,7 @@ function app(role: 'admin' | 'public' | 'all') {
 const preflight = (path: string, headers: Record<string, string> = {}) =>
   ({ method: 'OPTIONS', headers: { 'origin': SITE, 'access-control-request-method': 'GET', ...headers }, path })
 
-async function answered(role: 'admin' | 'public' | 'all', path: string, headers?: Record<string, string>): Promise<boolean> {
+async function answered(role: 'dash' | 'public' | 'all', path: string, headers?: Record<string, string>): Promise<boolean> {
   const { path: target, ...init } = preflight(path, headers)
   const res = await app(role).request(target, init)
   return res.headers.get('access-control-allow-origin') === SITE
@@ -63,9 +63,9 @@ describe('the account prefix a proxy took off', () => {
   })
 
   it('is not done on the admin role, nor on all, which also serves the admin', async () => {
-    expect(await answered('admin', '/session')).toBe(false)
+    expect(await answered('dash', '/session')).toBe(false)
     expect(await answered('all', '/session')).toBe(false)
-    expect(await answered('admin', '/session', { 'x-forwarded-prefix': '/api/v1/account' })).toBe(false)
+    expect(await answered('dash', '/session', { 'x-forwarded-prefix': '/api/v1/account' })).toBe(false)
   })
 
   it('matches its own paths exactly, not by their first letters', () => {

@@ -4,7 +4,7 @@ import type { Hono } from 'hono'
 import { UNREADY_HEADER, unreadyOf } from '../bootstrap/lifecycle.ts'
 import { readinessOf } from '../bootstrap/readiness.ts'
 import type { Config } from '../config.ts'
-import * as admin from '../http/controllers/admin.ts'
+import * as dash from '../http/controllers/dash.ts'
 import * as icons from '../http/controllers/icons.ts'
 import * as uploads from '../http/middleware/uploads.ts'
 import type { AppEnv } from '../http/env.ts'
@@ -65,7 +65,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
     return c.json(withCollections(document, publicCollectionSchemas(ctx)))
   })
 
-  if (!config.serveAdmin) return
+  if (!config.serveDash) return
   if (config.STORAGE_DRIVER === 'local') {
     routes(app, { prefix: '/uploads' }).get('/*', uploads.headers, uploads.files(config))
   }
@@ -76,7 +76,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
  * The admin screens (admin role; decision 0004), registered after every other route: any GET that no route answered
  * gets the admin's files or its page.
  */
-export function adminRoutes(app: Hono<AppEnv>, config: Config): void {
-  if (!config.serveAdmin) return
-  routes(app).get('/*', admin.screens(config))
+export function dashRoutes(app: Hono<AppEnv>, config: Config): void {
+  if (!config.serveDash) return
+  routes(app).get('/*', dash.screens(config))
 }

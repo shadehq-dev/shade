@@ -101,10 +101,10 @@ describe('the sample content per preset (batch RS6f)', () => {
     trace,
     actor: { id: ADMIN_ID, role: 'admin', name: 'Admin' },
     via: 'admin',
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     vault,
-    adminUrl: 'https://admin.example.com',
+    dashUrl: 'https://dash.example.com',
     releaseKeys
   })
   // The export of the source is made as the console does it; the import and removal on the target come through the API.

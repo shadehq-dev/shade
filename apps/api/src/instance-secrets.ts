@@ -21,7 +21,7 @@ import { join } from 'node:path'
 export type SecretFolder = 'app' | 'owner' | 'backup' | 'backup-role' | 'database'
 
 /** The container roles that load a secret into their environment (SHADE_API_ROLE; `all` loads what any of them does). */
-export type SecretRole = 'admin' | 'public' | 'worker' | 'all'
+export type SecretRole = 'dash' | 'public' | 'worker' | 'all'
 
 /** A secret SHADE generates when it is not set. */
 export interface InstanceSecret {
@@ -38,15 +38,15 @@ export interface InstanceSecret {
   group?: boolean
 }
 
-const API: readonly SecretRole[] = ['admin', 'public', 'worker', 'all']
+const API: readonly SecretRole[] = ['dash', 'public', 'worker', 'all']
 
 export const INSTANCE_SECRETS: readonly InstanceSecret[] = [
   { name: 'APP_SECRET', folder: 'app', roles: API, bytes: 48, encoding: 'base64' },
   { name: 'SHADE_DB_PASSWORD', folder: 'app', roles: API, bytes: 32, encoding: 'hex', url: 'DATABASE_URL' },
-  { name: 'SHADE_DB_OWNER_PASSWORD', folder: 'owner', roles: ['admin', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_OWNER_URL' },
+  { name: 'SHADE_DB_OWNER_PASSWORD', folder: 'owner', roles: ['dash', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_OWNER_URL' },
   { name: 'SHADE_DB_BACKUP_PASSWORD', folder: 'backup-role', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_BACKUP_URL' },
   { name: 'REDIS_PASSWORD', folder: 'app', roles: API, bytes: 32, encoding: 'hex', url: 'REDIS_URL', group: true },
-  { name: 'SHADE_BACKUP_KEY', folder: 'backup', roles: ['admin', 'worker', 'all'], bytes: 32, encoding: 'base64' },
+  { name: 'SHADE_BACKUP_KEY', folder: 'backup', roles: ['dash', 'worker', 'all'], bytes: 32, encoding: 'base64' },
   { name: 'REHEARSAL_POSTGRES_PASSWORD', folder: 'backup', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'SHADE_BACKUP_REHEARSAL_DATABASE_URL' },
   { name: 'POSTGRES_PASSWORD', folder: 'database', roles: [], bytes: 32, encoding: 'hex' }
 ]
@@ -179,7 +179,7 @@ export function withPassword(url: string, password: string): string {
  * the owner's the admin (it migrates), the backup role's the worker (it takes the backups), both `all`.
  */
 const DATABASE_ROLE_SETTINGS: readonly { names: readonly string[], roles: readonly SecretRole[] }[] = [
-  { names: ['DATABASE_OWNER_URL', 'SHADE_DB_OWNER_PASSWORD'], roles: ['admin', 'all'] },
+  { names: ['DATABASE_OWNER_URL', 'SHADE_DB_OWNER_PASSWORD'], roles: ['dash', 'all'] },
   { names: ['DATABASE_BACKUP_URL', 'SHADE_DB_BACKUP_PASSWORD'], roles: ['worker', 'all'] }
 ]
 
@@ -198,7 +198,7 @@ export function withoutDatabaseRolesOthersHold(env: NodeJS.ProcessEnv): NodeJS.P
 /** The container role `env` runs as (SHADE_API_ROLE; `all` when unset or empty). */
 export function roleOf(env: NodeJS.ProcessEnv): SecretRole {
   const role = env.SHADE_API_ROLE
-  return role === 'admin' || role === 'public' || role === 'worker' ? role : 'all'
+  return role === 'dash' || role === 'public' || role === 'worker' ? role : 'all'
 }
 
 /**

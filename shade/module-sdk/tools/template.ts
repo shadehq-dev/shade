@@ -123,9 +123,9 @@ export default defineModule({
   server: { routes },
 
   admin: {
-    locales: 'admin/locales',
+    locales: 'dash/locales',
     pages: [
-      { path: '/modules/__NAME__/__NAME__', name: '__NAME__', file: 'admin/__PASCAL__Page.vue' }
+      { path: '/modules/__NAME__/__NAME__', name: '__NAME__', file: 'dash/__PASCAL__Page.vue' }
     ],
     sidebar: [
       { label: '__CAMEL__.sidebar', icon: 'i-lucide-puzzle', to: '/modules/__NAME__/__NAME__', requires: '__NAME__.read' }
@@ -201,7 +201,7 @@ export async function status(ctx: ServiceContext): Promise<{ greeting: string, c
   return { greeting: greetingOf(await getModuleSettings(ctx, '__NAME__')), checkedAt: new Date().toISOString() }
 }
 `,
-  'admin/__PASCAL__Page.vue': `<script setup lang="ts">
+  'dash/__PASCAL__Page.vue': `<script setup lang="ts">
 // Nuxt UI components and the admin's composables are auto-imported, as in SHADE's own admin screens.
 const { t } = useI18n()
 useSeoMeta({ title: () => t('__CAMEL__.title') })
@@ -212,7 +212,7 @@ const { data } = await useFetch<{ greeting: string, checkedAt: string }>('/api/p
 <template>
   <UDashboardPanel id="__NAME__">
     <template #header>
-      <AdminTopBar :title="t('__CAMEL__.title')" />
+      <DashTopBar :title="t('__CAMEL__.title')" />
     </template>
     <template #body>
       <UCard>
@@ -225,7 +225,7 @@ const { data } = await useFetch<{ greeting: string, checkedAt: string }>('/api/p
   </UDashboardPanel>
 </template>
 `,
-  'admin/locales/en.json': `{
+  'dash/locales/en.json': `{
   "__CAMEL__": {
     "title": "__TITLE__",
     "sidebar": "__TITLE__",
@@ -237,7 +237,7 @@ const { data } = await useFetch<{ greeting: string, checkedAt: string }>('/api/p
   }
 }
 `,
-  'admin/locales/nl.json': `{
+  'dash/locales/nl.json': `{
   "__CAMEL__": {
     "title": "__TITLE__",
     "sidebar": "__TITLE__",

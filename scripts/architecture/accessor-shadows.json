@@ -24,7 +24,7 @@
   "modules/delivery/content-delivery/server/build-hooks.ts": 4,
   "modules/delivery/content-delivery/server/frontends.ts": 3,
   "modules/delivery/content-delivery/server/purge-targets.ts": 1,
-  "modules/admin-shell/dashboard/server/dashboard.ts": 1,
+  "modules/dash-shell/dashboard/server/dashboard.ts": 1,
   "modules/email/email/server/bulk-lists.ts": 4,
   "modules/email/email/server/email.ts": 1,
   "modules/email/email/server/kept-data.ts": 1,

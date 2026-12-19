@@ -67,8 +67,8 @@ export interface ServiceContext {
   teamOidcRequired?: boolean
   /** Where the API answers (`SHADE_API_URL`), for links providers call back (a module's webhooks) and scripts frontends load. */
   apiUrl?: string
-  /** Where the team opens the admin (`SHADE_ADMIN_URL`, else `SHADE_API_URL`), for links in the team's emails. */
-  adminUrl?: string
+  /** Where the team opens the admin (`SHADE_DASH_URL`, else `SHADE_API_URL`), for links in the team's emails. */
+  dashUrl?: string
   /** Where visitors reach `/api/v1/account` (SHADE_ACCOUNT_URL, else SHADE_API_URL), for links in visitor emails. */
   accountUrl?: string
   /**

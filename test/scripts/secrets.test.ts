@@ -11,7 +11,7 @@ import { createModuleRepository } from '../../shade/module-sdk/tools/template.ts
  * never reach the repository or an image, wherever they sit in it.
  */
 const root = fileURLToPath(new URL('../..', import.meta.url))
-const ENV_FILES = ['.env', '.env.local', '.env.production', 'apps/api/.env', 'apps/admin/.env', 'shade/.env', 'e2e/.env']
+const ENV_FILES = ['.env', '.env.local', '.env.production', 'apps/api/.env', 'apps/dash/.env', 'shade/.env', 'e2e/.env']
 
 describe('.env files', () => {
   it('are never committed', () => {

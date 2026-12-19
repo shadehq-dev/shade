@@ -15,14 +15,14 @@
   "exclude": [
     "node_modules",
     ".astro",
-    "features/*/admin",
-    "modules/business/*/admin",
-    "modules/*/*/admin",
-    "modules/content/fields/*/admin",
-    "test/features/*/admin",
-    "test/business/*/admin",
-    "test/modules/*/*/admin",
-    "test/modules/content/fields/*/admin",
+    "features/*/dash",
+    "modules/business/*/dash",
+    "modules/*/*/dash",
+    "modules/content/fields/*/dash",
+    "test/features/*/dash",
+    "test/business/*/dash",
+    "test/modules/*/*/dash",
+    "test/modules/content/fields/*/dash",
     "test/testing/fixtures/modules/*/site",
     "module-sdk/site.ts"
   ]

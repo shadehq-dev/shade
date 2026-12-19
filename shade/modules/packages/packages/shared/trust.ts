@@ -99,10 +99,10 @@ export interface ApprovalChecks {
   /**
    * What its declaration says it does: each capability with its need and lines, the actions its own actor may perform
    * and where it shows in the admin. The code is held to it at every start (`unlistedCapabilities`,
-   * `unlistedAdminPlaces`): a package whose code does more is left out with reason `capabilities`. Comparing before
+   * `unlistedDashPlaces`): a package whose code does more is left out with reason `capabilities`. Comparing before
    * that would mean reading the manifest, which runs the code, and nothing runs before it is approved.
    */
-  declared: { capabilities: { name: string, need: 'required' | 'optional', lines: string[] }[], uses: string[], adminPlaces: string[] }
+  declared: { capabilities: { name: string, need: 'required' | 'optional', lines: string[] }[], uses: string[], dashPlaces: string[] }
   /**
    * Its bundled dependencies (`name@version`) on the shipped advisory list, as of the list's date; null when the
    * package lists no `bundled` (unknown).

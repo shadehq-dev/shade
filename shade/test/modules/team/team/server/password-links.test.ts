@@ -41,7 +41,7 @@ describe('password links', () => {
     via: actor ? 'admin' : 'api',
     counters: ports.counters,
     vault,
-    adminUrl: 'https://admin.example.org',
+    dashUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }
   })
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

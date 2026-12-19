@@ -5,7 +5,7 @@ import { expect, test } from '../test.ts'
 
 /*
  * The component gallery (plan admin-patterns, AP0): a development tool the e2e build carries and a production build
- * never does (apps/admin/modules/shade-gallery.ts). One image per section, at desktop width and 375 px, in light and
+ * never does (apps/dash/modules/shade-gallery.ts). One image per section, at desktop width and 375 px, in light and
  * dark, so a restyle (TS5) is reviewed from one page. Images go to the test's output folder, and to GALLERY_SHOTS_DIR
  * when that is set: `GALLERY_SHOTS_DIR=<folder> pnpm test:e2e:run gallery`.
  */

@@ -38,11 +38,11 @@ export const ConfirmEmailChangeInput = z.object({ token: z.string().min(20).max(
 export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeInput>
 
 /** The admin's languages (decision 0017). */
-export const AdminLocale = z.enum(['en', 'nl'])
-export type AdminLocale = z.infer<typeof AdminLocale>
+export const DashLocale = z.enum(['en', 'nl'])
+export type DashLocale = z.infer<typeof DashLocale>
 
 /** Saves the signed-in editor's admin language, so emails to them use it. */
-export const SetOwnLocaleInput = z.object({ locale: AdminLocale })
+export const SetOwnLocaleInput = z.object({ locale: DashLocale })
 export type SetOwnLocaleInput = z.infer<typeof SetOwnLocaleInput>
 
 /** A team member as returned by the API. Never includes the password hash. */
@@ -77,7 +77,7 @@ export const TeamMember = z.object({
   twoFactorEnabled: z.boolean(),
   lastLoginAt: Timestamp.nullable(),
   /** The admin language they chose; null until they switch once. */
-  locale: AdminLocale.nullable(),
+  locale: DashLocale.nullable(),
   createdAt: Timestamp,
   updatedAt: Timestamp
 })

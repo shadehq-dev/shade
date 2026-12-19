@@ -3,7 +3,7 @@
 #   docker build -f apps/api/Dockerfile -t shade .
 #
 # One image, four roles (SHADE_API_ROLE):
-#   admin   the team: admin screens, the team's API, site-build read API, MCP, uploads   (one container)
+#   dash    the team: admin screens, the team's API, site-build read API, MCP, uploads   (one container)
 #   public  visitor-facing routes: account API, plugin routes, webhooks, read-token content (one or more containers)
 #   worker  schedules, the queue and processes; answers health checks only               (one container)
 #   all     all three in one process (development, small sites, self-hosting): the default when it is not set.
@@ -14,13 +14,13 @@
 
 FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
 WORKDIR /repo
-# Only what the two builds need, the five workspace packages they use: the API, the admin, core (shade/, with the plugin
+# Only what the two builds need, the five workspace packages they use: the API, the dash, core (shade/, with the plugin
 # SDK inside it) and packages/svg. A package that is not copied is not installed (the filter below), and test/scripts/dockerfile.test.ts
 # fails if this stage starts copying more (packages/ beyond svg, starters/, e2e/).
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs tsconfig.base.json LICENSE NOTICE ./
 COPY scripts/install-guard.mjs scripts/
 COPY apps/api apps/api
-COPY apps/admin apps/admin
+COPY apps/dash apps/dash
 COPY shade shade
 COPY packages/svg packages/svg
 COPY deploy/server deploy/server
@@ -29,14 +29,14 @@ COPY docs/releases/operator-steps.json docs/releases/operator-steps.json
 # cannot see that version through `$(…)`, so DL3016 (pin versions in npm) is off for this line only.
 # hadolint ignore=DL3016
 RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile --filter "@shadestack/api..." --filter "@shadestack/admin..."
-# The admin screens → apps/admin/.output/public (static files); the API → apps/api/dist (one bundle, plus the
+# The admin screens → apps/dash/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
 # in /out/app, at the versions the repository uses.
 RUN pnpm --filter @shadestack/admin build \
  && pnpm --filter @shadestack/api build \
  && mkdir -p /out/app \
  && cp -r apps/api/dist/. /out/app/ \
- && cp -r apps/admin/.output/public /out/app/admin \
+ && cp -r apps/dash/.output/public /out/app/admin \
  && SHARP=$(node -p "require('./apps/api/node_modules/sharp/package.json').version") \
  && WORKERD=$(node -p "require('./apps/api/node_modules/workerd/package.json').version") \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
@@ -83,7 +83,7 @@ ENV NODE_ENV=production \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 
-# server.mjs, console/ (create-admin, restore, maintenance), admin/ (the admin screens), node_modules/ (sharp, workerd).
+# server.mjs, console/ (create-admin, restore, maintenance), dash/ (the dash screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 # The release-build marker (apps/api/src/config.ts reads it beside the server or one folder up): baked into every image,
 # so a release build refuses the development-only variables (SHADE_DEV_MODULES, SHADE_TEST_ENTITIES) whatever the

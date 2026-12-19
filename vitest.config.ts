@@ -7,7 +7,7 @@ import { testWorkers } from './scripts/test-workers.mjs'
 
 // Tests live in a `test/` folder per package root, mirroring the source path (engineering-principles.md): core's is
 // `shade/test/` and the module SDK's `shade/module-sdk/test/`; the repository's own scripts' are `test/scripts/`.
-const INCLUDE = ['shade/test/**/*.test.ts', 'shade/module-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'test/**/*.test.ts']
+const INCLUDE = ['shade/test/**/*.test.ts', 'shade/module-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/dash/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'test/**/*.test.ts']
 // `.data` holds what tests write, such as the module template texts.test.ts makes, whose own test is not one of SHADE's.
 const EXCLUDE = ['**/node_modules/**', '**/.data/**']
 

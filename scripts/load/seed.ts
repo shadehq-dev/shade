@@ -213,7 +213,7 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
       select case n % 3 when 0 then 'entries.entry.saved' when 1 then 'entries.entry.published' else 'media.file.uploaded' end, 'entries', 'website-posts', (n % ${POSTS} + 1)::text,
         now() - (n % 28 * 86400 + n % 86400 || ' seconds')::interval, jsonb_build_object('title', 'Bericht ' || n, 'change', 'update', 'collection', 'website-posts') from generate_series(1, ${EVENTS}) n`)
     await raw(`insert into audit_log (action, target_type, target_id, summary, via, created_at, actor_name)
-      select 'entries.update', 'entry', (n % ${POSTS})::text, 'Updated Bericht ' || n, 'admin', now() - (n % 800 || ' days')::interval - (n % 86400 || ' seconds')::interval, 'Site Admin' from generate_series(1, ${AUDIT}) n`)
+      select 'entries.update', 'entry', (n % ${POSTS})::text, 'Updated Bericht ' || n, 'dash', now() - (n % 800 || ' days')::interval - (n % 86400 || ' seconds')::interval, 'Site Admin' from generate_series(1, ${AUDIT}) n`)
     const [endpoint] = await raw(`insert into webhook_endpoints (url, events, secret_sealed, enabled) values ('https://hooks.voorbeeld.test/in', '["entries.entry.published"]', 'x', true) returning id`)
     await raw(`insert into webhook_deliveries (endpoint_id, plugin, event, payload, status, attempts, response_status, created_at, at)
       select '${endpoint!.id}', 'core', 'entries.entry.published', '{"id": 1}', 'delivered', 1, 200, now() - (n % 45 || ' days')::interval, now() - (n % 45 || ' days')::interval from generate_series(1, ${DELIVERIES}) n`)

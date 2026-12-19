@@ -451,12 +451,12 @@ export {
   installModulePackages,
   latestRestartRequest,
   modulePackageFile,
-  modulePackagesAdmin,
+  modulePackagesDash,
   modulePackagesForStart,
   modulePackagesSite,
   removeModulePackage,
   requestRestart,
-  unlistedAdminPlaces,
+  unlistedDashPlaces,
   unlistedCapabilities,
   type LoadedModulePackage
 } from '../modules/packages/packages/server/packages.ts'
@@ -473,7 +473,7 @@ export {
   listUntrustedModulePages,
   saveUntrustedModulePage
 } from '../modules/packages/packages/server/module-pages.ts'
-export { adminFrameOrigins, moduleHasAdminPart } from '../modules/packages/packages/server/admin-parts.ts'
+export { adminFrameOrigins, moduleHasDashPart } from '../modules/packages/packages/server/dash-parts.ts'
 export { cataloguePackageFile, finishModuleSetup, moduleSetupCatalogue, moduleSetupOpen, readModuleCatalogue, type CatalogueConfig } from '../modules/packages/packages/server/catalogue.ts'
 // The first run on the owner link and `SHADE_PRESET` (decision 0019 point 5.5, batch RS6d).
 export { applyConfiguredPreset, chooseFirstRun, firstRunOverview, type FirstRunConfig } from '../modules/packages/packages/server/first-run.ts'
@@ -689,8 +689,8 @@ export {
 } from '../modules/realtime/realtime/server/index.ts'
 export { QueueConsumer } from '../kernel/queue/consumer.ts'
 export { getRetention, previewPurge, purgeExpired, updateRetention } from '../features/retention/server/retention.ts'
-export { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../modules/admin-shell/dashboard/server/dashboard.ts'
-export { editedLately } from '../modules/admin-shell/dashboard/server/edited-lately.ts'
+export { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../modules/dash-shell/dashboard/server/dashboard.ts'
+export { editedLately } from '../modules/dash-shell/dashboard/server/edited-lately.ts'
 
 export {
   eraseConsentReceipts,

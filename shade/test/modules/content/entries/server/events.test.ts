@@ -48,7 +48,7 @@ describe('entry events (decision 0014)', () => {
     trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} }
   })
   const stored = async (): Promise<ShadeEvent[]> => (await test.owner.select().from(tables.events).orderBy(asc(tables.events.at), asc(tables.events.depth))).map(row => ({

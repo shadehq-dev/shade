@@ -29,7 +29,7 @@ describe('the audit log export routes', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    api = testApp(test.db, { env: { SHADE_API_URL: ADMIN }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN })
+    api = testApp(test.db, { env: { SHADE_API_URL: ADMIN }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], dashFrames: [], teamAuth: ADMIN })
     const system = systemContext(test.db)
     await createTeamMember(system, { email: 'admin@example.test', name: 'Anna Admin', role: 'admin', password: PASSWORD })
     await createTeamMember(system, { email: 'editor@example.test', name: 'Eddie Editor', role: 'editor', password: PASSWORD })

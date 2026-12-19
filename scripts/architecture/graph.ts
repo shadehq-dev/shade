@@ -6,9 +6,9 @@ import ts from 'typescript'
 /*
  * The import graph of SHADE's core (`shade/`), read with the TypeScript compiler's parser (no type checking): every
  * `import`, `export … from`, `import()` with a literal and `declare module '…'` (a type-only edge), in `.ts` files and in the scripts of `.vue` and `.astro`
- * files. Relative imports and `@shadestack/module-sdk/*` resolve to files; other packages are left out. The admin
- * auto-imports parts' composables, utils and components (`apps/admin/modules/shade-modules.ts`): a use of one of
- * those names in an admin file is an edge too (`auto`), though no import statement says so. Tests and
+ * files. Relative imports and `@shadestack/module-sdk/*` resolve to files; other packages are left out. The dash
+ * auto-imports parts' composables, utils and components (`apps/dash/modules/shade-modules.ts`): a use of one of
+ * those names in an dash file is an edge too (`auto`), though no import statement says so. Tests and
  * their helpers and fixtures (each package's `test/` folder) and generated or local folders are not part of the graph.
  */
 
@@ -18,7 +18,7 @@ export interface Import {
   to: string
   /** Erased at build time (`import type`, or only type names): coupling, but never a runtime cycle. */
   typeOnly: boolean
-  /** A name the admin auto-imports (`autoImportsOf`), used without an import statement: the admin's way into a part. */
+  /** A name the dash auto-imports (`autoImportsOf`), used without an import statement: the dash's way into a part. */
   auto?: true
 }
 
@@ -92,14 +92,14 @@ export function resolveIn(files: Set<string>, from: string, specifier: string): 
 }
 
 /*
- * The admin's auto-imports, as `apps/admin/modules/shade-modules.ts` mounts them: the exports of the files directly in
- * a part's `admin/composables/` and `admin/utils/` (a default export by its file name, camelCased), the components in
- * its `admin/components/` and in field types' `fields/<kind>/admin/` by file name (PascalCase, no folder prefix).
+ * The dash's auto-imports, as `apps/dash/modules/shade-modules.ts` mounts them: the exports of the files directly in
+ * a part's `dash/composables/` and `dash/utils/` (a default export by its file name, camelCased), the components in
+ * its `dash/components/` and in field types' `fields/<kind>/dash/` by file name (PascalCase, no folder prefix).
  */
-const AUTO_SCRIPT = /^(?:features\/[^/]+|modules\/[^/]+\/[^/]+)\/admin\/(?:composables|utils)\/[^/]+\.ts$/
-const AUTO_COMPONENT = /^(?:(?:features\/[^/]+|modules\/[^/]+\/[^/]+)\/admin\/components|fields\/[^/]+\/admin)\/(?:.+\/)?([^/]+)\.vue$/
-/** The files that can use the auto-imports: the admin parts of features, module parts and field types. */
-const ADMIN_FILE = /^(?:(?:features|fields)\/[^/]+|modules\/[^/]+\/[^/]+)\/admin\//
+const AUTO_SCRIPT = /^(?:features\/[^/]+|modules\/[^/]+\/[^/]+)\/dash\/(?:composables|utils)\/[^/]+\.ts$/
+const AUTO_COMPONENT = /^(?:(?:features\/[^/]+|modules\/[^/]+\/[^/]+)\/dash\/components|fields\/[^/]+\/dash)\/(?:.+\/)?([^/]+)\.vue$/
+/** The files that can use the auto-imports: the dash parts of features, module parts and field types. */
+const ADMIN_FILE = /^(?:(?:features|fields)\/[^/]+|modules\/[^/]+\/[^/]+)\/dash\//
 
 export interface AutoImport {
   file: string
@@ -140,7 +140,7 @@ export function exportedNames(fileName: string, source: string): { name: string,
   return found
 }
 
-/** Every name the admin auto-imports from `files`, with the file that gives it. `read` returns a file's TypeScript. */
+/** Every name the dash auto-imports from `files`, with the file that gives it. `read` returns a file's TypeScript. */
 export function autoImportsOf(files: readonly string[], read: (file: string) => string): AutoImports {
   const names = new Map<string, AutoImport[]>(), components = new Map<string, AutoImport[]>()
   const add = (map: Map<string, AutoImport[]>, name: string, entry: AutoImport) => (map.get(name) ?? map.set(name, []).get(name)!).push(entry)
@@ -152,7 +152,7 @@ export function autoImportsOf(files: readonly string[], read: (file: string) => 
   return { names, components }
 }
 
-/** Names more than one file gives (`name: file, file`): the admin auto-imports only one of them. */
+/** Names more than one file gives (`name: file, file`): the dash auto-imports only one of them. */
 export function autoImportClashes(auto: AutoImports): string[] {
   return [...auto.names, ...auto.components]
     .filter(([, given]) => given.length > 1)
@@ -199,7 +199,7 @@ function usedNames(sf: ts.SourceFile): Set<string> {
 const templateOf = (text: string) => text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, '')
 
 /**
- * What an admin file (`text`, as on disk) uses of the auto-imports: the names its script uses and doesn't bind, and in a
+ * What an dash file (`text`, as on disk) uses of the auto-imports: the names its script uses and doesn't bind, and in a
  * Vue file's template the names in `{{ … }}` and bound attributes (`:x`, `@x`, `v-…`, `#slot`) and the components its
  * tags name (`<EntryPresence>`, `<entry-presence>`, `<LazyEntryPresence>`).
  */

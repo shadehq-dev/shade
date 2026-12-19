@@ -128,7 +128,7 @@ export interface EnvFileValues {
   secret?: string
   databaseUrl?: string
   redisUrl?: string
-  adminUrl?: string
+  dashUrl?: string
   accountUrl?: string
   /** `SHADE_PRESET` (batch RS6d): the first run's preset chosen without the screen, empty to ask. */
   preset?: string
@@ -160,9 +160,9 @@ export function envFileText(apiUrl: string, values: EnvFileValues = {}): string 
     `REDIS_URL=${values.redisUrl ?? 'redis://:change-me@localhost:6379'}`,
     '# Signs sessions and encrypts stored secrets. Generated for this server; never change it once in use.',
     `APP_SECRET=${secret}`,
-    '# Where the API answers, and the team opens the admin unless SHADE_ADMIN_URL gives the admin an address of its own.',
+    '# Where the API answers, and the team opens the admin unless SHADE_DASH_URL gives the admin an address of its own.',
     `SHADE_API_URL=${apiUrl}`,
-    values.adminUrl ? `SHADE_ADMIN_URL=${values.adminUrl}` : '# SHADE_ADMIN_URL=https://admin.example.com',
+    values.dashUrl ? `SHADE_DASH_URL=${values.dashUrl}` : '# SHADE_DASH_URL=https://dash.example.com',
     '# The first run\'s preset, chosen without the screen at the owner\'s first sign-in (batch RS6d): website, shop,',
     '# bookings or bare. Empty: the first run asks.',
     `SHADE_PRESET=${values.preset ?? ''}`,

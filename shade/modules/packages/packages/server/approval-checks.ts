@@ -1,5 +1,5 @@
 import { satisfiesVersion } from '../../../../kernel/modules/compat.ts'
-import { ADMIN_STYLE_PATH, MODULE_ROOT_ATTRIBUTE } from '../shared/admin-host.ts'
+import { DASH_STYLE_PATH, MODULE_ROOT_ATTRIBUTE } from '../shared/dash-host.ts'
 import { packageCapabilities, packageUses } from '../shared/packages.ts'
 import type { AdvisoryList, ApprovalChecks, ApprovalFinding } from '../shared/trust.ts'
 import { importedModules } from './packages.ts'
@@ -127,7 +127,7 @@ export function unscopedRules(css: string, plugin: string): string[] {
  * 5. no testing entries: imports of the SDK's testing entries in `module.mjs` and its admin files;
  * 6. environment reads: `process.env` anywhere in `module.mjs`, dependencies included; and calls of the global
  *    `fetch`, which `moduleFetch`'s rules don't bound (decision 0011 point 13);
- * 7. stylesheet scoped: every rule of `admin-dist/style.css` under the module's own markup.
+ * 7. stylesheet scoped: every rule of `dash-dist/style.css` under the module's own markup.
  * Every finding the admin must acknowledge is in `findings`, with an id that stays the same for the same package.
  */
 export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisories: AdvisoryList): ApprovalChecks {
@@ -140,13 +140,13 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
   for (const { module, risky } of imports) if (risky) findings.push({ id: `import:${module}`, kind: 'import', subject: module })
 
   const capabilities = packageCapabilities(pkg)
-  const adminPlaces = pkg.adminPlaces && typeof pkg.adminPlaces === 'object'
-    ? Object.entries(pkg.adminPlaces as Record<string, unknown>).flatMap(([kind, list]) => Array.isArray(list) ? list.map(item => `${kind}: ${String(item)}`) : [])
+  const dashPlaces = pkg.dashPlaces && typeof pkg.dashPlaces === 'object'
+    ? Object.entries(pkg.dashPlaces as Record<string, unknown>).flatMap(([kind, list]) => Array.isArray(list) ? list.map(item => `${kind}: ${String(item)}`) : [])
     : []
   const declared = {
     capabilities: Object.entries(capabilities).map(([capability, resolved]) => ({ name: capability, need: resolved!.need, lines: [...resolved!.lines] })),
     uses: packageUses(pkg),
-    adminPlaces
+    dashPlaces
   }
 
   let vulnerable: ApprovalChecks['vulnerable'] = null
@@ -172,7 +172,7 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
   const undeclared = [...found].filter(host => !isDeclared(host, declaredHosts)).sort()
   for (const host of undeclared) findings.push({ id: `host:${host}`, kind: 'host', subject: host })
 
-  const scripts = Object.entries(files).filter(([path, text]) => typeof text === 'string' && (path === 'module.mjs' || /^admin-dist\/.*\.m?js$/.test(path)))
+  const scripts = Object.entries(files).filter(([path, text]) => typeof text === 'string' && (path === 'module.mjs' || /^dash-dist\/.*\.m?js$/.test(path)))
   const testEntries = [...new Set(scripts.flatMap(([, text]) => [...(text as string).matchAll(TEST_ENTRY_IMPORT)].map(match => match[1]!)))].sort()
   for (const entry of testEntries) findings.push({ id: `test-entry:${entry}`, kind: 'test-entry', subject: entry })
 
@@ -181,9 +181,9 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
   const directFetches = [...code.matchAll(DIRECT_FETCH)].length
   if (directFetches) findings.push({ id: `fetch:${directFetches}`, kind: 'fetch', subject: String(directFetches) })
 
-  const style = files[ADMIN_STYLE_PATH]
+  const style = files[DASH_STYLE_PATH]
   const stylesheetScoped = typeof style === 'string' ? unscopedRules(style, name).length === 0 : null
-  if (stylesheetScoped === false) findings.push({ id: 'stylesheet:', kind: 'stylesheet', subject: ADMIN_STYLE_PATH })
+  if (stylesheetScoped === false) findings.push({ id: 'stylesheet:', kind: 'stylesheet', subject: DASH_STYLE_PATH })
 
   return { imports, declared, vulnerable, hosts: { declared: declaredHosts, undeclared }, testEntries, environmentReads, stylesheetScoped, findings }
 }

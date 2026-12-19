@@ -71,7 +71,7 @@ describe('the worker container role (decision 0004 point 3)', () => {
     const clock = manualClock(0)
     let runs = 0
     const schedule = { name: 'demo.sync', intervalMs: 1000, run: async () => void runs++ }
-    for (const role of ['admin', 'public'] as const) {
+    for (const role of ['dash', 'public'] as const) {
       const runtime = scheduledRuntime(role, clock, [schedule])
       const stop = await startRoleWork(runtime, { clock, include: work => work.name === 'demo.sync' })
       await clock.advance(10_000)

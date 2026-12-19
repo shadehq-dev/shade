@@ -32,7 +32,7 @@ and [Trash](https://docs.shadehq.dev/guide/content/trash); the developer page is
 | `server/events.ts`, `briefs.ts`, `refs.ts`, `recent.ts`, `last-save.ts` | Events on the bus, short reads for other parts, references, recent entries. |
 | `server/export-rows.ts`, `import-rows.ts`, `import-support.ts`, `mapping.ts` | What an instance export and the import module build on. |
 | `server/ai-versions.ts`, `alt-text.ts`, `search-registry.ts`, `kept-data.ts` | AI-made versions, alt text, search registration, kept data. |
-| `admin/` | `pages/collections/[slug]/index.vue` (list) and `[id].vue` (editor), `EntryForm.vue`, version history and change lists, entry groups, `useFieldRules.ts`. |
+| `dash/` | `pages/collections/[slug]/index.vue` (list) and `[id].vue` (editor), `EntryForm.vue`, version history and change lists, entry groups, `useFieldRules.ts`. |
 
 Related code elsewhere: `apps/api/src/http/controllers/collections.ts`, `content.ts` and `trash.ts` (the routes),
 `shade/modules/content/fields/<kind>/` (field types), `shade/modules/ai/ai/server/mcp/collection-tools.ts` (MCP tools).

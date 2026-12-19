@@ -35,7 +35,7 @@ const releaseKeys = [
 const operator = generateModuleKeys()
 
 /** A release-signed server package (the release job puts `kind: "package"` inside the signed bytes). */
-const serverPackage = { format: 2, kind: 'package', name: 'readme-cards', version: '1.0.0', shade: '^1.0.0', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } }
+const serverPackage = { format: 2, kind: 'package', name: 'readme-cards', version: '1.0.0', shade: '^1.0.0', description: 'Cards', capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' } }
 const signedPackage = signModuleFile(serverPackage, main.privateKeyPem, 'main')
 /** A second package, whose hash a later list revokes. */
 const revokedPackage = signModuleFile({ ...serverPackage, name: 'old-cards', version: '0.9.0' }, main.privateKeyPem, 'main')

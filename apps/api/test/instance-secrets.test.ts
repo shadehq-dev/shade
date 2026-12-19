@@ -160,13 +160,13 @@ describe('the instance\'s secrets', () => {
       const env = start(instanceDir(), { SHADE_API_ROLE: role })
       return { names: resolveSecrets(env, read).map(source => source.name), env }
     }
-    for (const role of ['admin', 'public', 'worker', 'all']) expect(loads(role).names, role).not.toContain('POSTGRES_PASSWORD')
+    for (const role of ['dash', 'public', 'worker', 'all']) expect(loads(role).names, role).not.toContain('POSTGRES_PASSWORD')
     const pub = loads('public')
     expect(pub.names.sort()).toEqual(['APP_SECRET', 'REDIS_PASSWORD', 'SHADE_DB_PASSWORD'])
     expect(pub.env.SHADE_BACKUP_KEY).toBeUndefined()
     expect(pub.env.REHEARSAL_POSTGRES_PASSWORD).toBeUndefined()
-    expect(loads('admin').names).toContain('SHADE_BACKUP_KEY')
-    expect(loads('admin').names).not.toContain('REHEARSAL_POSTGRES_PASSWORD')
+    expect(loads('dash').names).toContain('SHADE_BACKUP_KEY')
+    expect(loads('dash').names).not.toContain('REHEARSAL_POSTGRES_PASSWORD')
     expect(loads('worker').names).toEqual(expect.arrayContaining(['SHADE_BACKUP_KEY', 'REHEARSAL_POSTGRES_PASSWORD']))
     // The database's own and the backup's live in folders of their own, which the public role does not mount.
     expect(secret('POSTGRES_PASSWORD').folder).toBe('database')

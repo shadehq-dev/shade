@@ -82,14 +82,14 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     trace,
     actor,
     via: 'admin',
-    files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
+    files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     cache: ports.cache,
     messages: ports.messages,
     counters: ports.counters,
     leases: ports.leases,
     vault,
-    adminUrl: 'https://admin.example.com',
+    dashUrl: 'https://dash.example.com',
     mail: { send: async (message) => {
       sent.push(message)
       return {}
@@ -175,7 +175,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     await test.owner.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
 
     const started = await exportWith(await ticket())
-    expect(started.filename).toBe(`admin.example.com-export-${new Date().toISOString().slice(0, 10)}.tar`)
+    expect(started.filename).toBe(`dash.example.com-export-${new Date().toISOString().slice(0, 10)}.tar`)
 
     // Audited and leased before the first byte: a second export waits for this one.
     const [entry] = (await listAudit(as(ann), { action: 'data.taken' })).items
@@ -188,7 +188,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     expect(tar.length).toBe(started.bytes)
     const files = untar(tar)
     const manifest = JSON.parse(files.get('manifest.json')!.toString('utf8')) as InstanceExportManifest
-    expect(manifest).toMatchObject({ format: 'shade-export/2', address: 'https://admin.example.com', languages: { default: 'nl', others: [] }, missingMedia: [] })
+    expect(manifest).toMatchObject({ format: 'shade-export/2', address: 'https://dash.example.com', languages: { default: 'nl', others: [] }, missingMedia: [] })
     expect([...files.keys()]).toEqual(['README.md', ...manifest.files.map(file => file.path), 'manifest.json'])
     for (const file of manifest.files) {
       expect(files.get(file.path)!.length).toBe(file.bytes)

@@ -24,8 +24,8 @@ import { contractProblems } from '../../../../kernel/upgrades/data-migrations.ts
 import { moduleHasMigrated } from '../../../../kernel/upgrades/migrations.ts'
 import { dataMigrationRecords } from '../../../../kernel/upgrades/data-migration-runner.ts'
 import { changelogBetween } from '../shared/changelog.ts'
-import { ADMIN_STYLE_PATH, adminModulePath, type ModulePackageAdmin, type ModulePackageSite } from '../shared/admin-host.ts'
-import { adminPartsView, adminPlacesBeyond, adminPlacesOf, ModuleAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
+import { DASH_STYLE_PATH, dashModulePath, type ModulePackageDash, type ModulePackageSite } from '../shared/dash-host.ts'
+import { dashPartsView, dashPlacesBeyond, dashPlacesOf, ModuleDashPlaces, sidebarEntriesOf } from '../shared/dash-parts.ts'
 import { InstallModulePackageConsent, InstallModulePackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
 import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary } from '../shared/packages.ts'
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
@@ -194,9 +194,9 @@ export function packageProblems(file: unknown, options: { later?: boolean } = {}
 export const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
 /** Where a stored package lists it shows in the admin (decision 0012); none when the list doesn't parse. */
-const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): ModuleAdminPlaces => {
-  const parsed = ModuleAdminPlaces.safeParse(pkg.adminPlaces)
-  return parsed.success ? adminPlacesBeyond(parsed.data, {}) : {}
+const dashPlacesOfPackage = (pkg: { dashPlaces?: unknown }): ModuleDashPlaces => {
+  const parsed = ModuleDashPlaces.safeParse(pkg.dashPlaces)
+  return parsed.success ? dashPlacesBeyond(parsed.data, {}) : {}
 }
 
 /** The actions in `uses` that `before` did not list, sorted. */
@@ -239,7 +239,7 @@ export async function summaryOf(db: DbOrTx, pkg: ModulePackageFile, signedBy: st
   const before = installed ? packageCapabilities(installed.package) : null
   const consent = capabilityConsent({ plugin: pkg.name, version: pkg.version, trust: 'trusted', resolved: capabilities, installed: before, on: installed ? await optionalOn(db, pkg.name) : new Set() })
   const newUses = newOf(uses, installed ? packageUses(installed.package) : [])
-  const adminPlaces = adminPlacesOfPackage(pkg)
+  const dashPlaces = dashPlacesOfPackage(pkg)
   const { requires, sharedUses } = await requirementsOf(db, pkg, options)
   return {
     name: pkg.name,
@@ -256,8 +256,8 @@ export async function summaryOf(db: DbOrTx, pkg: ModulePackageFile, signedBy: st
     uses,
     newUses,
     asksForMore: !installed || consent.asksForMore || newUses.length > 0,
-    adminPlaces,
-    newAdminPlaces: adminPlacesBeyond(adminPlaces, installed ? adminPlacesOfPackage(installed.package) : {}),
+    dashPlaces,
+    newDashPlaces: dashPlacesBeyond(dashPlaces, installed ? dashPlacesOfPackage(installed.package) : {}),
     requires,
     sharedUses,
     changelog: changelogBetween(pkg.changelog, installed?.version ?? null, pkg.version)
@@ -797,8 +797,8 @@ export function describeUnlisted(unlisted: UnlistedCapabilities): string {
  * the list covers it). The API refuses to load a package for which this is not empty, as for its capabilities: what the
  * consent screen showed is what runs.
  */
-export function unlistedAdminPlaces(plugin: ShadeModule, pkg: ModulePackageFile): ModuleAdminPlaces {
-  return adminPlacesBeyond(adminPlacesOf(plugin.admin), adminPlacesOfPackage(pkg))
+export function unlistedDashPlaces(plugin: ShadeModule, pkg: ModulePackageFile): ModuleDashPlaces {
+  return dashPlacesBeyond(dashPlacesOf(plugin.admin), dashPlacesOfPackage(pkg))
 }
 
 /** A package this process loaded at start, with its manifest. */
@@ -840,14 +840,14 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
  * own rights. Settings sections are module configuration: only admins (`packages.manage`) get them. UNAUTHORIZED
  * without a session.
  */
-export function modulePackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageAdmin[] {
+export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageDash[] {
   assertSignedIn(ctx.actor)
   const admin = can(ctx.actor, 'packages.manage')
   return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
-    ...adminPartsView(plugin.admin, file => fileUrl(pkg, adminModulePath(file)), admin),
+    ...dashPartsView(plugin.admin, file => fileUrl(pkg, dashModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
-    pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)), ...(page.fullScreen ? { fullScreen: true } : {}) })),
+    pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, dashModulePath(page.file)), ...(page.fullScreen ? { fullScreen: true } : {}) })),
     sidebar: sidebarEntriesOf(plugin.admin).map(entry => ({
       label: entry.label,
       icon: entry.icon,
@@ -865,19 +865,19 @@ export function modulePackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
     messages: textsOf(plugin, pkg),
     labels: textsOf(plugin, pkg, 'labels'),
     errors: textsOf(plugin, pkg, 'errors'),
-    style: ADMIN_STYLE_PATH in pkg.files ? fileUrl(pkg, ADMIN_STYLE_PATH) : null
+    style: DASH_STYLE_PATH in pkg.files ? fileUrl(pkg, DASH_STYLE_PATH) : null
   }))
 }
 
 /**
- * One compiled admin file of a loaded package (`admin-dist/…`), as the admin imports it. Only the version this process
+ * One compiled admin file of a loaded package (`dash-dist/…`), as the admin imports it. Only the version this process
  * runs is served, so a page never mixes with an update waiting for a restart. UNAUTHORIZED without a session; NOT_FOUND
  * for any other file.
  */
 export function modulePackageFile(ctx: ServiceContext, loaded: readonly LoadedModulePackage[], name: string, version: string, path: string): { contents: string, type: string } {
   assertSignedIn(ctx.actor)
   const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
-  const contents = path.startsWith('admin-dist/') ? pkg?.files[path] : undefined
+  const contents = path.startsWith('dash-dist/') ? pkg?.files[path] : undefined
   if (contents === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
   return { contents, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
 }

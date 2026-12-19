@@ -1,6 +1,6 @@
 // Every feature's part of the manifest, so the manifest's parts are all known.
 import '../../exports/manifest-parts.ts'
-import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS, ADMIN_VUE_IMPORTS } from '../../modules/packages/packages/shared/admin-host.ts'
+import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS, ADMIN_VUE_IMPORTS } from '../../modules/packages/packages/shared/dash-host.ts'
 import { CORE_PARTS } from '../../kernel/modules/define.ts'
 import { manifestParts } from '../../kernel/modules/manifest-parts.ts'
 import type { ActualNames } from '../contract-guards.ts'

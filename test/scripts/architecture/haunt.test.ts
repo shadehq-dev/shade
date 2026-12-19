@@ -31,7 +31,7 @@ describe('SHADE’s module map for Haunt', () => {
     expect(map.parts.find(part => part.name === 'entries')!.uses).toContain('fields')
     // A ported part lives in its module's folder (RS9a): the part-to-module map is read from there.
     expect(map.parts.find(part => part.name === 'team')).toMatchObject({ layer: 'team', folder: 'shade/modules/team/team' })
-    expect(map.parts.find(part => part.name === 'dashboard')).toMatchObject({ layer: 'admin-shell', folder: 'shade/modules/admin-shell/dashboard' })
+    expect(map.parts.find(part => part.name === 'dashboard')).toMatchObject({ layer: 'dash-shell', folder: 'shade/modules/dash-shell/dashboard' })
   })
 
   it('places core’s files in their parts and leaves the rest to Haunt', () => {

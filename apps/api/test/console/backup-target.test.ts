@@ -24,7 +24,7 @@ const listed: string[] = []
 const admin = (more: NodeJS.ProcessEnv = {}): { env: NodeJS.ProcessEnv, sources: BackupTargetSource[] } => {
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: 'production',
-    SHADE_API_ROLE: 'admin',
+    SHADE_API_ROLE: 'dash',
     SHADE_SECRETS_DIR: dir,
     SHADE_API_URL: 'https://admin.example.test',
     DATABASE_URL: 'postgres://shade:dbpassword@postgres:5432/shade',

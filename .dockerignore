@@ -1,4 +1,4 @@
-# The image build copies only what apps/api/Dockerfile names: the API, the admin, core (shade/, with the plugin SDK
+# The image build copies only what apps/api/Dockerfile names: the API, the dash, core (shade/, with the plugin SDK
 # inside it), packages/svg, the install guard, the server's compose files and the operator steps. Everything else is left
 # out of the build context (test/scripts/dockerfile.test.ts holds the Dockerfile to the same list).
 *
@@ -11,7 +11,7 @@
 !NOTICE
 !scripts/install-guard.mjs
 !apps/api
-!apps/admin
+!apps/dash
 !shade
 !packages/svg
 !deploy/server

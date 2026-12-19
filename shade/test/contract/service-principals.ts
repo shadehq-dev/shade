@@ -77,7 +77,7 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   organisationRoles: ACCOUNT,
   organisationsOf: ACCOUNT,
   modulePackageFile: SIGNED_IN,
-  modulePackagesAdmin: SIGNED_IN,
+  modulePackagesDash: SIGNED_IN,
   reauthenticateForApproval: APPROVAL,
   replaceMedia: beyond('the AI changes alt text only (decision 0010 point 15)', { step: 'media.edit' }),
   reportBuildHooks: OWN_PLUGIN,

@@ -29,7 +29,7 @@ export async function start(runtime: Runtime): Promise<void> {
   useBreakers(runtime.redis.ports.breakers)
   // The modules' limits on calls out count on the same Redis (decision 0011 point 13).
   useOutboundCounters(runtime.redis.ports.counters)
-  if (config.MIGRATE_ON_START && config.serveAdmin) {
+  if (config.MIGRATE_ON_START && config.serveDash) {
     // The upgrade's order, written once in the kernel (decision 0004 point 6): the backup (where backups are set up; if
     // it fails, nothing migrates), core's migrations, the modules' (the loader asks the same backup port), then the
     // history row. Loading the modules registers the content model too (the collections, with the modules').
@@ -65,7 +65,7 @@ export async function start(runtime: Runtime): Promise<void> {
   // (decision 0007 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')
   await runtime.follow()
-  if (config.serveAdmin) await printOwnerSetupCode(runtime)
+  if (config.serveDash) await printOwnerSetupCode(runtime)
   if (config.servePublic) {
     const warning = accountUrlWarning(config.accountUrl, await runtime.siteOrigin(), config.accountCookieDomain)
     if (warning) log.warn(warning)
@@ -91,7 +91,7 @@ export async function printOwnerSetupCode(runtime: Pick<Runtime, 'db' | 'redis' 
   if (!first) return () => {}
   let code = first
   let issuedAt = Date.now()
-  const print = () => printOwnerLinkBlock(`${runtime.config.adminUrl}/create-owner`, code, issuedAt + OWNER_CODE_MS, repeatMs)
+  const print = () => printOwnerLinkBlock(`${runtime.config.dashUrl}/create-owner`, code, issuedAt + OWNER_CODE_MS, repeatMs)
   print()
   let inFlight = false
   const timer = setInterval(() => {

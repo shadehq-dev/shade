@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
  * the API, the admin, core and the module SDK depend only on core, the module SDK and svg. The kit (client, render, tree
  * and the rest) is shade-frontend's; kit code reaches an instance only bundled inside a module's signed package.
  */
-const IMAGE_PACKAGES = ['apps/api', 'apps/admin', 'shade', 'shade/module-sdk']
+const IMAGE_PACKAGES = ['apps/api', 'apps/dash', 'shade', 'shade/module-sdk']
 const ALLOWED = ['@shadestack/core', '@shadestack/module-sdk', '@shadestack/svg']
 
 interface Manifest { name: string, dependencies?: Record<string, string>, devDependencies?: Record<string, string>, peerDependencies?: Record<string, string>, optionalDependencies?: Record<string, string> }

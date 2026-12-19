@@ -309,7 +309,7 @@ describe('hostile SVG files', () => {
 describe('the admin texts', () => {
   it('has a text for every reason, in English and Dutch', () => {
     for (const language of ['en', 'nl']) {
-      const texts = JSON.parse(readFileSync(new URL(`../../../../../modules/media/media/admin/locales/${language}.json`, import.meta.url), 'utf8')) as { media: { errors: { svg: Record<string, string> } } }
+      const texts = JSON.parse(readFileSync(new URL(`../../../../../modules/media/media/dash/locales/${language}.json`, import.meta.url), 'utf8')) as { media: { errors: { svg: Record<string, string> } } }
       expect(Object.keys(texts.media.errors.svg).sort()).toEqual([...SVG_REFUSALS].sort())
     }
   })

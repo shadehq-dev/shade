@@ -41,8 +41,8 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 - Rebuilding from Settings: `server/rebuild.ts`: `rebuildSearchIndex` (admins only, `settings.update`; queues a build of
   every collection beside the chains under way, audited as `search.rebuild`) and `searchRebuildStatus` (whether a build
   is under way and how many entries it indexed, `SearchRebuildStatus`); `GET` and `POST /api/search/rebuild`
-  (`apps/api/src/http/controllers/search.ts`, while the feature is on); the card `admin/components/SearchIndexCard.vue`
-  on the Settings screen, which polls every 2 seconds while a build runs; texts in `admin/locales`.
+  (`apps/api/src/http/controllers/search.ts`, while the feature is on); the card `dash/components/SearchIndexCard.vue`
+  on the Settings screen, which polls every 2 seconds while a build runs; texts in `dash/locales`.
 - Searching: `server/query.ts`: `searchPublished` (the content API's route) and the searcher the entries' lists use
   (`registerEntrySearch` in `modules/content/entries/server/search-registry.ts`; a list uses its own text filter while the
   feature is off), both ordered by `matches`: one word being typed newest first, anything else ranked among the newest

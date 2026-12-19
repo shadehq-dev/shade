@@ -104,7 +104,7 @@ export function groupProblems(problems: readonly string[]): ProblemGroup[] {
  */
 const Env = z.object({
   SHADE_ENV_FILE: z.string().default('').describe('A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts), or several separated by commas, the first winning; read before this is parsed.'),
-  SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all').describe('The container role (decision 0004 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`: visitor-facing routes, and the content API to read tokens only. `worker`: background work (core\'s and modules\' schedules, queued jobs and modules\' processes) and `/health` only; every split deployment has one, and `admin` never falls back to running it. `all`: everything in one process, for development and for the small profile (`deploy/compose.small.yml`).'),
+  SHADE_API_ROLE: z.enum(['dash', 'public', 'worker', 'all']).default('all').describe('The container role (decision 0004 point 3). `dash`: the team, the content and data API, MCP, uploads. `public`: visitor-facing routes, and the content API to read tokens only. `worker`: background work (core\'s and modules\' schedules, queued jobs and modules\' processes) and `/health` only; every split deployment has one, and `dash` never falls back to running it. `all`: everything in one process, for development and for the small profile (`deploy/compose.small.yml`).'),
   SHADE_MAINTENANCE: bool.default(false).describe('Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000).describe('Where the API\'s own server listens (src/server.ts).'),
   SHADE_HEALTH_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_HEALTH_PORT is a port number')]).default('').describe('A port that answers `/health` and `/health/live` only, from the start. When set, the API\'s own port (`PORT`) opens only once start-up is done and the container is ready, so a proxy that finds containers by name (the own-server template\'s Caddy) gets a refused connection from a container still starting or migrating, which it retries on another, instead of a 503 (src/server.ts; decision 0004 point 13.4). The image\'s health check reads this port when it is set. Empty (the default): one port that listens at once and answers 503 `starting` until ready, which suits Coolify, development and a proxy that waits for the health check itself. Never routed or published; it must differ from `PORT` and `SHADE_METRICS_PORT`.'),
@@ -129,7 +129,7 @@ const Env = z.object({
   PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2).describe('How many passwords this process hashes at once (sign-ins, password changes); the rest wait their turn. Each takes about 128 MiB: without a limit a burst of sign-ins runs out of memory and they fail.'),
 
   SHADE_API_URL: z.url().default('http://localhost:3000').describe('Where the API answers (decision 0003 point 12): providers\' webhooks, the content API, files, `security.txt`. Without a path; a trailing slash is ignored.'),
-  SHADE_ADMIN_URL: z.union([z.url(), z.literal('')]).default('').describe('Where the team opens the admin (decision 0003 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an address of its own (`https://admin.example.com` beside `https://api.example.com`) it must reach these same containers: the admin is served there, and its sign-in, passkeys and the links in the team\'s emails use it; opening the admin at the API\'s address leads there.'),
+  SHADE_DASH_URL: z.union([z.url(), z.literal('')]).default('').describe('Where the team opens the admin (decision 0003 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an address of its own (`https://dash.example.com` beside `https://api.example.com`) it must reach these same containers: the admin is served there, and its sign-in, passkeys and the links in the team\'s emails use it; opening the admin at the API\'s address leads there.'),
   SHADE_ACCOUNT_URL: z.union([z.url(), z.literal('')]).default('').describe('Where visitors\' browsers reach `/api/v1/account` (forms, accounts), the same value the site is built with. In the documented deployment that is the site\'s own domain (its Caddy passes `/api/v1/account` on), so visitor email links, and the sign-in cookie they set, land on the site. Empty = SHADE_API_URL.'),
   SHADE_ACCOUNT_COOKIE_DOMAIN: z.string().trim().toLowerCase().default('').describe('The domain the user sign-in cookie is set for instead of the user address\'s host alone: the user address\'s own host (`api.example.org`), so its subdomains get it too, such as the site\'s island route on the instance (`islands.api.example.org`) for a site on a static host; never the site\'s domain, so the host never gets it. Empty: the user address\'s host only.'),
 
@@ -144,7 +144,7 @@ const Env = z.object({
   STORAGE_S3_FORCE_PATH_STYLE: bool.default(false).describe('Addresses the bucket as <endpoint>/<bucket> instead of <bucket>.<endpoint>, for a service that needs it (RustFS, MinIO).'),
   STORAGE_S3_PREFIX: z.string().default('').describe('A folder inside the media bucket that every file is stored under. Empty: the bucket\'s root.'),
 
-  ADMIN_DIST: z.string().default('../admin/.output/public').describe('The admin\'s built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin.'),
+  ADMIN_DIST: z.string().default('../dash/.output/public').describe('The admin\'s built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin.'),
 
   MIGRATE_ON_START: bool.default(false).describe('Whether this container applies core\'s and the modules\' migrations when it starts: true on the admin container only.'),
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations').describe('Core\'s migrations: the image puts them in /app/migrations. Only needed when running the built API outside the image.'),
@@ -281,7 +281,7 @@ const Env = z.object({
       context.addIssue({ code: 'custom', path: [name], message: `${name} must name the same database as DATABASE_URL (host, port and database), as another role` })
     }
   }
-  const migrates = value.MIGRATE_ON_START && (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all')
+  const migrates = value.MIGRATE_ON_START && (value.SHADE_API_ROLE === 'dash' || value.SHADE_API_ROLE === 'all')
   if (migrates && !value.DATABASE_OWNER_URL) {
     context.addIssue({ code: 'custom', path: ['DATABASE_OWNER_URL'], message: 'DATABASE_OWNER_URL is required with MIGRATE_ON_START: the migrations run as the database\'s owner, never as DATABASE_URL\'s role', params: { key: 'api.errors.databaseOwnerUrl' } })
   }
@@ -443,7 +443,7 @@ export interface Config extends Env {
   /** The operator's usage limits (decision 0004 point 15), by name; a missing one has no limit. */
   limits: Partial<Record<LimitName, number>>
   /** Whether this process serves the admin routes. */
-  serveAdmin: boolean
+  serveDash: boolean
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   /**
@@ -477,8 +477,8 @@ export interface Config extends Env {
   accountCookieDomain: string | undefined
   /** `SHADE_API_URL`, without trailing slash. */
   apiUrl: string
-  /** `SHADE_ADMIN_URL`, else `SHADE_API_URL`, without trailing slash. */
-  adminUrl: string
+  /** `SHADE_DASH_URL`, else `SHADE_API_URL`, without trailing slash. */
+  dashUrl: string
   /** `SHADE_TRUSTED_MODULE_KEYS`, parsed (decision 0011). */
   trustedModuleKeys: TrustedModuleKey[]
   /** The release keys of the image (`release-keys.json`, read at start, never from the environment; decision 0019 point 6.1). */
@@ -584,12 +584,12 @@ export function otlpHeaders(text: string): Record<string, string> | null {
 }
 
 /** What is wrong with the addresses, or null: an address has a path, a query or a scheme other than http(s), and a host never holds a comma — one there means a list of addresses slipped in (Coolify's SERVICE_FQDN_* with several domains on one service is comma-separated, coollabsio/coolify#10824). */
-export function addressProblem(apiUrl: string, adminUrl: string): string | null {
-  for (const [name, value] of [['SHADE_API_URL', apiUrl], ['SHADE_ADMIN_URL', adminUrl]] as const) {
+export function addressProblem(apiUrl: string, dashUrl: string): string | null {
+  for (const [name, value] of [['SHADE_API_URL', apiUrl], ['SHADE_DASH_URL', dashUrl]] as const) {
     const url = new URL(value)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return `${name} must start with https:// (or http:// for a local address)`
-    if (url.host.includes(',')) return `${name} is a list of addresses ("${url.host}"), not one: set it to a single address, such as https://admin.example.com`
-    if (url.pathname !== '/' || url.search || url.hash) return `${name} must be an address without a path, such as https://admin.example.com`
+    if (url.host.includes(',')) return `${name} is a list of addresses ("${url.host}"), not one: set it to a single address, such as https://dash.example.com`
+    if (url.pathname !== '/' || url.search || url.hash) return `${name} must be an address without a path, such as https://dash.example.com`
   }
   return null
 }
@@ -824,7 +824,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { rele
   // Without an address SHADE would start on localhost and hand out links, webhooks and sign-in cookies for it: in production
   // that is a setup mistake (a host that leaves the variable empty), not a default.
   if (env.NODE_ENV === 'production' && !unsetEmpty(env).SHADE_API_URL) {
-    return { problems: ['SHADE_API_URL: not set. Set it to the address the API answers on (https://admin.example.com), or on Coolify give the router service a domain'] }
+    return { problems: ['SHADE_API_URL: not set. Set it to the address the API answers on (https://dash.example.com), or on Coolify give the router service a domain'] }
   }
   const parsed = Env.safeParse(unsetEmpty(withoutDatabaseRolesOthersHold(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env)))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
@@ -844,8 +844,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { rele
   const exposed = envFiles(env.SHADE_ENV_FILE).map(file => servedFolderProblem(file, served)).find(Boolean) ?? null
   if (exposed) return { problems: [exposed] }
   const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
-  const adminUrl = (value.SHADE_ADMIN_URL || value.SHADE_API_URL).replace(/\/+$/, '')
-  const addresses = addressProblem(apiUrl, adminUrl)
+  const dashUrl = (value.SHADE_DASH_URL || value.SHADE_API_URL).replace(/\/+$/, '')
+  const addresses = addressProblem(apiUrl, dashUrl)
   if (addresses) return { problems: [addresses] }
   const accountUrl = (value.SHADE_ACCOUNT_URL || apiUrl).replace(/\/+$/, '')
   const cookieDomain = accountCookieDomainProblem(value.SHADE_ACCOUNT_COOKIE_DOMAIN, accountUrl)
@@ -858,7 +858,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { rele
     OPERATOR_STEPS_FILE: resolve(value.OPERATOR_STEPS_FILE),
     LOCALES_DIR: resolve(value.LOCALES_DIR),
     MODULE_PACKAGES_DIR: resolve(value.MODULE_PACKAGES_DIR),
-    serveAdmin: value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all',
+    serveDash: value.SHADE_API_ROLE === 'dash' || value.SHADE_API_ROLE === 'all',
     servePublic: value.SHADE_API_ROLE === 'public' || value.SHADE_API_ROLE === 'all',
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
@@ -880,14 +880,14 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { rele
     accountUrl,
     accountCookieDomain: value.SHADE_ACCOUNT_COOKIE_DOMAIN || undefined,
     apiUrl,
-    adminUrl,
+    dashUrl,
     trustedModuleKeys: parseTrustedKeys(value.SHADE_TRUSTED_MODULE_KEYS),
     // Not from the environment: the image's `release-keys.json` (kernel/modules/release-keys.ts), read once at start.
     releaseKeys: loadReleaseKeys(),
     providerUrls: providerUrls(value.SHADE_PROVIDER_URLS) ?? {},
     devModules,
     restartOnRequest: env.NODE_ENV === 'production',
-    stopGraceMs: value.SHADE_STOP_GRACE_MS ?? (env.NODE_ENV === 'production' && (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all') ? 120_000 : 30_000),
+    stopGraceMs: value.SHADE_STOP_GRACE_MS ?? (env.NODE_ENV === 'production' && (value.SHADE_API_ROLE === 'dash' || value.SHADE_API_ROLE === 'all') ? 120_000 : 30_000),
     healthPort: value.SHADE_HEALTH_PORT ? Number(value.SHADE_HEALTH_PORT) : null,
     drainDelayMs: value.SHADE_DRAIN_DELAY_MS ?? (env.NODE_ENV === 'production' ? 3_000 : 0),
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,

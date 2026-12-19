@@ -152,7 +152,7 @@ test('gives an admin its settings section on the plugin\'s settings page', async
   await expect(page.getByText('Probe settings saved').first()).toBeVisible()
   const catalog = await (await page.request.get('/api/packages/catalog')).json() as { name: string, settings: { values: Record<string, unknown> } | null }[]
   expect(catalog.find(plugin => plugin.name === 'slot-probe')?.settings?.values).toEqual({ greeting: `Hallo ${stamp}` })
-  // Its own route, which only admins may call (assertModuleAdmin).
+  // Its own route, which only admins may call (assertModuleDash).
   await section.getByRole('button', { name: 'Check the connection' }).click()
   await expect(page.getByText('The connection works').first()).toBeVisible()
   await page.waitForLoadState('networkidle')

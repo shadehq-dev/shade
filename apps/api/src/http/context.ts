@@ -56,7 +56,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     ...(currentRequestId() ? { requestId: currentRequestId()! } : {}),
     vault: runtime.vault,
     apiUrl: runtime.config.apiUrl,
-    adminUrl: runtime.config.adminUrl,
+    dashUrl: runtime.config.dashUrl,
     accountUrl: runtime.config.accountUrl,
     providerUrls: runtime.config.providerUrls,
     internalSmtp: runtime.config.SHADE_SMTP_ALLOW_INTERNAL,

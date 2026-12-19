@@ -66,7 +66,7 @@ const sh = (script, env = {}, cwd = '/work/shade') => run('docker', ['exec', '-w
   ...env
 }).flatMap(([key, value]) => ['-e', `${key}=${value}`]), container, 'sh', '-c', script])
 
-const exclude = ['./node_modules', '*/node_modules', '.git', 'e2e/.data', '*/.nuxt', '*/.output', './docs', './site', './plans', './modules/analytics', './modules/discord', './modules/editorial', './modules/error-forwarding', './modules/forms', './modules/import', './modules/nl', './modules/project', './shade/apps/admin'].map(path => `--exclude='${path}'`).join(' ')
+const exclude = ['./node_modules', '*/node_modules', '.git', 'e2e/.data', '*/.nuxt', '*/.output', './docs', './site', './plans', './modules/analytics', './modules/discord', './modules/editorial', './modules/error-forwarding', './modules/forms', './modules/import', './modules/nl', './modules/project', './shade/apps/dash'].map(path => `--exclude='${path}'`).join(' ')
 const filters = ['@shadestack/core', '@shadestack/api', '@shadestack/e2e', '@shadestack/module-website', '@shadestack/module-payments', '@shadestack/module-commerce', '@shadestack/module-appointments'].map(name => `--filter "${name}..."`).join(' ')
 need(sh([
   'set -e',

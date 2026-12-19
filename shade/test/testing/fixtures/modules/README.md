@@ -28,9 +28,9 @@ One fixture per capability:
 | `rebuild` | `rebuild-probe` | `shade/test/modules/delivery/content-delivery/server/rebuild-probe.test.ts` |
 | `allowedSources`, `consent` | `test-consent` | the site's browser tests (`e2e/site-server.ts`) |
 | `sharedCollections` | `entry-probe` | `shade/test/contract/service-access.test.ts` and the content tests |
-| `teamRoles`, `adminPlaces` | `slot-probe` | `shade/test/modules/packages/packages/server/admin-parts.test.ts` |
+| `teamRoles`, `dashPlaces` | `slot-probe` | `shade/test/modules/packages/packages/server/dash-parts.test.ts` |
 | `programs` | `program-probe` | `shade/test/modules/programs/server/program-probe.test.ts` |
-| `adminPages` | `pages-probe` (a sandbox package: untrusted only) | `shade/test/modules/packages/packages/server/pages-probe.test.ts` |
+| `dashPages` | `pages-probe` (a sandbox package: untrusted only) | `shade/test/modules/packages/packages/server/pages-probe.test.ts` |
 
 The manifest parts without a capability have theirs too: thread tasks (`task-probe`), background data migrations
 (`backfill-probe`), OAuth2 connections (`oauth-probe`), `requires` (`content-probe`) and `shares` (`entry-probe`,

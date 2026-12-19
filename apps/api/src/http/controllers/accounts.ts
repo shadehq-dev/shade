@@ -71,13 +71,13 @@ const accountIdOf = (c: Ctx): AccountId => {
 }
 
 /** The grants with the names of the admins who gave them: the accounts part holds the ids only (decision 0003 point 20.2). */
-async function withAdminNames(c: Ctx, grants: AccountRoleGrant[]) {
+async function withDashNames(c: Ctx, grants: AccountRoleGrant[]) {
   const admins = await teamMemberNames(c.var.ctx, grants.map(grant => grant.givenBy?.kind === 'admin' ? grant.givenBy.teamMemberId : null))
   return grants.map(grant => grant.givenBy?.kind === 'admin' ? { ...grant, givenBy: { ...grant.givenBy, name: admins.get(grant.givenBy.teamMemberId) ?? null } } : grant)
 }
-export const roles = async (c: Ctx) => c.json(await withAdminNames(c, await listAccountRoleGrants(c.var.ctx, accountIdOf(c))))
-export const giveRole = async (c: Ctx) => c.json(await withAdminNames(c, await giveAccountRole(c.var.ctx, accountIdOf(c), await body(c, GiveAccountRoleInput))))
-export const takeRole = async (c: Ctx) => c.json(await withAdminNames(c, await takeAccountRole(c.var.ctx, accountIdOf(c), param(c, 'membership'))))
+export const roles = async (c: Ctx) => c.json(await withDashNames(c, await listAccountRoleGrants(c.var.ctx, accountIdOf(c))))
+export const giveRole = async (c: Ctx) => c.json(await withDashNames(c, await giveAccountRole(c.var.ctx, accountIdOf(c), await body(c, GiveAccountRoleInput))))
+export const takeRole = async (c: Ctx) => c.json(await withDashNames(c, await takeAccountRole(c.var.ctx, accountIdOf(c), param(c, 'membership'))))
 
 export async function destroy(c: Ctx) {
   await deleteAccount(c.var.ctx, param(c, 'id'))

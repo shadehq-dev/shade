@@ -9,7 +9,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/
 import { holdLock } from '../../../../testing/locks.ts'
 import { buildModulePackage, signModulePackage, type ModulePackage } from '../../../../../module-sdk/tools/package.ts'
 import { loadDevModules } from '../../../../../kernel/modules/dev.ts'
-import { importedModules, inspectModulePackage, installModulePackage, latestRestartRequest, modulePackageFile, modulePackagesAdmin, modulePackagesForStart, modulePackagesSite, removeModulePackage, requestRestart, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities, type LoadedModulePackage } from '../../../../../modules/packages/packages/server/packages.ts'
+import { importedModules, inspectModulePackage, installModulePackage, latestRestartRequest, modulePackageFile, modulePackagesDash, modulePackagesForStart, modulePackagesSite, removeModulePackage, requestRestart, hasUnlistedCapabilities, unlistedDashPlaces, unlistedCapabilities, type LoadedModulePackage } from '../../../../../modules/packages/packages/server/packages.ts'
 import { listModulePackages } from '../../../../../modules/packages/packages/server/package-versions.ts'
 import { generateModuleKeys } from '../../../../../modules/packages/packages/server/signatures.ts'
 import type { InstallModulePackageConsent, PackageConsentInput } from '../../../../../modules/packages/packages/shared/capabilities.ts'
@@ -82,10 +82,10 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     const dir = fileURLToPath(new URL('../../../../testing/fixtures/modules/slot-probe', import.meta.url))
     const [dev] = await loadDevModules([dir])
     const pkg = await buildModulePackage(dir)
-    expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['slot-probe-notes'], settings: ['broken', 'general'] })
-    expect(unlistedAdminPlaces(dev!.plugin, pkg)).toEqual({})
-    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['slot-probe-notes'], settings: ['broken', 'general'] })
-    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: {} })).toEqual(pkg.adminPlaces)
+    expect(pkg.dashPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['slot-probe-notes'], settings: ['broken', 'general'] })
+    expect(unlistedDashPlaces(dev!.plugin, pkg)).toEqual({})
+    expect(unlistedDashPlaces(dev!.plugin, { ...pkg, dashPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['slot-probe-notes'], settings: ['broken', 'general'] })
+    expect(unlistedDashPlaces(dev!.plugin, { ...pkg, dashPlaces: {} })).toEqual(pkg.dashPlaces)
   }, 60_000)
 })
 
@@ -102,12 +102,12 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   }, 60_000)
 
   it('tells the admin its pages, sidebar, actions, texts and stylesheet, with the URLs of its compiled files', () => {
-    expect(() => modulePackagesAdmin(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
-    expect(() => modulePackagesAdmin(as('package'), loaded)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
-    expect(modulePackagesAdmin(as('editor'), loaded)).toEqual([{
+    expect(() => modulePackagesDash(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    expect(() => modulePackagesDash(as('package'), loaded)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(modulePackagesDash(as('editor'), loaded)).toEqual([{
       name: 'dev-probe',
       version: '0.0.1',
-      pages: [{ path: '/modules/dev-probe/probe', name: 'dev-probe', module: '/api/packages/server/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
+      pages: [{ path: '/modules/dev-probe/probe', name: 'dev-probe', module: '/api/packages/server/dev-probe/0.0.1/dash-dist/dash/ProbePage.mjs' }],
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/modules/dev-probe/probe', requires: 'dev-probe.read' }],
       // Its places on the dashboard, in the entry editor and on Settings (decision 0012): none.
       sidebarGroup: null,
@@ -127,19 +127,19 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
       labels: { nl: expect.objectContaining({ 'Probe': 'Proef', 'Probe items': 'Proefitems' }) },
       errors: {},
-      style: '/api/packages/server/dev-probe/0.0.1/admin-dist/style.css'
+      style: '/api/packages/server/dev-probe/0.0.1/dash-dist/style.css'
     }])
   })
 
   it('serves only the compiled admin files of the version this process runs', () => {
-    expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'admin-dist/admin/ProbePage.mjs')).toMatchObject({ type: 'text/javascript; charset=utf-8', contents: expect.stringContaining('__shadeAdmin') })
-    expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css').type).toBe('text/css; charset=utf-8')
-    for (const [version, path] of [['0.0.2', 'admin-dist/style.css'], ['0.0.1', 'module.mjs'], ['0.0.1', 'admin-dist/missing.mjs']] as const) {
+    expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'dash-dist/dash/ProbePage.mjs')).toMatchObject({ type: 'text/javascript; charset=utf-8', contents: expect.stringContaining('__shadeDash') })
+    expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'dash-dist/style.css').type).toBe('text/css; charset=utf-8')
+    for (const [version, path] of [['0.0.2', 'dash-dist/style.css'], ['0.0.1', 'module.mjs'], ['0.0.1', 'dash-dist/missing.mjs']] as const) {
       expect(() => modulePackageFile(as('admin'), loaded, 'dev-probe', version, path)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
     }
-    expect(() => modulePackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    expect(() => modulePackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'dash-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
     // A module acting as itself is nobody signed in (decision 0011).
-    expect(() => modulePackageFile(as('package'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(() => modulePackageFile(as('package'), loaded, 'dev-probe', '0.0.1', 'dash-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
   })
 
   it('gives the site build its site and shared sources, not its server code', () => {
@@ -209,8 +209,8 @@ describe('module packages with full access (decision 0011)', () => {
       newUses: [],
       asksForMore: true,
       // Where it shows in the admin besides its pages (decision 0012): nowhere.
-      adminPlaces: {},
-      newAdminPlaces: {},
+      dashPlaces: {},
+      newDashPlaces: {},
       // It builds on no other module (decision 0012).
       requires: [],
       sharedUses: [],
@@ -319,22 +319,22 @@ describe('module packages with full access (decision 0011)', () => {
   })
 
   it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0012)', async () => {
-    const places = signed({ version: '0.0.7', adminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] } })
+    const places = signed({ version: '0.0.7', dashPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] } })
     expect(await inspectModulePackage(ctx(), places)).toMatchObject({
       previousVersion: '0.0.2',
-      adminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] },
-      newAdminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] },
+      dashPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] },
+      newDashPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] },
       newUses: [],
       asksForMore: false
     })
     // Run with the editor's own rights, they reach no new data: nothing more to agree to.
     expect(await installModulePackage(ctx(), places, trusting())).toMatchObject({ version: '0.0.7' })
-    expect(await inspectModulePackage(ctx(), signed({ version: '0.0.8', adminPlaces: { widgets: ['to-ship', 'today'], panels: ['forms'], settings: ['general'] } }))).toMatchObject({ newAdminPlaces: { widgets: ['today'] } })
-    // The adminPlaces entry of the declaration is for information too: new places ask nothing (decision 0011).
-    const declared = signed({ version: '0.0.8', capabilities: { ...pkg.capabilities, adminPlaces: { need: 'required', params: {}, lines: ['widgets to-ship', 'widgets today'] } } })
+    expect(await inspectModulePackage(ctx(), signed({ version: '0.0.8', dashPlaces: { widgets: ['to-ship', 'today'], panels: ['forms'], settings: ['general'] } }))).toMatchObject({ newDashPlaces: { widgets: ['today'] } })
+    // The dashPlaces entry of the declaration is for information too: new places ask nothing (decision 0011).
+    const declared = signed({ version: '0.0.8', capabilities: { ...pkg.capabilities, dashPlaces: { need: 'required', params: {}, lines: ['widgets to-ship', 'widgets today'] } } })
     expect(await inspectModulePackage(ctx(), declared)).toMatchObject({ asksForMore: false })
     // A list of a kind this SHADE doesn't know could not be shown: refused.
-    await expect(inspectModulePackage(ctx(), signed({ adminPlaces: { toolbar: ['x'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(inspectModulePackage(ctx(), signed({ dashPlaces: { toolbar: ['x'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // Back to the version the next tests expect.
     expect(await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
   })

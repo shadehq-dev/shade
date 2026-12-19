@@ -35,7 +35,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
 
   it('runs the full suite for what every spec stands on, and says why', () => {
     for (const file of ['shade/kernel/permissions.ts', 'shade/kernel/db/migrations/0050_x.sql', 'shade/modules/team/team/server/auth.ts',
-      'shade/modules/accounts/accounts/server/accounts.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/admin/app/layouts/default.vue',
+      'shade/modules/accounts/accounts/server/accounts.ts', 'apps/api/src/http/middleware/protection.ts', 'apps/dash/app/layouts/default.vue',
       'e2e/servers.ts', 'scripts/test-database.mjs', 'scripts/locked.mjs', 'pnpm-lock.yaml', 'apps/api/package.json', 'deploy/compose.yml',
       'docker-compose.yml', 'apps/api/Dockerfile', '.env.example', 'shade/module-sdk/contract.json', 'shade/modules/media/media/feature.ts']) {
       const scope = e2eScope([file], SPECS)
@@ -74,7 +74,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   })
 
   it('runs the specs that read the sidebar, i18n among them, for a change in its code, targeted', () => {
-    for (const file of ['apps/admin/app/layouts/default.vue', 'apps/admin/app/utils/build-admin-nav.ts', 'apps/admin/app/utils/sidebar-groups.ts']) {
+    for (const file of ['apps/dash/app/layouts/default.vue', 'apps/dash/app/utils/build-dash-nav.ts', 'apps/dash/app/utils/sidebar-groups.ts']) {
       expect(e2eScope([file], SPECS, { targeted: true }).specs, file).toEqual(expect.arrayContaining(['sidebar', 'i18n', 'zz-a11y']))
     }
   })

@@ -20,7 +20,7 @@ holds for SHADE's own site, not every frontend; the package scope is `@shadestac
 October 2026; shade-docs `content/1.start/3.glossary.md`): the content API; `PublishedPage`, `PublishedSiteData`; a
 rebuild asks the frontends to build, a build is what a frontend runs, a build hook is a frontend's webhook; a user is a
 visitor who signed in, whose projection a server island holds as `visitor`; a token's kind; `SHADE_API_URL` and
-`SHADE_ADMIN_URL`; a person in the admin is a team member. "Visitor" still means anyone on the site, signed in or not
+`SHADE_DASH_URL`; a person in the admin is a team member. "Visitor" still means anyone on the site, signed in or not
 (the render context's `visitor`, the tree's bindings, the content API's `visitorAccounts`, the `abilities` kinds).
 
 Before point 11, a published change could stay hidden behind a CDN or reverse proxy until its copy expired: SHADE
@@ -129,7 +129,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
    build unless the site sets `site` itself, and a build fails when SHADE can't be reached. `SITE_URL` is not read;
    users' email links and the sign-in cookie belong to `SHADE_USER_URL` (else `SHADE_API_URL`), and the container roles
    that serve visitors warn at start-up when that host is not the site's. The API's own addresses
-   are `SHADE_API_URL` and `SHADE_ADMIN_URL` (one address by default; an admin subdomain is routed to the same
+   are `SHADE_API_URL` and `SHADE_DASH_URL` (one address by default; an admin subdomain is routed to the same
    containers, [0003](0003-the-code-and-the-api.md) point 13). A frontend's variables keep their names, each a
    different address: renaming them would break every frontend's settings for no gain. An instance with SHADE's site
    sets the Site URL right after the first admin, and the website plugin adds the Preview address and build hook; one

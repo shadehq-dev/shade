@@ -293,7 +293,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('resumes a halfway update under maintenance, and a plain run then asks for the flag again', () => {
     server(LIVE)
-    const stopped = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'admin' })
+    const stopped = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'dash' })
     expect(stopped.status).toBe(1)
     expect(env('.env.new')).toContain(`SHADE_IMAGE=${NEW}`)
     // Without the flag the pending update is still the marked release, whose running image does not carry the mark.
@@ -321,7 +321,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('leaves maintenance on, and says how to roll forward with the flag, when a container does not get healthy', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'admin' })
+    const result = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'dash' })
     expect(result.status).toBe(1)
     expect(result.calls).toContain('maintenance.mjs on')
     expect(result.calls).not.toContain('maintenance.mjs off')
@@ -384,7 +384,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, (
     server(LIVE)
     const result = run(['update', '--image', NEW])
     expect(result.status, result.out).toBe(0)
-    for (const role of ['admin', 'public', 'worker']) {
+    for (const role of ['dash', 'public', 'worker']) {
       const scale = result.calls.indexOf(`--scale ${role}=2 ${role}`)
       const stop = result.calls.indexOf(`docker stop id-${role}\n`)
       expect(scale, role).toBeGreaterThan(-1)
@@ -515,14 +515,14 @@ describe.skipIf(!hasShell)('shade update, after an update that stopped halfway',
 describe.skipIf(!hasShell)('shade update, a tag that names another image', { timeout: 90_000 }, () => {
   it('leaves a container alone when its settings and its image are the ones the tag names', () => {
     server(LIVE)
-    const same = run(['update', '--image', NEW], { STUB_SAME: 'admin' })
+    const same = run(['update', '--image', NEW], { STUB_SAME: 'dash' })
     expect(same.out).toContain('admin already runs the new settings')
     expect(same.calls).not.toContain('--scale admin=2')
   })
 
   it('replaces a container whose settings match but whose image is not the one the tag names now', () => {
     server(LIVE)
-    const rebuilt = run(['update', '--image', NEW], { STUB_SAME: 'admin', STUB_STALE_IMAGE: 'admin' })
+    const rebuilt = run(['update', '--image', NEW], { STUB_SAME: 'dash', STUB_STALE_IMAGE: 'dash' })
     expect(rebuilt.status, rebuilt.out).toBe(0)
     expect(rebuilt.calls).toContain('--scale admin=2 admin')
   })

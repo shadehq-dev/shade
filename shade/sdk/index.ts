@@ -5,7 +5,7 @@ import type { SearchResult } from '../modules/search/search/shared/index.ts'
 import type { ApiErrorBody, ApiErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'
 
 export interface ShadeClientOptions {
-  /** SHADE's base URL, e.g. `https://admin.example.com` (no trailing slash needed). */
+  /** SHADE's base URL, e.g. `https://dash.example.com` (no trailing slash needed). */
   baseUrl: string
   /** API token with the `read` scope. */
   token: string

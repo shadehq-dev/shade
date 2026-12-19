@@ -42,7 +42,7 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
     its end).
     Action `audit.export`: the admin role only; classes `admin`, `in-person` and `reauth`, so no
     custom role, module, token or AI holds it.
-  - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`: the format, the
+  - Admin: the Export button on `dash/pages/audit.vue` opens `dash/components/AuditExportModal.vue`: the format, the
     days and the warning in the admin app's `TakeDataModal` (kind `audit`, `show-result`), which posts a form so the browser
     saves the file as it streams, then shows its count and SHA-256 from `POST /api/instance/data/audit/result`
     (`takeDataResult`, the same admin and session, five minutes). On a phone the list keeps only What: who and when
@@ -119,7 +119,7 @@ Facts the guide used to give, kept here for developers.
   secrets."); `via` (`admin` session, `api` read-API token or account API route, `mcp`, `cli` scripts and background
   jobs); `created_at`. Indexes on `created_at`, `actor_id`, and (`target_type`, `target_id`). The log can also be read
   in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`. Admin screen route `/audit`,
-  `shade/modules/audit/audit/admin/pages/audit.vue`.
+  `shade/modules/audit/audit/dash/pages/audit.vue`.
 - `recordAudit(tx, ctx, entry)` (the kernel's since RS4b, `kernel/events/audit.ts`) emits an audit record on
   the bus, and this module's in-transaction subscriber writes the row inside the service's transaction, so an entry
   exists only if the change committed and a failing audit insert rolls the change back. It refuses a handle that is

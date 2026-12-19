@@ -128,7 +128,7 @@
   "search_documents": {
     "select": [
       "accounts",
-      "admin-shell",
+      "dash-shell",
       "audit",
       "backups",
       "business",
@@ -167,16 +167,16 @@
   },
   "dashboard_layouts": {
     "select": [
-      "admin-shell"
+      "dash-shell"
     ],
     "insert": [
-      "admin-shell"
+      "dash-shell"
     ],
     "update": [
-      "admin-shell"
+      "dash-shell"
     ],
     "delete": [
-      "admin-shell"
+      "dash-shell"
     ]
   },
   "audit_log": {

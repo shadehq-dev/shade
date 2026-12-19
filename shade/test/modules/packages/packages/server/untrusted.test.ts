@@ -243,8 +243,8 @@ describe('uploaded modules', () => {
   it('adds admin pages described with fields, saved into its own storage (decision 0011)', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     const withPage = file({
-      capabilities: declared({ adminPages: {} }),
-      adminPages: [{
+      capabilities: declared({ dashPages: {} }),
+      dashPages: [{
         slug: 'stations',
         title: { en: 'Weather stations', nl: 'Weerstations' },
         icon: 'i-lucide-map-pin',
@@ -254,7 +254,7 @@ describe('uploaded modules', () => {
         ]
       }]
     })
-    expect(await checkSandboxPackage(as(), withPage)).toMatchObject({ adminPages: ['Weather stations'], asksForMore: true })
+    expect(await checkSandboxPackage(as(), withPage)).toMatchObject({ dashPages: ['Weather stations'], asksForMore: true })
     await installSandboxPackage(as(), { file: withPage, confirm: 'weather' })
     await reload()
 

@@ -46,7 +46,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
       name: 'counter',
       version: '1.0.0',
       code: 'export default {}',
-      manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], on: [], schedules: [], adminPages: [], settings: { fields: [], secrets: [] } }
+      manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], on: [], schedules: [], dashPages: [], settings: { fields: [], secrets: [] } }
     })
     await test.owner.insert(tables.modules).values({ name: 'counter', enabled: true, settings: {} })
   })

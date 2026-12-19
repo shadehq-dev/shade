@@ -20,7 +20,7 @@ describe('MCP endpoint tokens', () => {
   })
 
   function app() {
-    const runtime = { db: test.db, config: { apiUrl: 'https://admin.example.test', adminUrl: 'https://admin.example.test' } } as unknown as Runtime
+    const runtime = { db: test.db, config: { apiUrl: 'https://admin.example.test', dashUrl: 'https://admin.example.test' } } as unknown as Runtime
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 /** What must answer. The API's health must be 200; the admin counts as up on any HTTP answer. */
 export const DEV_APPS = [
   { name: 'api', url: 'http://localhost:4000/health', mustBeOk: true },
-  { name: 'admin', url: 'http://localhost:3000/', mustBeOk: false }
+  { name: 'dash', url: 'http://localhost:3000/', mustBeOk: false }
 ]
 
 async function status(url) {

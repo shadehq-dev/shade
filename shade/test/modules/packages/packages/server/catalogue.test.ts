@@ -24,7 +24,7 @@ const main = generateModuleKeys()
 const stranger = generateModuleKeys()
 const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as const }]
 
-const serverPackage = (name: string, version = '1.0.0') => ({ format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`, capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } })
+const serverPackage = (name: string, version = '1.0.0') => ({ format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`, capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' } })
 const signedPages = signModuleFile(serverPackage('pages'), main.privateKeyPem, 'main')
 const signedPages2 = signModuleFile(serverPackage('pages', '1.1.0'), main.privateKeyPem, 'main')
 

@@ -1,6 +1,6 @@
 import type * as z from 'zod'
 import { grewBy, linesWith, registerCapability } from '../../../../kernel/modules/capabilities/index.ts'
-import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts.ts'
+import { dashPlacesOf, DASH_PLACE_KINDS } from '../shared/dash-parts.ts'
 import {
   NetworkParamsSchema,
   NoCapabilityParams,
@@ -11,7 +11,7 @@ import { MAX_SANDBOX_SCHEDULES } from '../shared/untrusted.ts'
 /*
  * The definitions of the capabilities without a provider of their own (module platform design §6), registered by the
  * module manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
- * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
+ * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `dashPlaces`) and the sandbox's (`dashPages`). The others
  * register with the feature that gives them: `accounts` (accounts), `personalData` (privacy), `content`
  * and `rebuild` (content-delivery), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
  * `realtime` (realtime), `notify` (notify) and `queue` (queue).
@@ -100,19 +100,19 @@ for (const name of ['allowedSources', 'sharedCollections', 'teamRoles'] as const
 
 // Where it shows in the admin (decision 0012): for information, asks nothing again (`asksForMore` leaves it out).
 registerCapability<NoParams>({
-  name: 'adminPlaces',
+  name: 'dashPlaces',
   untrusted: false,
   params: NoCapabilityParams,
-  lines: linesWith('adminPlaces'),
+  lines: linesWith('dashPlaces'),
   canBeOptional: false,
   available: always
 })
 
 // The sandbox's own (decision 0011): lines from the sandbox package (its pages' titles).
-registerCapability<NoParams>({ name: 'adminPages', untrusted: 'only', params: NoCapabilityParams, lines: linesWith('adminPages'), canBeOptional: false, available: always })
+registerCapability<NoParams>({ name: 'dashPages', untrusted: 'only', params: NoCapabilityParams, lines: linesWith('dashPages'), canBeOptional: false, available: always })
 
-/** Where a module shows in the admin, as `adminPlaces` lines: `widgets to-ship`, `panels posts`, `settings general`. */
-export function adminPlaceLines(admin: Parameters<typeof adminPlacesOf>[0]): string[] {
-  const places = adminPlacesOf(admin)
-  return ADMIN_PLACE_KINDS.flatMap(kind => (places[kind] ?? []).map(name => `${kind} ${name}`))
+/** Where a module shows in the admin, as `dashPlaces` lines: `widgets to-ship`, `panels posts`, `settings general`. */
+export function dashPlaceLines(admin: Parameters<typeof dashPlacesOf>[0]): string[] {
+  const places = dashPlacesOf(admin)
+  return DASH_PLACE_KINDS.flatMap(kind => (places[kind] ?? []).map(name => `${kind} ${name}`))
 }

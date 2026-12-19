@@ -69,7 +69,7 @@ export interface TeamAuthOptions {
    * signed or encrypted with them. Sessions are signed with APP_SECRET alone, so a new one signs everyone out.
    */
   previousSecrets?: readonly string[]
-  /** Where the team opens the admin (`SHADE_ADMIN_URL`): its sign-in is answered there, and passkeys are bound to its host name. */
+  /** Where the team opens the admin (`SHADE_DASH_URL`): its sign-in is answered there, and passkeys are bound to its host name. */
   baseURL: string
   /** Sign-in through the client's identity providers (decision 0009 point 10); none when absent. */
   oidc?: TeamOidcOptions | null

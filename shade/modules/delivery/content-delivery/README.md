@@ -21,7 +21,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `test/modules/delivery/content-delivery/server/rebuild-trigger.test.ts`, which also covers the debounce and its cap, one rebuild at a time, the system actor never stored as requester, a target's own requests dropped and a throwing target not stopping the others.
   - `shared/frontends.ts`: `FrontendInput` saves a build hook only over https, with no exception, by
     `buildHookProblem` (`shared/build-hooks.ts`, browser-safe: also the admin form's check in
-    `admin/components/FrontendsCard.vue`, and `postWebhook`'s, so the three never disagree); the mask sent back keeps
+    `dash/components/FrontendsCard.vue`, and `postWebhook`'s, so the three never disagree); the mask sent back keeps
     the stored hook, which `updateFrontend` checks by the same rule. `Frontend.buildHookProblem` tells the form
     about a plain-http hook stored before the rule (it still loads; its rebuild fails).
   - `server/frontends.ts`: `rebuildFrontends` calls every frontend's build hook through `postWebhook`
@@ -34,7 +34,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     hook's own address, and ask for the address to be updated; without a readable `Location` they say only "a
     redirect". The rebuild trigger puts every failed build hook in the error log (`rebuild: <frontend>`, and a failed
     rebuild target as its module's), and the admin shows the sentence in Dutch through `serverMessage`'s patterns
-    (`apps/admin/app/utils/api-error.ts`). It has no exception for internal addresses: the site
+    (`apps/dash/app/utils/api-error.ts`). It has no exception for internal addresses: the site
     runner's `/rebuild` is the website module's build hook, called through `moduleFetch`, never a frontend's.
   - **One build-hook path** (decision 0016, batch ES5): `server/build-hooks.ts` and `server/build-hooks.sql.ts`
     (`build_hook_deliveries`, a frontend's or a module's per row). Every call of a build hook goes through
@@ -64,7 +64,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
     `PREVIEW_TOKEN_TTL_SECONDS`, `createPreviewToken`, `readPreviewToken`, behind `server/index.ts`); the read API asks it
     for `PUBLISHED_ONLY`.
-  - `admin/components/FrontendsCard.vue`, `admin/locales/{en,nl}.json` (`contentDelivery.frontends.*`).
+  - `dash/components/FrontendsCard.vue`, `dash/locales/{en,nl}.json` (`contentDelivery.frontends.*`).
 - **Wiring:** `apps/api/src/bootstrap/runtime.ts` creates the trigger lazily (falls back to a logging stub if it cannot
   be created) and flushes it in `close()`; `apps/api/src/server.ts` calls that on shutdown (SIGTERM, SIGINT).
   `apps/api/src/http/context.ts` puts it on the request context.
@@ -114,7 +114,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`
   channel, which every create, update and delete of a frontend does, or the 60-second safety re-read
   ([Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Routes `/api/frontends` (`controllers/frontends.ts`); admin
-  `admin/components/FrontendsCard.vue` on the settings page. A frontend's builder reports its builds with a build
+  `dash/components/FrontendsCard.vue` on the settings page. A frontend's builder reports its builds with a build
   token (`reportFrontendBuild`, `POST /api/frontends/:id/builds/report`, `controllers/purge-targets.ts`), kept as
   `last_build_*` and shown on the card beside the last rebuild. A frontend may name its preview route
   (`preview_path`, *Preview address*), where core's previews go, and its *Links page* (`links_path`): SHADE's signed
@@ -144,8 +144,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a module's own token
     at a frontend's preview route; SDK, experimental).
   - Routes: `POST /api/collections/:slug/:id/preview`, `DELETE /api/previews/shares/:id` (session only); `GET
-    /api/previews/frontends`, `GET …/preview-shares` (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue`
-    in the entry editor's bar, next to Publish: `admin/entry-editor.ts` plugs `EntryPreviewButton` into the editor
+    /api/previews/frontends`, `GET …/preview-shares` (`controllers/previews.ts`). Admin: `dash/components/PreviewButton.vue`
+    in the entry editor's bar, next to Publish: `dash/entry-editor.ts` plugs `EntryPreviewButton` into the editor
     (an `EntryEditorPart`), which shows it for a saved entry of a collection with drafts and a public API. The token is in the query string, which the request log, the error log and spans never keep.
 - **Purging caches in front** (decision 0016 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
   the fronts, drivers and error words), `server/purge-targets.sql.ts` (`purge_targets`: the driver's settings, the
@@ -157,7 +157,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `content-delivery.build.succeeded` (`reportFrontendBuild`, and the website module's `purgeSiteCaches` after a `succeeded`
   report), the event `media.file.deleted` (a deleted file's address), `clearCachesNow`; the purge hears both events
   as durable subscribers. Routes `/api/purge-targets` (`controllers/purge-targets.ts`, which also reads whether
-  the request came through a CDN for the "no purge" warning); admin `admin/components/PurgeTargetsCard.vue` on the
+  the request came through a CDN for the "no purge" warning); admin `dash/components/PurgeTargetsCard.vue` on the
   settings page (admins), and **Clear cache now** on the website module's Builds screen. The API tags cacheable module
   answers `shade-routes` (`apps/api/src/http/module-answers.ts`) and answers the content API `private, no-store`
   (`routes/content.ts`).

@@ -89,7 +89,7 @@ function hardened(service) {
 }
 
 /** Signs the admin in, inside the admin container, and asks whether background work runs (`GET /api/health/worker`). */
-function backgroundWork(password, service = 'admin') {
+function backgroundWork(password, service = 'dash') {
   return inside(service, `
     const base = 'http://127.0.0.1:4000'
     const origin = ${JSON.stringify(SHADE_API_URL)}
@@ -111,7 +111,7 @@ function secretsGenerated(service) {
   // The app and backup folders; the database's superuser password stays in Postgres's own volume. The backup role's
   // password is the worker's (and the small profile's all container's): the admin never mounts that folder.
   const expected = ['400 /app/secrets/app/APP_SECRET', '400 /app/secrets/app/SHADE_DB_PASSWORD', '440 /app/secrets/app/REDIS_PASSWORD', '400 /app/secrets/owner/SHADE_DB_OWNER_PASSWORD', '400 /app/secrets/backup-role/SHADE_DB_BACKUP_PASSWORD', '400 /app/secrets/backup/REHEARSAL_POSTGRES_PASSWORD', '400 /app/secrets/backup/SHADE_BACKUP_KEY']
-    .filter(file => service !== 'admin' || !file.includes('/backup-role/'))
+    .filter(file => service !== 'dash' || !file.includes('/backup-role/'))
     .sort()
   check(`${service}: the secrets generated on the first start, each readable by its owner only`, JSON.stringify(files) === JSON.stringify(expected), files.join(', '))
   const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/secrets/app/smoke 2>&1; echo $?'])
@@ -153,7 +153,7 @@ function routerChecks() {
   // The admin role does not serve the account API (404) and the router's own failures are 502 and 503: the public role
   // answers an empty sign-in with a client error of its own.
   check('router: the account API reaches the public role', through.account >= 400 && through.account < 500 && through.account !== 404, JSON.stringify(through))
-  check('router: /health reaches the admin role', through.role === 'admin', JSON.stringify(through))
+  check('router: /health reaches the admin role', through.role === 'dash', JSON.stringify(through))
 
   const network = `${stack.project}_default`
   const names = [`${stack.project}-echo`, `${stack.project}-router2`]
@@ -194,11 +194,11 @@ function couldNotRun(error) {
 let unfinished = false
 try {
   // Everything but the worker first: the admin must say that background work is not running.
-  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'postgres', 'redis', 'admin', 'public', 'router'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'postgres', 'redis', 'dash', 'public', 'router'], { stdio: ['ignore', 'inherit', 'inherit'] })
   check('the template starts without its worker, and every container is healthy', up.status === 0)
   if (up.status !== 0) throw new Error('not started')
 
-  for (const service of ['admin', 'public']) hardened(service)
+  for (const service of ['dash', 'public']) hardened(service)
   const postgres = inspect('postgres')
   check('postgres: no published port', !Object.values(postgres.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
   const redis = inspect('redis')
@@ -208,14 +208,14 @@ try {
   check('redis: refuses writes when full instead of evicting (noeviction)', policy === 'noeviction', policy)
   const open = compose(['exec', '-T', 'redis', 'sh', '-c', 'VALKEYCLI_AUTH= valkey-cli ping 2>&1']).stdout.trim()
   check('redis: asks for its password', /NOAUTH/.test(open), open)
-  secretsGenerated('admin')
+  secretsGenerated('dash')
   const publicSecrets = compose(['exec', '-T', 'public', 'sh', '-c', 'ls -A /app/secrets/owner /app/secrets/backup /app/secrets/backup-role /app/secrets/database']).stdout.trim().split('\n').filter(line => line && !line.endsWith(':'))
   check('public: holds neither the backup key, the database owner\'s and backup role\'s passwords nor the superuser\'s', publicSecrets.length === 0, publicSecrets.join(', '))
 
   const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('public: answers its health check as the public role', health.status === 200 && health.body.role === 'public', JSON.stringify(health))
   check('public: reaches Redis', health.body.checks.redis === 'up', JSON.stringify(health))
-  const adminHealth = inside('admin', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
+  const adminHealth = inside('dash', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('admin: reaches Redis', adminHealth.status === 200 && adminHealth.body.checks.redis === 'up', JSON.stringify(adminHealth))
   const security = inside('public', 'const r = await fetch("http://127.0.0.1:4000/.well-known/security.txt"); console.log(JSON.stringify({ status: r.status, text: await r.text() }))')
   check('public: serves security.txt', security.status === 200 && /^Contact: /m.test(security.text), JSON.stringify(security))
@@ -243,11 +243,11 @@ try {
   routerChecks()
 
   const password = randomBytes(18).toString('base64')
-  const created = compose(['exec', '-T', 'admin', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
+  const created = compose(['exec', '-T', 'dash', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
   check('admin: create-admin makes the first admin', created.status === 0, created.stderr || created.stdout)
 
   // In the admin container: the admin's page, signing in, an upload (the data volume, sharp), and the file served.
-  const flow = inside('admin', `
+  const flow = inside('dash', `
     const base = 'http://127.0.0.1:4000'
     const origin = ${JSON.stringify(SHADE_API_URL)}
     const out = {}
