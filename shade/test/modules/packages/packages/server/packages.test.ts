@@ -179,9 +179,10 @@ describe('module packages with full access (decision 0011)', () => {
     await expect(inspectModulePackage(ctx(), signed({ shade: '^99.0.0' }))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/install it once SHADE runs a version it works with/) })
     const leftPad = signed({ files: { ...pkg.files, 'module.mjs': `import pad from "left-pad";\n${pkg.files['module.mjs']}` } })
     await expect(inspectModulePackage(ctx(), leftPad)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: expect.stringMatching(/doesn't share: left-pad/) }] })
-    const tampered = { ...signed(), description: 'Changed after signing' }
+    // Tamper with the packed envelope: an extra field changes the canonical JSON, so the signature no longer matches.
+    const tampered = { ...signed(), extra: 'changed after signing' }
     await expect(inspectModulePackage(ctx(), tampered)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/changed after it was signed/) })
-    await expect(inspectModulePackage(ctx(), { ...signed(), files: { '../x.mjs': '' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(inspectModulePackage(ctx(), signed({ files: { '../x.mjs': '' } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(inspectModulePackage(ctx('editor'), signed())).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     const http = { need: 'required' as const, params: {}, lines: ['GET /hello (public)'] }

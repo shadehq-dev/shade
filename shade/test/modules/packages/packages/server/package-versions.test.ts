@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { keptPackageSwitch, listModulePackages, packageJournal, stagedToSwitchIn, switchInStagedPackages, switchToKeptPackage, type PackageTrustSettings } from '../../../../../modules/packages/packages/server/package-versions.ts'
-import { inspectModulePackages, installModulePackage, installModulePackages, removeModulePackage } from '../../../../../modules/packages/packages/server/packages.ts'
+import { inspectModulePackages, installModulePackage, installModulePackages, removeModulePackage, unpackPackage } from '../../../../../modules/packages/packages/server/packages.ts'
 import { generateModuleKeys } from '../../../../../modules/packages/packages/server/signatures.ts'
 import type { PackageConsentInput } from '../../../../../modules/packages/packages/shared/capabilities.ts'
 import { asModule, openStep, type ServiceContext } from '../../../../../kernel/context.ts'
@@ -175,7 +175,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
       // A kept package that carries that migration fits.
       const journal = { 'migrations/meta/_journal.json': JSON.stringify({ entries: [{ tag: '0000_x', when: 1700000000000 }] }) }
-      expect(packageJournal(signed({ files: { ...pkg.files, ...journal } }))).toEqual([{ tag: '0000_x', when: 1700000000000 }])
+      expect(packageJournal(unpackPackage(signed({ files: { ...pkg.files, ...journal } })))).toEqual([{ tag: '0000_x', when: 1700000000000 }])
     })
 
     it('refuses once a data migration of the module ran since the installed version was', async () => {

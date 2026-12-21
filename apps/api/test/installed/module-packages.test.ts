@@ -28,6 +28,12 @@ const pkg = (version: string, capabilities: ModulePackageFile['capabilities'] = 
   files: { 'module.mjs': code.replace('\'1.0.0\'', `'${version}'`) }
 })
 
+/** A package like `base` but with different module.mjs code. */
+const withCode = (base: ModulePackageFile, moduleMjs: string): ModulePackageFile => ({
+  ...base,
+  files: { ...base.files, 'module.mjs': moduleMjs }
+})
+
 const root = mkdtempSync(join(tmpdir(), 'shade-module-packages-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -52,7 +58,7 @@ describe('loading installed packages (decisions 0011, 0009)', () => {
     const withDash = (version: string, dashPlaces: ModulePackageFile['dashPlaces'] = {}): ModulePackageFile => {
       // Its declaration names the places too (for information); here only the signed list of places differs.
       const base = pkg(version, { ...declared, dashPlaces: line(['panels posts', 'widgets to-ship']) })
-      return { ...base, dashPlaces, files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', `${admin}server: {`) } }
+      return { ...withCode(base, base.files['module.mjs']!.replace('server: {', `${admin}server: {`)), dashPlaces }
     }
     const listed = await importModulePackages(unpackModulePackages([withDash('2.0.0', { widgets: ['to-ship'], panels: ['posts'] })], join(root, 'places-listed')))
     expect(listed.refused).toEqual([])
@@ -70,7 +76,7 @@ describe('loading installed packages that build on other modules (decision 0012)
   it('refuses a package whose manifest requires other modules than its signed list says', async () => {
     const requiring = (version: string, signed?: Record<string, string>): ModulePackageFile => {
       const base = pkg(version)
-      return { ...base, ...(signed ? { requires: signed } : {}), files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', 'requires: { shelf: \'^1.0.0\' }, server: {') } }
+      return { ...base, ...(signed ? { requires: signed } : {}), ...withCode(base, base.files['module.mjs']!.replace('server: {', 'requires: { shelf: \'^1.0.0\' }, server: {')) }
     }
     const listed = await importModulePackages(unpackModulePackages([requiring('3.0.0', { shelf: '^1.0.0' })], join(root, 'requires-listed')))
     expect(listed.refused).toEqual([])
@@ -86,7 +92,7 @@ describe('loading installed packages that build on other modules (decision 0012)
   it('refuses a package whose manifest must find other data migrations done than its signed list says (decision 0002 point 9.2)', async () => {
     const contracting = (version: string, signed?: Record<string, number>): ModulePackageFile => {
       const base = pkg(version)
-      return { ...base, ...(signed ? { contractAfter: signed } : {}), files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', 'contractAfter: { prices: 2 }, server: {') } }
+      return { ...base, ...(signed ? { contractAfter: signed } : {}), ...withCode(base, base.files['module.mjs']!.replace('server: {', 'contractAfter: { prices: 2 }, server: {')) }
     }
     const listed = await importModulePackages(unpackModulePackages([contracting('5.0.0', { prices: 2 })], join(root, 'contract-listed')))
     expect(listed.refused).toEqual([])
@@ -100,9 +106,9 @@ describe('loading installed packages that build on other modules (decision 0012)
 
   it('leaves out a package whose module.mjs throws when imported, or is another plugin, and still loads the rest', async () => {
     const named = (name: string, version: string) => code.replace(`'wish-list'`, `'${name}'`).replace(`'1.0.0'`, `'${version}'`)
-    const throwing = { ...pkg('4.0.0'), files: { 'module.mjs': `throw new Error('broken at the top')` } }
-    const other = { ...pkg('4.0.1'), files: { 'module.mjs': named('someone-else', '4.0.1') } }
-    const fine = { ...pkg('4.0.2'), name: 'wish-list-2', files: { 'module.mjs': named('wish-list-2', '4.0.2') } }
+    const throwing = withCode(pkg('4.0.0'), `throw new Error('broken at the top')`)
+    const other = withCode(pkg('4.0.1'), named('someone-else', '4.0.1'))
+    const fine = { ...withCode(pkg('4.0.2'), named('wish-list-2', '4.0.2')), name: 'wish-list-2' }
     const result = await importModulePackages(unpackModulePackages([throwing, other, fine], join(root, 'load')))
     expect(result.loaded.map(({ plugin }) => plugin.name)).toEqual(['wish-list-2'])
     expect(result.refused).toEqual([
@@ -121,7 +127,7 @@ describe('deprecated names the loaded modules use (decision 0012)', () => {
       },
       releases: {}
     }
-    const bundled = { ...pkg('1.0.0'), files: { 'module.mjs': `import { listEntries, findEntries } from "@shadestack/module-sdk/server";\n${code}` } }
+    const bundled = withCode(pkg('1.0.0'), `import { listEntries, findEntries } from "@shadestack/module-sdk/server";\n${code}`)
     const plugin = { name: 'wish-list', version: '1.0.0', description: 'Test only', services: ['email'] }
     expect(moduleDeprecationWarnings([{ plugin, pkg: bundled }, { plugin: { name: 'from-folder', version: '1.0.0', description: 'x' } }], contract)).toEqual([
       'The wish-list module uses the manifest part "services", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',

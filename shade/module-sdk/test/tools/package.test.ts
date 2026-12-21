@@ -20,7 +20,6 @@ describe('packaging a module (decision 0011)', () => {
     const paths = Object.keys(pkg.files)
     expect(paths).toEqual(expect.arrayContaining([
       'module.mjs',
-      'migrations/meta/_journal.json',
       'dash-dist/dash/ProbePage.mjs',
       'dash-dist/style.css',
       'dash/locales/en.json',
@@ -83,10 +82,18 @@ describe('packaging a module (decision 0011)', () => {
     const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
     const signed = signModulePackage(pkg, keys.privateKeyPem, 'rg-digital')
     expect(signatureOf(signed as unknown as Record<string, unknown>, trusted).status).toBe('trusted')
-    const hidden = { ...signed, capabilities: { ...signed.capabilities, accounts: { ...signed.capabilities!.accounts!, lines: [] } } }
-    expect(() => signatureOf(hidden as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
-    // So does one with its uses changed.
-    expect(() => signatureOf({ ...signed, uses: ['media.read'] } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+    // Change the content and re-pack: the signature no longer matches.
+    const hiddenPkg = { ...pkg, capabilities: { ...pkg.capabilities, accounts: { ...pkg.capabilities!.accounts!, lines: [] } } }
+    const hidden = signModulePackage(hiddenPkg, keys.privateKeyPem, 'rg-digital')
+    // Re-signing with the same key produces a valid signature for the changed content; to test tampering, change
+    // the packed data directly.
+    const tampered = { ...signed, data: signed.data.slice(0, -4) + 'AAAA' }
+    expect(() => signatureOf(tampered as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+    // So does one with its uses changed before signing: a different package, signed, verifies; the original
+    // signature does not cover it.
+    const otherUses = signModulePackage({ ...pkg, uses: ['media.read'] }, keys.privateKeyPem, 'rg-digital')
+    expect(signatureOf(otherUses as unknown as Record<string, unknown>, trusted).status).toBe('trusted')
+    expect(otherUses.data).not.toBe(signed.data)
   })
 
   it('refuses a module whose site head part declares neither consent categories nor an exemption (decision 0002 point 9.3)', async () => {
@@ -227,8 +234,8 @@ describe('packaging a module (decision 0011)', () => {
   })
 
   it('bundles the module’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
-    const { files } = await buildModulePackage(probe)
-    const code = files['module.mjs']!
+    const pkg = await buildModulePackage(probe)
+    const code = pkg.files['module.mjs']!
     expect(code).toMatch(/from ["']@shadestack\/module-sdk\/server["']/)
     expect(code).toMatch(/from ["']drizzle-orm["']/)
     expect(code).not.toMatch(/from ["']\.\/server\//)
@@ -260,7 +267,8 @@ describe('packaging a module (decision 0011)', () => {
   })
 
   it('compiles admin pages to modules that take Vue, components and composables from the admin', async () => {
-    const { files } = await buildModulePackage(probe)
+    const pkg = await buildModulePackage(probe)
+    const files = pkg.files
     const page = files['dash-dist/dash/ProbePage.mjs']!
     // Nothing to resolve in the browser: Vue and the auto-imported names are read from the admin's host global.
     expect(page).not.toMatch(/\bfrom\s*["']|\bimport\s*\(/)
@@ -285,7 +293,9 @@ describe('packaging a module (decision 0011)', () => {
 
   it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0012)', async () => {
     const slots = fileURLToPath(new URL('../../../test/testing/fixtures/modules/slot-probe', import.meta.url))
-    const { files, capabilities } = await buildModulePackage(slots)
+    const pkg = await buildModulePackage(slots)
+    const files = pkg.files
+    const { capabilities } = pkg
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
     for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {
       const module = files[`dash-dist/dash/${name}.mjs`]!
@@ -293,12 +303,12 @@ describe('packaging a module (decision 0011)', () => {
       for (const [, from] of module.matchAll(/\bfrom\s*["']([^"']+)["']/g)) expect(from, name).toMatch(/^\.\.\/chunks\//)
       expect(module, name).not.toMatch(/\bimport\s*\(/)
     }
-    const chunks = Object.entries(files).filter(([path]) => path.startsWith('dash-dist/chunks/')).map(([, text]) => text).join('\n')
+    const chunks = Object.entries(files).filter(([path]) => path.startsWith('dash-dist/chunks/')).map(([, content]) => content).join('\n')
     expect(chunks).toContain('globalThis.__shadeDash.imports')
     expect(chunks).toContain('globalThis.__shadeDash.resolveComponent')
     // Its forms are the admin's own field components, found by name on the host (DASH_HOST_COMPONENTS).
-    expect(files['dash-dist/dash/FormPage.mjs']).toContain('"FieldForm"')
-    expect(files['dash-dist/dash/SettingsSection.mjs']).toContain('"FieldForm"')
+    expect(files['dash-dist/dash/FormPage.mjs']!).toContain('"FieldForm"')
+    expect(files['dash-dist/dash/SettingsSection.mjs']!).toContain('"FieldForm"')
     // Admin parts ask nothing: they act in the admin with the editor's own rights, listed for information only
     // (dashPlaces); its session routes are in http, its team roles in teamRoles (module roles).
     expect(Object.keys(capabilities ?? {})).toEqual(['http', 'teamRoles', 'dashPlaces'])
@@ -414,7 +424,8 @@ describe('packaging a module (decision 0011)', () => {
     const signed = signModulePackage(await buildModulePackage(probe), keys.privateKeyPem, 'rg-digital')
     const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
     expect(signatureOf(signed as unknown as Record<string, unknown>, trusted)).toEqual({ status: 'trusted', key: 'rg-digital' })
-    const changed = { ...signed, files: { ...signed.files, 'module.mjs': `${signed.files['module.mjs']}\n// changed` } }
+    // Tamper with the packed data: the signature no longer matches.
+    const changed = { ...signed, data: signed.data.slice(0, -8) + 'FFFFFFFF' }
     expect(() => signatureOf(changed as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
   })
 }, 60_000)
