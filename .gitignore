@@ -26,3 +26,6 @@ coverage
 
 # Sunfire review session data (local tool output)
 /.sunfire/
+
+# Written by the image build (apps/api/Dockerfile), never committed.
+release-build.json
