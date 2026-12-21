@@ -77,9 +77,11 @@ export const installedModuleNamesPlugin = {
 
 /**
  * Folders and files the check leaves out: dependencies, builds, test output, the decision records, core's migration
- * history (a record too: it created and dropped what modules took over), this file.
+ * history (a record too: it created and dropped what modules took over), this file, and CI workflows: a workflow must
+ * name the modules it clones or excludes (release.yml excludes the private ones), which decision 0011's rule for
+ * core's code and texts was not meant to forbid.
  */
-const SKIPPED = /(^|\/)(node_modules|dist|\.output|\.nuxt|\.astro|\.data|\.git|\.claude|\.shade|test-results|playwright-report|docs|\.auth|migrations)(\/|$)/
+const SKIPPED = /(^|\/)(node_modules|dist|\.output|\.nuxt|\.astro|\.data|\.git|\.claude|\.shade|test-results|playwright-report|docs|\.auth|migrations|\.github)(\/|$)/
 // The renumbering's map (decisions-renumber.mjs) says which records went to which module's repository.
 const SKIPPED_FILES = new Set(['scripts/installed-module-names.mjs', 'scripts/decisions-map.json', 'pnpm-lock.yaml'])
 /** Code ESLint already checks (with `shade/no-installed-module-names`); everything else textual is checked here. */
