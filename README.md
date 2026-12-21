@@ -5,8 +5,8 @@
 **Hosted by you or for you, shaped to fit, and always yours.** Start with a website, a shop or bookings, and add what
 you need as you go.
 
-SHADE is the system a business or organisation runs on: its website, its shop, its bookings and the admin behind them,
-in one place. Usually a developer or a host sets it up, but it's the business's from the first day. Its data lives in
+SHADE is what your own project can run on, whatever it becomes: an opinionated base with one image
+and one setup, in one place. Usually a developer or a host sets it up, but it's the business's from the first day. Its data lives in
 its own setup, on a server it chooses, and if it ever switches developer or host, it takes everything with it. SHADE
 is open source under the Apache License 2.0, built in the Netherlands with European rules in mind, and it works
 wherever you are.
