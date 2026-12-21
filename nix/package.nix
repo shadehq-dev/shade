@@ -49,7 +49,7 @@ let
       ]));
   };
   # The two filters of the image's install: the API and the admin with what they use.
-  pnpmWorkspaces = [ "@shadestack/api..." "@shadestack/admin..." ];
+  pnpmWorkspaces = [ "@shadestack/api..." "@shadestack/dash..." ];
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "shade";
@@ -89,7 +89,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildPhase = ''
     runHook preBuild
-    pnpm --filter @shadestack/admin build
+    pnpm --filter @shadestack/dash build
     pnpm --filter @shadestack/api build
     runHook postBuild
   '';

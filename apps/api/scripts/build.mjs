@@ -72,7 +72,7 @@ export const KNOWN_LICENCES = { 'vaul-vue': 'MIT', 'tosource': 'Zlib' }
 export function thirdPartyLicences() {
   const execPath = process.env.npm_execpath
   const viaNode = execPath && /pnpm/i.test(execPath) && /\.[cm]?js$/.test(execPath)
-  const args = ['licenses', 'list', '--prod', '--json', '--filter', '@shadestack/api', '--filter', '@shadestack/admin']
+  const args = ['licenses', 'list', '--prod', '--json', '--filter', '@shadestack/api', '--filter', '@shadestack/dash']
   const result = viaNode
     ? spawnSync(process.execPath, [execPath, ...args], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     : spawnSync('pnpm', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' })

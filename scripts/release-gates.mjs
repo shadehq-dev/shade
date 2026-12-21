@@ -39,7 +39,7 @@ export const ADVISORY_LIST_DAYS = 14
 /** The licences reviewed by a person, for a package whose licence is not on the allowed list. */
 export const LICENCE_REVIEW = 'licence-review.json'
 /** The packages SHADE ships: the three on npm and the two the image runs. Their production dependencies are checked. */
-export const SHIPPED_PACKAGES = ['@shadestack/core', '@shadestack/module-sdk', '@shadestack/svg', '@shadestack/api', '@shadestack/admin']
+export const SHIPPED_PACKAGES = ['@shadestack/core', '@shadestack/module-sdk', '@shadestack/svg', '@shadestack/api', '@shadestack/dash']
 
 /**
  * The licences allowed in what SHADE ships under Apache-2.0 without a person's review: permissive licences, the public
