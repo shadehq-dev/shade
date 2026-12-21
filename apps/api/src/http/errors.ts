@@ -3,6 +3,7 @@ import { isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S } from '@shadestack/cor
 import type { ApiErrorBody, ErrorCode } from '@shadestack/core/schema'
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { routePath } from 'hono/route'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AppEnv } from './env.ts'
 import { log } from '@shadestack/core/services'
@@ -45,7 +46,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const runtime = c.get('runtime') as AppEnv['Variables']['runtime'] | undefined
   const report = () => {
     // The request's id is on the line (its async context); the route is its pattern, never the path with its ids.
-    log.error('request failed', { method: c.req.method, route: c.req.routePath, error })
+    log.error('request failed', { method: c.req.method, route: routePath(c), error })
     // A module route's error is the module's, counted in its health (decision 0013 point 19).
     const plugin = c.var.moduleAnswer?.plugin ?? null
     void runtime?.reportError({ source: 'api', plugin, error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })

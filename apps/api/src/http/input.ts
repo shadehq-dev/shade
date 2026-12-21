@@ -48,9 +48,19 @@ export function jsonOrNothing(text: string): unknown {
 /** Whether a request says its body is JSON (`application/json`, `application/…+json`). */
 export const sendsJson = (c: Context): boolean => /^application\/(?:[\w.-]+\+)?json\b/i.test(c.req.header('content-type') ?? '')
 
+/**
+ * The query string as one value per key, repeated keys as a list. Hono 5 types a key's values as possibly
+ * undefined; the URL always gives a present key its values, so the filter only satisfies the type.
+ */
+export function queryValues(c: Context): Record<string, string | string[]> {
+  return Object.fromEntries(
+    Object.entries(c.req.queries())
+      .filter((entry): entry is [string, string[]] => entry[1] !== undefined)
+      .map(([key, values]) => [key, values.length === 1 ? values[0]! : values])
+  )
+}
+
 /** Query string parsed with `schema`. Repeated keys arrive as arrays. */
 export function query<T extends z.ZodType>(c: Context, schema: T): z.output<T> {
-  const all = c.req.queries()
-  const flat = Object.fromEntries(Object.entries(all).map(([key, values]) => [key, values.length > 1 ? values : values[0]]))
-  return parseInput(schema, flat)
+  return parseInput(schema, queryValues(c))
 }

@@ -2,7 +2,7 @@ import { clientKey, log } from '@shadestack/core/services'
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 import { requestMeta } from './auth.ts'
-import { methodOf, routeOf } from './request-log.ts'
+import { methodOf, rememberAnsweredRoute, routeOf } from './request-log.ts'
 
 /**
  * Records each call an API token made once it is answered (decision 0010 point 14): when, the method, the route's
@@ -14,6 +14,7 @@ export function recordTokenRequests(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const at = new Date()
     const started = performance.now()
+    rememberAnsweredRoute(c)
     await next()
     const tokenId = c.var.apiTokenId
     if (!tokenId) return

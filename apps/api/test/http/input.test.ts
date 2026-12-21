@@ -2,7 +2,7 @@ import { isShadeError } from '@shadestack/core/services'
 import { Hono, type Handler } from 'hono'
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
-import { body, FileBody, jsonOf, jsonOrNothing, param, query, rawBody, sendsJson } from '../../src/http/input.ts'
+import { body, FileBody, jsonOf, jsonOrNothing, param, query, queryValues, rawBody, sendsJson } from '../../src/http/input.ts'
 import { onError } from '../../src/http/errors.ts'
 import type { AppEnv } from '../../src/http/env.ts'
 
@@ -153,6 +153,25 @@ describe('http input helpers', () => {
 
     it('parses an empty query string with the schema', async () => {
       expect(await read('')).toEqual({ status: 200, json: {} })
+    })
+  })
+
+  describe('queryValues', () => {
+    const read = async (search: string) => {
+      const response = await ask(c => c.json(queryValues(c)), {}, `/x/7${search}`)
+      return (await response.json()) as Record<string, unknown>
+    }
+
+    it('gives a single key as a value and a repeated key as a list, in order', async () => {
+      expect(await read('?q=a&tag=a&tag=b')).toEqual({ q: 'a', tag: ['a', 'b'] })
+    })
+
+    it('gives a key sent without a value as an empty string', async () => {
+      expect(await read('?q')).toEqual({ q: '' })
+    })
+
+    it('gives an empty query string as an empty record', async () => {
+      expect(await read('')).toEqual({})
     })
   })
 })

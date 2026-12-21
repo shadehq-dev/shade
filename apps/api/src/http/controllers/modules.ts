@@ -1,6 +1,6 @@
 import { bindPrincipal, forModule, bindRequestMember, bindRequestAccount, capabilityActive, forbidden, isAccountsOn, realtimeChannel, readModuleSettings, notFound, moduleActor, resolveAccountSession, unauthorized, accountRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
-import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
+import { jsonOf, jsonOrNothing, queryValues, sendsJson } from '../input.ts'
 import { DEFAULT_USER_RATE_LIMIT, installedModules, isModuleOn, isInstalledModuleOn, REALTIME_TOPIC, matchModuleRoute, routeAuthKind, routeAccountAbility, abilityRef, ACCOUNT_ROUTE_IP_LIMIT, type ModuleRequest, type ModuleRoute, type ModuleRouteAuthKind, type ModuleAccount } from '@shadestack/core/installed'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { Config } from '../../config.ts'
@@ -189,7 +189,7 @@ function moduleRequest(c: Context<AppEnv>, { params, route }: RouteMatch, rawBod
   const request: ModuleRequest = {
     params,
     // One value per key as a string (what query schemas expect); repeated keys stay a list.
-    query: Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values])),
+    query: queryValues(c),
     // JSON when the request says so (malformed: VALIDATION). Another body that holds JSON is read as JSON too: a
     // page view sent with sendBeacon is text/plain, so no CORS preflight; anything else (a form post) is `rawBody`'s.
     body: rawBody?.trim() ? (sendsJson(c) ? jsonOf(rawBody) : jsonOrNothing(rawBody)) : undefined,

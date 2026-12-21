@@ -2,7 +2,7 @@ import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, get
 import { ContentPreviewQuery, Id, PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
-import { param, query } from '../input.ts'
+import { param, query, queryValues } from '../input.ts'
 
 /** `locale`: one of the site's visible languages; the default language when missing. */
 export const Locale = z.object({ locale: z.string().max(10).optional() })
@@ -70,8 +70,7 @@ export async function moduleRead(c: Ctx) {
   const path = c.req.path.slice('/api/v1/content'.length) || '/'
   const match = matchModuleRead(path)
   if (!match) throw notFound({ key: 'api.errors.unknownReadRoute' }, 'Unknown read route')
-  const queryValues = Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values]))
-  const answer = await readModuleModel(c.var.ctx, path, queryValues)
+  const answer = await readModuleModel(c.var.ctx, path, queryValues(c))
   if (!(answer instanceof Response)) return c.json(answer ?? null)
   const named = `The ${match.plugin} module's read model ${match.route.path}`
   const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
