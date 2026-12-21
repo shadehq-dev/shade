@@ -1,5 +1,6 @@
 import { UNREADY_HEADER } from '../../bootstrap/lifecycle.ts'
 import { baseContext } from '../context.ts'
+import { queryValues } from '../input.ts'
 import { bindPrincipal, bindRequestAccount, capabilityActive, forbidden, notFound, moduleActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forModule, type ModuleSocket, type SocketRequest } from '@shadestack/core/services'
 import { DEFAULT_USER_RATE_LIMIT, installedModules, isModuleOn, isInstalledModuleOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type ModuleAccount } from '@shadestack/core/installed'
 import type { Context } from 'hono'
@@ -113,7 +114,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   const ip = requestMeta(c).ip ?? 'unknown'
   const request: SocketRequest = {
     params,
-    query: Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values])),
+    query: queryValues(c),
     headers: Object.fromEntries(Object.entries(c.req.header()).filter(([header]) => header !== PROXY_SECRET_HEADER)),
     ip
   }

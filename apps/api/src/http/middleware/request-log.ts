@@ -1,5 +1,6 @@
 import { acceptRequestId, DURATION_BUCKETS, log, metrics, parseTraceParent, runWithRequestId, span, withSettingsRead } from '@shadestack/core/services'
 import type { Context, MiddlewareHandler } from 'hono'
+import { routePath } from 'hono/route'
 import { HEALTH_PORT_PATHS } from '../../bootstrap/listen.ts'
 import type { AppEnv } from '../env.ts'
 
@@ -10,12 +11,36 @@ const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIO
 export const methodOf = (c: Context<AppEnv>): string => (METHODS.has(c.req.method) ? c.req.method : 'OTHER')
 
 /**
+ * The deepest route index the dispatch reached, per request. Hono 5 restores a request's route index once `next()`
+ * returns, so after the answer it names the middleware, not the route that answered (honojs/middleware#2319); the
+ * accessor below remembers the deepest index instead. Installed before `next()`, read once the request is answered.
+ */
+const answeredIndex = new WeakMap<object, { deepest: number }>()
+
+/** Installs the accessor that remembers the deepest route index the dispatch reaches. Idempotent. */
+export function rememberAnsweredRoute(c: Context<AppEnv>): void {
+  if (answeredIndex.has(c.req)) return
+  const box = { deepest: c.req.routeIndex }
+  answeredIndex.set(c.req, box)
+  let current = c.req.routeIndex
+  Object.defineProperty(c.req, 'routeIndex', {
+    configurable: true,
+    get: () => current,
+    set: (value: number) => {
+      current = value
+      if (value > box.deepest) box.deepest = value
+    }
+  })
+}
+
+/**
  * The pattern of the route that answered, never the path with its ids or its query string. A catch-all route (`/*`)
  * says nothing of the path, which may hold ids: it is "unmatched". Read once the request is answered.
  */
 export function routeOf(c: Context<AppEnv>): string {
-  const pattern = c.req.routePath
-  return pattern === '/*' || pattern === '*' ? 'unmatched' : pattern
+  const index = answeredIndex.get(c.req)?.deepest ?? c.req.routeIndex
+  const pattern = routePath(c, index)
+  return pattern === '/*' || pattern === '*' || pattern === '' ? 'unmatched' : pattern
 }
 
 const STATUSES = Array.from({ length: 500 }, (_, index) => String(index + 100))
@@ -53,6 +78,7 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
     const incoming = c.req.header('traceparent')
     const method = methodOf(c)
     // The site settings are read once in a request (withSettingsRead, read and publish speed RP4).
+    rememberAnsweredRoute(c)
     await runWithRequestId(requestId, () => withSettingsRead(() => span(method, { 'http.request.method': method, 'shade.request_id': requestId }, async (current) => {
       await next()
       const route = routeOf(c)

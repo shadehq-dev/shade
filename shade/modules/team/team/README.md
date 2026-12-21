@@ -48,7 +48,7 @@ Related code elsewhere: `apps/api/src/http/controllers/team.ts` and `auth.ts` (r
 - [0004 An instance](../../../../docs/decisions/0004-an-instance.md): usage limits.
 - [0003 The code and the API](../../../../docs/decisions/0003-the-code-and-the-api.md): naming and the directory.
 
-## The advisory check (19 October, 5, 12 and 26 November 2026)
+## The advisory check (19 October, 5, 12 and 26 November, and 21 December 2026)
 Each check is done with `pnpm advisories:better-auth` and by hand, on both lists. The latest one is for the pinned
 version. Where the two lists give different fixed versions, both are given (repository / Advisory Database).
 
@@ -180,3 +180,37 @@ What changed in the reviewed parts between 1.7.18 and 1.7.26:
   Auth's limiter is unchanged. The rest is in modules, providers and adapters SHADE doesn't use (the OAuth provider,
   MCP, CIMD, DPoP, SSO, SCIM, Stripe, Expo, Electron, SIWE, organisation, admin, Prisma, MongoDB, Kysely), the CLI and
   `getTestInstance`.
+
+### 21 December 2026: 1.7.30
+Against `1.7.30`, on the repository's advisory list (49 advisories) and the GitHub Advisory Database (28 for the
+Better Auth packages in the lockfile): none covers it; none was published after 3 November 2026, so both lists are
+unchanged since the 26 November check. 1.7.30 (7 December 2026) was two weeks old when it was taken, past
+`minimumReleaseAge`; 1.7.31 (18 December) is younger than the week and stays out. Both packages were published from
+Better Auth's own release workflow (npm provenance), and `better-call` stays 1.4.6, which 1.7.30 pins exactly.
+
+What changed in the reviewed parts between 1.7.26 and 1.7.30:
+- Deletion and revocation answer honestly (1.7.28): a deletion returns `FAILED_TO_DELETE_USER` when a hook vetoes
+  or the database skips the delete, and `/revoke-session` stops reporting success when the session survives. The
+  accounts erase their own data in `deleteUser.beforeDelete` and stop the delete when the erase fails (review F2),
+  so the refusal surfaces that stop instead of a false success; the accounts' and team's deletion tests pass on 1.7.30.
+- Two-factor backup codes read fresh state (1.7.28, `generateBackupCodes`), so a session cached before
+  enrolment cannot generate codes and revoked sessions are rejected: the team issues and stores backup codes
+  (`startTeamTwoFactor`), a reviewed part.
+- Two-factor enable, disable and enrolment keep the original session creation time, so `session.freshAge` is
+  respected (1.7.29): deleting one's account needs a session younger than an hour or the password, and enrolling a
+  second factor no longer makes the session fresh, so the password is asked where it was not before.
+- Sign-out and session revocation with no request body no longer answer 415 on servers that pass an empty body
+  stream (1.7.27); the API is hono on Node, and the sign-in flows are held by the API's tests and the browser specs.
+- Verification values: `createVerificationValue` and `updateVerificationByIdentifier` return `null` when a hook
+  blocks (1.7.29, upstream's action required), and flows stop handing out links, codes or tokens a
+  `verification.create.before` hook kept from being stored. SHADE keeps no verification database hooks (only the
+  schema's `modelName`), so there is nothing to handle and the blocked case cannot arise.
+- Unique violations are no longer detected by the error's message text but by the driver's code (1.7.29,
+  `@better-auth/core`): the accounts' limit refuses in its own `databaseHooks.user.create.before` hook, before Better
+  Auth inserts, so nothing SHADE reads changes.
+- Passkey registration can choose the offered algorithms (1.7.30, new `registration.supportedAlgorithmIDs`): the
+  default offer is unchanged and SHADE's passkeys keep it.
+- Not SHADE's parts: the JWT/JWKS algorithm preference and `originBoundFields` default (no OAuth provider, no cookie
+  cache, SHADE issues no ID tokens itself), `/sign-in/anonymous`, the phone number, username, email OTP, one-tap,
+  organisation and admin modules, magic link, SSO/SIWE, DPoP/CIMD, and every `secondaryStorage` and cookie-cache fix
+  (both stay off).

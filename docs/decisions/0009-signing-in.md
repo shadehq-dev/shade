@@ -148,7 +148,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    Auth type reaches another file or a published declaration, and errors that are not its own refusals go to the error
    log ([0018](0018-errors-alerts-and-security-testing.md)). **Its tables stay behind one module per part**, besides
    Better Auth itself (the same test), so replacing Better Auth touches those files and one migration.
-6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.26, the other Better Auth
+6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.30, the other Better Auth
    packages with them. The test checks every manifest, the lockfile, and that the pin is the version of the latest
    advisory check, so changing it fails until the check is done again. A version younger than the lockfile's week of
    waiting is taken only with Dimitri's approval, for that version only, after checking it was published from Better

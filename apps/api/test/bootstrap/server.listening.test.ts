@@ -30,11 +30,19 @@ async function freePorts(): Promise<[number, number]> {
 }
 
 function start(api: number, health: number, extra: Record<string, string>): ChildProcess {
+  const databaseUrl = extra.DATABASE_URL ?? 'postgres://nobody:nothing@127.0.0.1:1/none'
+  // The owner's address names the same database as DATABASE_URL, as another role, so the config's same-database check
+  // passes. Both are pinned so the repository's .env cannot leak into the child (NODE_ENV is not 'production'): the
+  // defaults, as on a machine without one.
+  const owner = new URL(databaseUrl)
+  owner.username = 'owner'
   return spawn(process.execPath, [entry], {
     env: {
       ...process.env,
       NODE_ENV: 'test',
-      DATABASE_URL: 'postgres://nobody:nothing@127.0.0.1:1/none',
+      MIGRATE_ON_START: 'false',
+      DATABASE_URL: databaseUrl,
+      DATABASE_OWNER_URL: owner.href,
       REDIS_URL: 'redis://:nothing@127.0.0.1:1',
       APP_SECRET: 'x'.repeat(40),
       SHADE_API_URL: `http://127.0.0.1:${api}`,
