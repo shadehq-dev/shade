@@ -62,6 +62,7 @@ export {
   type InstalledModuleInfo,
   type ModulePackageDash,
   ModulePackageFile,
+  PackedModulePackage,
   type ModulePackageLeftOut,
   type ModulePackageSite,
   type ModulePanelProps,

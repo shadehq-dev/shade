@@ -48,10 +48,17 @@ export const MAX_PLUGIN_PACKAGE_BYTES = 10 * 1024 * 1024
  * A path inside the package: relative, forward slashes, no `.` or `..` segments, plain characters only. So unpacking
  * can never write outside the module's own folder.
  */
-const PackagePath = z.string().min(1).max(300)
+export const PackagePath = z.string().min(1).max(300)
   .regex(/^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@-]*)*$/, 'Use a relative path inside the package')
   .refine(path => !path.split('/').some(part => part === '.' || part === '..'), 'Use a relative path inside the package')
 
+/**
+ * A server package as the code works with it: every field readable, files as plain UTF-8 text. The stored and
+ * transmitted form is `PackedModulePackage` — the whole package (this object without its signature) as one
+ * Brotli-compressed blob, which gives a better ratio than compressing files alone (cross-file and metadata
+ * redundancy). `packPackage` and `unpackPackage` (server) convert between the two; the signature covers the packed
+ * form.
+ */
 export const ModulePackageFile = z.object({
   format: z.literal(2),
   name: z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40),
@@ -94,11 +101,24 @@ export const ModulePackageFile = z.object({
   dashPlaces: ModuleDashPlaces,
   /** What changed in each version, newest first (`shared/changelog.ts`), from its CHANGELOG.md; covered by the signature. */
   changelog: ModuleChangelog.optional(),
-  /** Path inside the module's folder → contents (UTF-8 text). `module.mjs` is the manifest and server code. */
+  /** Path inside the module's folder → UTF-8 contents. `module.mjs` is the manifest and server code. */
   files: z.record(PackagePath, z.string()).refine(files => 'module.mjs' in files, 'A package needs module.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()
 })
 export type ModulePackageFile = z.infer<typeof ModulePackageFile>
+
+/**
+ * The stored and transmitted form of a server package: the whole `ModulePackageFile` (without its signature) as one
+ * Brotli-compressed, base64-encoded blob. The signature covers this envelope (its canonical JSON without `signature`),
+ * so verifying a signature never needs decompression; reading any field does, once, cached per object.
+ */
+export const PackedModulePackage = z.object({
+  format: z.literal(2),
+  encoding: z.literal('brotli+base64'),
+  data: z.string(),
+  signature: z.object({ key: z.string(), value: z.string() }).optional()
+})
+export type PackedModulePackage = z.infer<typeof PackedModulePackage>
 
 /** A server package as the Modules screen shows it. */
 export interface InstalledModulePackage {

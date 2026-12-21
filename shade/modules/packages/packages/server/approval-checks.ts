@@ -1,8 +1,8 @@
 import { satisfiesVersion } from '../../../../kernel/modules/compat.ts'
 import { DASH_STYLE_PATH, MODULE_ROOT_ATTRIBUTE } from '../shared/dash-host.ts'
-import { packageCapabilities, packageUses } from '../shared/packages.ts'
+import { packageCapabilities, packageUses, PackedModulePackage } from '../shared/packages.ts'
 import type { AdvisoryList, ApprovalChecks, ApprovalFinding } from '../shared/trust.ts'
-import { importedModules } from './packages.ts'
+import { importedModules, unpackPackage } from './packages.ts'
 
 /*
  * The approval flow's checks of a server package (decision 0011 point 6; module platform design §2.3 step 2), worked
@@ -131,27 +131,43 @@ export function unscopedRules(css: string, plugin: string): string[] {
  * Every finding the admin must acknowledge is in `findings`, with an id that stays the same for the same package.
  */
 export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisories: AdvisoryList): ApprovalChecks {
-  const name = typeof pkg.name === 'string' ? pkg.name : ''
-  const files = (pkg.files && typeof pkg.files === 'object' ? pkg.files : {}) as Record<string, unknown>
-  const code = typeof files['module.mjs'] === 'string' ? files['module.mjs'] : ''
+  // The input is either a packed envelope (from upload) or a full unpacked package (from storage). Read the fields
+  // from whichever form it is; if neither parses, the checks run without code or declaration to read.
+  let content: Record<string, unknown> = {}
+  let files: Record<string, string> = {}
+  const isPacked = 'encoding' in pkg && 'data' in pkg
+  if (isPacked) {
+    try {
+      const unpacked = unpackPackage(PackedModulePackage.parse(pkg))
+      content = unpacked as unknown as Record<string, unknown>
+      files = unpacked.files
+    } catch {
+      // A file that doesn't unpack leaves the checks without code to read.
+    }
+  } else {
+    content = pkg
+    files = (pkg.files && typeof pkg.files === 'object' ? pkg.files : {}) as Record<string, string>
+  }
+  const name = typeof content.name === 'string' ? content.name : ''
+  const code = files['module.mjs'] ?? ''
   const findings: ApprovalFinding[] = []
 
   const imports = importedModules(code).map(module => ({ module, risky: builtinOf(module) !== null }))
   for (const { module, risky } of imports) if (risky) findings.push({ id: `import:${module}`, kind: 'import', subject: module })
 
-  const capabilities = packageCapabilities(pkg)
-  const dashPlaces = pkg.dashPlaces && typeof pkg.dashPlaces === 'object'
-    ? Object.entries(pkg.dashPlaces as Record<string, unknown>).flatMap(([kind, list]) => Array.isArray(list) ? list.map(item => `${kind}: ${String(item)}`) : [])
+  const capabilities = packageCapabilities(content)
+  const dashPlaces = content.dashPlaces && typeof content.dashPlaces === 'object'
+    ? Object.entries(content.dashPlaces as Record<string, unknown>).flatMap(([kind, list]) => Array.isArray(list) ? list.map(item => `${kind}: ${String(item)}`) : [])
     : []
   const declared = {
     capabilities: Object.entries(capabilities).map(([capability, resolved]) => ({ name: capability, need: resolved!.need, lines: [...resolved!.lines] })),
-    uses: packageUses(pkg),
+    uses: packageUses(content),
     dashPlaces
   }
 
   let vulnerable: ApprovalChecks['vulnerable'] = null
-  if (Array.isArray(pkg.bundled)) {
-    const bundled = pkg.bundled.filter((entry): entry is string => typeof entry === 'string')
+  if (Array.isArray(content.bundled)) {
+    const bundled = content.bundled.filter((entry): entry is string => typeof entry === 'string')
     const matches: NonNullable<ApprovalChecks['vulnerable']>['advisories'] = []
     for (const entry of bundled) {
       const parts = splitBundled(entry)
@@ -172,8 +188,8 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
   const undeclared = [...found].filter(host => !isDeclared(host, declaredHosts)).sort()
   for (const host of undeclared) findings.push({ id: `host:${host}`, kind: 'host', subject: host })
 
-  const scripts = Object.entries(files).filter(([path, text]) => typeof text === 'string' && (path === 'module.mjs' || /^dash-dist\/.*\.m?js$/.test(path)))
-  const testEntries = [...new Set(scripts.flatMap(([, text]) => [...(text as string).matchAll(TEST_ENTRY_IMPORT)].map(match => match[1]!)))].sort()
+  const scripts = Object.entries(files).filter(([path]) => path === 'module.mjs' || /^dash-dist\/.*\.m?js$/.test(path))
+  const testEntries = [...new Set(scripts.flatMap(([, text]) => [...text.matchAll(TEST_ENTRY_IMPORT)].map(match => match[1]!)))].sort()
   for (const entry of testEntries) findings.push({ id: `test-entry:${entry}`, kind: 'test-entry', subject: entry })
 
   const environmentReads = [...code.matchAll(ENVIRONMENT_READ)].length
@@ -182,7 +198,7 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
   if (directFetches) findings.push({ id: `fetch:${directFetches}`, kind: 'fetch', subject: String(directFetches) })
 
   const style = files[DASH_STYLE_PATH]
-  const stylesheetScoped = typeof style === 'string' ? unscopedRules(style, name).length === 0 : null
+  const stylesheetScoped = style != null ? unscopedRules(style, name).length === 0 : null
   if (stylesheetScoped === false) findings.push({ id: 'stylesheet:', kind: 'stylesheet', subject: DASH_STYLE_PATH })
 
   return { imports, declared, vulnerable, hosts: { declared: declaredHosts, undeclared }, testEntries, environmentReads, stylesheetScoped, findings }

@@ -18,10 +18,10 @@ export function unpackModulePackages(packages: readonly ModulePackageFile[], roo
   rmSync(root, { recursive: true, force: true })
   return packages.map((pkg) => {
     const dir = join(root, `${pkg.name}@${pkg.version}`)
-    for (const [path, contents] of Object.entries(pkg.files)) {
+    for (const [path, content] of Object.entries(pkg.files)) {
       const file = join(dir, ...path.split('/'))
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, contents)
+      writeFileSync(file, content)
     }
     return { pkg, dir }
   })
@@ -98,7 +98,10 @@ function requirementsText(requires: Record<string, string>): string {
  * deprecated name keeps working for at least one minor version, so the module's maker has time to move.
  */
 export function moduleDeprecationWarnings(plugins: readonly { plugin: ShadeModule, pkg?: ModulePackageFile }[], contract: SdkContract = SDK_CONTRACT): string[] {
-  return plugins.flatMap(({ plugin, pkg }) => deprecationWarningsOf(plugin, pkg?.files['module.mjs'], contract))
+  return plugins.flatMap(({ plugin, pkg }) => {
+    const code = pkg?.files['module.mjs']
+    return deprecationWarningsOf(plugin, code, contract)
+  })
 }
 
 /**

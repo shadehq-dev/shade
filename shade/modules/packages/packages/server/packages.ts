@@ -1,4 +1,5 @@
 import { advisoryLock } from '../../../../kernel/db/index.ts'
+import { brotliCompressSync, brotliDecompressSync } from 'node:zlib'
 import { recordAudit } from '../../../../kernel/events/index.ts'
 import { teamMemberIdOf } from '../../../../kernel/actor.ts'
 import { desc, eq, inArray } from 'drizzle-orm'
@@ -27,8 +28,38 @@ import { changelogBetween } from '../shared/changelog.ts'
 import { DASH_STYLE_PATH, dashModulePath, type ModulePackageDash, type ModulePackageSite } from '../shared/dash-host.ts'
 import { dashPartsView, dashPlacesBeyond, dashPlacesOf, ModuleDashPlaces, sidebarEntriesOf } from '../shared/dash-parts.ts'
 import { InstallModulePackageConsent, InstallModulePackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
-import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary } from '../shared/packages.ts'
+import { packageCapabilities, packageUses, ModulePackageFile, PackedModulePackage, PackagePath, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary } from '../shared/packages.ts'
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
+
+/** Unpacked packages, cached per packed object (WeakMap: the cache dies with the envelope). */
+const unpackedCache = new WeakMap<object, ModulePackageFile>()
+
+/**
+ * A packed package as the full `ModulePackageFile`: decompresses the Brotli blob and parses it. Cached per packed
+ * object: the first call decompresses, the rest read the cache. The signature is carried over from the envelope.
+ */
+export function unpackPackage(packed: PackedModulePackage): ModulePackageFile {
+  const cached = unpackedCache.get(packed)
+  if (cached) return cached
+  const json = brotliDecompressSync(Buffer.from(packed.data, 'base64')).toString('utf8')
+  const pkg = ModulePackageFile.parse({ ...JSON.parse(json), format: 2, ...(packed.signature ? { signature: packed.signature } : {}) })
+  unpackedCache.set(packed, pkg)
+  return pkg
+}
+
+/**
+ * A full package as its packed form: the whole package (without its signature) as one Brotli-compressed blob. The
+ * signature, if present, is carried over to the envelope — it covers the packed form, not the unpacked one.
+ */
+export function packPackage(pkg: ModulePackageFile): PackedModulePackage {
+  const { signature, ...content } = pkg
+  return {
+    format: 2,
+    encoding: 'brotli+base64',
+    data: brotliCompressSync(JSON.stringify(content)).toString('base64'),
+    ...(signature ? { signature } : {})
+  }
+}
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshInstalledModuleSwitch } from './modules.ts'
 import { turnOffModule } from './turn-off.ts'
@@ -122,24 +153,46 @@ export interface ApprovalsForTrust {
  * that no longer holds is left out for its approval (`approval`), saying what lapsed.
  */
 export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
-  const parsed = ModulePackageFile.safeParse(file)
-  if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
-  const whole = file as Record<string, unknown>
+  // The input is either a packed envelope (from upload or storage) or a full unpacked package (from a caller that
+  // already unpacked). Normalize to both forms: `packed` for signature and hash (what was signed), `raw` for the
+  // content checks (trust claims, SHADE version, imports).
+  const isPacked = typeof file === 'object' && file !== null && !Array.isArray(file) && 'encoding' in file && 'data' in file
+  let packed: Record<string, unknown>
+  let raw: Record<string, unknown>
+  if (isPacked) {
+    const parsedEnvelope = PackedModulePackage.safeParse(file)
+    if (!parsedEnvelope.success) return { reason: 'invalid', error: fromZodError(parsedEnvelope.error) }
+    packed = file as Record<string, unknown>
+    try {
+      raw = JSON.parse(brotliDecompressSync(Buffer.from(parsedEnvelope.data.data, 'base64')).toString('utf8')) as Record<string, unknown>
+      // The signature lives on the envelope, not inside the blob: carry it into the content so the parsed package
+      // keeps it and `packPackage` reproduces the same envelope.
+      if (parsedEnvelope.data.signature) raw.signature = parsedEnvelope.data.signature
+    } catch {
+      return { reason: 'invalid', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'data', message: 'The package does not decompress' }]) }
+    }
+  } else {
+    const parsed = ModulePackageFile.safeParse(file)
+    if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
+    raw = file as Record<string, unknown>
+    packed = packPackage(parsed.data) as unknown as Record<string, unknown>
+  }
   const revocations = options.revocations ?? { keys: [], packages: [] }
-  // A revoked package hash is left out whatever signs it (decision 0019 point 6.4, batch RS6b).
-  if (revocations.packages.includes(packageHash(whole))) {
+  // A revoked package hash is left out whatever signs it (decision 0019 point 6.4, batch RS6b). The hash covers the
+  // packed envelope: what was signed and stored.
+  if (revocations.packages.includes(packageHash(packed))) {
     return { reason: 'revoked', error: forbidden({ key: 'packages.errors.revokedHash' }, 'This package is revoked: its hash is on the revocation list') }
   }
-  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
-  const problems = packageProblems(file, options)
+  const trust = trustOf({ format: 2, file: packed, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
+  const problems = packageProblems(raw, options)
   // A package claiming trust is refused for that first, whoever signed or approved it.
   if ('error' in problems && problems.reason === 'invalid') return problems
   if (trust?.level !== 'trusted' || trust.by === 'development') {
     // A key the revocation list names signs nothing here: left out for that, as a key taken out of the lists is.
-    const revoked = revokedSignerOf(whole, trusted, options.releaseKeys ?? [], revocations.keys)
+    const revoked = revokedSignerOf(packed, trusted, options.releaseKeys ?? [], revocations.keys)
     if (revoked) return { reason: 'revoked', error: forbidden({ key: 'packages.errors.revokedKey', params: { key: revoked } }, `This package is revoked: its signing key "${revoked}" is on the revocation list`) }
-    if (approvalId) return { reason: 'approval', error: forbidden(approvalLapsed(whole, approved, approvalId)) }
-    return { reason: 'signature', error: signatureRefusal(whole, trusted) }
+    if (approvalId) return { reason: 'approval', error: forbidden(approvalLapsed(raw, approved, approvalId)) }
+    return { reason: 'signature', error: signatureRefusal(packed, trusted) }
   }
   if ('error' in problems) return problems
   return { pkg: problems.pkg, trust, ...(problems.later ? { later: true as const } : {}) }
@@ -538,7 +591,11 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
  * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
 export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
-  const { pkg, file, signedBy, official = false, approvalId, accepted, alongside, staged } = input
+  const { pkg, signedBy, official = false, approvalId, accepted, alongside, staged } = input
+  // Store the unpacked package: the database keeps the full object so every reader works with plain fields. The
+  // packed envelope is the transmitted form (upload, file); `checkedPackage` packs before verifying the signature,
+  // and packing is deterministic, so the signature always checks against the same bytes.
+  const stored = pkg as unknown as Record<string, unknown>
   const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged }, official)
   // The signer the package was installed under (decision 0019 point 6.1; question 2 of the RS6 split): the release key
   // makes it "official", an approval "approved", else the operator key's name — so the label stays true after a key is
@@ -546,14 +603,14 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   const signer = approvalId ? 'approved' : official ? 'official' : signedBy
   if (staged) {
     if (!signedBy) throw forbidden({ key: 'packages.errors.signedOnly' }, 'Only server packages signed with a trusted key can be installed as trusted modules')
-    const values = { version: pkg.version, package: file, signedBy, accepted: accepted as Record<string, unknown>, stagedBy: teamMemberIdOf(ctx), createdAt: new Date() }
+    const values = { version: pkg.version, package: stored, signedBy, accepted: accepted as Record<string, unknown>, stagedBy: teamMemberIdOf(ctx), createdAt: new Date() }
     await tx.insert(moduleStagedPackages).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: moduleStagedPackages.name, set: values })
     return { summary, on }
   }
   await keepReplaced(tx, pkg.name, pkg.version)
   await tx.delete(moduleStagedPackages).where(eq(moduleStagedPackages.name, pkg.name))
-  const values = { version: pkg.version, package: file, signedBy, signer, approvalId, installedBy: teamMemberIdOf(ctx) }
+  const values = { version: pkg.version, package: stored, signedBy, signer, approvalId, installedBy: teamMemberIdOf(ctx) }
   await tx.insert(modulePackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: modulePackages.name, set: { ...values, updatedAt: new Date() } })
   await recordCapabilityStates(tx, teamMemberIdOf(ctx), pkg.name, summary.consent, summary.capabilities, on)
@@ -820,11 +877,11 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
   if (!folder) return {}
   const name = new RegExp(`^${kind ? `${kind}\\.` : ''}([a-z]{2}(?:-[A-Za-z]+)?)\\.json$`)
   const texts: Record<string, Record<string, string>> = {}
-  for (const [path, text] of Object.entries(pkg.files)) {
+  for (const [path, content] of Object.entries(pkg.files)) {
     const match = path.startsWith(`${folder}/`) ? name.exec(path.slice(folder.length + 1)) : null
     if (!match) continue
     try {
-      texts[match[1]!] = JSON.parse(text) as Record<string, string>
+      texts[match[1]!] = JSON.parse(content) as Record<string, string>
     } catch {
       // A file that isn't JSON leaves that language without the module's texts; its keys show instead.
     }
@@ -877,9 +934,10 @@ export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedM
 export function modulePackageFile(ctx: ServiceContext, loaded: readonly LoadedModulePackage[], name: string, version: string, path: string): { contents: string, type: string } {
   assertSignedIn(ctx.actor)
   const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
-  const contents = path.startsWith('dash-dist/') ? pkg?.files[path] : undefined
-  if (contents === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
-  return { contents, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
+  const files = pkg?.files
+  const content = path.startsWith('dash-dist/') ? files?.[path] : undefined
+  if (content === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
+  return { contents: content, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
 }
 
 /**

@@ -454,6 +454,8 @@ export {
   modulePackagesDash,
   modulePackagesForStart,
   modulePackagesSite,
+  packPackage,
+  unpackPackage,
   removeModulePackage,
   requestRestart,
   unlistedDashPlaces,

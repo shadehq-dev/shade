@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto'
+import { brotliDecompressSync } from 'node:zlib'
 import { canonicalJson } from '../canonical-json.ts'
 
 /*
@@ -56,3 +57,17 @@ export const keyFingerprint = (publicKey: string): string => createHash('sha256'
  * batch RS6b), so a revoked id (`main-2` and so on) is bound to its key's bytes, not to a name another key may take.
  */
 export const keyFingerprintFull = (publicKey: string): string => createHash('sha256').update(Buffer.from(publicKey, 'base64')).digest('hex')
+
+/**
+ * The content of a packed package envelope: Brotli-decompresses `data` and parses the JSON. Returns null when the
+ * envelope is not packed or does not decompress. Used by `trustOf` to read fields (`kind`, `name`) that live inside
+ * the compressed blob; the signature and hash are computed over the envelope itself, never the content.
+ */
+export function unpackedContent(file: Readonly<Record<string, unknown>>): Record<string, unknown> | null {
+  if (file.encoding !== 'brotli+base64' || typeof file.data !== 'string') return null
+  try {
+    return JSON.parse(brotliDecompressSync(Buffer.from(file.data, 'base64')).toString('utf8')) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}

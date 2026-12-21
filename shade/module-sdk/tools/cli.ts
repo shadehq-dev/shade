@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { generateModuleKeys } from '../../modules/packages/packages/server/signatures.ts'
+import { generateModuleKeys, signModuleFile } from '../../modules/packages/packages/server/signatures.ts'
+import { packPackage } from '../../modules/packages/packages/server/packages.ts'
 import { generateModuleCollections } from './collections.ts'
 import { generateModuleEntities } from './entities.ts'
-import { buildModulePackage, loadModuleManifest, neededDeclaration, packageFileName, signModulePackage, type ModulePackage } from './package.ts'
+import { buildModulePackage, loadModuleManifest, neededDeclaration, packageFileName, signModulePackage, type ModulePackage, type PackedPackage } from './package.ts'
 import { createModuleRepository } from './template.ts'
 
 /*
@@ -39,7 +40,8 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       // `--out dist` in a fresh checkout: the folder may not exist yet.
       mkdirSync(out, { recursive: true })
       const file = join(out, packageFileName(pkg))
-      writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`)
+      const packed = packPackage(pkg)
+      writeFileSync(file, `${JSON.stringify(packed, null, 2)}\n`)
       log(`Built ${file}: ${Object.keys(pkg.files).length} files, for SHADE ${pkg.shade}. Sign it before installing.`)
       return 0
     }
@@ -50,9 +52,9 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
         fail(`${USAGE}\nsign needs a package, --name and a key (--key or SHADE_MODULE_SIGNING_KEY).`)
         return 1
       }
-      const pkg = JSON.parse(readFileSync(file, 'utf8')) as ModulePackage
+      const pkg = JSON.parse(readFileSync(file, 'utf8')) as PackedPackage
       if (pkg.format !== 2) throw new Error(`${file} is not a server package (format 2); sandbox packages are signed with pnpm --filter @shadestack/api module:sign`)
-      writeFileSync(file, `${JSON.stringify(signModulePackage(pkg, pem, values.name), null, 2)}\n`)
+      writeFileSync(file, `${JSON.stringify(signModuleFile(pkg, pem, values.name), null, 2)}\n`)
       log(`Signed ${file} as ${values.name}.`)
       return 0
     }

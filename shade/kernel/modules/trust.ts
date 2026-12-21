@@ -1,5 +1,5 @@
 import type { ReleaseKey } from './release-keys.ts'
-import { keyFingerprintFull, packageHash, verifiedSigner } from './signing.ts'
+import { keyFingerprintFull, packageHash, unpackedContent, verifiedSigner } from './signing.ts'
 
 /*
  * Whether a module is trusted or untrusted (decision 0011): SHADE decides it from the package and the instance's
@@ -90,19 +90,21 @@ export function trustOf(input: TrustInput): ModuleTrust | null {
   if (devFolder !== null) return { level: 'trusted', by: 'development', folder: devFolder }
   // A server package's file that says it is something else is no server package.
   if (file.format !== 2) return null
+  // Fields inside a packed envelope's compressed blob: read them from the unpacked content.
+  const content = unpackedContent(file) ?? file
   const signer = verifiedSigner(file, trusted)
   if (signer) return { level: 'trusted', by: 'signature', key: signer }
   // A release key signs the project's own server packages only when the signed bytes say so (`kind: "package"`,
   // which the release job puts inside them): a signed preset, sample or index is never an official server package.
   // A revoked release key signs nothing here (filtered above, batch RS6b).
-  if (file.kind === 'package') {
+  if (content.kind === 'package') {
     const official = verifiedSigner(file, releaseSigners)
     if (official) return { level: 'trusted', by: 'official', key: official }
   }
   if (approvalsOn) {
     // An approval is for exactly this file: one changed byte is another hash.
     const hash = packageHash(file)
-    const approval = approvals.find(candidate => candidate.revokedAt === null && candidate.hash === hash && candidate.name === file.name)
+    const approval = approvals.find(candidate => candidate.revokedAt === null && candidate.hash === hash && candidate.name === content.name)
     if (approval) return { level: 'trusted', by: 'approval', approvalId: approval.id, hash, approvedBy: approval.approvedBy, approvedAt: approval.approvedAt }
   }
   return null
