@@ -9,19 +9,6 @@ import { ContentSources, mergeContentSources, type ContentSources as ContentSour
  * sources are the content module's. The kernel's loader runs the registered part and never names it.
  */
 
-declare module '../../../../kernel/modules/define' {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadeModule<N extends string = string> {
-    /**
-     * Outside hosts the module's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
-     * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
-     * while the module is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains, but
-     * never for `script`, where a wildcard could span a shared host).
-     */
-    allowedSources?: { site?: ContentSourcesType, admin?: ContentSourcesType }
-  }
-}
-
 registerManifestPart({
   key: 'allowedSources',
   validate: (plugin, problems) => {
