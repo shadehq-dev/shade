@@ -798,7 +798,7 @@ export function describeUnlisted(unlisted: UnlistedCapabilities): string {
  * consent screen showed is what runs.
  */
 export function unlistedDashPlaces(plugin: ShadeModule, pkg: ModulePackageFile): ModuleDashPlaces {
-  return dashPlacesBeyond(dashPlacesOf(plugin.admin), dashPlacesOfPackage(pkg))
+  return dashPlacesBeyond(dashPlacesOf(plugin.dash), dashPlacesOfPackage(pkg))
 }
 
 /** A package this process loaded at start, with its manifest. */
@@ -811,12 +811,12 @@ export interface LoadedModulePackage {
 const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/server/${pkg.name}/${pkg.version}/${path}`
 
 /**
- * A package's texts per language, from its `admin.locales` folder: its admin texts (`<language>.json`), or with a
+ * A package's texts per language, from its `dash.locales` folder: its admin texts (`<language>.json`), or with a
  * `kind`, the translations of its definitions' texts (`labels.<language>.json`) or error messages
  * (`errors.<language>.json`).
  */
 function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 'errors'): Record<string, Record<string, string>> {
-  const folder = plugin.admin?.locales?.replace(/^\.\//, '').replace(/\/$/, '')
+  const folder = plugin.dash?.locales?.replace(/^\.\//, '').replace(/\/$/, '')
   if (!folder) return {}
   const name = new RegExp(`^${kind ? `${kind}\\.` : ''}([a-z]{2}(?:-[A-Za-z]+)?)\\.json$`)
   const texts: Record<string, Record<string, string>> = {}
@@ -843,12 +843,12 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
 export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageDash[] {
   assertSignedIn(ctx.actor)
   const admin = can(ctx.actor, 'packages.manage')
-  return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
-    ...dashPartsView(plugin.admin, file => fileUrl(pkg, dashModulePath(file)), admin),
+  return loaded.filter(({ plugin }) => plugin.dash || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
+    ...dashPartsView(plugin.dash, file => fileUrl(pkg, dashModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
-    pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, dashModulePath(page.file)), ...(page.fullScreen ? { fullScreen: true } : {}) })),
-    sidebar: sidebarEntriesOf(plugin.admin).map(entry => ({
+    pages: (plugin.dash?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, dashModulePath(page.file)), ...(page.fullScreen ? { fullScreen: true } : {}) })),
+    sidebar: sidebarEntriesOf(plugin.dash).map(entry => ({
       label: entry.label,
       icon: entry.icon,
       to: entry.to,

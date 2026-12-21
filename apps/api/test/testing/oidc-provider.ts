@@ -26,7 +26,7 @@ const base64url = (value: string | Buffer) => Buffer.from(value).toString('base6
 /** Starts the stand-in provider on a free port of this machine. */
 export async function startTestOidcProvider(): Promise<TestOidcProvider> {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
-  const clientId = 'shade-admin'
+  const clientId = 'shade-dash'
   const clientSecret = 'test-client-secret'
   const codes = new Map<string, string>()
   let issuer = ''

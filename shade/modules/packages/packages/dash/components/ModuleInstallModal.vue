@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DASH_PLACE_KINDS, type AdminPlaceKind } from '../../shared/dash-parts'
+import { DASH_PLACE_KINDS, type DashPlaceKind } from '../../shared/dash-parts'
 import { acceptedCapabilities, optionalSwitches, type InstallConsent } from '../../shared/install'
 import { moduleUseText } from '../../shared/packages'
 
@@ -75,9 +75,9 @@ const isNewUse = (use: string) => update.value && !!props.consent?.newUses.inclu
 const sharedOf = (plugin: string) => (props.consent?.sharedUses ?? []).filter(use => use.plugin === plugin).map(use => collections.bySlug.get(use.collection)?.labels.plural ?? use.collection)
 /** Where it shows in the admin besides its pages, in the screen's order (decision 0012). */
 const placeKinds = computed(() => DASH_PLACE_KINDS.filter(kind => props.consent?.dashPlaces?.[kind]?.length))
-const isNewPlace = (kind: AdminPlaceKind, name: string) => update.value && !!props.consent?.newDashPlaces[kind]?.includes(name)
+const isNewPlace = (kind: DashPlaceKind, name: string) => update.value && !!props.consent?.newDashPlaces[kind]?.includes(name)
 /** A panel's collection by its name when known; widgets and sections by their ids. */
-const placeName = (kind: AdminPlaceKind, name: string) => kind === 'panels' ? (name === '*' ? t('packages.install.everyCollection') : collections.bySlug.get(name)?.labels.plural ?? name) : name
+const placeName = (kind: DashPlaceKind, name: string) => kind === 'panels' ? (name === '*' ? t('packages.install.everyCollection') : collections.bySlug.get(name)?.labels.plural ?? name) : name
 
 function confirm() {
   if (props.consent && canConfirm.value) emit('confirm', acceptedCapabilities(props.consent, optionalOn.value))

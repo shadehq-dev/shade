@@ -87,7 +87,7 @@ describe('reports of modules’ admin parts', () => {
 describe('the route among the admin’s routes', () => {
   let dist: string
   beforeAll(() => {
-    dist = mkdtempSync(join(tmpdir(), 'shade-admin-'))
+    dist = mkdtempSync(join(tmpdir(), 'shade-dash-'))
     writeFileSync(join(dist, 'index.html'), '<!DOCTYPE html><html></html>')
   })
   afterAll(() => rmSync(dist, { recursive: true, force: true }))

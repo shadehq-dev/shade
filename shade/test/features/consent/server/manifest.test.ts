@@ -29,7 +29,7 @@ describe('consent for site sources (decision 0002 point 9.3)', () => {
     expect(() => validateModule(plugin({ allowedSources: sources, consent: { categories: [video] } }))).not.toThrow()
     expect(() => validateModule(plugin({ allowedSources: sources, consent: { exempt: { reason: 'Shows our own player, no cookies.' } } }))).not.toThrow()
     // Admin sources need no consent: only the site's visitors are asked.
-    expect(() => validateModule(plugin({ allowedSources: { admin: { img: ['https://tiles.example.org'] } } }))).not.toThrow()
+    expect(() => validateModule(plugin({ allowedSources: { dash: { img: ['https://tiles.example.org'] } } }))).not.toThrow()
   })
 
   it('refuses a site source no category loads from, and a category host the sources do not name', () => {

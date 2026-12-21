@@ -119,7 +119,7 @@ export function topBarProblems(pages: readonly { file: string, fullScreen?: bool
 }
 
 /**
- * Compiles the admin pages of the module `name` in `dir` (`admin.pages[].file`, relative to it), and its other screen
+ * Compiles the admin pages of the module `name` in `dir` (`dash.pages[].file`, relative to it), and its other screen
  * parts the same way (widgets, panels, settings sections: `dashFilesOf`, decision 0012). Returns the package files:
  * one module per page (at `dashModulePath(file)`), the chunks they share, and the stylesheet (DASH_STYLE_PATH).
  */
@@ -127,7 +127,7 @@ export async function compileDashPages(dir: string, name: string, pageFiles: rea
   if (!pageFiles.length) return {}
   const styles: string[] = []
   // `inject` takes a file: the auto-imported names, re-exported from the host.
-  const shimDir = mkdtempSync(join(tmpdir(), 'shade-admin-'))
+  const shimDir = mkdtempSync(join(tmpdir(), 'shade-dash-'))
   const shim = join(shimDir, 'auto-imports.js')
   writeFileSync(shim, `export { ${DASH_VUE_IMPORTS.join(', ')} } from 'vue'\nexport { ${DASH_HOST_IMPORTS.join(', ')} } from '${HOST}'\n`)
   try {

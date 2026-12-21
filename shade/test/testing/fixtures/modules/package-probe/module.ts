@@ -41,7 +41,7 @@ export default defineModule({
   },
   collections: [itemsCollection],
   permissions: { actions: ACTIONS },
-  admin: {
+  dash: {
     locales: 'dash/locales',
     pages: [{ path: '/modules/dev-probe/probe', name: 'dev-probe', file: 'dash/ProbePage.vue' }],
     sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/modules/dev-probe/probe', requires: 'dev-probe.read' }]

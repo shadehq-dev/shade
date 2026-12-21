@@ -23,7 +23,7 @@ const collections = computed(() => useCollections().bySlug)
 const groups = computed<PickerGroup[]>(() => groupActions(
   props.actions,
   nameOf,
-  area => (area.startsWith('collections.') ? collections.value.get(area.slice('collections.'.length))?.admin?.group ?? '' : ''),
+  area => (area.startsWith('collections.') ? collections.value.get(area.slice('collections.'.length))?.dash?.group ?? '' : ''),
   area => (area.startsWith('collections.') ? 'collection' : te(`app.permissions.areas.${area}`) ? 'area' : 'plugin'),
   kind => t(`team.customRoles.kinds.${kind}`)
 ))

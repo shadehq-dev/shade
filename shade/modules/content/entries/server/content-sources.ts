@@ -12,7 +12,7 @@ import { ContentSources, mergeContentSources, type ContentSources as ContentSour
 registerManifestPart({
   key: 'allowedSources',
   validate: (plugin, problems) => {
-    for (const side of ['site', 'admin'] as const) {
+    for (const side of ['site', 'dash'] as const) {
       const sources = plugin.allowedSources?.[side]
       if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font), and a script source one host, without *.`)
     }
@@ -21,8 +21,8 @@ registerManifestPart({
 
 /**
  * The outside hosts modules add to a Content-Security-Policy: for the site, those of the modules that are on; for the
- * admin, those of every installed module (the admin is one app, loaded before a module is switched on).
+ * dash, those of every installed module (the dash is one app, loaded before a module is switched on).
  */
-export function moduleContentSources(side: 'site' | 'admin'): ContentSourcesType {
-  return mergeContentSources(installedModules().filter(plugin => side === 'admin' || isInstalledModuleOn(plugin.name)).map(plugin => plugin.allowedSources?.[side]))
+export function moduleContentSources(side: 'site' | 'dash'): ContentSourcesType {
+  return mergeContentSources(installedModules().filter(plugin => side === 'dash' || isInstalledModuleOn(plugin.name)).map(plugin => plugin.allowedSources?.[side]))
 }

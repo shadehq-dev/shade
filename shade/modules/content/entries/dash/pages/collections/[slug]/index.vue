@@ -83,7 +83,7 @@ const canCreate = computed(() => verb('create'))
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(f => f.kind === 'text')?.name)
 /** The member's field rules (decision 0010 point 18): a hidden field has no column, nor a filter. */
 const fieldRules = useFieldRules(slug)
-const listColumns = computed(() => (collection.value?.admin?.listColumns ?? [titleField.value ?? 'id', ...(drafts.value ? ['status'] : []), 'updatedAt'])
+const listColumns = computed(() => (collection.value?.dash?.listColumns ?? [titleField.value ?? 'id', ...(drafts.value ? ['status'] : []), 'updatedAt'])
   .filter(name => fieldRules.value[name] !== 'hidden'))
 const fieldOf = (name: string): FieldDescriptor | undefined => collection.value?.fields.find(f => f.name === name)
 
@@ -93,7 +93,7 @@ const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
 const status = ref<'any' | 'draft' | 'published'>('any')
 const page = ref(1)
-const sort = ref<string>(collection.value.admin?.defaultSort ?? '-updatedAt')
+const sort = ref<string>(collection.value.dash?.defaultSort ?? '-updatedAt')
 /** Filter values per filterable list column (select and toggle fields). */
 const filters = ref<Record<string, string | undefined>>({})
 const rowSelection = ref<Record<string, boolean>>({})
@@ -500,7 +500,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         </template>
         <template #empty>
           <ListEmpty
-            :icon="collection?.admin?.icon ?? 'i-lucide-database'"
+            :icon="collection?.dash?.icon ?? 'i-lucide-database'"
             :title="hasQuery ? t('entries.list.empty.noMatches') : t('entries.list.empty.none', { name: collection?.labels.plural.toLowerCase() })"
             :description="hasQuery ? t('entries.list.empty.tryAnother') : undefined"
           >

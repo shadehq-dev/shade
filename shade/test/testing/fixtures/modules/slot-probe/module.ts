@@ -68,7 +68,7 @@ export default defineModule({
       }
     ]
   },
-  admin: {
+  dash: {
     locales: 'dash/locales',
     pages: [{ path: '/modules/slot-probe/form', name: 'slot-probe-form', file: 'dash/FormPage.vue' }],
     sidebar: {

@@ -6,7 +6,7 @@ import type {} from '../../exports/manifest-parts.ts'
 
 /*
  * A module's texts in both admin languages (decision 0017, known issue 3.3), checked the way SHADE checks its own:
- * - its admin texts: the same keys in every `<language>.json` of its `admin.locales` folder, and every key its admin
+ * - its admin texts: the same keys in every `<language>.json` of its `dash.locales` folder, and every key its admin
  *   code uses present in English;
  * - its definitions' texts (collection and field labels, help, choices) are written in English and
  *   shown in Dutch through `labels.nl.json` in the same folder (English → Dutch);
@@ -38,7 +38,7 @@ export function definitionTexts(collections: readonly unknown[]): string[] {
     const labels = collection.labels as { singular?: string, plural?: string } | undefined
     if (labels?.singular) out.add(labels.singular)
     if (labels?.plural) out.add(labels.plural)
-    const group = (collection.admin as { group?: string } | undefined)?.group
+    const group = (collection.dash as { group?: string } | undefined)?.group
     if (group) out.add(group)
     fromFields(collection.fields, out)
   }
@@ -52,7 +52,7 @@ const MESSAGE_PATTERNS = [
   /\bmessage:[ ]'((?:[^'\\]|\\.)*)'(?!,[ ](?:key:|params:[ ]\{[ ]key:))/g
 ]
 
-/** Server code under `dir`: `.ts` files outside admin, site, locales and dependencies, tests left out. */
+/** Server code under `dir`: `.ts` files outside dash, site, locales and dependencies, tests left out. */
 function serverFiles(dir: string, skip: readonly string[]): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
@@ -71,7 +71,7 @@ const MESSAGE_KEY_PATTERNS = [
 ]
 
 /** The keys of the errors by key in the server code under each of `dirs` (decision 0003 point 19), sorted. */
-export function serverMessageKeys(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'admin', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
+export function serverMessageKeys(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'dash', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
   const out = new Set<string>()
   for (const file of dirs.flatMap(dir => serverFiles(dir, skip))) {
     const text = readFileSync(file, 'utf8')
@@ -84,7 +84,7 @@ export function serverMessageKeys(dirs: readonly string[], skip: readonly string
  * The fixed error messages in the server code under each of `dirs`, sorted. Messages with values filled in (template
  * strings) are not collected; they stay English.
  */
-export function serverMessages(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'admin', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
+export function serverMessages(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'dash', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
   const out = new Set<string>()
   for (const file of dirs.flatMap(dir => serverFiles(dir, skip))) {
     const text = readFileSync(file, 'utf8')
@@ -112,11 +112,11 @@ const HTML_LIKE = /<\/?[A-Za-z]/
 
 const readJson = (file: string): Record<string, unknown> => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> : {})
 
-function adminFiles(dir: string): string[] {
+function dashFiles(dir: string): string[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) return entry.name === 'locales' ? [] : adminFiles(path)
+    if (entry.isDirectory()) return entry.name === 'locales' ? [] : dashFiles(path)
     return /\.(vue|ts)$/.test(entry.name) ? [path] : []
   })
 }
@@ -124,7 +124,7 @@ function adminFiles(dir: string): string[] {
 /** What is missing or left over in the texts of the module in `dir` (its manifest `plugin`); empty when all is well. */
 export function checkModuleTexts(plugin: ShadeModule, dir: string): string[] {
   const problems: string[] = []
-  const locales = plugin.admin?.locales ? join(dir, plugin.admin.locales) : null
+  const locales = plugin.dash?.locales ? join(dir, plugin.dash.locales) : null
   const en = locales ? readJson(join(locales, 'en.json')) : {}
   const nl = locales ? readJson(join(locales, 'nl.json')) : {}
   const enKeys = keysOf(en).sort()
@@ -140,7 +140,7 @@ export function checkModuleTexts(plugin: ShadeModule, dir: string): string[] {
   }
 
   // Literal keys in its admin code: t('a.b'), te('a.b').
-  for (const file of adminFiles(join(dir, 'admin'))) {
+  for (const file of dashFiles(join(dir, 'dash'))) {
     for (const match of readFileSync(file, 'utf8').matchAll(/\$?\bt[ec]?\(\s*'([\w.-]+)'/g)) {
       if (!enKeys.includes(match[1]!) && !enKeys.some(key => key.startsWith(`${match[1]}.`))) problems.push(`en.json lacks ${match[1]} (used in ${file.slice(dir.length + 1)})`)
     }
@@ -165,6 +165,6 @@ export function checkModuleTexts(plugin: ShadeModule, dir: string): string[] {
     else if (!enKeys.includes(key)) problems.push(`en.json lacks ${key} (an error's key)`)
   }
 
-  if (!locales && (texts.length || messages.length || keyed.length)) problems.push('admin.locales is not set: its texts have no Dutch')
+  if (!locales && (texts.length || messages.length || keyed.length)) problems.push('dash.locales is not set: its texts have no Dutch')
   return problems
 }

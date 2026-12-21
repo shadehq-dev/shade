@@ -13,7 +13,7 @@ import { adminFrameOrigins, moduleHasDashPart } from '../../../../../modules/pac
 import { modulePackagesDash, type LoadedModulePackage } from '../../../../../modules/packages/packages/server/packages.ts'
 
 /*
- * The admin's parts of a module (decision 0012): checked by their feature part like every part of the manifest, refused
+ * The dash part of a module (decision 0012): checked by its feature part like every part of the manifest, refused
  * whole when anything is off, and handed to the admin with settings sections for admins only.
  */
 
@@ -26,8 +26,8 @@ beforeAll(async () => {
   slotProbe = loaded!.plugin
 })
 
-/** A module with the given admin part, its own action and one collection of its own. */
-function withDash(admin: unknown, extra: Partial<ShadeModule> = {}): ShadeModule {
+/** A module with the given dash part, its own action and one collection of its own. */
+function withDash(dash: unknown, extra: Partial<ShadeModule> = {}): ShadeModule {
   return {
     name: 'slot-test',
     version: '1.0.0',
@@ -36,7 +36,7 @@ function withDash(admin: unknown, extra: Partial<ShadeModule> = {}): ShadeModule
     // The collection its panels stand beside: only core's or the module's own are allowed.
     collections: [{ slug: 'slot-test-notes', labels: { singular: 'Note', plural: 'Notes' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }] as never,
     db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-notes': { main: {} } } } as never,
-    admin: admin as ModuleDash,
+    dash: dash as ModuleDash,
     ...extra
   }
 }
@@ -47,7 +47,7 @@ const section = { id: 'general', label: 'General', file: 'dash/Settings.vue' }
 
 afterEach(() => resetPermissions())
 
-describe('the admin slot (decision 0012)', () => {
+describe('the dash part (decision 0012)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the module’s own', () => {
     expect(() => validateModule(withDash({
       widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'wide' }],
@@ -94,10 +94,10 @@ describe('the admin slot (decision 0012)', () => {
     const chip = { id: 'review', file: 'dash/ReviewChip.vue', requires: 'collections.slot-test-notes.read', collections: ['slot-test-notes'] }
     const column = { id: 'outdated', label: 'Translations', route: '/outdated', requires: 'slot-test.read', filter: { label: 'Out of date', options: [{ value: 'outdated', label: 'Out of date' }] } }
     expect(() => validateModule(withDash({ entryActions: [action], entryChips: [chip], entryColumns: [column] }))).not.toThrow()
-    const admin = { entryActions: [action], entryChips: [chip], entryColumns: [column] } as ModuleDash
-    expect(dashFilesOf(admin)).toEqual(['dash/Schedule.vue', 'dash/ReviewChip.vue'])
-    expect(dashPlacesOf(admin)).toEqual({ entryActions: ['schedule'], entryChips: ['review'], entryColumns: ['outdated'] })
-    const view = dashPartsView(admin, file => `/m/${file}`, false)
+    const dash = { entryActions: [action], entryChips: [chip], entryColumns: [column] } as ModuleDash
+    expect(dashFilesOf(dash)).toEqual(['dash/Schedule.vue', 'dash/ReviewChip.vue'])
+    expect(dashPlacesOf(dash)).toEqual({ entryActions: ['schedule'], entryChips: ['review'], entryColumns: ['outdated'] })
+    const view = dashPartsView(dash, file => `/m/${file}`, false)
     // No collections: every collection with drafts.
     expect(view.entryActions).toEqual([{ id: 'schedule', requires: 'slot-test.read', collections: [], module: '/m/dash/Schedule.vue' }])
     expect(view.entryChips).toEqual([{ id: 'review', requires: 'collections.slot-test-notes.read', collections: ['slot-test-notes'], module: '/m/dash/ReviewChip.vue' }])
@@ -110,7 +110,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withDash({ entryActions: [action, action] }))).toThrow(/entry action "schedule" is declared twice/)
     expect(() => validateModule(withDash({ entryColumns: [{ ...column, file: 'dash/Column.vue' }] }))).toThrow(/Unrecognized key: "file"/)
     expect(() => validateModule(withDash({ entryColumns: [{ ...column, filter: { label: 'Twice', options: [{ value: 'a', label: 'A' }, { value: 'a', label: 'B' }] } }] }))).toThrow(/filter option of entry column "outdated" "a" is declared twice/)
-    expect(() => validateModule(withDash({ entryChips: [{ ...chip, collections: [] }] }))).toThrow(/admin\.entryChips\.0\.collections/)
+    expect(() => validateModule(withDash({ entryChips: [{ ...chip, collections: [] }] }))).toThrow(/dash\.entryChips\.0\.collections/)
   })
 
   it.each([
@@ -121,29 +121,29 @@ describe('the admin slot (decision 0012)', () => {
   })
 
   it('refuses a key it does not know, at every level, instead of ignoring it', () => {
-    expect(() => validateModule(withDash({ widget: [widget] }))).toThrow(/admin: Unrecognized key: "widget"/)
-    expect(() => validateModule(withDash({ widgets: [{ ...widget, requries: 'content.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
-    expect(() => validateModule(withDash({ panels: [{ ...panel, editable: true }] }))).toThrow(/admin\.panels\.0: Unrecognized key: "editable"/)
-    expect(() => validateModule(withDash({ sidebar: { group: { label: 'X', colour: 'red' }, entries: [] } }))).toThrow(/admin\.sidebar/)
+    expect(() => validateModule(withDash({ widget: [widget] }))).toThrow(/dash: Unrecognized key: "widget"/)
+    expect(() => validateModule(withDash({ widgets: [{ ...widget, requries: 'content.read' }] }))).toThrow(/dash\.widgets\.0: Unrecognized key: "requries"/)
+    expect(() => validateModule(withDash({ panels: [{ ...panel, editable: true }] }))).toThrow(/dash\.panels\.0: Unrecognized key: "editable"/)
+    expect(() => validateModule(withDash({ sidebar: { group: { label: 'X', colour: 'red' }, entries: [] } }))).toThrow(/dash\.sidebar/)
   })
 
   it('refuses a settings section with requires: plugin configuration is for admins only, whatever the module says', () => {
-    expect(() => validateModule(withDash({ settings: [{ ...section, requires: 'content.read' }] }))).toThrow(/admin\.settings\.0: Unrecognized key: "requires"/)
+    expect(() => validateModule(withDash({ settings: [{ ...section, requires: 'content.read' }] }))).toThrow(/dash\.settings\.0: Unrecognized key: "requires"/)
   })
 
   it('refuses a widget or panel without requires: nothing shows to everyone by default', () => {
     const { requires: _widget, ...open } = widget
     const { requires: _panel, ...openPanel } = panel
-    expect(() => validateModule(withDash({ widgets: [open] }))).toThrow(/admin\.widgets\.0\.requires/)
-    expect(() => validateModule(withDash({ panels: [openPanel] }))).toThrow(/admin\.panels\.0\.requires/)
+    expect(() => validateModule(withDash({ widgets: [open] }))).toThrow(/dash\.widgets\.0\.requires/)
+    expect(() => validateModule(withDash({ panels: [openPanel] }))).toThrow(/dash\.panels\.0\.requires/)
   })
 
   it('refuses ids that are not kebab-case or come twice, sizes it does not know, and files outside the module’s folder', () => {
-    expect(() => validateModule(withDash({ widgets: [{ ...widget, id: 'My Widget' }] }))).toThrow(/admin\.widgets\.0\.id: must be kebab-case/)
+    expect(() => validateModule(withDash({ widgets: [{ ...widget, id: 'My Widget' }] }))).toThrow(/dash\.widgets\.0\.id: must be kebab-case/)
     expect(() => validateModule(withDash({ widgets: [widget, widget] }))).toThrow(/widget "counts" is declared twice/)
     expect(() => validateModule(withDash({ settings: [section, section] }))).toThrow(/settings section "general" is declared twice/)
-    expect(() => validateModule(withDash({ widgets: [{ ...widget, size: 'huge' }] }))).toThrow(/admin\.widgets\.0\.size/)
-    for (const file of ['../other/Widget.vue', '/etc/Widget.vue', 'dash/../../Widget.vue', 'dash/Widget.ts', 'admin\\Widget.vue']) {
+    expect(() => validateModule(withDash({ widgets: [{ ...widget, size: 'huge' }] }))).toThrow(/dash\.widgets\.0\.size/)
+    for (const file of ['../other/Widget.vue', '/etc/Widget.vue', 'dash/../../Widget.vue', 'dash/Widget.ts', 'dash\\Widget.vue']) {
       expect(() => validateModule(withDash({ widgets: [{ ...widget, file }] })), file).toThrow(/must be a \.vue file inside the module's folder/)
     }
     expect(() => validateModule(withDash({ widgets: [{ ...widget, file: './dash/Counts.vue' }] }))).not.toThrow()
@@ -158,7 +158,7 @@ describe('the admin slot (decision 0012)', () => {
   })
 
   it('puts panels only beside core’s collections and the module’s own', () => {
-    expect(() => validateModule(withDash({ panels: [{ ...panel, collections: [] }] }))).toThrow(/admin\.panels\.0\.collections/)
+    expect(() => validateModule(withDash({ panels: [{ ...panel, collections: [] }] }))).toThrow(/dash\.panels\.0\.collections/)
     expect(() => validateModule(withDash({ panels: [{ ...panel, collections: ['other-items'] }] }))).toThrow(/panel "facts": "other-items" is not one of core's collections or the module's own/)
     // Another module's collection (a shop's items) is that module's to put panels beside.
     expect(() => validateModule(withDash({ panels: [{ ...panel, collections: ['shop-items'] }] }))).toThrow(/panel "facts": "shop-items" is not one of core's collections or the module's own/)
@@ -201,8 +201,8 @@ describe('the admin slot (decision 0012)', () => {
   it('places a sidebar entry or group in one of the sidebar’s sections, never the Inbox', () => {
     const entry = { label: 'Home', icon: 'i-lucide-house', to: '/modules/slot-test/home', requires: 'slot-test.read' }
     expect(() => validateModule(withDash({ sidebar: [{ ...entry, section: 'sales' }] }))).not.toThrow()
-    expect(() => validateModule(withDash({ sidebar: [{ ...entry, section: 'shop' as never }] }))).toThrow(/admin\.sidebar/)
-    expect(() => validateModule(withDash({ sidebar: { group: { label: 'X', section: 'shop' as never }, entries: [entry] } }))).toThrow(/admin\.sidebar/)
+    expect(() => validateModule(withDash({ sidebar: [{ ...entry, section: 'shop' as never }] }))).toThrow(/dash\.sidebar/)
+    expect(() => validateModule(withDash({ sidebar: { group: { label: 'X', section: 'shop' as never }, entries: [entry] } }))).toThrow(/dash\.sidebar/)
     expect(() => validateModule(withDash({ sidebar: [{ ...entry, section: 'inbox' as never, badge: '/count' }] }))).toThrow(/sidebar entry "Home" may not be in the inbox section: declare what waits as an inbox source/)
     expect(() => validateModule(withDash({ sidebar: { group: { label: 'X', section: 'inbox' as never }, entries: [{ ...entry, section: 'content' }] } }))).toThrow(/sidebar group "X" may not be in the inbox section/)
     expect(() => validateModule(withDash({ sidebar: [{ ...entry, area: 'settings', section: 'sales' }] }))).toThrow(/sidebar entry "Home" is in the settings area, which has no sections/)
@@ -219,7 +219,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withDash({ inbox: [{ ...source, to: '/accounts' }] }))).toThrow(/inbox source "messages" must link under \/modules\/slot-test\//)
     expect(() => validateModule(withDash({ inbox: [{ ...source, requires: 'other.read' }] }))).toThrow(/inbox source "messages": "other.read" is neither/)
     expect(() => validateModule(withDash({ inbox: [source, source] }))).toThrow(/inbox source "messages"/)
-    expect(() => validateModule(withDash({ inbox: [{ ...source, extra: true } as never] }))).toThrow(/admin\.inbox/)
+    expect(() => validateModule(withDash({ inbox: [{ ...source, extra: true } as never] }))).toThrow(/dash\.inbox/)
     expect(dashPartsView({ inbox: [source] } as ModuleDash, file => file, false).inbox).toEqual([source])
     expect(dashPlacesOf({ inbox: [source] } as ModuleDash)).toEqual({})
   })
@@ -244,7 +244,7 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validateModule(withDash({ search: [{ ...source, route: '/../../accounts' }] }))).toThrow(/the route of search source "messages" must be a path of one of the module's routes/)
     expect(() => validateModule(withDash({ search: [{ ...source, requires: 'other.read' }] }))).toThrow(/search source "messages": "other.read" is neither/)
     expect(() => validateModule(withDash({ search: [source, source] }))).toThrow(/search source "messages"/)
-    expect(() => validateModule(withDash({ search: [{ ...source, to: '/modules/slot-test/messages' } as never] }))).toThrow(/admin\.search/)
+    expect(() => validateModule(withDash({ search: [{ ...source, to: '/modules/slot-test/messages' } as never] }))).toThrow(/dash\.search/)
     expect(dashPartsView({ search: [source] } as ModuleDash, file => file, false).search).toEqual([source])
     expect(dashPlacesOf({ search: [source] } as ModuleDash)).toEqual({})
   })
@@ -271,8 +271,8 @@ describe('the admin slot (decision 0012)', () => {
   })
 
   it('reads the module’s admin texts from a folder inside its own', () => {
-    for (const locales of ['../other/locales', '/etc/locales', 'dash/../../locales', '..', 'admin\\locales', 'C:/locales']) {
-      expect(() => validateModule(withDash({ locales })), locales).toThrow(/admin\.locales: must be a folder inside the module's folder/)
+    for (const locales of ['../other/locales', '/etc/locales', 'dash/../../locales', '..', 'dash\\locales', 'C:/locales']) {
+      expect(() => validateModule(withDash({ locales })), locales).toThrow(/dash\.locales: must be a folder inside the module's folder/)
     }
     for (const locales of ['dash/locales', './dash/locales', 'src/dash/locales/']) expect(() => validateModule(withDash({ locales })), locales).not.toThrow()
   })
@@ -284,10 +284,10 @@ describe('the admin slot (decision 0012)', () => {
     expect(moduleHasDashPart('slot-test', 'widget', 'counts')).toBe(false)
   })
 
-  it('leaves admin parts to modules with full access: an uploaded plugin may not have them', () => {
+  it('leaves dash parts to modules with full access: an uploaded plugin may not have them', () => {
     const uploaded = { name: 'uploaded-slots', version: '1.0.0', description: 'Test' }
-    for (const admin of [{ widgets: [widget] }, { panels: [panel] }, { settings: [section] }, { sidebar: { group: { label: 'X' }, entries: [] } }]) {
-      expect(() => setUntrustedModules([{ ...uploaded, admin } as ShadeModule]), Object.keys(admin)[0]).toThrow(/an untrusted module may not have admin|admin needs the dashPlaces capability, which needs a trusted module/)
+    for (const dash of [{ widgets: [widget] }, { panels: [panel] }, { settings: [section] }, { sidebar: { group: { label: 'X' }, entries: [] } }]) {
+      expect(() => setUntrustedModules([{ ...uploaded, dash } as ShadeModule]), Object.keys(dash)[0]).toThrow(/an untrusted module may not have dash|dash needs the dashPlaces capability, which needs a trusted module/)
     }
     setUntrustedModules([])
   })
@@ -298,7 +298,7 @@ describe('the admin slot (decision 0012)', () => {
   })
 })
 
-describe('the admin parts the server knows of', () => {
+describe('the dash parts the server knows of', () => {
   it('knows the loaded modules’ widgets, panels and settings sections, and nothing else', async () => {
     await loadModules([slotProbe], { db: unusedDb, migrate: false })
     expect(moduleHasDashPart('slot-probe', 'widget', 'broken')).toBe(true)
@@ -319,7 +319,7 @@ describe('the admin parts the server knows of', () => {
   })
 
   it('compiles every screen part like a page, each file once', () => {
-    expect(dashFilesOf(slotProbe.admin).sort()).toEqual([
+    expect(dashFilesOf(slotProbe.dash).sort()).toEqual([
       'dash/AdminsWidget.vue', 'dash/BrokenPanel.vue', 'dash/BrokenSettings.vue', 'dash/BrokenWidget.vue', 'dash/EveryoneWidget.vue', 'dash/FactsPanel.vue',
       'dash/FormPage.vue', 'dash/SettingsSection.vue'
     ])

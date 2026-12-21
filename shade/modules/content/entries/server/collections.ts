@@ -277,7 +277,7 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   const where = and(...conditions)
   // A search without a sort lists the best match first.
   // A default sort on a hidden field gives way to the last saved first.
-  const defaultSort = model.config.admin?.defaultSort
+  const defaultSort = model.config.dash?.defaultSort
   const sortable = defaultSort && !guard.hidden.has(defaultSort.replace(/^-/, '').split('.')[0]!) ? defaultSort : undefined
   const order = found.order && !parsed.sort ? [found.order] : orderSql(visible, table, table, parsed.sort ?? sortable ?? '-updatedAt', idColumn(model))
   const { limit, offset } = pageOf(parsed)

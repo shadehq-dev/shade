@@ -11,7 +11,7 @@ import type { ModuleDash } from '@shadestack/core/schema'
 
 /** What the admin's build reads of a development module: plain data only. */
 export interface CachedDevModule {
-  plugin: { name: string, admin?: ModuleDash, permissions?: { actions: Readonly<Record<string, readonly string[]>>, grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
+  plugin: { name: string, dash?: ModuleDash, permissions?: { actions: Readonly<Record<string, readonly string[]>>, grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
   dir: string
 }
 
@@ -27,12 +27,12 @@ export interface DevModulesCache {
 }
 
 /** Raised when what the cache keeps, or how it is checked, changes: an older cache is then not used. */
-export const DEV_PLUGINS_CACHE_VERSION = 2
+export const DEV_PLUGINS_CACHE_VERSION = 3
 
 /** The part of a module the cache keeps, as plain data (what JSON keeps of it, the same whether loaded or cached). */
-export function cachedModule(plugin: { name: string, admin?: unknown, permissions?: unknown, collections?: unknown }, dir: string): CachedDevModule {
-  const { name, admin, permissions, collections } = plugin
-  return JSON.parse(JSON.stringify({ plugin: { name, admin, permissions, collections }, dir })) as CachedDevModule
+export function cachedModule(plugin: { name: string, dash?: unknown, permissions?: unknown, collections?: unknown }, dir: string): CachedDevModule {
+  const { name, dash, permissions, collections } = plugin
+  return JSON.parse(JSON.stringify({ plugin: { name, dash, permissions, collections }, dir })) as CachedDevModule
 }
 
 /** A file's stamp, or null when it is gone. */

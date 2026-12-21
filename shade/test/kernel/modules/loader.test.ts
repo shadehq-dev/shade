@@ -80,7 +80,7 @@ describe('validateModule', () => {
   })
 
   it('rejects admin pages outside /modules/<name>/', () => {
-    expect(() => validateModule(testModule('my-shop', { admin: { pages: [{ path: '/orders', file: 'src/dash/Orders.vue' }] } })))
+    expect(() => validateModule(testModule('my-shop', { dash: { pages: [{ path: '/orders', file: 'src/dash/Orders.vue' }] } })))
       .toThrow(/admin page "\/orders"/)
   })
 
@@ -751,19 +751,19 @@ describe('content security sources', () => {
     for (const source of ['http://maps.example.com', 'https://maps.example.com/embed', '*', `'unsafe-inline'`, 'https://*']) {
       expect(() => validateModule(testModule('csp-bad', { allowedSources: { site: { frame: [source] } } }))).toThrow(/https:\/\/ host names/)
     }
-    expect(() => validateModule(testModule('csp-good', { allowedSources: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }))).not.toThrow()
+    expect(() => validateModule(testModule('csp-good', { allowedSources: { site: { frame: ['https://*.maps.example.com'] }, dash: { img: ['https://tiles.example.com:8443'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }))).not.toThrow()
   })
 
   it('adds the sources of modules that are on to the site, and of every module to the admin', async () => {
     await loadModules([
-      testModule('csp-maps', { allowedSources: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }),
+      testModule('csp-maps', { allowedSources: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, dash: { img: ['https://tiles.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }),
       testModule('csp-video', { allowedSources: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } })
     ], { db: unusedDb, migrate: false, modulesDir })
     expect(moduleContentSources('site')).toEqual({ img: ['https://tiles.example.com'], frame: ['https://maps.example.com', 'https://video.example.com'] })
     setInstalledModuleSwitch(['csp-maps', 'csp-video'], ['csp-video'])
     try {
       expect(moduleContentSources('site')).toEqual({ frame: ['https://video.example.com', 'https://maps.example.com'] })
-      expect(moduleContentSources('admin')).toEqual({ img: ['https://tiles.example.com'] })
+      expect(moduleContentSources('dash')).toEqual({ img: ['https://tiles.example.com'] })
     } finally {
       setInstalledModuleSwitch([], [])
     }

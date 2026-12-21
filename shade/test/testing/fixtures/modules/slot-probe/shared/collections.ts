@@ -9,5 +9,5 @@ export const slotNotes = defineCollection({
   labels: { singular: 'Slot note', plural: 'Slot notes' },
   titleField: 'title',
   fields: [{ kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200 }],
-  admin: { group: 'Content', icon: 'i-lucide-sticky-note', listColumns: ['title', 'status', 'updatedAt'] }
+  dash: { group: 'Content', icon: 'i-lucide-sticky-note', listColumns: ['title', 'status', 'updatedAt'] }
 })

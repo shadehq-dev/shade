@@ -189,7 +189,7 @@ function publicView(model: Model): Model {
 /** The collection's default sort, unless it sorts on a field the public API hides. */
 function publicDefaultSort(model: Model): string {
   const fallback = model.drafts ? '-publishedAt' : '-updatedAt'
-  const sort = model.config.admin?.defaultSort
+  const sort = model.config.dash?.defaultSort
   if (!sort) return fallback
   const name = sort.replace(/^-/, '').split('.')[0]!
   const hidden = model.fields.some(field => field.name === name) && !publicView(model).fields.some(field => field.name === name)

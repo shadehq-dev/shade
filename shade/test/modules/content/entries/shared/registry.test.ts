@@ -103,7 +103,7 @@ describe('validateCollections', () => {
       titleField: 'rank',
       slugField: 'slug',
       indexes: [{ fields: ['items'] }, { fields: ['slug'], where: { items: true, rank: Number.NaN } as never }],
-      admin: { listColumns: ['nope'], section: 'shop' as never },
+      dash: { listColumns: ['nope'], section: 'shop' as never },
       publicApi: { fields: ['missing'] }
     })])
     expect(message).toContain('titleField "rank" must be a text or slug field')
@@ -113,7 +113,7 @@ describe('validateCollections', () => {
     expect(message).toContain('an index\'s where references "items", which is not a top-level scalar field')
     expect(message).toContain('an index\'s where gives "rank" a value that is not a text, a number or on/off')
     expect(message).toContain('listColumns references unknown field "nope"')
-    expect(message).toContain('admin.section "shop" is not one of the sidebar')
+    expect(message).toContain('dash.section "shop" is not one of the sidebar')
     expect(message).toContain('publicApi.fields references unknown field "missing"')
   })
 
@@ -179,8 +179,8 @@ describe('validateCollections: search weights, named fields, item pages, templat
     { name: 'templates whose collection field is no text field', collection: make('posts', [title, slug], { templates: { collection: 'slug', path: 'slug' } }), problems: ['templates.collection "slug" must be a top-level text field'] },
     { name: 'templates whose path field is no slug field', collection: make('posts', [title, slug], { templates: { collection: 'title', path: 'title' } }), problems: ['templates.path "title" must be a top-level slug field'] },
     { name: 'templates over fields that do not exist', collection: make('posts', [title], { templates: { collection: 'ghost' as never, path: 'phantom' as never } }), problems: ['templates.collection "ghost" must be a top-level text field', 'templates.path "phantom" must be a top-level slug field'] },
-    { name: 'a sidebar section', collection: make('posts', [title], { admin: { section: 'website' } }), problems: [] },
-    { name: 'the Inbox as a sidebar section', collection: make('posts', [title], { admin: { section: 'inbox' } }), problems: ['admin.section "inbox" is one row, of what waits in the inbox sources: a collection is not listed there'] },
+    { name: 'a sidebar section', collection: make('posts', [title], { dash: { section: 'website' } }), problems: [] },
+    { name: 'the Inbox as a sidebar section', collection: make('posts', [title], { dash: { section: 'inbox' } }), problems: ['dash.section "inbox" is one row, of what waits in the inbox sources: a collection is not listed there'] },
     { name: 'linkable with a public API', collection: make('posts', [title], { publicApi: {}, linkable: true }), problems: [] },
     { name: 'linkable without a public API', collection: make('posts', [title], { publicApi: false, linkable: true }), problems: ['linkable needs publicApi, and no singleton'] },
     { name: 'linkable on a singleton', collection: make('posts', [title], { publicApi: {}, singleton: true, linkable: true }), problems: ['linkable needs publicApi, and no singleton'] },

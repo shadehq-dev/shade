@@ -16,7 +16,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const plugin = { name: 'probe', admin: { pages: [{ path: '/modules/probe', file: 'dash/index.vue' }] } }
+const plugin = { name: 'probe', dash: { pages: [{ path: '/modules/probe', file: 'dash/index.vue' }] } }
 
 /** A module folder whose module.ts imports another file, cached as the module does. */
 function cacheProbe(setting = 'modules/probe'): { cacheFile: string, moduleFile: string, imported: string } {
@@ -81,8 +81,8 @@ describe('the development plugins cache', () => {
   it('stamps the record of the installed packages too, found in a folder above', () => {
     mkdirSync(join(dir, 'node_modules', '.pnpm'), { recursive: true })
     writeFileSync(join(dir, 'node_modules', '.pnpm', 'lock.yaml'), 'lockfileVersion: 9.0\n')
-    mkdirSync(join(dir, 'apps', 'admin'), { recursive: true })
-    const record = installRecord(join(dir, 'apps', 'admin'))
+    mkdirSync(join(dir, 'apps', 'dash'), { recursive: true })
+    const record = installRecord(join(dir, 'apps', 'dash'))
     expect(record).toBe(join(dir, 'node_modules', '.pnpm', 'lock.yaml'))
     const moduleFile = join(dir, 'module.ts')
     expect(filesToStamp([moduleFile], [moduleFile], record)).toEqual([moduleFile, record].sort())
@@ -90,6 +90,6 @@ describe('the development plugins cache', () => {
 
   it('keeps only the plain data of a plugin, the same as JSON gives', () => {
     const loaded = { ...plugin, collections: [{ slug: 'x', hooks: { beforeChange: () => {} } }], server: { routes: [] }, permissions: { actions: { 'probe.read': [] } } }
-    expect(cachedModule(loaded, dir)).toEqual({ plugin: { name: 'probe', admin: plugin.admin, collections: [{ slug: 'x', hooks: {} }], permissions: { actions: { 'probe.read': [] } } }, dir })
+    expect(cachedModule(loaded, dir)).toEqual({ plugin: { name: 'probe', dash: plugin.dash, collections: [{ slug: 'x', hooks: {} }], permissions: { actions: { 'probe.read': [] } } }, dir })
   })
 })

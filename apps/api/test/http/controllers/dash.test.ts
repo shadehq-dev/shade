@@ -15,7 +15,7 @@ const sha = (text: string) => `'sha256-${createHash('sha256').update(text).diges
 let dist: string
 
 beforeAll(() => {
-  dist = mkdtempSync(join(tmpdir(), 'shade-admin-'))
+  dist = mkdtempSync(join(tmpdir(), 'shade-dash-'))
   const page = `<!DOCTYPE html><html><head><script>${INLINE}</script><script type="module" src="/_nuxt/entry.js"></script></head><body></body></html>`
   writeFileSync(join(dist, 'index.html'), page)
   writeFileSync(join(dist, '200.html'), page)

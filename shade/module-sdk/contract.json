@@ -941,7 +941,7 @@
       "provides": { "since": "0.1.0", "kind": "part", "experimental": true },
       "alerts": { "since": "0.1.0", "kind": "part", "experimental": true },
       "accepts": { "since": "0.1.0", "kind": "part" },
-      "admin": { "since": "0.1.0", "kind": "part" },
+      "dash": { "since": "0.1.0", "kind": "part" },
       "dashFrames": { "since": "0.1.0", "kind": "part" },
       "oauth": { "since": "0.1.0", "kind": "part", "experimental": true },
       "allowedSources": { "since": "0.1.0", "kind": "part" },
@@ -1138,6 +1138,7 @@
     "0.1.0": {
       "date": null,
       "notes": [
+        "The admin app is renamed dash, and with it three names in the contract: the manifest part `admin` is now `dash` (a module declares its pages, sidebar entries, widgets, panels and settings sections under `dash`), the module folder convention `admin/` becomes `dash/`, and the `allowedSources` side `admin` becomes `dash`. Before 0.1.0 a name is renamed directly, with this note (decision 0012).",
         "RS10f (the restructure's last context batch): the kernel's context names no module, so the five service ports are no longer fields of core's `ServiceContext`; on a module's context the SDK keeps what it promised — `ctx.files`, `ctx.rebuild`, `ctx.mail`, `ctx.previews` and `ctx.programHost` are supplied from the owning module's front door, which reads the port registered with the kernel at start. The `ServiceContext` type the server entry exports keeps the names, now optional. The experimental manifest parts whose shape changed during the restructure (RS3-RS10: `provides`, `sandbox`, `previewSets`, `processes`, `requires`, `emits`, `consent`, `export`, `keptVersions`, `taxSales`, `oauth`) are marked `experimental` and may change in a minor version; the stable change to list for the release notes is the `ServiceContext` type.",
         "The first contract: every name SHADE 0.1.0 offers to modules, from the SDK's entry points, the manifest and the admin host. Not published to npm yet (decision 0016). Before 1.0 a minor version may still break modules; deprecated names keep working for at least one minor version (decision 0012).",
         "Names: the package is `@shadestack/module-sdk`, a module package is `@shadestack/module-<name>`, the authors' command is `shade-module`, and a built package is `<name>-<version>.shade-module.json` with its code in `module.mjs`. An installed module's routes are `/api/packages/<name>/*`, it acts as the role `package` (`package:<name>` for actor, owner, queue, lock and error source), and core's tables are `module_*`.",
@@ -1153,7 +1154,7 @@
         "Messages and people: contacts (`findOrAddContact`, `confirmContact`), notification methods, channels (`createChannel`, `sendChannelMessage`), bulk mail (`sendBulkEmail`, `requestBulkSubscription`, `importBulkSubscribers`), editable emails (`emailTemplates`), consent texts (`ConsentText`) and a head part that waits for consent.",
         "Realtime: `realtime` updates on routes, sockets under `realtime: { sockets }`, long-lived connections through `network.streams`, and `sendRealtimeUpdate` and `sendRealtimeMessage`.",
         "Operations: usage limits per instance, an instance's export, rotating `APP_SECRET`, error forwarding, circuit breakers for outside services, a module's health measured by SHADE, and the operator's variables `SHADE_API_URL`, `SHADE_DASH_URL`, `SHADE_TRUSTED_MODULE_KEYS`, `SHADE_PACKAGE_APPROVAL`, `SHADE_MODULE_CATALOGUE`, `SHADE_MODULE_SIGNING_KEY` and `SHADE_DEV_MODULES`.",
-        "Admin host: the `admin` part with pages (`fullScreen` optional), dashboard modules (`admin.widgets`), inbox and search sources, list helpers (`wideOnly`, `phoneLine`, `usePhone`, `useConfirmedAction`, `useApiAction`), settings forms (`useSettingsForm`), `DashFormGrid` and the pattern components (`PageHeader`, `SectionLabel`, `StatusBadge`, `SettingRow`, `StatCard`, `Timeline` and more).",
+        "Admin host: the `dash` part with pages (`fullScreen` optional), dashboard modules (`dash.widgets`), inbox and search sources, list helpers (`wideOnly`, `phoneLine`, `usePhone`, `useConfirmedAction`, `useApiAction`), settings forms (`useSettingsForm`), `DashFormGrid` and the pattern components (`PageHeader`, `SectionLabel`, `StatusBadge`, `SettingRow`, `StatCard`, `Timeline` and more).",
         "Testing entry: `testInstance`, `fakeProgramHost`, `indexSearch`, `runQueuedJobs`, `memoryCounters`, tests that run as a database role that owns nothing, and module tests under row-level security.",
         "Not in the SDK: the website editor, form builder, entry import and payments live in modules; the frontend kit moved to its own package and the site entry gives no `Image`."
       ]

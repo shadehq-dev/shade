@@ -4,7 +4,7 @@ import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import type { DashPartKind } from '../../../errors/errors/shared/index.ts'
 
 /*
- * The admin's parts of the modules this process loaded (decision 0012), for what the server checks of them. The
+ * The dash part of the modules this process loaded (decision 0012), for what the server checks of them. The
  * admin shows them; the server only needs to know which exist.
  */
 
@@ -35,7 +35,7 @@ export async function adminFrameOrigins(ctx: ServiceContext): Promise<string[]> 
  */
 export function moduleHasDashPart(plugin: string, part: DashPartKind, id: string): boolean {
   if (isUntrustedModule(plugin) || !isInstalledModuleOn(plugin)) return false
-  const admin = installedModules().find(candidate => candidate.name === plugin)?.admin
-  const parts = { 'widget': admin?.widgets, 'panel': admin?.panels, 'contact-panel': admin?.contactPanels, 'organisation-panel': admin?.organisationPanels, 'settings': admin?.settings, 'entry-action': admin?.entryActions, 'entry-chip': admin?.entryChips }[part]
+  const dash = installedModules().find(candidate => candidate.name === plugin)?.dash
+  const parts = { 'widget': dash?.widgets, 'panel': dash?.panels, 'contact-panel': dash?.contactPanels, 'organisation-panel': dash?.organisationPanels, 'settings': dash?.settings, 'entry-action': dash?.entryActions, 'entry-chip': dash?.entryChips }[part]
   return parts?.some(candidate => candidate.id === id) ?? false
 }

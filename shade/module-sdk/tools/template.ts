@@ -122,7 +122,7 @@ export default defineModule({
 
   server: { routes },
 
-  admin: {
+  dash: {
     locales: 'dash/locales',
     pages: [
       { path: '/modules/__NAME__/__NAME__', name: '__NAME__', file: 'dash/__PASCAL__Page.vue' }

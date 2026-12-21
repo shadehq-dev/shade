@@ -105,7 +105,7 @@ export default defineNuxtModule({
     writeTailwindSources(nuxt.options.rootDir, dev)
     mountPagesAndTexts(nuxt, plugins)
     const parts = mountParts(plugins)
-    includeAdminFilesInTypes(nuxt, plugins)
+    includeDashFilesInTypes(nuxt, plugins)
     addModuleComponents()
 
     // For types the runtime config stays as in a build: its types are generated from these values, not the modules'.
@@ -141,12 +141,12 @@ class DevModules {
 }
 
 /**
- * Their CSS classes: main.css imports this file, which names the folders' admin parts for Tailwind (empty when there
+ * Their CSS classes: main.css imports this file, which names the folders' dash parts for Tailwind (empty when there
  * are none). Written on every start; ignored by git.
  */
 function writeTailwindSources(rootDir: string, dev: CachedDevModule[]): void {
   const sourcesFile = resolve(rootDir, 'app/assets/css/dev-plugins.css')
-  const sources = dev.map(({ dir }) => `@source "${relative(dirname(sourcesFile), join(dir, 'admin')).split(sep).join('/')}";`)
+  const sources = dev.map(({ dir }) => `@source "${relative(dirname(sourcesFile), join(dir, 'dash')).split(sep).join('/')}";`)
   writeFileSync(sourcesFile, sources.map(source => `${source}\n`).join(''))
 }
 
@@ -154,14 +154,14 @@ function writeTailwindSources(rootDir: string, dev: CachedDevModule[]): void {
 function mountPagesAndTexts(nuxt: Nuxt, plugins: DevModules): void {
   nuxt.hook('i18n:registerModule', (register) => {
     for (const plugin of plugins.manifests) {
-      if (!plugin.admin?.locales) continue
-      register({ langDir: resolve(plugins.dirOf(plugin.name), plugin.admin.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
+      if (!plugin.dash?.locales) continue
+      register({ langDir: resolve(plugins.dirOf(plugin.name), plugin.dash.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
     }
   })
 
   extendPages((pages) => {
     for (const plugin of plugins.manifests) {
-      for (const page of plugin.admin?.pages ?? []) {
+      for (const page of plugin.dash?.pages ?? []) {
         // `meta.plugin`: the admin's middleware answers 404 while the module is off. A full-screen page has its own layout.
         pages.push({ path: page.path, file: plugins.pageFile(plugin.name, page.file), name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, meta: { plugin: plugin.name, ...(page.fullScreen ? { layout: 'full-screen' } : {}) } })
       }
@@ -171,9 +171,9 @@ function mountPagesAndTexts(nuxt: Nuxt, plugins: DevModules): void {
 
 function sidebarOf(plugins: CachedDevModule['plugin'][]): ClientModuleSidebarEntry[] {
   return plugins.flatMap(plugin =>
-    sidebarEntriesOf(plugin.admin).map(entry => ({
+    sidebarEntriesOf(plugin.dash).map(entry => ({
       plugin: plugin.name,
-      group: sidebarGroupOf(plugin.admin),
+      group: sidebarGroupOf(plugin.dash),
       label: entry.label,
       icon: entry.icon,
       to: entry.to,
@@ -201,8 +201,8 @@ function permissionsOf(plugins: CachedDevModule['plugin'][]): ClientModulePermis
  * (returned), their components through a template the admin imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevModules): ClientModuleParts[] {
-  const parts: ClientModuleParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.organisationPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length || plugin.admin?.entryActions?.length || plugin.admin?.entryChips?.length || plugin.admin?.entryColumns?.length || plugin.admin?.inbox?.length || plugin.admin?.search?.length).map((plugin) => {
-    const view = dashPartsView(plugin.admin, file => file, true)
+  const parts: ClientModuleParts[] = plugins.manifests.filter(plugin => plugin.dash?.widgets?.length || plugin.dash?.panels?.length || plugin.dash?.contactPanels?.length || plugin.dash?.organisationPanels?.length || plugin.dash?.settings?.length || plugin.dash?.listActions?.length || plugin.dash?.entryActions?.length || plugin.dash?.entryChips?.length || plugin.dash?.entryColumns?.length || plugin.dash?.inbox?.length || plugin.dash?.search?.length).map((plugin) => {
+    const view = dashPartsView(plugin.dash, file => file, true)
     return {
       plugin: plugin.name,
       widgets: view.widgets.map(({ module: _module, ...widget }) => widget),
@@ -222,7 +222,7 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
     filename: 'shade-dev-module-parts.mjs',
     getContents: () => {
       const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const).flatMap((kind) => {
-        const list = { 'widget': plugin.admin?.widgets, 'panel': plugin.admin?.panels, 'contact-panel': plugin.admin?.contactPanels, 'organisation-panel': plugin.admin?.organisationPanels, 'settings': plugin.admin?.settings, 'entry-action': plugin.admin?.entryActions, 'entry-chip': plugin.admin?.entryChips }[kind]
+        const list = { 'widget': plugin.dash?.widgets, 'panel': plugin.dash?.panels, 'contact-panel': plugin.dash?.contactPanels, 'organisation-panel': plugin.dash?.organisationPanels, 'settings': plugin.dash?.settings, 'entry-action': plugin.dash?.entryActions, 'entry-chip': plugin.dash?.entryChips }[kind]
         return (list ?? []).map(part => `  ${JSON.stringify(`${plugin.name}/${kind}/${part.id}`)}: () => import(${JSON.stringify(plugins.pageFile(plugin.name, part.file))}).then(m => m.default),`)
       }))
       return ['export const parts = {', ...entries, '}', ''].join('\n')
@@ -239,16 +239,16 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
 }
 
 /** Typecheck module admin pages together with the app (`nuxt typecheck`), and their other screen parts. */
-function includeAdminFilesInTypes(nuxt: Nuxt, plugins: DevModules): void {
-  const adminDirs = [...new Set(plugins.manifests.flatMap(plugin => dashFilesOf(plugin.admin).map(file => dirname(plugins.pageFile(plugin.name, file)))))]
+function includeDashFilesInTypes(nuxt: Nuxt, plugins: DevModules): void {
+  const dashDirs = [...new Set(plugins.manifests.flatMap(plugin => dashFilesOf(plugin.dash).map(file => dirname(plugins.pageFile(plugin.name, file)))))]
   // vue-tsc's code for a template imports `vue` from the .vue file's own folder. A module folder has no `vue` of its
   // own (the admin brings it) and Nuxt maps none, as the app depends on it: unresolved, every module template would be
   // typed as `any` and go unchecked. The admin's `vue` for them too.
   const vueDir = relative(nuxt.options.buildDir, dirname(createRequire(join(nuxt.options.rootDir, 'package.json')).resolve('vue/package.json'))).split(sep).join('/')
   nuxt.hook('prepare:types', ({ tsConfig }) => {
     tsConfig.include ??= []
-    for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
-    if (!adminDirs.length) return
+    for (const dir of dashDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
+    if (!dashDirs.length) return
     tsConfig.compilerOptions ??= {}
     tsConfig.compilerOptions.paths ??= {}
     tsConfig.compilerOptions.paths.vue = [vueDir]
@@ -291,10 +291,10 @@ function addModuleComponents(): void {
 function moduleTextsOf(plugins: DevModules): Record<'labels' | 'errors', Record<string, Record<string, string>>> {
   const moduleTexts: Record<'labels' | 'errors', Record<string, Record<string, string>>> = { labels: {}, errors: {} }
   for (const plugin of plugins.manifests) {
-    if (!plugin.admin?.locales) continue
+    if (!plugin.dash?.locales) continue
     for (const kind of ['labels', 'errors'] as const) {
       for (const code of ADMIN_LOCALES) {
-        const file = resolve(plugins.dirOf(plugin.name), plugin.admin.locales, `${kind}.${code}.json`)
+        const file = resolve(plugins.dirOf(plugin.name), plugin.dash.locales, `${kind}.${code}.json`)
         if (existsSync(file)) moduleTexts[kind][code] = { ...moduleTexts[kind][code], ...JSON.parse(readFileSync(file, 'utf8')) as Record<string, string> }
       }
     }

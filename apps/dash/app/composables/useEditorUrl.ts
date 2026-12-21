@@ -1,11 +1,11 @@
 import type { CollectionConfig } from '@shadestack/core/collections'
 
 /**
- * The admin path of an entry's editor: the collection's own (`admin.editorRoute`, where `:id` stands for the entry's
+ * The admin path of an entry's editor: the collection's own (`dash.editorRoute`, where `:id` stands for the entry's
  * id), else a singleton's form, else the collection's form for any other entry.
  */
-export function editorPath(config: Pick<CollectionConfig, 'singleton' | 'admin'> | undefined, collection: string, id: string): string {
-  const own = config?.admin?.editorRoute
+export function editorPath(config: Pick<CollectionConfig, 'singleton' | 'dash'> | undefined, collection: string, id: string): string {
+  const own = config?.dash?.editorRoute
   if (own) return own.replace(':id', encodeURIComponent(id))
   if (config?.singleton) return `/collections/${collection}/singleton`
   return `/collections/${collection}/${id}`

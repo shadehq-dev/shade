@@ -29,11 +29,11 @@ export interface AdminPolicyOptions {
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
   /**
-   * The origins modules' admin screens frame (`admin.frames`, decision 0012: the website module's Preview address, whose
+   * The origins modules' admin screens frame (`dashFrames`, decision 0012: the website module's Preview address, whose
    * /preview its editors frame); none without one.
    */
   frameOrigins: readonly string[]
-  /** Outside hosts modules' admin screens load from (`allowedSources.admin` in their manifests). */
+  /** Outside hosts modules' admin screens load from (`allowedSources.dash` in their manifests). */
   sources?: ContentSources
 }
 

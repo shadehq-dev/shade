@@ -9,5 +9,5 @@ export const itemsCollection = defineCollection({
     { kind: 'text', name: 'title', label: 'Title', required: true },
     { kind: 'richtext', name: 'body', label: 'Body' }
   ],
-  admin: { group: 'Probe', icon: 'i-lucide-flask-conical', listColumns: ['title', 'status'] }
+  dash: { group: 'Probe', icon: 'i-lucide-flask-conical', listColumns: ['title', 'status'] }
 })

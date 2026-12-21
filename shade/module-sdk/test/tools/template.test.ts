@@ -25,7 +25,7 @@ describe('a new plugin repository (shade-module init)', () => {
     const [loaded] = await loadDevModules([dir])
     expect(loaded?.plugin).toMatchObject({ name: 'opening-times', version: '0.1.0', shade: `^${SHADE_VERSION}` })
     expect(() => validateModule(loaded!.plugin)).not.toThrow()
-    expect(loaded!.plugin.admin?.pages?.[0]?.path).toBe('/modules/opening-times/opening-times')
+    expect(loaded!.plugin.dash?.pages?.[0]?.path).toBe('/modules/opening-times/opening-times')
 
     const pkg = await buildModulePackage(dir)
     expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['module.mjs', 'dash-dist/dash/OpeningTimesPage.mjs', 'dash-dist/style.css', 'dash/locales/nl.json', 'shared/schema.ts']))

@@ -59,7 +59,7 @@ export interface CollectionConfig<
    * items' fields, and the collection's data source leaves templates out.
    */
   templates?: { collection: F[number]['name'], path: F[number]['name'] }
-  admin?: {
+  dash?: {
     /**
      * The main sidebar's section it is listed in (decision 0012 point 12): its entries are links under the section's name.
      * Without one, it is in Content, under its `group`. Not `inbox`: that is one row, of what waits in the inbox sources.
