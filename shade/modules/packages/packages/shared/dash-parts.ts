@@ -8,7 +8,7 @@ import type { InstalledModuleAction } from '../../../../kernel/modules/define.ts
  * Where a module appears in the admin (decision 0012): its pages and sidebar entries (decision 0011), a sidebar group of
  * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`), panels on a contact of the
  * People screen (`contactPanels`, decision 0002 point 24.5), sections of the Settings
- * screen (`settings`), and the entry editor's and list's slots (`entryActions`, `entryChips`, `entryColumns`; E4). The manifest's `admin` part, declared on `ShadeModule` by the module manager's feature part
+ * screen (`settings`), and the entry editor's and list's slots (`entryActions`, `entryChips`, `entryColumns`; E4). The manifest's `dash` part, declared on `ShadeModule` by the module manager's feature part
  * (server/manifest.ts), which checks it with `ModuleDashPart` below. Every screen part is a Vue file compiled like a
  * page (`shade-module build`) and shown only while the module is on; widgets and panels only to editors who may perform
  * their `requires`, settings sections only to admins. Browser-safe: the admin's screens use the types and views.
@@ -44,7 +44,7 @@ export interface ModuleSidebarEntry<N extends string = string> {
   area?: 'work' | 'settings'
   /**
    * The main sidebar's section it is listed in (decision 0012 point 12), or its group's; without one, it is under the
-   * module's own title (or its group) after the sections. Not `inbox`: the Inbox is one row, fed by `admin.inbox`.
+   * module's own title (or its group) after the sections. Not `inbox`: the Inbox is one row, fed by `dash.inbox`.
    */
   section?: ModuleNavSection
   /**
@@ -280,7 +280,7 @@ export interface ModuleEntryColumnValues {
   values: Record<string, { text: string, color?: (typeof ENTRY_COLUMN_COLORS)[number] }>
 }
 
-/** The manifest's `admin` part. */
+/** The manifest's `dash` part. */
 export interface ModuleDash<N extends string = string> {
   /** Admin pages, mounted at `path` (must start with `/modules/<name>/`). */
   pages?: ModuleDashPage[]
@@ -368,7 +368,7 @@ const SlotCollections = z.array(z.string().max(100)).min(1).max(50)
 const EntrySlot = z.strictObject({ id: Id, file: VueFile, requires: Requires, collections: SlotCollections.optional() })
 
 /**
- * The `admin` part as a manifest written in plain JavaScript must have it. Strict at every level: a key SHADE doesn't
+ * The `dash` part as a manifest written in plain JavaScript must have it. Strict at every level: a key SHADE doesn't
  * know (a typo such as `requries`, or a part of a later SHADE) is refused, never ignored.
  */
 export const ModuleDashPart = z.strictObject({
@@ -463,7 +463,7 @@ export function searchItemsOf(body: unknown, plugin: string | null): ModuleSearc
 const opensFor = (plugin: string | null) => (to: string) => plugin === null ? coreAdminPath(to) : !dashPathProblem('item', to, 'link', plugin)
 
 /**
- * What is wrong with a path of the module's admin part, or null: `where` names it. Pages and sidebar links stay under
+ * What is wrong with a path of the module's dash part, or null: `where` names it. Pages and sidebar links stay under
  * `/modules/<name>/`, and a badge is one of the module's routes; none has a `.` or `..` segment, an empty one (`//`),
  * a backslash or an escape (`%2e`), which a browser would resolve to another place (`/modules/x/../../accounts`). A link
  * may end in a query or a fragment; a page path may use the router's syntax for parameters (`:id`, `:id?`).
@@ -480,9 +480,9 @@ export function dashPathProblem(where: string, path: string, kind: 'page' | 'lin
   return bad ? `${where} must ${what} ${base} without "." or ".." segments, "//", "\\" or "%"` : null
 }
 
-/** The sidebar entries of an `admin` part, wherever they are written; an entry of the main sidebar takes its group's section. */
-export function sidebarEntriesOf<N extends string>(admin: ModuleDash<N> | undefined): ModuleSidebarEntry<N>[] {
-  const sidebar = admin?.sidebar
+/** The sidebar entries of a `dash` part, wherever they are written; an entry of the main sidebar takes its group's section. */
+export function sidebarEntriesOf<N extends string>(dash: ModuleDash<N> | undefined): ModuleSidebarEntry<N>[] {
+  const sidebar = dash?.sidebar
   if (!sidebar) return []
   if (Array.isArray(sidebar)) return sidebar
   const section = sidebar.group.section
@@ -490,23 +490,23 @@ export function sidebarEntriesOf<N extends string>(admin: ModuleDash<N> | undefi
 }
 
 /** The module's own sidebar group, or null when its entries go under the module's title. */
-export function sidebarGroupOf(admin: ModuleDash | undefined): { label: string, icon: string } | null {
-  const sidebar = admin?.sidebar
+export function sidebarGroupOf(dash: ModuleDash | undefined): { label: string, icon: string } | null {
+  const sidebar = dash?.sidebar
   if (!sidebar || Array.isArray(sidebar)) return null
   return { label: sidebar.group.label, icon: sidebar.group.icon ?? 'i-lucide-blocks' }
 }
 
 /** Every .vue file the admin loads of a module (pages, widgets, panels, contact and organisation panels, settings sections, entry actions and chips), once each: what is compiled. */
-export function dashFilesOf(admin: ModuleDash | undefined): string[] {
+export function dashFilesOf(dash: ModuleDash | undefined): string[] {
   return [...new Set([
-    ...(admin?.pages ?? []).map(page => page.file),
-    ...(admin?.widgets ?? []).map(widget => widget.file),
-    ...(admin?.panels ?? []).map(panel => panel.file),
-    ...(admin?.contactPanels ?? []).map(panel => panel.file),
-    ...(admin?.organisationPanels ?? []).map(panel => panel.file),
-    ...(admin?.settings ?? []).map(section => section.file),
-    ...(admin?.entryActions ?? []).map(slot => slot.file),
-    ...(admin?.entryChips ?? []).map(slot => slot.file)
+    ...(dash?.pages ?? []).map(page => page.file),
+    ...(dash?.widgets ?? []).map(widget => widget.file),
+    ...(dash?.panels ?? []).map(panel => panel.file),
+    ...(dash?.contactPanels ?? []).map(panel => panel.file),
+    ...(dash?.organisationPanels ?? []).map(panel => panel.file),
+    ...(dash?.settings ?? []).map(section => section.file),
+    ...(dash?.entryActions ?? []).map(slot => slot.file),
+    ...(dash?.entryChips ?? []).map(slot => slot.file)
   ])]
 }
 
@@ -612,7 +612,7 @@ export interface ModuleDashPartsView {
 }
 
 /**
- * The places of an `admin` part for the admin, with each file's module from `moduleOf` (a server package's URL).
+ * The places of a `dash` part for the admin, with each file's module from `moduleOf` (a server package's URL).
  * Settings sections only when `admin` is true: module configuration is for admins only.
  */
 export function dashPartsView(part: ModuleDash | undefined, moduleOf: (file: string) => string, admin: boolean): ModuleDashPartsView {
@@ -677,9 +677,9 @@ export const ModuleDashPlaces = z.strictObject({
 export type ModuleDashPlaces = z.infer<typeof ModuleDashPlaces>
 
 export const DASH_PLACE_KINDS = ['widgets', 'panels', 'contactPanels', 'organisationPanels', 'settings', 'entryActions', 'entryChips', 'entryColumns'] as const
-export type AdminPlaceKind = (typeof DASH_PLACE_KINDS)[number]
+export type DashPlaceKind = (typeof DASH_PLACE_KINDS)[number]
 
-const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>): ModuleDashPlaces => {
+const normalPlaces = (places: Partial<Record<DashPlaceKind, readonly string[]>>): ModuleDashPlaces => {
   const normal: ModuleDashPlaces = {}
   for (const kind of DASH_PLACE_KINDS) {
     const names = [...new Set(places[kind] ?? [])].sort()
@@ -688,18 +688,18 @@ const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>
   return normal
 }
 
-/** The places an `admin` part shows in (`ModuleDashPlaces`). */
-export function dashPlacesOf(admin: ModuleDash | undefined): ModuleDashPlaces {
+/** The places a `dash` part shows in (`ModuleDashPlaces`). */
+export function dashPlacesOf(dash: ModuleDash | undefined): ModuleDashPlaces {
   return normalPlaces({
-    widgets: (admin?.widgets ?? []).map(widget => widget.id),
+    widgets: (dash?.widgets ?? []).map(widget => widget.id),
     // `*`: a panel on every collection.
-    panels: (admin?.panels ?? []).flatMap(panel => (panel.collections ? [...panel.collections] : ['*'])),
-    contactPanels: (admin?.contactPanels ?? []).map(panel => panel.id),
-    organisationPanels: (admin?.organisationPanels ?? []).map(panel => panel.id),
-    settings: (admin?.settings ?? []).map(section => section.id),
-    entryActions: (admin?.entryActions ?? []).map(slot => slot.id),
-    entryChips: (admin?.entryChips ?? []).map(slot => slot.id),
-    entryColumns: (admin?.entryColumns ?? []).map(column => column.id)
+    panels: (dash?.panels ?? []).flatMap(panel => (panel.collections ? [...panel.collections] : ['*'])),
+    contactPanels: (dash?.contactPanels ?? []).map(panel => panel.id),
+    organisationPanels: (dash?.organisationPanels ?? []).map(panel => panel.id),
+    settings: (dash?.settings ?? []).map(section => section.id),
+    entryActions: (dash?.entryActions ?? []).map(slot => slot.id),
+    entryChips: (dash?.entryChips ?? []).map(slot => slot.id),
+    entryColumns: (dash?.entryColumns ?? []).map(column => column.id)
   })
 }
 

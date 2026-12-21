@@ -12,7 +12,7 @@ export interface NavCollection {
   labels: { plural: string, singular?: string }
   /** One entry, edited at its own form: the link goes there, with no list above it. */
   singleton?: boolean
-  admin?: { icon?: string, section?: NavSection }
+  dash?: { icon?: string, section?: NavSection }
 }
 
 /** Everything the admin's navigation is built from: what is installed, what is on, and what the team member may do. */
@@ -21,7 +21,7 @@ export interface AdminNavInput {
   core: readonly DashNavEntry[]
   /** Core features an admin switched off: their entries are gone (decision 0003 point 20.5). */
   offModules: readonly string[]
-  /** Collections grouped by their `admin.group`, the ungrouped ones under one name (useCollections). */
+  /** Collections grouped by their `dash.group`, the ungrouped ones under one name (useCollections). */
   collectionGroups: readonly { label: string, collections: readonly NavCollection[] }[]
   /** Modules' sidebar entries (useModuleContributions). */
   moduleSidebar: readonly ClientModuleSidebarEntry[]
@@ -219,18 +219,18 @@ export function buildDashNav(input: AdminNavInput): AdminNav {
     .filter(item => !item.requires || input.can(item.requires) || (item.orManagesTeam && input.managesTeam))
     .map(({ requires: _requires, orManagesTeam: _manages, ...item }) => ({ ...item, onSelect: input.onSelect }))
 
-  // Collections: one in a section is a link there; the others are in Content, grouped by `admin.group`, a group with
+  // Collections: one in a section is a link there; the others are in Content, grouped by `dash.group`, a group with
   // nothing to read left out.
   const readable = (collection: NavCollection) => input.can(`collections.${collection.slug}.read` as Action)
-  const collectionLink = (collection: NavCollection): NavigationMenuItem => ({ label: collection.labels.plural, icon: collection.admin?.icon, to: `/collections/${collection.slug}${collection.singleton ? '/singleton' : ''}` })
+  const collectionLink = (collection: NavCollection): NavigationMenuItem => ({ label: collection.labels.plural, icon: collection.dash?.icon, to: `/collections/${collection.slug}${collection.singleton ? '/singleton' : ''}` })
   const collectionLinks: SidebarLink[] = input.collectionGroups.map(group => ({
     label: group.label,
     icon: 'i-lucide-database',
     value: `collections:${group.label}`,
-    children: group.collections.filter(collection => !collection.admin?.section && readable(collection)).map(collectionLink)
+    children: group.collections.filter(collection => !collection.dash?.section && readable(collection)).map(collectionLink)
   })).filter(group => group.children.length > 0)
   const collectionsIn = (section: NavSection) => input.collectionGroups
-    .flatMap(group => group.collections.filter(collection => collection.admin?.section === section && readable(collection)))
+    .flatMap(group => group.collections.filter(collection => collection.dash?.section === section && readable(collection)))
     .map(collection => ({ ...collectionLink(collection), onSelect: input.onSelect }))
 
   // Modules' work pages: one in a section is a link in that section's view; the others are a group each, under the
@@ -344,7 +344,7 @@ export function buildDashNav(input: AdminNavInput): AdminNav {
   const creatable = input.collectionGroups.flatMap(group => group.collections)
     .filter(collection => !collection.singleton && input.can(`collections.${collection.slug}.create` as Action))
   const create = [
-    ...creatable.map(collection => ({ label: t('app.search.newEntry', { name: collection.labels.singular ?? collection.labels.plural }), icon: collection.admin?.icon ?? 'i-lucide-plus', to: `/collections/${collection.slug}/new` })),
+    ...creatable.map(collection => ({ label: t('app.search.newEntry', { name: collection.labels.singular ?? collection.labels.plural }), icon: collection.dash?.icon ?? 'i-lucide-plus', to: `/collections/${collection.slug}/new` })),
     ...(input.can('team.manage') ? [{ label: t('app.search.newTeamMember'), icon: 'i-lucide-user-plus', to: '/team?new=1' }] : []),
     ...(input.can('media.upload') && !input.offModules.includes('media') ? [{ label: t('app.search.uploadMedia'), icon: 'i-lucide-upload', to: '/media' }] : [])
   ]

@@ -29,7 +29,7 @@ export const probePages = defineCollection({
     },
     { kind: 'json', name: 'content', label: 'Content', check: 'entry-probe:content' }
   ],
-  admin: { group: 'Entry probe', icon: 'i-lucide-file-text', listColumns: ['title', 'slug', 'status', 'updatedAt'] },
+  dash: { group: 'Entry probe', icon: 'i-lucide-file-text', listColumns: ['title', 'slug', 'status', 'updatedAt'] },
   publicApi: {},
   linkable: true,
   ai: { read: true, write: true },
@@ -57,7 +57,7 @@ export const probeMenu = defineCollection({
     { kind: 'link', name: 'button', label: 'Button' },
     { kind: 'select', name: 'align', label: 'Alignment', options: [{ label: 'Left', value: 'left' }, { label: 'Right', value: 'right' }] }
   ],
-  admin: { group: 'Entry probe', icon: 'i-lucide-menu' },
+  dash: { group: 'Entry probe', icon: 'i-lucide-menu' },
   publicApi: {},
   ai: { read: true, write: false },
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'update'] }
@@ -77,7 +77,7 @@ export const probePosts = defineCollection({
     { kind: 'image', name: 'image', label: 'Image' },
     { kind: 'richtext', name: 'body', label: 'Text' }
   ],
-  admin: { group: 'Entry probe', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
+  dash: { group: 'Entry probe', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
   publicApi: {},
   itemPages: true,
   ai: { read: true, write: true },
@@ -94,7 +94,7 @@ export const probeCards = defineCollection({
     { kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card', valueType: { name: 'ProbeCard', from: './cards.ts' } },
     { kind: 'repeater', name: 'extras', label: 'Extras', fields: [{ kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card' }] }
   ],
-  admin: { group: 'Entry probe', icon: 'i-lucide-square', listColumns: ['title', 'status', 'updatedAt'] },
+  dash: { group: 'Entry probe', icon: 'i-lucide-square', listColumns: ['title', 'status', 'updatedAt'] },
   publicApi: {},
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
 })
@@ -115,7 +115,7 @@ export const probeNotes = defineCollection({
     { kind: 'money', name: 'price', label: 'Price' },
     { kind: 'relation', name: 'page', label: 'Page', to: 'entry-probe-pages' }
   ],
-  admin: { group: 'Entry probe', icon: 'i-lucide-sticky-note', listColumns: ['title', 'updatedAt'] },
+  dash: { group: 'Entry probe', icon: 'i-lucide-sticky-note', listColumns: ['title', 'updatedAt'] },
   publicApi: {},
   // The AI may move a note to the trash (decision 0010 point 4's opt-in), never restore or purge one.
   aiDeletes: true,

@@ -23,7 +23,7 @@ describe('dashboard layouts', () => {
     // A module that is installed, with a widget that has settings.
     await loadEntryProbe(test, {
       extend: {
-        admin: {
+        dash: {
           widgets: [{
             id: 'recent',
             label: 'Recent',

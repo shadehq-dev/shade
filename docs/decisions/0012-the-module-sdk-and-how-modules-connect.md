@@ -120,7 +120,7 @@ owning a part of another.
     - Account roles (`shares.accountRoles`) whose abilities a requiring plugin may check ([0009](0009-signing-in.md)).
     - Any other key is refused. Both are capabilities on the consent, naming both plugins; an update that starts using
       a shared collection, or a provider that shares more, asks again.
-12. **Where a plugin appears in the admin.** The manifest's `admin` part, its screens compiled by `shade-plugin build`.
+12. **Where a plugin appears in the admin.** The manifest's `dash` part, its screens compiled by `shade-plugin build`.
     The admin has two places: work (the main sidebar: Home, then core's fixed sections in this order, Inbox, Content,
     Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team member may open, the
     Inbox as one row with the total of what waits; under them a pinned foot with the Trash and Settings) and settings (a
@@ -178,7 +178,7 @@ owning a part of another.
     plugin's collections. Settings sections are configuration, for admins only (`packages.manage`; Dimitri: only admins
     do anything plugin-related), take no `requires`, are sent only to them, and every route a section calls checks `packages.manage` itself.
     Hiding is a convenience; the API decides.
-14. **Checked strictly.** The admin part refuses a key SHADE doesn't know at every level; ids are kebab-case and unique
+14. **Checked strictly.** The dash part refuses a key SHADE doesn't know at every level; ids are kebab-case and unique
     per kind, sizes known, files `.vue` inside the plugin's folder, `requires` known, paths free of `.`/`..`, `//`,
     backslashes and `%`, texts from inside the folder. Every problem is listed at once; one bad part registers nothing.
 15. **Contained failures.** Each widget, panel and settings section has its own error boundary. A failure shows a notice
@@ -221,7 +221,7 @@ owning a part of another.
     the plugin's own texts ([0003](0003-the-code-and-the-api.md) point 19); an SVG drawn as a PNG with the image library
     SHADE already runs, checked as an SVG upload is (experimental). Page shapes and the theme are the kit's and the website plugin's, not the SDK's.
     The testing names that went with the website may go before 0.1.0 (point 6).
-20. **Untrusted plugins get none of points 10 to 18 and 22.** No `requires`, `shares`, `uses` or `admin` part; they keep
+20. **Untrusted plugins get none of points 10 to 18 and 22.** No `requires`, `shares`, `uses` or `dash` part; they keep
     admin pages described with fields, for admins only, and declare their capabilities as server packages do
     ([0011](0011-trusted-and-untrusted-modules.md)). They may contribute (point 21), never accept.
 21. **Contributions: data one plugin hands another, never a requirement** (Dimitri, 29 October 2026: keep core out). A
@@ -391,7 +391,7 @@ owning a part of another.
 | Publishing by mistake, over plain http, or a token in a repository | `private` packages; only the script publishes, only with `--publish`, only to an https registry it is given | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names" |
 | A new plugin installing someone else's `@shadestack/module-sdk` (dependency confusion) | `init` writes the SDK from npm under the owned `@shadestack` scope, in SHADE's range, with no `.npmrc` ([0005](0005-releases-docs-and-the-native-flake.md)) | `shade/module-sdk/test/tools/template.test.ts`: "depends on the SDK from npm in the SHADE range and needs no .npmrc (decision 0005)" |
 | Using a package registry to get code onto an instance | An instance never installs from a registry: only trusted (signed or approved) packages ([0011](0011-trusted-and-untrusted-modules.md)) | `packages.test.ts`: "installs only what a trusted key signed, …" |
-| An admin part SHADE doesn't check slipping through | Strict schema at every level; a bad load registers nothing | `dash-parts.test.ts`: "refuses a key it does not know, at every level …", "lists every problem at once, and a load with one bad part registers nothing" |
+| A dash part SHADE doesn't check slipping through | Strict schema at every level; a bad load registers nothing | `dash-parts.test.ts`: "refuses a key it does not know, at every level …", "lists every problem at once, and a load with one bad part registers nothing" |
 | A widget or panel shown to every team member | `requires` required, and known | `dash-parts.test.ts`: "refuses a widget or panel without requires …", "refuses requires that are another plugin's, undeclared, or unknown to SHADE" |
 | A panel beside a collection its plugin was never given | Only core's collections and the plugin's own | `dash-parts.test.ts`: "puts panels only beside core's collections and the plugin's own" |
 | A plugin's configuration shown to or changed by a team member with the editor role or a custom role | Sections to `packages.manage` holders only; every section route checks it | `dash-parts.test.ts`: "refuses a settings section with requires …", "hands every signed-in editor the widgets and panels, and settings sections to admins only"; `shade/module-sdk/test/server.test.ts`: "lets admins through, and refuses everyone else …"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |

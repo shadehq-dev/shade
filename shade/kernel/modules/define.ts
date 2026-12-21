@@ -267,12 +267,12 @@ export interface ShadeModule<N extends string = string> {
    */
   shares?: { collections?: readonly string[], accountRoles?: readonly string[] }
   /**
-   * Outside hosts the module's site parts (`site`) or dash screens (`admin`) load from, by kind: an embedded map's
+   * Outside hosts the module's site parts (`site`) or dash screens (`dash`) load from, by kind: an embedded map's
    * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy while the module is
    * on. The manifest part is registered by the content module (RS9d); the type lives here because the kernel reads
    * it (`capabilities/lines.ts`), so it must not depend on a module's server files.
    */
-  allowedSources?: { site?: Record<string, readonly string[] | undefined>, admin?: Record<string, readonly string[] | undefined> }
+  allowedSources?: { site?: Record<string, readonly string[] | undefined>, dash?: Record<string, readonly string[] | undefined> }
   /**
    * Calls it offers the modules that require it (decision 0012 point 25, D8; experimental): typed functions by name,
    * each with a Zod input and answer (`defineModuleCalls`). A caller reaches them with `callModule`; trusted modules

@@ -57,7 +57,7 @@ function checkSettings(cards: DashboardCard[]): { cards: DashboardCard[], issues
       if (entry.settings !== undefined) issues.push(noSettings(index))
       return entry
     }
-    const widget = installed.find(plugin => plugin.name === owner)?.admin?.widgets?.find(candidate => candidate.id === id)
+    const widget = installed.find(plugin => plugin.name === owner)?.dash?.widgets?.find(candidate => candidate.id === id)
     if (!widget) return entry
     const fields = widget.settings ?? []
     if (!fields.length) {

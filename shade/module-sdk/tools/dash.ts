@@ -119,7 +119,7 @@ export function topBarProblems(pages: readonly { file: string, fullScreen?: bool
 }
 
 /**
- * Compiles the admin pages of the module `name` in `dir` (`admin.pages[].file`, relative to it), and its other screen
+ * Compiles the admin pages of the module `name` in `dir` (`dash.pages[].file`, relative to it), and its other screen
  * parts the same way (widgets, panels, settings sections: `dashFilesOf`, decision 0012). Returns the package files:
  * one module per page (at `dashModulePath(file)`), the chunks they share, and the stylesheet (DASH_STYLE_PATH).
  */

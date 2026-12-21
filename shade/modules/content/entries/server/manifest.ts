@@ -79,11 +79,11 @@ registerManifestPart({
     // An item template (decision 0012) and the visual editor build the entry from a value the module itself decides: a
     // top-level json field whose check is one of the module's own.
     for (const collection of plugin.collections ?? []) {
-      if (!collection.templates && collection.admin?.editor !== 'visual') continue
+      if (!collection.templates && collection.dash?.editor !== 'visual') continue
       const owned = (isList(collection.fields) ? collection.fields : []).some(field => field.kind === 'json' && field.check.startsWith(`${plugin.name}:`) && Object.hasOwn(plugin.fieldChecks ?? {}, field.check.slice(plugin.name.length + 1)))
       if (owned) continue
       if (collection.templates) problems.push(`collection "${collection.slug}": templates need a json field checked by one of the module's own fieldChecks`)
-      if (collection.admin?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the module's own fieldChecks`)
+      if (collection.dash?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the module's own fieldChecks`)
     }
     // What it shares with the modules that require it (decision 0012): its own collections only.
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))

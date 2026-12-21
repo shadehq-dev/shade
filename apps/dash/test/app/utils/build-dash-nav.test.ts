@@ -83,8 +83,8 @@ describe('the admin’s navigation', () => {
   it('lists a collection or a plugin’s entry that names a section under that section, after core’s screens there', () => {
     const work = labels(buildDashNav(input({
       collectionGroups: [
-        { label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, admin: { section: 'sales' } }] },
-        { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, admin: { section: 'website' } }] }
+        { label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, dash: { section: 'sales' } }] },
+        { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, dash: { section: 'website' } }] }
       ],
       moduleSidebar: [
         { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/modules/greeter/inbox', requires: 'greeter.read', badge: '/api/packages/greeter/count', section: 'customers' },
@@ -126,7 +126,7 @@ describe('the admin’s navigation', () => {
 
   it('has a row for every section that holds something, each with its icon, and no More row while no plugin page lacks a section', () => {
     const work = buildDashNav(input({
-      collectionGroups: [{ label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, admin: { section: 'sales' } }] }],
+      collectionGroups: [{ label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, dash: { section: 'sales' } }] }],
       moduleSidebar: [
         { plugin: 'till', label: 'Slots', icon: 'i-lucide-clock', to: '/modules/till/slots', requires: 'till.read', section: 'bookings' },
         { plugin: 'stats', label: 'Visits', icon: 'i-lucide-chart-line', to: '/modules/stats/visits', requires: 'stats.read', section: 'insights' }

@@ -80,7 +80,7 @@ function derivedLines(plugin: ShadeModule): Partial<Record<CapabilityName, strin
   add('accounts', sharedAccountRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
   add('process', (plugin.processes ?? []).map(process => process.name))
-  add('allowedSources', (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
+  add('allowedSources', (['site', 'dash'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
     .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))))
   add('sharedCollections', [...(plugin.shares?.collections ?? [])])
   add('teamRoles', teamRoleLines(plugin.permissions))

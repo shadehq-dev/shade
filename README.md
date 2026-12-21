@@ -77,7 +77,7 @@ Checks:
 
 ```sh
 pnpm typecheck
-pnpm lint         # style and the folder rules (no server code in shared/admin parts, core never names a plugin)
+pnpm lint         # style and the folder rules (no server code in shared/dash parts, core never names a plugin)
 pnpm test         # unit and Postgres tests (on a test Postgres container it starts itself)
 pnpm test:unit    # only the tests without a database, in seconds; test:db the Postgres ones; test:changed since main
 pnpm coverage     # the full run, with a coverage report in coverage/ (reported, not enforced)
@@ -162,7 +162,7 @@ server's major version (18) for backups and restore (`bootstrap/backups.ts`, `co
 The package: the pnpm dependencies are one fixed-output download (`fetchPnpmDeps`) pinned by its hash, which changes
 with `pnpm-lock.yaml`; Node is nixpkgs' `nodejs_26`; `workerd` and `sharp` are the npm binaries SHADE pins, patched to
 the Nix store's glibc with `autoPatchelfHook`; the Postgres client is `postgresql_18`; the admin's typefaces, Geist and
-Geist Mono, come from `geist-font`. The output holds `server.mjs`, `console/`, `admin/` and the two native packages, as
+Geist Mono, come from `geist-font`. The output holds `server.mjs`, `console/`, `dash/` and the two native packages, as
 `/app` does in the image (without `console/install`, which sets up Docker Compose); `SHADE_WORKERD_PATH` names the
 patched `workerd`.
 

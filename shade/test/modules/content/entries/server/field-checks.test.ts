@@ -37,7 +37,7 @@ describe('the fieldChecks part (static)', () => {
 
   it('gives an item template and the visual editor a json field the module checks itself', () => {
     const fields = [{ kind: 'text', name: 'templateFor', label: 'For' }, { kind: 'slug', name: 'itemPath', label: 'Path' }] as const
-    const pages = (extra: readonly FieldDescriptor[]): CollectionConfig => ({ slug: 'checker-pages', labels: { singular: 'Page', plural: 'Pages' }, fields: [...fields, ...extra], templates: { collection: 'templateFor', path: 'itemPath' }, admin: { editor: 'visual' } })
+    const pages = (extra: readonly FieldDescriptor[]): CollectionConfig => ({ slug: 'checker-pages', labels: { singular: 'Page', plural: 'Pages' }, fields: [...fields, ...extra], templates: { collection: 'templateFor', path: 'itemPath' }, dash: { editor: 'visual' } })
     const withPages = (extra: readonly FieldDescriptor[]) => plugin({ fieldChecks: { card: cardCheck }, collections: [pages(extra)], db: { tables: {}, collectionTables: { 'checker-pages': {} } } })
     expect(() => validateModule(withPages([{ kind: 'json', name: 'content', label: 'Content', check: 'checker:card' }]))).not.toThrow()
     for (const extra of [[], [{ kind: 'json', name: 'content', label: 'Content', check: 'elsewhere:card' }]] as FieldDescriptor[][]) {

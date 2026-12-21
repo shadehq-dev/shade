@@ -63,7 +63,7 @@ export function screens(config: Config) {
     if (cached) return cached
     const body = new Uint8Array(await readFile(file))
     const html = new TextDecoder().decode(body)
-    const policy = dashPolicy({ html, mediaBaseUrl: config.storageBaseUrl, frameOrigins, sources: moduleContentSources('admin') })
+    const policy = dashPolicy({ html, mediaBaseUrl: config.storageBaseUrl, frameOrigins, sources: moduleContentSources('dash') })
     const result = { body, policy }
     pages.set(key, result)
     return result

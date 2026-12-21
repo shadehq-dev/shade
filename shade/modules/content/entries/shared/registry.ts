@@ -126,18 +126,18 @@ function checkNamedFields(check: Check): void {
   if (slugField && !slugField.unique) problems.push(`${where}: slugField "${slugField.name}" should be unique`)
 }
 
-/** The admin's list columns (top-level fields and the entry's own dates and status) and its sidebar section. */
-function checkAdminOptions(check: Check): void {
+/** The `dash` config's list columns (top-level fields and the entry's own dates and status) and its sidebar section. */
+function checkDashOptions(check: Check): void {
   const listable = new Set([...check.top.keys(), 'status', 'createdAt', 'updatedAt', 'publishedAt'])
-  for (const name of check.collection.admin?.listColumns ?? []) {
+  for (const name of check.collection.dash?.listColumns ?? []) {
     if (!listable.has(name)) check.problems.push(`${check.where}: listColumns references unknown field "${name}"`)
   }
-  const section: string | undefined = check.collection.admin?.section
+  const section: string | undefined = check.collection.dash?.section
   if (section !== undefined && !(NAV_SECTIONS as readonly string[]).includes(section)) {
-    check.problems.push(`${check.where}: admin.section "${section}" is not one of the sidebar's sections (${NAV_SECTIONS.join(', ')})`)
+    check.problems.push(`${check.where}: dash.section "${section}" is not one of the sidebar's sections (${NAV_SECTIONS.join(', ')})`)
   }
   // The Inbox lists what waits, each screen with its count; a collection has no count to show there.
-  if (section === 'inbox') check.problems.push(`${check.where}: admin.section "inbox" is one row, of what waits in the inbox sources: a collection is not listed there`)
+  if (section === 'inbox') check.problems.push(`${check.where}: dash.section "inbox" is one row, of what waits in the inbox sources: a collection is not listed there`)
 }
 
 /** Indexes and their partial `where`: top-level scalar fields, and values of text, number or on/off. */
@@ -250,7 +250,7 @@ export function validateCollections(collections: readonly CollectionConfig[]): v
     const check: Check = { collection, where: `Collection "${collection.slug}"`, top: new Map(collection.fields.map(field => [field.name, field])), problems }
     checkFields(check, bySlug, collection.fields, [], [], new Set())
     checkNamedFields(check)
-    checkAdminOptions(check)
+    checkDashOptions(check)
     checkIndexes(check)
     checkPublicApi(check)
     checkPages(check)

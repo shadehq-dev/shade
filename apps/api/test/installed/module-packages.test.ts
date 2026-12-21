@@ -48,11 +48,11 @@ describe('loading installed packages (decisions 0011, 0009)', () => {
   })
 
   it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0012)', async () => {
-    const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "dash/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "dash/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
+    const dash = 'dash: { widgets: [{ id: "to-ship", label: "To ship", file: "dash/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "dash/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
     const withDash = (version: string, dashPlaces: ModulePackageFile['dashPlaces'] = {}): ModulePackageFile => {
       // Its declaration names the places too (for information); here only the signed list of places differs.
       const base = pkg(version, { ...declared, dashPlaces: line(['panels posts', 'widgets to-ship']) })
-      return { ...base, dashPlaces, files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', `${admin}server: {`) } }
+      return { ...base, dashPlaces, files: { 'module.mjs': base.files['module.mjs']!.replace('server: {', `${dash}server: {`) } }
     }
     const listed = await importModulePackages(unpackModulePackages([withDash('2.0.0', { widgets: ['to-ship'], panels: ['posts'] })], join(root, 'places-listed')))
     expect(listed.refused).toEqual([])

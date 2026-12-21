@@ -297,10 +297,10 @@ Facts the guide used to give, kept here for developers.
   the renderer and the HTML sanitizer write none) are allowed by the hashes of their values with `unsafe-hashes`, only
   on a page that has some. The preview has the same styles policy: the editor's canvas writes the styles it changes
   into constructed style sheets (`document.adoptedStyleSheets`), which `style-src` doesn't restrict. The admin allows them by design: Nuxt UI writes theme
-  colors at runtime; CSS cannot run script, and escaping and the HTML sanitizer prevent injected CSS. Modules' outside hosts: `allowedSources: { site?, admin? }` by kind (`img`, `media`,
+  colors at runtime; CSS cannot run script, and escaping and the HTML sanitizer prevent injected CSS. Modules' outside hosts: `allowedSources: { site?, dash? }` by kind (`img`, `media`,
   `frame`, `connect`, `script`, `style`, `font`), `https://` host names only (optionally a port, or `*.` for
   subdomains; the loader refuses anything else, `shade/modules/content/entries/shared/content-sources.ts`); the admin adds every catalog
-  module's `admin` hosts (the admin is one app); the site adds the `site` hosts of modules that are on, written by the
+  module's `dash` hosts (the admin is one app); the site adds the `site` hosts of modules that are on, written by the
   layout into `<meta name="shade-content-sources">` in `<head>` and read only from there, so content in the page body
   can never widen it.
 - Form spam: the honeypot field is named `website` (labelled "Website", hidden from screen readers, skipped by Tab);

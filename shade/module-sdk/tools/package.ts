@@ -218,20 +218,20 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   if (readers.length) {
     throw new Error(`Module "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Modules screen and SHADE stores them encrypted; getModuleSettings(ctx, name) gives them to the module.`)
   }
-  const files: Record<string, string> = { 'module.mjs': bundled.outputFiles[0]!.text, ...await compileDashPages(dir, plugin.name, dashFilesOf(plugin.admin)) }
-  for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'locales', 'site', 'shared']) {
+  const files: Record<string, string> = { 'module.mjs': bundled.outputFiles[0]!.text, ...await compileDashPages(dir, plugin.name, dashFilesOf(plugin.dash)) }
+  for (const folder of [plugin.db?.migrationsFolder, plugin.dash?.locales, 'locales', 'site', 'shared']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }
-  const adminSources = Object.fromEntries([...new Set([...filesUnder(dir, 'admin'), ...dashFilesOf(plugin.admin)])]
+  const dashSources = Object.fromEntries([...new Set([...filesUnder(dir, 'dash'), ...dashFilesOf(plugin.dash)])]
     .filter(path => /\.(vue|ts|tsx|js|mjs)$/.test(path) && existsSync(join(dir, path)))
     .map(path => [path, readFileSync(join(dir, path), 'utf8')]))
   const shippedSources = Object.fromEntries(Object.entries(files).filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'module.mjs' && !path.startsWith('dash-dist/')))
-  const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...adminSources })
+  const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...dashSources })
   if (testImports.length) {
     throw new Error(`Module "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a module's context); use it in *.test.ts files and e2e/ only.`)
   }
-  const barProblems = topBarProblems(plugin.admin?.pages ?? [], adminSources)
+  const barProblems = topBarProblems(plugin.dash?.pages ?? [], dashSources)
   if (barProblems.length) {
     throw new Error(`Module "${plugin.name}"'s admin pages must start with the admin's top bar, <DashTopBar :title="…"> in the panel's header (its own buttons in the bar's right slot): ${barProblems.join('; ')}.`)
   }
@@ -249,7 +249,7 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   // What it may do, for the consent screen; signed with the rest, and checked again when it loads.
   const capabilities = declaredCapabilities(plugin)
   const uses = [...new Set<string>(plugin.uses ?? [])].sort()
-  const dashPlaces = dashPlacesOf(plugin.admin)
+  const dashPlaces = dashPlacesOf(plugin.dash)
   const requires = requiredModules(plugin)
   const bundledPackages = bundledPackagesOf(Object.keys(bundled.metafile.inputs))
   const changelogFile = join(dir, 'CHANGELOG.md')
@@ -259,11 +259,11 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
 
 /**
  * The deprecated names a module uses (decision 0012), as warnings naming it: its manifest's parts and the SDK's names
- * its bundled server code imports (as the API warns when it loads the package), and the admin host's names its admin
+ * its bundled server code imports (as the API warns when it loads the package), and the admin host's names its dash
  * folder and screens mention, which the compiled screens no longer show.
  */
 function buildWarnings(dir: string, plugin: ShadeModule, code: string, contract: SdkContract): string[] {
-  const sources = new Set([...filesUnder(dir, 'admin'), ...dashFilesOf(plugin.admin)].filter(path => /\.(vue|ts|js|mjs)$/.test(path)))
+  const sources = new Set([...filesUnder(dir, 'dash'), ...dashFilesOf(plugin.dash)].filter(path => /\.(vue|ts|js|mjs)$/.test(path)))
   const host: Record<string, string[]> = {}
   for (const path of sources) {
     const file = join(dir, path)
