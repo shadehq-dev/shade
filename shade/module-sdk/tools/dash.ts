@@ -127,7 +127,7 @@ export async function compileDashPages(dir: string, name: string, pageFiles: rea
   if (!pageFiles.length) return {}
   const styles: string[] = []
   // `inject` takes a file: the auto-imported names, re-exported from the host.
-  const shimDir = mkdtempSync(join(tmpdir(), 'shade-admin-'))
+  const shimDir = mkdtempSync(join(tmpdir(), 'shade-dash-'))
   const shim = join(shimDir, 'auto-imports.js')
   writeFileSync(shim, `export { ${DASH_VUE_IMPORTS.join(', ')} } from 'vue'\nexport { ${DASH_HOST_IMPORTS.join(', ')} } from '${HOST}'\n`)
   try {
