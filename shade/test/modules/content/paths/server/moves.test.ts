@@ -365,7 +365,7 @@ describe('moved addresses', () => {
 
     it('reads only the published item when its source says what moved, and stores what a full read would', async () => {
       const one = await post('Een', 'een')
-      const two = await post('Twee', 'twee')
+      await post('Twee', 'twee')
       await republish(one.id, 'eerste')
       const { moves, fullReads } = await follow(one.id)
       expect(fullReads).toBe(0)
@@ -373,7 +373,6 @@ describe('moved addresses', () => {
       expect(await isSitePath(test, '/posts/eerste')).toBe(true)
       expect(await isSitePath(test, '/posts/twee')).toBe(true)
       await settled()
-      expect(two.id).toBeTruthy()
     })
 
     it('keeps an unpublished item\'s last path, so its republish under another slug is a move', async () => {

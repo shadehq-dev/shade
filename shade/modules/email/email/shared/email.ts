@@ -82,7 +82,7 @@ export const attachmentContent = (bytes: Uint8Array): string => {
  */
 export const EmailSubject = z.string().transform(subject => subject.replace(/[\r\n]+/g, ' ').trim().slice(0, 200)).pipe(z.string().min(1))
 
-export const EmailMessage = z.object({
+export const EmailMessage = z.strictObject({
   to: z.array(z.email().max(254)).min(1).max(50),
   subject: EmailSubject,
   text: z.string().max(100_000),
