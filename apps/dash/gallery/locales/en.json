@@ -123,6 +123,36 @@
         "receives3": "Shipping addresses",
         "receives4": "Order numbers",
         "lastSync": "Last synchronised 4 minutes ago."
+      },
+      "alertBanner": {
+        "title": "Alert banner",
+        "infoTitle": "Good to know",
+        "infoDescription": "An informational message with a title and a description.",
+        "successTitle": "Saved",
+        "successDescription": "Your changes are stored.",
+        "warningTitle": "Careful",
+        "warningDescription": "This setting changes what every visitor sees.",
+        "errorTitle": "Something went wrong",
+        "errorDescription": "The server answered with an error.",
+        "dismissible": "This message can be closed.",
+        "showAgain": "Show the message again"
+      },
+      "dataTable": {
+        "title": "Data table",
+        "filled": "Filled",
+        "loading": "Loading",
+        "error": "Error",
+        "empty": "Empty",
+        "name": "Name",
+        "state": "State",
+        "amount": "Amount",
+        "row1": "Order 1042",
+        "row2": "Order 1043",
+        "row3": "Order 1044",
+        "paid": "Paid",
+        "pending": "Pending",
+        "emptyTitle": "No orders yet",
+        "emptyDescription": "Orders appear here when a customer checks out."
       }
     },
     "parts": {

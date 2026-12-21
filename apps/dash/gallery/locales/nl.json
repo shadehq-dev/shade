@@ -123,6 +123,36 @@
         "receives3": "Verzendadressen",
         "receives4": "Bestelnummers",
         "lastSync": "4 minuten geleden gesynchroniseerd."
+      },
+      "alertBanner": {
+        "title": "Alertbanner",
+        "infoTitle": "Good om te weten",
+        "infoDescription": "Een informatief bericht met een titel en een beschrijving.",
+        "successTitle": "Opgeslagen",
+        "successDescription": "Je wijzigingen zijn bewaard.",
+        "warningTitle": "Let op",
+        "warningDescription": "Deze instelling verandert wat elke bezoeker ziet.",
+        "errorTitle": "Er ging iets mis",
+        "errorDescription": "De server antwoordde met een fout.",
+        "dismissible": "Dit bericht kan worden gesloten.",
+        "showAgain": "Toon het bericht opnieuw"
+      },
+      "dataTable": {
+        "title": "Gegevenstabel",
+        "filled": "Gevuld",
+        "loading": "Laden",
+        "error": "Fout",
+        "empty": "Leeg",
+        "name": "Naam",
+        "state": "Status",
+        "amount": "Bedrag",
+        "row1": "Bestelling 1042",
+        "row2": "Bestelling 1043",
+        "row3": "Bestelling 1044",
+        "paid": "Betaald",
+        "pending": "In afwachting",
+        "emptyTitle": "Nog geen bestellingen",
+        "emptyDescription": "Bestellingen verschijnen hier wanneer een klant afrekent."
       }
     },
     "parts": {
