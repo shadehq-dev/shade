@@ -1,9 +1,9 @@
-# SHADE: the API (apps/api), which also serves the admin screens' built files (decision 0003). Build from the
+# SHADE: the API (apps/api), which also serves the dash screens' built files (decision 0003). Build from the
 # repository root:
 #   docker build -f apps/api/Dockerfile -t shade .
 #
 # One image, four roles (SHADE_API_ROLE):
-#   dash    the team: admin screens, the team's API, site-build read API, MCP, uploads   (one container)
+#   dash    the team: dash screens, the team's API, site-build read API, MCP, uploads   (one container)
 #   public  visitor-facing routes: account API, plugin routes, webhooks, read-token content (one or more containers)
 #   worker  schedules, the queue and processes; answers health checks only               (one container)
 #   all     all three in one process (development, small sites, self-hosting): the default when it is not set.
@@ -29,7 +29,7 @@ COPY docs/releases/operator-steps.json docs/releases/operator-steps.json
 # cannot see that version through `$(…)`, so DL3016 (pin versions in npm) is off for this line only.
 # hadolint ignore=DL3016
 RUN npm install -g --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"  && pnpm install --frozen-lockfile --filter "@shadestack/api..." --filter "@shadestack/dash..."
-# The admin screens → apps/dash/.output/public (static files); the API → apps/api/dist (one bundle, plus the
+# The dash screens → apps/dash/.output/public (static files); the API → apps/api/dist (one bundle, plus the
 # console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
 # in /out/app, at the versions the repository uses.
 RUN pnpm --filter @shadestack/dash build \

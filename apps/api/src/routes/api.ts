@@ -507,7 +507,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The banner configurations the site has had (admins).
   api.get('/consent/configurations', moduleOn('consent'), consent.configurations)
 
-  // The error log and security alerts (decision 0018). Modules' admin parts that failed in an editor's browser
+  // The error log and security alerts (decision 0018). Modules' dash parts that failed in an editor's browser
   // (decision 0018): any signed-in editor, 16 KB, 30 per account in ten minutes.
   api.post('/errors/module-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   api.get('/errors', errors.index)

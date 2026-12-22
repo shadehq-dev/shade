@@ -53,7 +53,7 @@ export interface ErrorReport {
    */
   reported?: ErrorAuthor
   /**
-   * Keeps the report in groups of its own: part of the fingerprint. A module's admin part reported from a browser
+   * Keeps the report in groups of its own: part of the fingerprint. A module's dash part reported from a browser
    * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the module's server code made.
    */
   group?: string
@@ -191,19 +191,19 @@ export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof
   await recordError(ctx, site, now)
 }
 
-/** At most this many new groups of module parts' errors from the admin per hour; later different ones share one group. */
+/** At most this many new groups of module parts' errors from the dash per hour; later different ones share one group. */
 export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 
 /**
  * A module's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
- * (`POST /api/errors/module-parts`, decision 0018): the admin's error boundary caught it and the rest of the screen
+ * (`POST /api/errors/module-parts`, decision 0018): the dash's error boundary caught it and the rest of the screen
  * went on. Stored as `source: 'package:<name>'`, with the module, the part as its scope (`widget notes`) and the
- * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
+ * dash's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
  * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0018), and in
  * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the module's
  * server code made. Any signed-in editor may report (the part was shown to them); a module acting as itself may not.
  * `knownPart` says whether an installed module that is on has that part: anything else is NOT_FOUND, so nobody fills
- * the log under made-up module names, or the parts of a module no admin shows. A report of a group the log already
+ * the log under made-up module names, or the parts of a module no dash shows. A report of a group the log already
  * has (the same part's) is always counted; past PLUGIN_PART_GROUPS_PER_HOUR new ones in an hour, the others are
  * counted in one overflow group, as site errors are. The route checks the origin, the size and the rate per account.
  */
@@ -233,7 +233,7 @@ export async function reportModulePartError(
     const [recent] = await db(ctx).select({ value: count() }).from(errorLog)
       .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'package:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
-      const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of modules' admin parts in an hour: later ones are counted here` }
+      const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of modules' dash parts in an hour: later ones are counted here` }
       await recordError(ctx, { source: 'api', scope: 'module-parts overflow', error: overflow }, now)
       return
     }

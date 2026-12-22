@@ -608,7 +608,7 @@ export interface ReportedError {
    */
   release: string | null
   /**
-   * `browser` when a visitor's or an editor's browser wrote the sample (a site's error, a module's admin part): its text
+   * `browser` when a visitor's or an editor's browser wrote the sample (a site's error, a module's dash part): its text
    * is the browser's, or an attacker's, and goes on as such. Only sent when the operator allowed site errors.
    */
   reported: 'server' | 'browser'

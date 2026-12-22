@@ -193,7 +193,7 @@ registerAlertRule({
   })
 })
 
-// What a browser wrote (a site's visitors; a module's admin part in an editor's browser, decision 0018) is the
+// What a browser wrote (a site's visitors; a module's dash part in an editor's browser, decision 0018) is the
 // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
 // Errors only: a warning is listed on the Errors screen and never alerts (decision 0018 point 2).
 registerAlertRule({
@@ -217,8 +217,8 @@ registerAlertRule({
       .where(and(filter, not(browser)))
       .orderBy(desc(errorLog.firstSeenAt)).limit(MAX_ITEMS)
     const items = rows.map(row => line(`${row.source}: ${row.name}: ${quote(row.message)}`))
-    if (total.parts) items.unshift(`modules' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
-    if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
+    if (total.parts) items.unshift(`modules' dash parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the dash`)
+    if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the dash`)
     return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
   })
 })

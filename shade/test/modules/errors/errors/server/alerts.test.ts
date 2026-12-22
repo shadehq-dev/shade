@@ -386,7 +386,7 @@ describe('security alerts (decision 0018)', () => {
     expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
     const [alert] = await listAlerts(context())
     expect(alert!.count).toBe(3)
-    expect(alert!.items[0]).toBe('site: 2 new browser errors, see Errors in the admin')
+    expect(alert!.items[0]).toBe('site: 2 new browser errors, see Errors in the dash')
     const server = alert!.items[1]!
     expect(server.startsWith('api: Error: Saving the order of [email] failed: xxx')).toBe(true)
     expect(server.endsWith('…')).toBe(true)
@@ -394,7 +394,7 @@ describe('security alerts (decision 0018)', () => {
     // Nothing a browser sent reaches the alert or the email.
     const everything = JSON.stringify([sent, await listAlerts(context())])
     for (const text of ['evil.example', 'cheap pills', 'made-up', 'ann@example.org']) expect(everything).not.toContain(text)
-    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the admin')
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the dash')
   })
 
   it('never quotes what an editor’s browser reports of a module’s admin part, and still quotes the module’s server errors (decision 0018)', async () => {
@@ -409,12 +409,12 @@ describe('security alerts (decision 0018)', () => {
     const [alert] = await listAlerts(context())
     expect(alert!.count).toBe(3)
     expect(alert!.items).toEqual([
-      'modules\' admin parts: 2 new errors reported from the team\'s browsers, see Errors in the admin',
+      'modules\' dash parts: 2 new errors reported from the team\'s browsers, see Errors in the dash',
       'package:shop: Error: The shipping provider answered 502'
     ])
     const everything = JSON.stringify([sent, await listAlerts(context())])
     for (const text of ['evil.example', 'Licence expired', 'keep your shop', '1234']) expect(everything).not.toContain(text)
-    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- modules\' admin parts: 2 new errors reported from the team\'s browsers')
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- modules\' dash parts: 2 new errors reported from the team\'s browsers')
   })
 
   it('raises the account-roles rule for a role that can give others when given, never for one that can give none or when taken (decision 0009)', async () => {

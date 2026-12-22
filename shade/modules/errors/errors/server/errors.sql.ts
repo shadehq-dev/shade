@@ -21,7 +21,7 @@ export const errorLog = pgTable('error_log', {
   scope: text('scope'),
   /**
    * Who wrote the sample: `server` (SHADE's own capture points) or `browser` (a site's visitors, decision 0018; a
-   * module's admin part in an editor's browser, decision 0018). A browser's name, message and stack are its own text,
+   * module's dash part in an editor's browser, decision 0018). A browser's name, message and stack are its own text,
    * or an attacker's: shown to admins on the Errors screen, never quoted in an alert or an email.
    */
   reported: text('reported').notNull().default('server'),

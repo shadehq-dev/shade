@@ -14,9 +14,9 @@ import { routesFor, upstreamAddresses, type ProxyRoute, type ProxyUpstream, type
 /** Where the files are inside Caddy's container (deploy/server/compose.yml mounts them). */
 export const CADDY_CONFIG_FILE = '/etc/caddy/Caddyfile'
 export const CADDY_LOCAL_FILE = '/etc/caddy/Caddyfile.local'
-/** The admin's stickiness policy with its secret in it, one line `lb_policy cookie shade_dash <secret>` (`shade install` writes it, mode 600, Caddy's own; the Caddyfile imports it, as Caddy reads no secret from a file by itself). */
+/** The dash's stickiness policy with its secret in it, one line `lb_policy cookie shade_dash <secret>` (`shade install` writes it, mode 600, Caddy's own; the Caddyfile imports it, as Caddy reads no secret from a file by itself). */
 export const CADDY_LB_COOKIE_FILE = '/etc/caddy/lb-cookie'
-/** The cookie that keeps a browser on one admin container while two run. */
+/** The cookie that keeps a browser on one dash container while two run. */
 export const DASH_COOKIE = 'shade_dash'
 export const CADDY_DATA_DIR = '/data'
 /** The admin API's socket: in a tmpfs of Caddy's container, so no other container reaches it. */
@@ -82,8 +82,8 @@ export const ROUTER_PORT = 8080
  * route), no Caddy admin API, no Alt-Svc (HTTP/3 is not ours to offer), and the forwarding proxy's X-Forwarded-*
  * headers trusted when they come from a private address, which is where the proxy reaches the router from: the
  * container network. The router publishes no port, so nothing else reaches it. There is no Caddyfile.local, and no
- * admin cookie stickiness: that needs a domain of the admin's own and a secret, and a template deployment replaces
- * its one admin container rather than running two. The template carries a copy of this file;
+ * dash cookie stickiness: that needs a domain of the dash's own and a secret, and a template deployment replaces
+ * its one dash container rather than running two. The template carries a copy of this file;
  * test/scripts/deploy-template.test.ts keeps them equal.
  */
 export function behindProxyCaddyfile(profile: ServerProfile = 'split'): string {
@@ -138,7 +138,7 @@ function siteBlocks(hosts: Map<string, ProxyRoute[]>, addresses: Record<ProxyUps
   return lines
 }
 
-/** The "no container answered" texts: SHADE's own starting answer in the API's error shape (the admin's `isServerGone` and the SDK read it), or plain text. */
+/** The "no container answered" texts: SHADE's own starting answer in the API's error shape (the dash's `isServerGone` and the SDK read it), or plain text. */
 const STARTING_JSON = '{"error":{"code":"UNAVAILABLE","message":"SHADE is starting up. Try again in a moment.","key":"api.errors.starting"}}'
 const STARTING_TEXT = 'Starting, back in a moment.'
 const UNANSWERED_JSON = '{"error":{"code":"BAD_GATEWAY","message":"The server didn\'t answer. Check before trying again."}}'
@@ -146,11 +146,11 @@ const UNANSWERED_TEXT = 'The server didn\'t answer. Check before trying again.'
 
 /**
  * What a visitor gets when no container of SHADE's answers (a role's only container is starting or restarting), in
- * place of Caddy's bare 502 or 503, on the routes that are SHADE's own: the whole API and admin domains, and the
+ * place of Caddy's bare 502 or 503, on the routes that are SHADE's own: the whole API and dash domains, and the
  * account API on the site's domain; never the operator's site, which says its own. A request that does no harm twice
  * (GET, HEAD, OPTIONS) is told "starting" with `Retry-After`. Any other method may have reached the container before
  * it went (a reset, a container killed mid-request), so it is told only that no answer came, as a 502 without
- * `Retry-After`: the client should check before it sends again. The API's paths get the API's error body, the admin's
+ * `Retry-After`: the client should check before it sends again. The API's paths get the API's error body, the dash's
  * screens text.
  */
 function unavailableLines(routes: ProxyRoute[]): string[] {
@@ -161,7 +161,7 @@ function unavailableLines(routes: ProxyRoute[]): string[] {
   if (scope.length && !own.every(route => route.pathPrefix)) return []
   const failed = '{err.status_code} in [502, 503]'
   const safe = '{http.request.method} in ["GET", "HEAD", "OPTIONS"]'
-  // The admin's own domain serves its screens and its API: the API gets JSON, the screens text.
+  // The dash's own domain serves its screens and its API: the API gets JSON, the screens text.
   const formats: { when: string[], json: boolean }[] = routes[0]!.domain === 'dash'
     ? [{ when: [`path('/api/*')`], json: true }, { when: [], json: false }]
     : [{ when: [], json: true }]
@@ -196,10 +196,10 @@ function unavailableLines(routes: ProxyRoute[]): string[] {
  * only when ready (SHADE_HEALTH_PORT) and closes it when it has drained, so a refused connection means nothing was
  * sent and is always safe to retry, for every method. A reset on a reused connection is retried for requests that do
  * no harm twice. A 503 is never a reason to leave a container out: the maintenance answer is a 503 from a healthy one.
- * The admin domain's routes (the screens and their API, not the API domain's uploads, content API and MCP, which CDNs
- * and tools cache or send without cookies) keep a browser on one admin while two run, by a cookie keyed with a secret
- * of the server's own (the imported lb-cookie file) so its value says nothing of the container: the new admin's page may ask the old one for a file
- * it lacks, and the admin's API is no contract between versions. Without a domain of its own the admin has no such
+ * The dash domain's routes (the screens and their API, not the API domain's uploads, content API and MCP, which CDNs
+ * and tools cache or send without cookies) keep a browser on one dash while two run, by a cookie keyed with a secret
+ * of the server's own (the imported lb-cookie file) so its value says nothing of the container: the new dash's page may ask the old one for a file
+ * it lacks, and the dash's API is no contract between versions. Without a domain of its own the dash has no such
  * stickiness. Streams (SSE, sockets) live up to five minutes
  * past a reload of this file.
  */

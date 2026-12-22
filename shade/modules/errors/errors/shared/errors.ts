@@ -35,7 +35,7 @@ export interface ErrorGroup {
   /** The job or task it came from (`retention.purge`). */
   scope: string | null
   /**
-   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a module's admin part in
+   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a module's dash part in
    * an editor's browser (decision 0018). A browser's name, message and stack are its text, or an attacker's: a
    * forwarder of `errors.error.reported` sends them on as such, and nothing quotes them in an alert or an email (0018).
    */
@@ -100,13 +100,13 @@ export const SiteErrorInput = z.object({
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
-/** The places of the admin a module's screen parts fill (decision 0012), each in an error boundary of its own. */
+/** The places of the dash a module's screen parts fill (decision 0012), each in an error boundary of its own. */
 export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const
 export type DashPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
- * What the admin reports when a module's dashboard widget, entry panel or settings section fails in an editor's
- * browser (`POST /api/errors/module-parts`, decision 0018): which part of which module, the error, and the admin's
+ * What the dash reports when a module's dashboard widget, entry panel or settings section fails in an editor's
+ * browser (`POST /api/errors/module-parts`, decision 0018): which part of which module, the error, and the dash's
  * path. Small, and never the screen's data, a cookie or who was signed in.
  */
 export const ModulePartErrorInput = z.object({
@@ -116,7 +116,7 @@ export const ModulePartErrorInput = z.object({
   name: z.string().trim().max(100).optional(),
   message: z.string().trim().min(1).max(1000),
   stack: z.string().max(8000).optional(),
-  /** The admin's path; its query string and hash are dropped. */
+  /** The dash's path; its query string and hash are dropped. */
   path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
 })
 export type ModulePartErrorInput = z.infer<typeof ModulePartErrorInput>

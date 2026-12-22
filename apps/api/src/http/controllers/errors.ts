@@ -38,7 +38,7 @@ export async function report(c: Ctx) {
 }
 
 /**
- * Reports from modules' admin parts, per signed-in account: 30 in ten minutes. A part that fails is reported once
+ * Reports from modules' dash parts, per signed-in account: 30 in ten minutes. A part that fails is reported once
  * per screen it is on; more than that is a loop, or someone filling the log. Without a session the service answers 401.
  */
 export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -49,7 +49,7 @@ export const partLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
 }
 
 /**
- * A module's dashboard widget, entry panel or settings section failed in the admin (routes/api.ts:
+ * A module's dashboard widget, entry panel or settings section failed in the dash (routes/api.ts:
  * POST /api/errors/module-parts; decision 0012): any signed-in editor, for a part an installed module has. Answers 204.
  */
 export async function reportPart(c: Ctx) {
