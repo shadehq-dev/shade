@@ -11,7 +11,7 @@
         "siteUrl": "Site-URL",
         "siteUrlHelp": "Het adres van de website, zonder slash aan het eind. Links, de sitemap en de volgende build gebruiken het, en alleen de website op dit adres mag formulieren versturen en bezoekers laten inloggen.",
         "timeZone": "Tijdzone",
-        "timeZoneHelp": "De admin toont elke datum en tijd in deze tijdzone. Openingstijden en afspraken staan er ook in, de statistieken tellen dagen erin, en de planningen van modules lopen erin als ze geen eigen tijdzone noemen."
+        "timeZoneHelp": "De dash toont elke datum en tijd in deze tijdzone. Openingstijden en afspraken staan er ook in, de statistieken tellen dagen erin, en de planningen van modules lopen erin als ze geen eigen tijdzone noemen."
       },
       "seo": {
         "title": "Standaard-SEO",
@@ -32,7 +32,7 @@
         "hidden": "In voorbereiding",
         "remove": "Taal verwijderen",
         "add": "Taal toevoegen",
-        "hiddenHelp": "Een taal in voorbereiding kun je in de admin al vertalen; bezoekers zien hem pas als hij zichtbaar is. Codes: nl, en, de, fr, of met een regio: nl-BE."
+        "hiddenHelp": "Een taal in voorbereiding kun je in de dash al vertalen; bezoekers zien hem pas als hij zichtbaar is. Codes: nl, en, de, fr, of met een regio: nl-BE."
       },
       "perLanguage": {
         "title": "In het {language}",
@@ -68,7 +68,7 @@
     },
     "modules": {
       "title": "Modules",
-      "description": "Modules van SHADE die je kunt uitzetten. Een module die uit staat, antwoordt niet meer, in de admin en in de API. De gegevens blijven bewaard.",
+      "description": "Modules van SHADE die je kunt uitzetten. Een module die uit staat, antwoordt niet meer, in de dash en in de API. De gegevens blijven bewaard.",
       "confirmTitle": "{module} uitzetten?",
       "dataKept": "Er wordt niets verwijderd: zet het weer aan en alles is terug.",
       "switchOff": "Uitzetten",
@@ -108,7 +108,7 @@
         },
         "search": {
           "title": "Zoeken",
-          "description": "Zoeken in tekst in de lijsten van de admin en op de site, met woordvormen en rangschikking.",
+          "description": "Zoeken in tekst in de lijsten van de dash en op de site, met woordvormen en rangschikking.",
           "stops": "De zoekroute van de site stopt en lijsten zoeken met een gewoon tekstfilter. De index blijft intussen bijgewerkt."
         }
       },
@@ -137,7 +137,7 @@
       "switchOff": "Uitzetten",
       "saveMessage": "Bericht opslaan",
       "confirmTitle": "Onderhoudsmodus aanzetten?",
-      "confirmDescription": "Formulieren, aanmelden op de site, afrekenen en API-tokens stoppen tot je het uitzet, net als planningen, werk in de wachtrij en processen. Opnieuw bouwen wacht tot dan. Alleen beheerders kunnen in de admin werken.",
+      "confirmDescription": "Formulieren, aanmelden op de site, afrekenen en API-tokens stoppen tot je het uitzet, net als planningen, werk in de wachtrij en processen. Opnieuw bouwen wacht tot dan. Alleen beheerders kunnen in de dash werken.",
       "switchedOn": "Onderhoudsmodus staat aan",
       "switchedOff": "Onderhoudsmodus staat uit",
       "messageSaved": "Het bericht is opgeslagen",

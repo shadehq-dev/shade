@@ -206,7 +206,7 @@ describe('password links', () => {
     await emailOn()
     await test.owner.update(tables.teamMembers).set({ locale: 'nl' })
     expect(await sendInvitation(asAnn, cas.id)).toEqual({ ok: true })
-    expect(sent[0]).toMatchObject({ to: ['cas@example.org'], subject: 'Je bent uitgenodigd voor het beheer van My site' })
+    expect(sent[0]).toMatchObject({ to: ['cas@example.org'], subject: 'Je bent uitgenodigd voor de dash van My site' })
     const [link] = await test.owner.select().from(tables.teamLinks)
     expect(link!.expiresAt.getTime() - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000)
     await resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'mijn-eerste-wachtwoord' })

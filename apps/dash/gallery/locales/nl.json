@@ -1,7 +1,7 @@
 {
   "gallery": {
     "title": "Componentengalerij",
-    "lead": "Alleen voor ontwikkeling. De Nuxt UI-onderdelen die de admin gebruikt en de admin-patronen, in het huidige thema, licht en donker. Geen onderdeel van een productiebuild.",
+    "lead": "Alleen voor ontwikkeling. De Nuxt UI-onderdelen die de dash gebruikt en de dash-patronen, in het huidige thema, licht en donker. Geen onderdeel van een productiebuild.",
     "mode": {
       "label": "Kleurmodus",
       "light": "Licht",
