@@ -55,6 +55,13 @@ export const DASH_HOST_IMPORTS = [
  *   `right` slot), which adds where the screen is, search, what waits and the site, the same on every screen;
  * - `RelativeTime`: how long ago a moment was, for lists (`value`: an ISO time), with the exact moment on hover in the
  *   site's time zone;
+ * - the list parts (`apps/dash/app/components/list`): `ListEmpty` (what an empty list says, with actions in the default
+ *   slot), `ListError` (a list that could not be loaded, with a retry), `ListLoading` (a spinner that says so),
+ *   `ListPager` (right-aligned pagination, only when there is more than one page) and `ListFilters` (the search field
+ *   and filter chips above a list);
+ * - `AlertBanner` (a message that is not a list's error: a saved change, a warning, a note; `tone` sets the colour and
+ *   icon, `dismissible` adds a close button) and `DataTable` (a table with its loading, error, empty and pager states
+ *   wired together, so a list screen is one component instead of five);
  * - the admin patterns (plan admin-patterns, decision 0012 point 16), built from Nuxt UI and the theme only, experimental
  *   until a second screen uses each (`apps/dash/app/components/patterns`, shown in the gallery): `PageHeader` (a
  *   page's title, lead, actions and note), `StatCard` in a `StatRow` (a figure with its change on the period before),
@@ -70,6 +77,8 @@ export const DASH_HOST_IMPORTS = [
  */
 export const DASH_HOST_COMPONENTS = [
   'DashFormGrid', 'DashTopBar', 'EntityForm', 'EntityList', 'FieldForm', 'FieldRenderer', 'RelativeTime',
+  'ListEmpty', 'ListError', 'ListLoading', 'ListPager', 'ListFilters',
+  'AlertBanner', 'DataTable',
   'BarChart', 'ConnectionCard', 'ContactPanelList', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'ModuleEntrySlots', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
   'StatusBadge', 'Timeline',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',

@@ -1075,8 +1075,10 @@
       "watchEffect": { "since": "0.1.0", "kind": "import" }
     },
     "admin host components": {
+      "AlertBanner": { "since": "0.1.0", "kind": "component", "experimental": true },
       "DashFormGrid": { "since": "0.1.0", "kind": "component" },
       "DashTopBar": { "since": "0.1.0", "kind": "component" },
+      "DataTable": { "since": "0.1.0", "kind": "component", "experimental": true },
       "BarChart": { "since": "0.1.0", "kind": "component", "experimental": true },
       "ConnectionCard": { "since": "0.1.0", "kind": "component", "experimental": true },
       "ContactPanelList": { "since": "0.1.0", "kind": "component" },
@@ -1103,6 +1105,11 @@
       "FieldToggle": { "since": "0.1.0", "kind": "component" },
       "KeyValue": { "since": "0.1.0", "kind": "component" },
       "ListDetail": { "since": "0.1.0", "kind": "component" },
+      "ListEmpty": { "since": "0.1.0", "kind": "component" },
+      "ListError": { "since": "0.1.0", "kind": "component" },
+      "ListFilters": { "since": "0.1.0", "kind": "component" },
+      "ListLoading": { "since": "0.1.0", "kind": "component" },
+      "ListPager": { "since": "0.1.0", "kind": "component" },
       "PageHeader": { "since": "0.1.0", "kind": "component" },
       "ModuleEntrySlots": { "since": "0.1.0", "kind": "component", "experimental": true },
       "RankList": { "since": "0.1.0", "kind": "component", "experimental": true },
