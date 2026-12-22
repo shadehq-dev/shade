@@ -309,6 +309,41 @@ function buildWarnings(dir: string, plugin: ShadeModule, code: string, contract:
 /** The directory name a package is written under: `<name>-<version>.shade-module/` holding `manifest.json` and `files/`. */
 export const packageDirName = (pkg: Pick<ModulePackage, 'name' | 'version'>) => `${pkg.name}-${pkg.version}.shade-module`
 
+/** The transport file name: `<name>-<version>.shade-module.json`, a single file the dashboard uploads. */
+export const packageTransportName = (pkg: Pick<ModulePackage, 'name' | 'version'>) => `${pkg.name}-${pkg.version}.shade-module.json`
+
+/**
+ * The transport format of a package: one JSON file holding the manifest and each file's bytes as base64, keyed by
+ * path. The dashboard reads this and sends `{ file: manifest, files }` to the API; the console install and the
+ * catalogue use the directory format instead. Signing covers the manifest either way.
+ */
+export interface ModulePackageTransport {
+  manifest: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes as base64. */
+  files: Record<string, string>
+}
+
+/** Converts a built package to its transport format, for the dashboard's single-file upload. */
+export function transportOf(built: BuiltModulePackage): ModulePackageTransport {
+  const files: Record<string, string> = {}
+  for (const [path, content] of built.files) files[path] = content.toString('base64')
+  return { manifest: built.manifest, files }
+}
+
+/** Reads a transport file back into a built package, verifying each file against its manifest hash. */
+export function fromTransport(transport: ModulePackageTransport): BuiltModulePackage {
+  const files = new Map<string, Buffer>()
+  for (const ref of transport.manifest.files) {
+    const base64 = transport.files[ref.path]
+    if (!base64) throw new Error(`The transport file is missing ${ref.path}`)
+    const content = Buffer.from(base64, 'base64')
+    const hash = createHash('sha256').update(content).digest('hex')
+    if (hash !== ref.hash) throw new Error(`The transport file's ${ref.path} does not match its signed hash`)
+    files.set(ref.path, content)
+  }
+  return { manifest: transport.manifest, files }
+}
+
 /** Signs a package manifest with a private key (PEM) under the key's name; an earlier signature is replaced. */
 export function signModulePackage(pkg: ModulePackage, privateKeyPem: string, keyName: string): ModulePackage {
   return signModuleFile(pkg, privateKeyPem, keyName)

@@ -4,13 +4,14 @@ import { parseArgs } from 'node:util'
 import { generateModuleKeys } from '../../modules/packages/packages/server/signatures.ts'
 import { generateModuleCollections } from './collections.ts'
 import { generateModuleEntities } from './entities.ts'
-import { buildModulePackage, loadModuleManifest, neededDeclaration, packageDirName, signModulePackage, type ModulePackage } from './package.ts'
+import { buildModulePackage, loadModuleManifest, neededDeclaration, packageDirName, packageTransportName, signModulePackage, transportOf, type ModulePackage } from './package.ts'
 import { createModuleRepository } from './template.ts'
 
 /*
  * `shade-module`, the module SDK's command (decision 0011):
  *   shade-module build [folder] [--out <folder>] [--release] → <name>-<version>.shade-module/ (--release: a direct fetch is an error)
  *   shade-module sign <package-dir> --name <key name> [--key <private key file>]
+ *   shade-module transport <package-dir> [--out <folder>]       → <name>-<version>.shade-module.json (dashboard upload)
  *   shade-module keys --out <private key file>              → prints the public key for SHADE_TRUSTED_MODULE_KEYS
  *   shade-module init <name> [--out <folder>]               → a new module repository, ./shade-module-<name>
  *   shade-module collections [folder]                       → server/collections.generated.sql.ts
@@ -22,6 +23,7 @@ import { createModuleRepository } from './template.ts'
 const USAGE = `Usage:
   shade-module build [folder] [--out <folder>] [--release]
   shade-module sign <package-dir> --name <key name> [--key <private key file>]
+  shade-module transport <package-dir> [--out <folder>]
   shade-module keys --out <private key file>
   shade-module init <name> [--out <folder>]
   shade-module collections [folder]
@@ -60,6 +62,28 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       if (manifest.format !== 3) throw new Error(`${manifestPath} is not a format 3 server package; sandbox packages are signed with pnpm --filter @shadestack/api module:sign`)
       writeFileSync(manifestPath, `${JSON.stringify(signModulePackage(manifest, pem, values.name), null, 2)}\n`)
       log(`Signed ${manifestPath} as ${values.name}.`)
+      return 0
+    }
+    if (command === 'transport') {
+      const dir = positionals[0]
+      if (!dir) {
+        fail(`${USAGE}\ntransport needs a package directory.`)
+        return 1
+      }
+      const manifestPath = join(dir, 'manifest.json')
+      if (!existsSync(manifestPath)) throw new Error(`${manifestPath} not found: build the package first`)
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ModulePackage
+      if (manifest.format !== 3) throw new Error(`${manifestPath} is not a format 3 server package`)
+      const files = new Map<string, Buffer>()
+      for (const ref of manifest.files) {
+        const content = readFileSync(join(dir, 'files', ref.hash))
+        files.set(ref.path, content)
+      }
+      const transport = transportOf({ manifest, files })
+      const out = resolve(values.out ?? '.')
+      const file = join(out, packageTransportName(manifest))
+      writeFileSync(file, `${JSON.stringify(transport, null, 2)}\n`)
+      log(`Wrote ${file}: the dashboard upload format (manifest + ${manifest.files.length} files as base64).`)
       return 0
     }
     if (command === 'keys') {
