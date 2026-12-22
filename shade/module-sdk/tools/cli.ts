@@ -4,13 +4,13 @@ import { parseArgs } from 'node:util'
 import { generateModuleKeys } from '../../modules/packages/packages/server/signatures.ts'
 import { generateModuleCollections } from './collections.ts'
 import { generateModuleEntities } from './entities.ts'
-import { buildModulePackage, loadModuleManifest, neededDeclaration, packageFileName, signModulePackage, type ModulePackage } from './package.ts'
+import { buildModulePackage, loadModuleManifest, neededDeclaration, packageDirName, signModulePackage, type ModulePackage } from './package.ts'
 import { createModuleRepository } from './template.ts'
 
 /*
  * `shade-module`, the module SDK's command (decision 0011):
- *   shade-module build [folder] [--out <folder>] [--release] → <name>-<version>.shade-module.json (--release: a direct fetch is an error)
- *   shade-module sign <package> --name <key name> [--key <private key file>]
+ *   shade-module build [folder] [--out <folder>] [--release] → <name>-<version>.shade-module/ (--release: a direct fetch is an error)
+ *   shade-module sign <package-dir> --name <key name> [--key <private key file>]
  *   shade-module keys --out <private key file>              → prints the public key for SHADE_TRUSTED_MODULE_KEYS
  *   shade-module init <name> [--out <folder>]               → a new module repository, ./shade-module-<name>
  *   shade-module collections [folder]                       → server/collections.generated.sql.ts
@@ -21,7 +21,7 @@ import { createModuleRepository } from './template.ts'
 
 const USAGE = `Usage:
   shade-module build [folder] [--out <folder>] [--release]
-  shade-module sign <package> --name <key name> [--key <private key file>]
+  shade-module sign <package-dir> --name <key name> [--key <private key file>]
   shade-module keys --out <private key file>
   shade-module init <name> [--out <folder>]
   shade-module collections [folder]
@@ -34,26 +34,32 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
   const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' }, release: { type: 'boolean' } } })
   try {
     if (command === 'build') {
-      const pkg = await buildModulePackage(resolve(positionals[0] ?? '.'), { release: values.release, onWarning: message => log(`Warning: ${message}`), onNotice: message => log(`Notice: ${message}`) })
+      const { manifest, files } = await buildModulePackage(resolve(positionals[0] ?? '.'), { release: values.release, onWarning: message => log(`Warning: ${message}`), onNotice: message => log(`Notice: ${message}`) })
       const out = resolve(values.out ?? '.')
-      // `--out dist` in a fresh checkout: the folder may not exist yet.
-      mkdirSync(out, { recursive: true })
-      const file = join(out, packageFileName(pkg))
-      writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`)
-      log(`Built ${file}: ${Object.keys(pkg.files).length} files, for SHADE ${pkg.shade}. Sign it before installing.`)
+      const dir = join(out, packageDirName(manifest))
+      const filesDir = join(dir, 'files')
+      mkdirSync(filesDir, { recursive: true })
+      // Write the manifest and each file's bytes under its content hash.
+      writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+      for (const ref of manifest.files) {
+        const content = files.get(ref.path)!
+        writeFileSync(join(filesDir, ref.hash), content)
+      }
+      log(`Built ${dir}: ${manifest.files.length} files, for SHADE ${manifest.shade}. Sign it before installing.`)
       return 0
     }
     if (command === 'sign') {
-      const file = positionals[0]
+      const dir = positionals[0]
       const pem = values.key ? readFileSync(values.key, 'utf8') : env.SHADE_MODULE_SIGNING_KEY
-      if (!file || !values.name || !pem) {
-        fail(`${USAGE}\nsign needs a package, --name and a key (--key or SHADE_MODULE_SIGNING_KEY).`)
+      if (!dir || !values.name || !pem) {
+        fail(`${USAGE}\nsign needs a package directory, --name and a key (--key or SHADE_MODULE_SIGNING_KEY).`)
         return 1
       }
-      const pkg = JSON.parse(readFileSync(file, 'utf8')) as ModulePackage
-      if (pkg.format !== 2) throw new Error(`${file} is not a server package (format 2); sandbox packages are signed with pnpm --filter @shadestack/api module:sign`)
-      writeFileSync(file, `${JSON.stringify(signModulePackage(pkg, pem, values.name), null, 2)}\n`)
-      log(`Signed ${file} as ${values.name}.`)
+      const manifestPath = join(dir, 'manifest.json')
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ModulePackage
+      if (manifest.format !== 3) throw new Error(`${manifestPath} is not a format 3 server package; sandbox packages are signed with pnpm --filter @shadestack/api module:sign`)
+      writeFileSync(manifestPath, `${JSON.stringify(signModulePackage(manifest, pem, values.name), null, 2)}\n`)
+      log(`Signed ${manifestPath} as ${values.name}.`)
       return 0
     }
     if (command === 'keys') {
