@@ -42,6 +42,6 @@ describe('pages-probe: an untrusted module\'s admin page', () => {
     await refreshInstalledModuleSwitch(test)
     expect(await listUntrustedModulePages(admin())).toEqual([{ plugin: 'pages-probe', slug: 'banner', title: { en: 'Notice banner', nl: 'Mededelingsbalk' }, icon: 'i-lucide-megaphone' }])
     await saveUntrustedModulePage(admin(), 'pages-probe', 'banner', { values: { text: 'Gesloten op 25 december', colour: 'red' } })
-    expect(await sandboxCall({ db: test.db } as never, 'pages-probe', 'kv.get', { key: 'admin:banner' })).toEqual({ text: 'Gesloten op 25 december', colour: 'red' })
+    expect(await sandboxCall({ db: test.db } as never, 'pages-probe', 'kv.get', { key: 'dash:banner' })).toEqual({ text: 'Gesloten op 25 december', colour: 'red' })
   })
 })

@@ -37,9 +37,9 @@ export interface KvBridge {
   rowsOf(ctx: DataContext, plugin: string): Promise<KvRow[]>
   /** One `kv.*` call of an untrusted module, answered by kv's own service as the module itself. */
   moduleKv(ctx: ServiceContext): BridgeModuleKv
-  /** What an admin page saved under `admin:<slug>`. */
+  /** What a dash page saved under `dash:<slug>`. */
   readDashValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null>
-  /** Saves an admin page's values under `admin:<slug>`. */
+  /** Saves a dash page's values under `dash:<slug>`. */
   writeDashValue(ctx: DataContext, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void>
 }
 

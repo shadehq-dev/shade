@@ -62,7 +62,7 @@ const DashText = (max: number) => z.object({ en: Text(max), nl: Text(max).option
 
 /**
  * A dash page described with fields (decision 0011): a form SHADE renders in the dash, for admins. What is saved
- * is kept in the module's own kv under `admin:<slug>`, where its code reads it.
+ * is kept in the module's own kv under `dash:<slug>`, where its code reads it.
  */
 export const SandboxDashPage = z.object({
   slug: Name,
@@ -74,7 +74,7 @@ export const SandboxDashPage = z.object({
 export type SandboxDashPage = z.infer<typeof SandboxDashPage>
 
 /** The kv key a dash page's values are kept under. */
-export const dashPageKey = (slug: string) => `admin:${slug}`
+export const dashPageKey = (slug: string) => `dash:${slug}`
 
 export const SandboxRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),

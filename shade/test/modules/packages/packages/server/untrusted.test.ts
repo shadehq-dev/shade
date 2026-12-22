@@ -270,7 +270,7 @@ describe('uploaded modules', () => {
     const saved = await saveUntrustedModulePage(as(), 'weather', 'stations', { values: { station: 'De Bilt', refreshMinutes: 15, sneaky: 'dropped' } })
     expect(saved.values).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
     // The module reads it from its own kv.
-    expect(await sandboxCall({ db: test.db } as never, 'weather', 'kv.get', { key: 'admin:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
+    expect(await sandboxCall({ db: test.db } as never, 'weather', 'kv.get', { key: 'dash:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
     const audit = await test.owner.select().from(tables.auditLog)
     expect(audit.filter(entry => entry.action === 'packages.page').at(-1)).toMatchObject({ targetId: 'weather', meta: { page: 'stations' } })
 

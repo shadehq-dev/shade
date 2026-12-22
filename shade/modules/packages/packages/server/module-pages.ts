@@ -14,9 +14,9 @@ import { withDb, inTransaction } from '../../../../kernel/context.ts'
 import { db } from './data.ts'
 
 /*
- * Admin pages of untrusted modules (decision 0011): forms described with fields in the sandbox package, rendered
- * by SHADE in the admin, for admins. What is saved goes to the module's own kv under `admin:<slug>`, where its
- * code reads it with `shade.kv.get('admin:<slug>')`. No module code runs in the admin.
+ * Dash pages of untrusted modules (decision 0011): forms described with fields in the sandbox package, rendered
+ * by SHADE in the dash, for admins. What is saved goes to the module's own kv under `dash:<slug>`, where its
+ * code reads it with `shade.kv.get('dash:<slug>')`. No module code runs in the dash.
  */
 
 const linkOf = (plugin: string, page: SandboxDashPage): UntrustedModulePageLink => ({

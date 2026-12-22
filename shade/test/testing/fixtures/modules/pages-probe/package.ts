@@ -21,5 +21,5 @@ export const pagesProbe = {
     ]
   }],
   routes: [{ method: 'GET', path: '/banner', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000 } }],
-  code: 'import { kv } from "shade"\nexport default { async fetch() { return Response.json(await kv.get("admin:banner")) } }'
+  code: 'import { kv } from "shade"\nexport default { async fetch() { return Response.json(await kv.get("dash:banner")) } }'
 }
