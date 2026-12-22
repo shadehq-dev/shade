@@ -150,7 +150,7 @@ async function sessionContext(c: Context<AppEnv>, { plugin, route }: RouteMatch)
   const ctx = await contextFromSession(c, { tokens: !route.personal })
   if (!ctx.actor) throw unauthorized()
   // A member signed in with the cookie (never a token) may start work the module finishes later as them (`startMemberRun`, decision 0010 point 11).
-  if (ctx.via === 'admin') bindRequestMember(ctx, ctx.actor.id, plugin)
+  if (ctx.via === 'dash') bindRequestMember(ctx, ctx.actor.id, plugin)
   return ctx
 }
 

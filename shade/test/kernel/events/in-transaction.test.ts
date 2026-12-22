@@ -51,7 +51,7 @@ describe('in-transaction delivery (decision 0019 point 9)', () => {
   })
 
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', log } as unknown as ServiceContext, 'probe')
-  const by = (): Pick<ServiceContext, 'actor' | 'via'> => ({ actor: testActor('admin', 'CLI'), via: 'admin' })
+  const by = (): Pick<ServiceContext, 'actor' | 'via'> => ({ actor: testActor('admin', 'CLI'), via: 'dash' })
   const parcel = { type: 'parcel', id: 'P-1' }
   const entry = { action: 'probe.parcel.kept', targetType: 'parcel', targetId: 'P-1', summary: 'Kept a parcel', meta: { weight: 2 } }
   const auditRows = () => test.owner.select().from(tables.auditLog)
@@ -71,13 +71,13 @@ describe('in-transaction delivery (decision 0019 point 9)', () => {
       targetId: 'P-1',
       summary: 'Kept a parcel',
       meta: { weight: 2 },
-      via: 'admin'
+      via: 'dash'
     })])
   })
 
   it('rolls the change back when the audit insert fails, leaving no entry and no event', async () => {
     // A member id that is in no team: the audit_log row's foreign key refuses the insert.
-    const ghost = { actor: { id: '00000000-0000-4000-8000-00000000dead', role: 'admin' as const, name: 'Ghost' }, via: 'admin' as const }
+    const ghost = { actor: { id: '00000000-0000-4000-8000-00000000dead', role: 'admin' as const, name: 'Ghost' }, via: 'dash' as const }
     await expect(inTransaction(ctx(), async (tx) => {
       await emitEvent(tx, 'probe.parcel.sent', parcel, { weight: 2 })
       await recordAudit(tx, ghost, entry)

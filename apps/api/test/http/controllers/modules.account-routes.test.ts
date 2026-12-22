@@ -345,7 +345,7 @@ describe('modules’ routes for accounts (decision 0009)', () => {
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const admin = await createTeamMember(system, { email: 'personal-admin@example.test', name: 'Admin', role: 'admin', password: TEST_PASSWORD })
     // The admin's own automation token, within the admin's rights.
-    const own = { ...system, actor: { id: admin.id, role: 'admin', name: 'Admin' }, via: 'admin' } as unknown as ServiceContext
+    const own = { ...system, actor: { id: admin.id, role: 'admin', name: 'Admin' }, via: 'dash' } as unknown as ServiceContext
     const token = await createApiToken(own, { name: 'script', kind: 'automation', actions: ['packages.read'], expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
     const headers = { 'x-forwarded-for': '203.0.113.15' }
     const byToken = (path: string) => api.request(`/api/packages/account-echo${path}`, { headers: { ...headers, authorization: `Bearer ${token.raw}` } })
@@ -363,7 +363,7 @@ describe('modules’ routes for accounts (decision 0009)', () => {
     const own = await (await call(api, 'GET', '/data', { cookie })).json() as { kinds: { key: string, records: unknown[] }[] }
     expect(own.kinds.find(kind => kind.key === 'account-probe.notes')?.records).toMatchObject([{ text: 'Mine' }])
 
-    const admin: ServiceContext = { ...baseContext(testRuntime(), 'admin'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
+    const admin: ServiceContext = { ...baseContext(testRuntime(), 'dash'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
     const erased = await erasePersonalData(admin, { email: 'ann@example.test' })
     expect(erased.deleted['account-account']).toBe(1)
     expect(await test.owner.$count(tables.accounts)).toBe(0)

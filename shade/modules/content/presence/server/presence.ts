@@ -15,7 +15,7 @@ import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../shared/presence.ts
  * every save of the entry, is announced on the entry's team topic (`presenceChannel`) between containers; the
  * editors' streams (`apps/api/src/http/controllers/presence.ts`) read again what their member may see.
  *
- * Only team members in person, through the admin's session (`via: 'admin'`), never a token, a module or a visitor; and
+ * Only team members in person, through the dash's session (`via: 'dash'`), never a token, a module or a visitor; and
  * only on entries of collections they may read, checked on every heartbeat and every read.
  */
 
@@ -43,13 +43,13 @@ function cacheOf(ctx: ServiceContext): Cache {
 }
 
 /**
- * The checks of every presence call: a team member in person through the admin (UNAUTHORIZED, FORBIDDEN), who may read
+ * The checks of every presence call: a team member in person through the dash (UNAUTHORIZED, FORBIDDEN), who may read
  * the collection (FORBIDDEN), on an entry that exists and is not in the trash (NOT_FOUND; a singleton not saved yet is
  * there; `entryLastSave`). Answers the entry's key and its last saver.
  */
 async function checked(ctx: ServiceContext, slug: string, id: string): Promise<{ key: string, updatedBy: string | null }> {
   assertInPerson(ctx.actor)
-  if (ctx.via !== 'admin') throw forbidden({ key: 'presence.errors.inPerson' }, 'Who else has an entry open is for team members in the admin')
+  if (ctx.via !== 'dash') throw forbidden({ key: 'presence.errors.inPerson' }, 'Who else has an entry open is for team members in the dash')
   return entryLastSave(ctx, slug, id)
 }
 

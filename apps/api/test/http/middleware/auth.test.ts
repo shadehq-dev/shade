@@ -37,7 +37,7 @@ describe('MCP endpoint tokens', () => {
    */
   async function tokenFor(role: 'ai' | 'editor', kind: 'mcp' | 'read'): Promise<string> {
     const [user] = await test.owner.insert(tables.teamMembers).values({ email: `${role}-${kind}@example.test`, name: role, role: 'ai' }).returning()
-    const admin = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin' } as never
+    const admin = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'dash' } as never
     const { raw } = await createApiToken(admin, { name: 'test', kind, teamMemberId: user!.id })
     if (role === 'editor') await test.owner.$client`update team_members set role = 'editor' where id = ${user!.id}`
     return raw

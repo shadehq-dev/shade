@@ -219,9 +219,9 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
 
   it('lists the erasures made after a moment, for an admin to do again', async () => {
     await live.owner.insert(tables.auditLog).values([
-      { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Anna', via: 'admin', createdAt: new Date('2026-11-10T12:00:00Z') },
-      { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'admin', createdAt: new Date('2026-11-11T12:00:00Z') },
-      { action: 'team.login', targetType: 'team_member', summary: 'Signed in', via: 'admin', createdAt: new Date('2026-11-11T13:00:00Z') }
+      { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Anna', via: 'dash', createdAt: new Date('2026-11-10T12:00:00Z') },
+      { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'dash', createdAt: new Date('2026-11-11T12:00:00Z') },
+      { action: 'team.login', targetType: 'team_member', summary: 'Signed in', via: 'dash', createdAt: new Date('2026-11-11T13:00:00Z') }
     ])
     const found = await erasuresSince(live, new Date('2026-11-11T03:00:00Z'))
     expect(found).toEqual([{ at: new Date('2026-11-11T12:00:00Z'), summary: 'Deleted the personal data of a person on their request', by: 'Bob' }])

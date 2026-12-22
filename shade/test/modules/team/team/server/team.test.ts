@@ -59,7 +59,7 @@ describe('team service', () => {
     await test.drop()
   })
 
-  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => testContext(test.db, {
+  const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'dash'): ServiceContext => testContext(test.db, {
     actor,
     via,
     counters: ports.counters
@@ -641,7 +641,7 @@ describe('team service', () => {
     }
     expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
     // A name chosen before this rule, or given to an actor some other way, is still only a name.
-    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: { id: bea.id, role: 'editor', name: 'package:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: { id: bea.id, role: 'editor', name: 'package:storefront' }, via: 'dash' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
     await test.db.transaction(tx => recordAudit({ db: tx }, { actor: moduleActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the module' }))
     const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
     const real = (await listAudit(system(), { search: 'By the module' })).items

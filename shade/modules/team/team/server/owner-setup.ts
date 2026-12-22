@@ -119,7 +119,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
 async function codeRefused(ctx: ServiceContext, ip: string | null | undefined): Promise<void> {
   await recordRefusal(ctx, {
     kind: 'sign-in',
-    via: 'admin',
+    via: 'dash',
     subject: 'owner-code',
     windowMs: null,
     action: 'team.login-failed',

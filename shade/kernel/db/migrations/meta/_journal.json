@@ -15,6 +15,13 @@
       "when": 1797901513283,
       "tag": "0001_packages_module_package_files",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797910660062,
+      "tag": "0002_identity_via_admin_to_dash",
+      "breakpoints": true
     }
   ]
 }

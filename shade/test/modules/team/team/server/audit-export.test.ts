@@ -59,7 +59,7 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     cache: ports.cache,

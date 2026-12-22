@@ -48,7 +48,7 @@ describe('an untrusted module\'s schedules (decision 0011 point 20)', () => {
   })
 
   /** An admin's request on the worker's database. */
-  const admin = (): ServiceContext => ({ ...baseContext(worker, 'admin'), actor: { id: adminId, role: 'admin', name: 'Admin' } })
+  const admin = (): ServiceContext => ({ ...baseContext(worker, 'dash'), actor: { id: adminId, role: 'admin', name: 'Admin' } })
   /** The ticker's kv row by key. */
   const kv = async (key: string) => (await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'ticker'), eq(tables.moduleKvData.key, key))))[0]
   /** Moves the clock on, then waits for what its due times started (real calls into workerd) to end. */

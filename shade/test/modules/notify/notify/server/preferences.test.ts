@@ -52,7 +52,7 @@ describe('notify method choices (decision 0002 point 9.6)', () => {
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
-  const ctx = (actor: Actor | null = null) => ({ db: test.db, actor, via: actor ? 'admin' : 'api' }) as ServiceContext
+  const ctx = (actor: Actor | null = null) => ({ db: test.db, actor, via: actor ? 'dash' : 'api' }) as ServiceContext
   /** The module's account route, for the signed-in `account`. */
   const routeOf = (plugin: string, account: string) => accountRouteContext(asModule(ctx(), plugin), { id: account })
   const choices = async () => (await test.owner.select().from(tables.notificationMethodChoices)).map(row => [row.accountId, row.method]).sort()

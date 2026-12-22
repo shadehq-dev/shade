@@ -13,7 +13,7 @@ import { testContext } from '../testing/context.ts'
 
 const editor: Actor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Eda' }
 const admin: Actor = { id: '22222222-2222-4222-8222-222222222222', role: 'admin', name: 'Ann' }
-const base = (): ServiceContext => ({ db: {} as never, actor: null, via: 'admin' } as unknown as ServiceContext)
+const base = (): ServiceContext => ({ db: {} as never, actor: null, via: 'dash' } as unknown as ServiceContext)
 
 describe('the principal of a context', () => {
   it('is recorded once for a request, frozen, and refuses an assignment on it or on any context made from it', () => {
@@ -69,9 +69,9 @@ describe('the principal of a context', () => {
     expect(principalOf(systemContext(request, 'retention'))).toMatchObject({ actor: { role: 'system', name: 'system: retention' }, holders: ['system'] })
     expect(principalOf(rootContext({} as never, 'trigger'))!.actor).toMatchObject({ role: 'system', id: SYSTEM_ACTOR_ID })
     expect(principalOf(withDb(asModule(request, 'shop'), {} as never))!.actor).toMatchObject({ role: 'package' })
-    const member = actingAs(asModule(request, 'shop'), admin, 'admin')
+    const member = actingAs(asModule(request, 'shop'), admin, 'dash')
     expect(principalOf(member)).toMatchObject({ actor: { id: admin.id, role: 'admin' }, holders: ['admin'] })
-    expect(member.via).toBe('admin')
+    expect(member.via).toBe('dash')
     expect(principalOf(bindPrincipal(openStep(base()), programActor('crm', ['media.read'])))).toMatchObject({ holders: ['program'], actor: { uses: ['media.read'] } })
     expect(principalOf(bindPrincipal(openStep(base()), moduleActor('shop')))!.holders).toEqual(['package'])
   })

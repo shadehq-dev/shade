@@ -76,12 +76,12 @@ describe('a refusal on the bus (decision 0018 point 6)', () => {
     const [member] = await test.owner.insert(tables.teamMembers).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
     const ed = { id: member!.id, role: 'editor', name: 'Ed' } as const
     const now = new Date('2026-10-18T10:05:00Z')
-    for (let i = 0; i < 1000; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'settings.update', reason: 'not-granted', via: 'admin' }, now)
+    for (let i = 0; i < 1000; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'settings.update', reason: 'not-granted', via: 'dash' }, now)
     const [counted] = await test.owner.select().from(tables.permissionRefusals)
     expect(counted).toMatchObject({ actorId: ed.id, count: 1000, lastAction: 'settings.update' })
     const rows = await entries()
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ action: 'refusal.permission', actorId: ed.id, actorName: 'Ed', targetType: 'action', targetId: 'settings.update', summary: 'Refused "settings.update": not-granted', meta: { action: 'settings.update', reason: 'not-granted' }, via: 'admin' })
+    expect(rows[0]).toMatchObject({ action: 'refusal.permission', actorId: ed.id, actorName: 'Ed', targetType: 'action', targetId: 'settings.update', summary: 'Refused "settings.update": not-granted', meta: { action: 'settings.update', reason: 'not-granted' }, via: 'dash' })
     // The next hour is a new window: one more entry, and the count of the new hour kept apart.
     await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'team.manage' }, new Date(now.getTime() + 60 * 60_000))
     expect(await entries()).toHaveLength(2)

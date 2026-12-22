@@ -20,7 +20,7 @@ describe('listing the audit log', () => {
   const as = (role: 'admin' | 'ai'): ServiceContext =>
     testContext(test.db, { actor: { id: '00000000-0000-4000-8000-000000000001', role, name: 'Someone' } })
 
-  const at = (createdAt: string, action: string) => ({ action, targetType: 'user', summary: createdAt, via: 'admin' as const, createdAt: new Date(createdAt) })
+  const at = (createdAt: string, action: string) => ({ action, targetType: 'user', summary: createdAt, via: 'dash' as const, createdAt: new Date(createdAt) })
 
   it('keeps whole days in UTC, both ends included', async () => {
     await test.owner.insert(auditLog).values([
@@ -63,7 +63,7 @@ describe('listing the audit log', () => {
 
   it('records only in a transaction, so the entry goes with the change it is about', async () => {
     const entry = { action: 'settings.update', targetType: 'settings', summary: 'Changed the site name' }
-    const nobody = { actor: null, via: 'admin' as const }
+    const nobody = { actor: null, via: 'dash' as const }
     await expect(recordAudit(test, nobody, entry)).rejects.toThrow('outside a transaction')
     expect(await test.owner.$count(auditLog)).toBe(0)
     await expect(test.db.transaction(async (tx) => {

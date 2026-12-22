@@ -42,7 +42,7 @@ export async function startMemberRun(ctx: ServiceContext): Promise<string> {
 
 /**
  * `ctx` acting as the team member who started run `runId` (`startMemberRun`), with their role as it is now, through
- * the admin: what they may no longer do is refused as it would be for them. FORBIDDEN for a run this module did not
+ * the dash: what they may no longer do is refused as it would be for them. FORBIDDEN for a run this module did not
  * start, one that ended, a member no longer active, or an untrusted module.
  */
 export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: string): Promise<C> {
@@ -52,7 +52,7 @@ export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: s
   if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this module')
   const member = (await teamMembersOf(ctx, [run.memberId])).get(run.memberId)
   if (!member?.active) throw forbidden({ key: 'team.errors.memberRunInactive' }, 'The team member who started this work is no longer active')
-  return actingAs(ctx, actorOf(member), 'admin')
+  return actingAs(ctx, actorOf(member), 'dash')
 }
 
 /** Ends run `runId` of the module (its work is done or stopped): `actAsTeamMember` refuses it from then on. */

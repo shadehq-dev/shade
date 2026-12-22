@@ -70,7 +70,7 @@ describe('plugin health (decision 0013)', () => {
     log,
     trace,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
-    via: 'admin',
+    via: 'dash',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
     cache: coordination.cache

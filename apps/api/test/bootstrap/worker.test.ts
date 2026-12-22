@@ -38,7 +38,7 @@ function container(role: 'dash' | 'worker' | 'all', redis: RedisPorts, clock: Ma
 
 /** What a signed-in team member's request on `runtime` asks: as an admin, or an editor. */
 function asking(runtime: Runtime, role: 'admin' | 'editor'): ServiceContext {
-  return { ...baseContext(runtime, 'admin'), actor: { id: '00000000-0000-4000-8000-000000000001', role, name: role } }
+  return { ...baseContext(runtime, 'dash'), actor: { id: '00000000-0000-4000-8000-000000000001', role, name: role } }
 }
 
 /** What the admin's screens get from `GET /api/health/worker` on `runtime`, at the clock's time. */
@@ -78,7 +78,7 @@ describe('startBackground', () => {
     // Every team member sees the error; the details are for those who read the error log.
     expect(await status(admin, 'editor', clock)).toEqual({ running: false })
     // Nobody signed in gets nothing.
-    await expect(backgroundWorkStatus({ ...baseContext(admin, 'admin'), actor: null }, { here: false })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(backgroundWorkStatus({ ...baseContext(admin, 'dash'), actor: null }, { here: false })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
   it('never shows the error on the all container role, which runs the background work itself', async () => {

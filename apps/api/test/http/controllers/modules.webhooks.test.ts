@@ -64,7 +64,7 @@ describe('incoming webhooks on a module\'s routes (decision 0002 point 9.9)', ()
 
   /** Sets the probe's signing secrets as an admin does: sealed in the vault. */
   async function setSecrets(values: Record<string, string>) {
-    await updateModuleSettings({ ...baseContext(runtime, 'admin'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, 'webhook-probe', { values })
+    await updateModuleSettings({ ...baseContext(runtime, 'dash'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, 'webhook-probe', { values })
   }
 
   const post = (path: string, body: string, headers: Record<string, string>) =>

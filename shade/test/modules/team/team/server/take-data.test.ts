@@ -86,7 +86,7 @@ describe('taking a copy of the instance\'s data (decision 0007 point 10)', () =>
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     cache: ports.cache,

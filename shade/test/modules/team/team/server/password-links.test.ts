@@ -38,7 +38,7 @@ describe('password links', () => {
 
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => testContext(test.db, {
     actor,
-    via: actor ? 'admin' : 'api',
+    via: actor ? 'dash' : 'api',
     counters: ports.counters,
     vault,
     dashUrl: 'https://admin.example.org',

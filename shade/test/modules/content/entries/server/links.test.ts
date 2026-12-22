@@ -35,7 +35,7 @@ describe('links to entries', () => {
     log,
     trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} }
   })

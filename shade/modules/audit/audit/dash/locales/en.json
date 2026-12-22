@@ -16,7 +16,7 @@
     },
     "via": {
       "all": "Everywhere",
-      "admin": "Admin",
+      "dash": "Dash",
       "api": "API",
       "mcp": "AI (MCP)",
       "cli": "System"

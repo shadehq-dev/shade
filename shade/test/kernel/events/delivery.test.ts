@@ -58,7 +58,7 @@ describe('delivering events (decision 0014)', () => {
     for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.owner.delete(table)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', log } as unknown as ServiceContext, 'probe')
-  const admin = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', log } as unknown as ServiceContext)
+  const admin = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'dash', log } as unknown as ServiceContext)
   const parcel = { type: 'parcel', id: 'P-1' }
   const send = (data: object = { weight: 2 }) => inTransaction(ctx(), tx => emitEvent(tx, 'probe.parcel.sent', parcel, data))
   const deliveries = () => test.owner.select().from(tables.queueOutbox).orderBy(tables.queueOutbox.queue)

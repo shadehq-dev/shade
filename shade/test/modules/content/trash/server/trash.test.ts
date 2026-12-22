@@ -53,7 +53,7 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })

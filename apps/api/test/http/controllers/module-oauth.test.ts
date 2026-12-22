@@ -61,7 +61,7 @@ describe('OAuth2 connections of a module (decision 0002 point 9.9)', () => {
   })
   afterEach(() => restore())
 
-  const admin = (): ServiceContext => ({ ...baseContext(runtime, 'admin'), actor: systemContext(test.db).actor })
+  const admin = (): ServiceContext => ({ ...baseContext(runtime, 'dash'), actor: systemContext(test.db).actor })
   function send(path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) {
     return Promise.resolve(createApp(runtime).request(path, { ...init, headers: { 'origin': ADMIN, 'x-forwarded-for': `2001:db8:${(++address).toString(16)}::1`, ...init.headers } }))
   }

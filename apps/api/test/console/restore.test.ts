@@ -170,7 +170,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     const bucket = await backedUp()
     // The database being replaced has moved on since the backup: a new member, and an erasure made after it.
     await other.owner.insert(teamMembers).values({ email: 'late@example.org', name: 'Late', role: 'editor' })
-    await other.owner.insert(auditLog).values({ action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'admin', createdAt: new Date('2026-11-12T09:00:00Z') })
+    await other.owner.insert(auditLog).values({ action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'dash', createdAt: new Date('2026-11-12T09:00:00Z') })
     const run = deps(bucket, other, ['admin.example.org'])
     expect(await runRestore(['restore', bucket.manifest.id, '--replace'], run.real)).toBe(0)
     expect((await other.owner.select().from(teamMembers)).map(row => row.email)).toEqual(['anna@example.org'])

@@ -55,7 +55,7 @@ describe('preview tokens', () => {
 
   // Decision 0012, threat model: preview tokens used by another module.
   it('gives a token back only to the module that issued it, and only to code SHADE called as that module', () => {
-    const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
+    const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'dash', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
     const pages = forModule(base, 'pages-probe')
     const other = forModule(base, 'other-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
@@ -79,7 +79,7 @@ describe('preview tokens', () => {
   })
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
-    const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
+    const base = asTestContext({ db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'dash', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, log, trace, previews: createPreviewTokens(SECRET) })
     const pages = forModule(base, 'pages-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext

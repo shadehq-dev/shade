@@ -184,7 +184,7 @@ describe('MCP tools (runtime)', () => {
     files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} }
   })
-  const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
+  const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'dash')
   const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name, token: { kind: 'mcp', actions: [] } }, 'mcp')
 
   /** Calls a handler the way the server does: input parsed with the tool's schema first. */
@@ -414,7 +414,7 @@ describe('MCP tools (runtime)', () => {
         contextFactory = () => context(null, 'mcp')
         expect((await callTool(name)).content[0]!.text, name).toMatch(/^UNAUTHORIZED: .*MCP token/)
         // The AI team member signed in some other way, or its context made by hand: no token, nothing.
-        for (const via of ['mcp', 'admin', 'api'] as const) {
+        for (const via of ['mcp', 'dash', 'api'] as const) {
           contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, via)
           expect((await callTool(name)).content[0]!.text, `${name} ${via}`).toMatch(/^FORBIDDEN: .*MCP token/)
         }

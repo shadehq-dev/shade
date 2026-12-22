@@ -370,7 +370,7 @@ describe('the dash parts the server knows of', () => {
 
 describe('frames in the admin (the dashFrames slot, decision 0012)', () => {
   const plugin = (name: string, dashFrames: unknown): ShadeModule => ({ name, version: '1.0.0', description: 'Test', dashFrames: dashFrames as ShadeModule['dashFrames'] })
-  const ctx = { db: unusedDb, actor: null, via: 'admin' } as unknown as ServiceContext
+  const ctx = { db: unusedDb, actor: null, via: 'dash' } as unknown as ServiceContext
 
   afterEach(async () => {
     await loadModules([], { db: unusedDb, migrate: false })

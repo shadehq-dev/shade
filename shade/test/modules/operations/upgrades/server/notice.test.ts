@@ -9,7 +9,7 @@ const FEED = 'https://updates.example.org/shade.json'
 describe('the update notice (batch UP3)', () => {
   const admin: Actor = { id: '00000000-0000-4000-8000-0000000000a1', role: 'admin', name: 'Ada' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }
-  const ctx = (actor: Actor = admin) => ({ actor, via: 'admin' }) as unknown as ServiceContext
+  const ctx = (actor: Actor = admin) => ({ actor, via: 'dash' }) as unknown as ServiceContext
   const calls: { url: string, method: string, headers: Record<string, string> }[] = []
   let answer: () => Response
   const feed = (...releases: object[]) => () => Response.json({ format: 1, releases })

@@ -12,7 +12,7 @@ export function testActor(role: TeamRole = 'admin', name = 'CLI'): Actor {
 }
 
 /**
- * The context a test hands a service: an admin through the admin (`via: 'admin'`). `overrides` replace any of it:
+ * The context a test hands a service: an admin through the dash (`via: 'dash'`). `overrides` replace any of it:
  * another `actor` (or `null`), `via`, `plugin`, `vault`, and so on. A getter in `overrides` stays a getter.
  *
  * RS10f: the service ports (files, rebuild, mail, previews, the program host) are no fields of the context. An
@@ -27,7 +27,7 @@ export function testContext(db: Database, overrides: Partial<ServiceContext> & S
   const context: ServiceContext = {
     db,
     actor: testActor(),
-    via: 'admin',
+    via: 'dash',
     log,
     trace
   }

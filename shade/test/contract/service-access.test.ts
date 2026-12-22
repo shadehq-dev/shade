@@ -108,7 +108,7 @@ const untouchable = (part: string): object => new Proxy({}, {
 })
 
 function context(actor: unknown): object {
-  return { db: untouchable('db'), files: untouchable('files'), rebuild: untouchable('rebuild'), vault: untouchable('vault'), actor, via: 'admin' }
+  return { db: untouchable('db'), files: untouchable('files'), rebuild: untouchable('rebuild'), vault: untouchable('vault'), actor, via: 'dash' }
 }
 
 /** An editor whose custom role is unknown: their role grants nothing at all. */
@@ -262,7 +262,7 @@ function sweepContext(actor: Actor): object {
       throw Object.assign(new Error(`It used ctx.${name}.${String(key)}`), { code: 'TOUCHED' })
     }
   })
-  return { db: part('db'), files: part('files'), rebuild: part('rebuild'), vault: part('vault'), actor, via: 'admin' }
+  return { db: part('db'), files: part('files'), rebuild: part('rebuild'), vault: part('vault'), actor, via: 'dash' }
 }
 
 /** How a service answered `actor`: it went past its checks, refused by `decide()` (with the action), or refused otherwise. */
