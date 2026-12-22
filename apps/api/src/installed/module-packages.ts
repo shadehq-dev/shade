@@ -1,9 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { describeUnlisted, hasUnlistedCapabilities, unlistedDashPlaces, unlistedCapabilities } from '@shadestack/core/services'
-import { requiredModules, type DevModule, type ShadeModule } from '@shadestack/core/installed'
-import { hasDashPlaces, type ModulePackageFile, type ModulePackageLeftOut } from '@shadestack/core/schema'
+import { describeUnlisted, hasUnlistedCapabilities, unlistedDashPlaces, unlistedCapabilities, type LoadedModulePackage } from '@shadestack/core/services'
+import { requiredModules, type ShadeModule } from '@shadestack/core/installed'
+import { hasDashPlaces, type ModulePackageFile, type ModulePackageLeftOut, type ResolvedModulePackage } from '@shadestack/core/schema'
 import { deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '@shadestack/module-sdk/contract'
 
 /*
@@ -13,17 +13,17 @@ import { deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkCont
  * package (ModulePackageFile), so unpacking never writes outside its folder.
  */
 
-/** Writes every package's files into its own folder under `root`; returns them with their folder. */
-export function unpackModulePackages(packages: readonly ModulePackageFile[], root: string): { pkg: ModulePackageFile, dir: string }[] {
+/** Writes every resolved package's files into its own folder under `root`; returns them with their folder and files. */
+export function unpackModulePackages(packages: readonly ResolvedModulePackage[], root: string): { pkg: ModulePackageFile, dir: string, files: Record<string, Buffer> }[] {
   rmSync(root, { recursive: true, force: true })
-  return packages.map((pkg) => {
+  return packages.map(({ pkg, files }) => {
     const dir = join(root, `${pkg.name}@${pkg.version}`)
-    for (const [path, contents] of Object.entries(pkg.files)) {
+    for (const [path, content] of Object.entries(files)) {
       const file = join(dir, ...path.split('/'))
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, contents)
+      writeFileSync(file, content)
     }
-    return { pkg, dir }
+    return { pkg, dir, files }
   })
 }
 
@@ -39,10 +39,10 @@ export function unpackModulePackages(packages: readonly ModulePackageFile[], roo
  * those, and installing checked them and the shared collections it uses against them; and one whose `contractAfter`
  * differs from its signed one (reason `contract`): installing checked those.
  */
-export async function importModulePackages(unpacked: readonly { pkg: ModulePackageFile, dir: string }[]): Promise<{ loaded: (DevModule & { pkg: ModulePackageFile })[], refused: ({ name: string } & ModulePackageLeftOut)[] }> {
-  const loaded: (DevModule & { pkg: ModulePackageFile })[] = []
+export async function importModulePackages(unpacked: readonly { pkg: ModulePackageFile, dir: string, files: Record<string, Buffer> }[]): Promise<{ loaded: LoadedModulePackage[], refused: ({ name: string } & ModulePackageLeftOut)[] }> {
+  const loaded: LoadedModulePackage[] = []
   const refused: ({ name: string } & ModulePackageLeftOut)[] = []
-  for (const { pkg, dir } of unpacked) {
+  for (const { pkg, dir, files } of unpacked ) {
     let plugin: ShadeModule | undefined
     try {
       plugin = ((await import(pathToFileURL(join(dir, 'module.mjs')).href)) as { default?: ShadeModule }).default
@@ -77,7 +77,7 @@ export async function importModulePackages(unpacked: readonly { pkg: ModulePacka
       refused.push({ name: pkg.name, version: pkg.version, reason: 'contract', detail: `its module.mjs must find ${marks || 'no data migrations'} done, its signed package ${signedMarks || 'none'}; build and sign it again with shade-module build` })
       continue
     }
-    loaded.push({ plugin, dir, pkg })
+    loaded.push({ plugin, dir, pkg, files })
   }
   return { loaded, refused }
 }
@@ -97,8 +97,8 @@ function requirementsText(requires: Record<string, string>): string {
  * module: the parts its manifest sets, and for a package the SDK's names its module.mjs imports. The API logs them; a
  * deprecated name keeps working for at least one minor version, so the module's maker has time to move.
  */
-export function moduleDeprecationWarnings(plugins: readonly { plugin: ShadeModule, pkg?: ModulePackageFile }[], contract: SdkContract = SDK_CONTRACT): string[] {
-  return plugins.flatMap(({ plugin, pkg }) => deprecationWarningsOf(plugin, pkg?.files['module.mjs'], contract))
+export function moduleDeprecationWarnings(plugins: readonly { plugin: ShadeModule, pkg?: ModulePackageFile, files?: Record<string, Buffer> }[], contract: SdkContract = SDK_CONTRACT): string[] {
+  return plugins.flatMap(({ plugin, files }) => deprecationWarningsOf(plugin, files?.['module.mjs']?.toString('utf8'), contract))
 }
 
 /**
