@@ -6,9 +6,9 @@ import { recordError } from './errors.ts'
 
 /*
  * The worker's heartbeat (decision 0004 point 3, decision 0018; module platform design §4.1): each worker container
- * writes it every 10 seconds, and the admin shows a clear error on every screen when none came in for two minutes, so
- * a missing worker is never silent. There is no fallback: the `admin` container role never runs schedules itself.
- * The error log gets an entry for it once an hour, from one admin container (`reportMissingWorker`).
+ * writes it every 10 seconds, and the dash shows a clear error on every screen when none came in for two minutes, so
+ * a missing worker is never silent. There is no fallback: the `dash` container role never runs schedules itself.
+ * The error log gets an entry for it once an hour, from one dash container (`reportMissingWorker`).
  *
  * The heartbeat is one cache key, `worker:heartbeat` (`shade:cache:worker:heartbeat` on Redis): the worker that wrote
  * last and when. It lives a day, so an admin still sees when the last one came in after the workers stopped.
@@ -16,13 +16,13 @@ import { recordError } from './errors.ts'
 
 /** How often each worker writes its heartbeat. */
 export const WORKER_HEARTBEAT_EVERY_MS = 10_000
-/** The admin says background work is not running when no heartbeat came in for this long. */
+/** The dash says background work is not running when no heartbeat came in for this long. */
 export const WORKER_MISSING_AFTER_MS = 2 * 60_000
 /** How long the heartbeat key lives (it is written every 10 seconds). */
 export const WORKER_HEARTBEAT_TTL_MS = 86_400_000
 /** The cache key every worker writes. */
 export const WORKER_HEARTBEAT_KEY = 'worker:heartbeat'
-/** What the admin and the error log say. */
+/** What the dash and the error log say. */
 export const WORKER_MISSING_MESSAGE = 'Background work is not running: no worker container answers'
 
 export interface Heartbeat {
@@ -48,7 +48,7 @@ export async function workerHeartbeatFresh(cache: Cache, now = Date.now()): Prom
 }
 
 /**
- * Whether background work runs, for the admin's error on every screen: any signed-in team member may ask; the
+ * Whether background work runs, for the dash's error on every screen: any signed-in team member may ask; the
  * details (which worker, when) are for those who read the error log (admins). `here` is true on the `all` container
  * role, which runs background work in the same process: it never shows the error.
  */
@@ -63,8 +63,8 @@ export async function backgroundWorkStatus(ctx: ServiceContext, options: { here:
 }
 
 /**
- * Records "background work is not running" in the error log (source `api`), at most once an hour across the admin
- * containers, while no heartbeat came in for two minutes. Called every minute by each `admin` container, with the
+ * Records "background work is not running" in the error log (source `api`), at most once an hour across the dash
+ * containers, while no heartbeat came in for two minutes. Called every minute by each `dash` container, with the
  * system's context; true when it recorded the entry.
  */
 export async function reportMissingWorker(ctx: ServiceContext & { cache: Cache, leases: Leases }, holder: string, now = Date.now()): Promise<boolean> {

@@ -28,10 +28,10 @@ export async function waitForMigrations(runtime: { db: Database, lifecycle: Life
     if (Date.now() - started >= options.waitMs) {
       throw new Error(
         `The database is missing ${count} of the migrations this start needs (${firstPending(pending)}${count > 1 ? `, and ${count - 1} more` : ''}) `
-        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the admin container (it migrates, MIGRATE_ON_START) or run the migrations, then start this one again.`
+        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the dash container (it migrates, MIGRATE_ON_START) or run the migrations, then start this one again.`
       )
     }
-    log.info(`waiting for the database to hold ${count} migration${count === 1 ? '' : 's'} (the admin container applies them)`)
+    log.info(`waiting for the database to hold ${count} migration${count === 1 ? '' : 's'} (the dash container applies them)`)
     await new Promise(resolve => setTimeout(resolve, everyMs))
     pending = await pendingMigrations(db, sources)
   }
@@ -39,7 +39,7 @@ export async function waitForMigrations(runtime: { db: Database, lifecycle: Life
 }
 
 /**
- * Waits until the admin container switched in the module packages staged for this SHADE (batch UP2), as for the
+ * Waits until the dash container switched in the module packages staged for this SHADE (batch UP2), as for the
  * migrations: every 5 seconds, `/health` not ready meanwhile, failing with what to do when it never does. Returns early
  * when the container starts to stop.
  */
@@ -54,10 +54,10 @@ export async function waitForStagedPackages(runtime: { db: Database, lifecycle: 
     if (Date.now() - started >= options.waitMs) {
       throw new Error(
         `The staged ${staged.map(({ name, version }) => `${name} ${version}`).join(', ')} package${staged.length > 1 ? 's were' : ' was'} not switched in `
-        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the admin container (it switches them in, MIGRATE_ON_START), then start this one again.`
+        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the dash container (it switches them in, MIGRATE_ON_START), then start this one again.`
       )
     }
-    log.info(`waiting for the admin container to switch in ${staged.length} staged package${staged.length === 1 ? '' : 's'}`)
+    log.info(`waiting for the dash container to switch in ${staged.length} staged package${staged.length === 1 ? '' : 's'}`)
     await new Promise(resolve => setTimeout(resolve, everyMs))
     staged = await stagedToSwitchIn({ db })
   }

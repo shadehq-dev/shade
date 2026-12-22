@@ -29,7 +29,7 @@ import { db, own } from './data.ts'
 /*
  * Security alerts (decision 0018): rules over what core already records (the audit log, the error log, the
  * permission refusals). Each rule is registered by the part whose records it reads (`registerAlertRule`), with its
- * title and help in both admin languages: the list of rules is what the parts registered (plan F2c). A job checks the
+ * title and help in both dash languages: the list of rules is what the parts registered (plan F2c). A job checks the
  * `checked` rules every minute; a `raised` rule is raised from outside (`raiseAlert`). An alert is listed on the Errors
  * screen and emailed to every active admin, at most once per rule per hour (repeats within the hour are counted on the
  * same alert). Admins switch rules on and off in Settings; every rule is on until switched off.
@@ -323,7 +323,7 @@ const WORDS = {
 type Words = (typeof WORDS)['en']
 
 /**
- * Emails every active admin, in their own admin language: a title and lines (`compose`). True when it went out.
+ * Emails every active admin, in their own dash language: a title and lines (`compose`). True when it went out.
  * Never throws.
  */
 async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: Words, language: keyof AlertRuleText) => { title: string, items: string[] }): Promise<boolean> {
@@ -333,7 +333,7 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     if (!admins.length) return false
     const { siteName } = await readSiteSettings(ctx)
     for (const { language, to } of await languageGroups(ctx, admins)) {
-      // The title and lines are the admin's texts (English and Dutch, decision 0017); the email's language may be any.
+      // The title and lines are the dash's texts (English and Dutch, decision 0017); the email's language may be any.
       const admin = fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en'
       const { title, items } = compose(WORDS[admin], admin)
       // The wording an admin may edit (decision 0013 point 23); the title and the items stay SHADE's.

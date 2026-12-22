@@ -63,7 +63,7 @@ import { rateLimit } from '../http/middleware/protection.ts'
 import { routes } from '../http/router.ts'
 
 /**
- * The editors' API (admin role): the admin screens call these with the session cookie. Changes sent from another
+ * The editors' API (dash role): the dash screens call these with the session cookie. Changes sent from another
  * site are refused first (CSRF, login CSRF), then `ctx` is set from the session; services decide what a missing
  * actor may do (sign-in accepts it, everything else answers 401). Every group starts with the body size limit.
  *
@@ -83,7 +83,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Signing in and the editor's own account.
   personal.post('/auth/login', auth.login)
     .post('/auth/two-factor', auth.twoFactor)
-    // The owner's account, only while no team member exists and only on the admin's own address.
+    // The owner's account, only while no team member exists and only on the dash's own address.
     .get('/auth/owner-setup', auth.ownerSetup)
     .post('/auth/owner-setup', auth.createOwnerAccount)
     .post('/auth/forgot-password', auth.forgotPassword)
@@ -174,7 +174,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)
 
-  // The admin's search palette over the entries (decision 0012 point 12), and building the search index again
+  // The dash's search palette over the entries (decision 0012 point 12), and building the search index again
   // (decision 0008 point 12.4): its button and progress in Settings, admins only.
   api.group({ prefix: '/search', middleware: [moduleOn('search')] }, group => group
     .get('/entries', search.entries)
@@ -308,13 +308,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:plugin/:provider/start', moduleOAuth.start)
     .delete('/:plugin/:provider/:account', moduleOAuth.disconnect))
 
-  // Server packages (decision 0011), the restart they need and their compiled admin files (roadmap 15.3).
+  // Server packages (decision 0011), the restart they need and their compiled dash files (roadmap 15.3).
   personal.group({ prefix: '/packages/server' }, group => group
     .get('', modulePackages.index)
     .get('/dash', modulePackages.dash)
     .post('/restart', modulePackages.restart)
     .delete('/:name', modulePackages.destroy)
-    // The version kept to switch back (or forward) to (batch UP2), before the admin files' route.
+    // The version kept to switch back (or forward) to (batch UP2), before the dash files' route.
     .get('/:name/kept', modulePackages.kept)
     .post('/:name/kept', modulePackages.switchKept)
     .get('/:name/:version/*', modulePackages.file))
@@ -518,7 +518,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     // The event bus's deliveries that gave up, and sending one again (decision 0014 point 4).
     .get('/errors/deliveries', errors.deliveries)
     .post('/errors/deliveries/:id/resend', errors.resendDelivery)
-  // Whether a worker container answers (decision 0004 point 3): every admin screen asks.
+  // Whether a worker container answers (decision 0004 point 3): every dash screen asks.
   api.get('/health/worker', health.backgroundWork)
   // When the last good backup and restore rehearsal were (decision 0007 point 9.8): admins.
   api.get('/health/backups', health.backups)

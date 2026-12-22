@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { ListQuery } from '../../../../kernel/common.ts'
 
 /*
- * The error log and security alerts (decision 0018): browser-safe types and input schemas, for the API, the admin's
+ * The error log and security alerts (decision 0018): browser-safe types and input schemas, for the API, the dash's
  * Errors screen and the site's error reports.
  */
 
@@ -125,7 +125,7 @@ export type ModulePartErrorInput = z.infer<typeof ModulePartErrorInput>
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024
 
 /**
- * A security alert rule's text (its title, its help) in each admin language. The rules are registered by the parts
+ * A security alert rule's text (its title, its help) in each dash language. The rules are registered by the parts
  * whose records they read (`registerAlertRule`, errors/server/alerts.ts, plan F2c), each with its texts: there is no
  * central list.
  */
@@ -163,7 +163,7 @@ export interface SecurityAlert {
 
 /**
  * Whether background work runs (decision 0004 point 3, decision 0018): the worker container role writes a heartbeat;
- * without one for two minutes, every admin screen says so. The details are for those who read the error log.
+ * without one for two minutes, every dash screen says so. The details are for those who read the error log.
  */
 export interface BackgroundWorkStatus {
   /** False when no worker heartbeat came in for two minutes (never on the `all` container role, which runs it itself). */

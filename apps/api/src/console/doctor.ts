@@ -151,7 +151,7 @@ export function trustProxyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
   return check(name, 'ok', 'SHADE_TRUST_PROXY_IDS is off: no router in front, so every request gets its own id.')
 }
 
-/** How old a worker heartbeat may be before background work counts as not running (the admin's screens use two minutes). */
+/** How old a worker heartbeat may be before background work counts as not running (the dash's screens use two minutes). */
 const HEARTBEAT_STALE_MS = 2 * 60_000
 
 /**
@@ -177,7 +177,7 @@ export async function freshInstanceCheck(env: NodeJS.ProcessEnv, read: {
       if (await read.hasOwner()) parts.push('An owner exists.')
       else {
         const dashUrl = (env.SHADE_DASH_URL?.trim() || env.SHADE_API_URL?.trim() || '').replace(/\/+$/, '')
-        parts.push(`No owner yet: this instance is fresh. Create the owner at ${dashUrl ? `${dashUrl}/create-owner` : `the admin’s /create-owner`} (the admin container's log prints the one-time code).`)
+        parts.push(`No owner yet: this instance is fresh. Create the owner at ${dashUrl ? `${dashUrl}/create-owner` : `the dash’s /create-owner`} (the dash container's log prints the one-time code).`)
         worse('warning')
       }
     } catch (error) {
@@ -205,7 +205,7 @@ export async function freshInstanceCheck(env: NodeJS.ProcessEnv, read: {
   }
   const target = backupTargetOrigin(read.backupTargetSources?.length ? read.backupTargetSources : resolveBackupTarget({ ...env }, null))
   if (!target) {
-    parts.push('No backup target is set, so no backups are taken: set one with node console/backup-target.mjs set in the admin container, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
+    parts.push('No backup target is set, so no backups are taken: set one with node console/backup-target.mjs set in the dash container, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
     worse('warning')
   }
   return check(name, status, parts.join(' '))
@@ -221,7 +221,7 @@ export function keptCopyCheck(state: DatabaseState | Error, role: string | undef
   const copy = state.keptCopy
   if (copy && !copy.known) {
     // Only the public role is built without the backup key; anywhere else the key is missing from the environment itself.
-    if (role === 'public') return check('kept-copy', 'ok', 'Not checked in this container, which holds no backup key: run the doctor in the admin container.')
+    if (role === 'public') return check('kept-copy', 'ok', 'Not checked in this container, which holds no backup key: run the doctor in the dash container.')
     return check('kept-copy', 'ok', 'Not checked: this container environment holds no APP_SECRET or SHADE_BACKUP_KEY to check a kept copy of (see the secrets check).')
   }
   if (copy?.confirmed) return check('kept-copy', 'ok', `The owner confirmed on ${copy.confirmedAt} that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.`)
@@ -302,20 +302,20 @@ export async function sealedValuesCheck(env: NodeJS.ProcessEnv, sample: () => Pr
 }
 
 /** The public role reads no backup setting: the backup checks say so there. */
-const NOT_IN_PUBLIC = 'Not used in this container: the public role reads no backup settings (run the doctor in the admin container).'
+const NOT_IN_PUBLIC = 'Not used in this container: the public role reads no backup settings (run the doctor in the dash container).'
 
 /** The backup key is there and usable when backups are on (SHADE_BACKUP_URL); a warning while they are off. */
 export function backupKeyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
   if (roleOf(env) === 'public') return check('backup-key', 'ok', NOT_IN_PUBLIC)
   if (!env.SHADE_BACKUP_URL?.trim()) return check('backup-key', 'warning', 'Backups are off: SHADE_BACKUP_URL is not set, so no backups are taken and none needs SHADE_BACKUP_KEY.')
   const key = readBackupKey(env)
-  if (!key) return check('backup-key', 'failed', 'Backups are on but SHADE_BACKUP_KEY is not set: set it on the admin and worker containers (openssl rand -base64 32), and keep it apart from the bucket.')
+  if (!key) return check('backup-key', 'failed', 'Backups are on but SHADE_BACKUP_KEY is not set: set it on the dash and worker containers (openssl rand -base64 32), and keep it apart from the bucket.')
   try {
     parseBackupKey(key)
   } catch {
     return check('backup-key', 'failed', 'SHADE_BACKUP_KEY is not 32 bytes in base64 (openssl rand -base64 32).')
   }
-  return check('backup-key', 'ok', 'SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.')
+  return check('backup-key', 'ok', 'SHADE_BACKUP_KEY is set for the backups: give the dash and worker containers the same one.')
 }
 
 /**
@@ -329,7 +329,7 @@ export function backupTargetCheck(env: NodeJS.ProcessEnv, sources: readonly Back
   if (problem) return check('backup-target', 'failed', problem)
   const found = sources.length ? sources : resolveBackupTarget({ ...env }, null)
   const origin = backupTargetOrigin(found)
-  if (!origin) return check('backup-target', 'ok', 'No backup target: set one in the admin container with node console/backup-target.mjs set, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
+  if (!origin) return check('backup-target', 'ok', 'No backup target: set one in the dash container with node console/backup-target.mjs set, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
   const names = (from: BackupTargetOrigin) => found.filter(source => source.origin === from).map(source => source.name).join(', ')
   const parts = [
     ...origin !== 'environment' ? [`from the backup-target command's file: ${names('file')}`] : [],
@@ -346,7 +346,7 @@ function isLocalHost(hostname: string): boolean {
 /**
  * The account API answers on the address visitors use (SHADE_ACCOUNT_URL, else SHADE_API_URL): a browser's preflight for
  * the account session, which only the public role answers (204, with the methods it allows) and no database is read for. A 404 means the proxy sends
- * the account API to a container that does not serve it (the admin), or on without its prefix. Skipped, with a note,
+ * the account API to a container that does not serve it (the dash), or on without its prefix. Skipped, with a note,
  * when no address is set or it is this machine's own.
  */
 export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable<DoctorDeps['askOutside']>): Promise<DoctorCheck> {
@@ -367,7 +367,7 @@ export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable
     return check(name, 'warning', `Could not reach ${url}: ${error instanceof Error ? error.message : String(error)}. Visitors' forms and sign-in need it to answer; from inside the server it may only be that the address does not resolve there.`)
   }
   const { status } = answer
-  if (status === 404) return check(name, 'failed', `${url} answers 404: the proxy sends ${ACCOUNT_API_PREFIX} to the admin container, which does not serve it, or strips the prefix on the way to the admin. Send ${ACCOUNT_API_PREFIX}/* to the public container, with its prefix kept.`)
+  if (status === 404) return check(name, 'failed', `${url} answers 404: the proxy sends ${ACCOUNT_API_PREFIX} to the dash container, which does not serve it, or strips the prefix on the way to the dash. Send ${ACCOUNT_API_PREFIX}/* to the public container, with its prefix kept.`)
   if (status >= 500) return check(name, 'warning', `${url} answers ${status}: SHADE is starting, in maintenance or not ready, or the proxy has no healthy container to send it to. Try again in a moment.`)
   if (status !== 204 || !answer.allowsMethods) return check(name, 'warning', `${url} answered ${status}, not as SHADE's account API does (a redirect, an access gate or another server).`)
   return check(name, 'ok', `${ACCOUNT_API_PREFIX} answers on ${address}.`)
@@ -411,11 +411,11 @@ export function rowSecurityCheck(state: DatabaseState | Error): DoctorCheck {
   if (!missing.length && !state.narrowViews.length) return check('row-security', 'ok', 'Every table has row-level security on.')
   if (!missing.length) {
     return check('row-security', 'failed', `The narrow views plugins read accounts through are not as made: ${state.narrowViews.join('; ')}. `
-      + 'Run node console/migrate.mjs in the admin container, or start it with MIGRATE_ON_START: the owner makes them again after the migrations.')
+      + 'Run node console/migrate.mjs in the dash container, or start it with MIGRATE_ON_START: the owner makes them again after the migrations.')
   }
   const shown = missing.slice(0, 5).join(', ') + (missing.length > 5 ? `, and ${missing.length - 5} more` : '')
   return check('row-security', 'failed', `Row-level security is off on ${missing.length === 1 ? 'a table' : `${missing.length} tables`} (${shown}): the API refuses to start. `
-    + 'Run node console/migrate.mjs in the admin container, or start it with MIGRATE_ON_START: the owner switches it on after the migrations.')
+    + 'Run node console/migrate.mjs in the dash container, or start it with MIGRATE_ON_START: the owner switches it on after the migrations.')
 }
 
 /** Core's migrations are all applied; failed with the pending ones and how to apply them. */
@@ -424,7 +424,7 @@ export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
   const pending = state.pendingCore
   if (!pending.length) return check('migrations', 'ok', 'Core\'s migrations are applied.')
   return check('migrations', 'failed', `${pending.length} of core's migrations ${pending.length === 1 ? 'is' : 'are'} pending (${pending.join(', ')}). `
-    + 'Start the admin container with MIGRATE_ON_START, or run node console/migrate.mjs in it; the modules\' migrations follow when SHADE starts.')
+    + 'Start the dash container with MIGRATE_ON_START, or run node console/migrate.mjs in it; the modules\' migrations follow when SHADE starts.')
 }
 
 /** The last upgrade the database recorded, for information: when, to which version and by which container. */

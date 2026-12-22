@@ -114,7 +114,7 @@ describe('waitForStagedPackages (batch UP2)', () => {
       await test.owner.insert(moduleStagedPackages).values({ name: 'shop', version: '2.0.0', package: stored('^99.0.0'), signedBy: 'rg-digital', accepted: {} })
       await waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })
       await test.owner.update(moduleStagedPackages).set({ package: stored('*') })
-      await expect(waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })).rejects.toThrow('The staged shop 2.0.0 package was not switched in after waiting 0 seconds. Start the admin container')
+      await expect(waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })).rejects.toThrow('The staged shop 2.0.0 package was not switched in after waiting 0 seconds. Start the dash container')
     } finally {
       info.mockRestore()
     }

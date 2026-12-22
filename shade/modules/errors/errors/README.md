@@ -24,7 +24,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `test_…`, `sk_live_…`, `sk_test_…` out), `cleanPath`, `describeError` (anything thrown), `topFrames` (V8 and
     Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
     build hashes) and `fingerprint` (source, module, name and the top five frames, or the message with ids and numbers
-    taken out; and `group`, when a report keeps groups of its own: a module's dash part, `admin-part widget <id>`).
+    taken out; and `group`, when a report keeps groups of its own: a module's dash part, `dash-part widget <id>`).
   - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws; writes the event
     `errors.error.reported` with the error, outside any chain of events, heard immediately only), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
@@ -116,8 +116,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     packages left out and untrusted modules that do not load (`package:<name>`), a catalog that does not load (`api`), a
     sandbox sync that fails.
   - `apps/api/src/bootstrap/worker.ts` — the worker container role: `alertsSchedule(runtime.db)` with the other core
-    schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
-    worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers
+    schedules; on the `dash` container role, `watchForWorker`, which records *Background work is not running: no
+    worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the dash containers
     while no worker heartbeat came in for two minutes (`reportMissingWorker`,
     `shade/modules/errors/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0004 point 14), and
     `workerHeartbeatFresh` tells `restore --replace` that an instance still runs; `lastWorkerHeartbeat` gives the System status
@@ -128,7 +128,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `apps/api/src/http/controllers/errors.ts`, routes in `routes/api.ts` (session, admin role):
     `GET /api/errors` (status, source, search, page), `PUT /api/errors/:id/resolved`, `GET /api/errors/alerts`,
     `GET` and `PATCH /api/errors/alert-rules` (the rules sent); `GET /api/health/worker` (`backgroundWorkStatus`, any signed-in team
-    member, the details for admins), which the admin shell's `BackgroundWorkAlert.vue` asks every minute.
+    member, the details for admins), which the dash shell's `BackgroundWorkAlert.vue` asks every minute.
   - `POST /api/errors/module-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a module's dashboard
     widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then

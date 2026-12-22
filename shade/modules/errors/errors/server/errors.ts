@@ -54,7 +54,7 @@ export interface ErrorReport {
   reported?: ErrorAuthor
   /**
    * Keeps the report in groups of its own: part of the fingerprint. A module's dash part reported from a browser
-   * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the module's server code made.
+   * (`dash-part widget notes`), so it never lands in, overwrites or reopens a group the module's server code made.
    */
   group?: string
   /** The site build a site's report came from (`SiteErrorInput.release`); not part of the fingerprint. */
@@ -225,7 +225,7 @@ export async function reportModulePartError(
     error: { name: report.name || 'Error', message: report.message, stack: report.stack },
     request: { path: report.path },
     reported: 'browser',
-    group: `admin-part ${scope}`
+    group: `dash-part ${scope}`
   }
   const [known] = await db(ctx).select({ id: errorLog.id }).from(errorLog)
     .where(and(eq(errorLog.fingerprint, prepare(part, now).print), eq(errorLog.reported, 'browser'), eq(errorLog.scope, scope)))
