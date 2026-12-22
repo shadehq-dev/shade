@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { createDb } from '@shadestack/core/db'
 import { testDatabaseUrl } from '../scripts/test-database.mjs'
@@ -65,14 +66,27 @@ export async function createTeamMember(request: APIRequestContext, member: TeamM
 }
 
 /**
- * The sign-in rate limit counts per address (`apps/api/src/http/limits.ts`), and every worker signs in from the same
- * one: under parallel workers the limit is reached and a sign-in stays on /login. So the sign-in request leaves from
- * an address of the worker's own (TEST-NET-2, by its parallel index), as roles.spec and slots.spec give theirs; a
- * context that names an address of its own keeps it. Only the browser tests' requests change, never the limit.
+ * The sign-in rate limit counts per address (`apps/api/src/http/limits.ts`, `teamSignIn`): ten sign-in steps an
+ * address may make in a quarter hour, and a refused step (429) leaves the page on /login. Every worker signs in from
+ * the machine's own address, so the suite would exhaust it at once; each test therefore signs in from an address of
+ * its own, in the IPv6 documentation range (2001:db8::/32, RFC 3849, never routed), derived from the test's id,
+ * repeat, retry and worker, so no two executions share one and the suite's sign-ins never add up on a single
+ * address. One address per execution, not per worker: a worker runs many specs and their sign-ins once shared its
+ * address, which CI's two-worker dash shards exhausted (runs 50988131199 and 50986484189 refused the security
+ * specs' sign-ins with 429). Every endpoint that carries the per-address budget is covered, not only the password
+ * sign-in: the code check, the passkey ceremony, the password links and the identity providers are limited the same
+ * way (`apps/api/src/http/controllers/auth.ts`, `signInLimit` and `PASSKEY_SIGN_IN_LIMITS`). A context that names an
+ * address of its own (`extraHTTPHeaders`, as roles.spec and slots.spec do) keeps it. Only the browser tests'
+ * requests change, never the limit.
  */
-async function fromWorkerAddress(page: Page) {
-  const address = `198.51.100.${10 + test.info().parallelIndex}`
-  await page.route('**/api/auth/login', async (route) => {
+async function fromTestAddress(page: Page) {
+  const info = test.info()
+  const digest = createHash('sha256').update([info.testId, info.repeatEachIndex, info.retry, info.parallelIndex].join(':')).digest()
+  const group = (offset: number) => digest.readUInt16BE(offset).toString(16)
+  // The limit counts an IPv6 address by its /64 (`apps/api/src/http/client-ip.ts`), so the first four groups carry
+  // the distinction between executions.
+  const address = `2001:db8:${group(0)}:${group(2)}::${group(4)}`
+  await page.route(/\/api\/auth\/(login|two-factor|owner-setup|forgot-password|reset-password|confirm-email|oidc\/|callback\/|passkey\/generate-authenticate-options|passkey\/verify-authentication)/, async (route) => {
     const headers = route.request().headers()
     await route.fallback({ headers: headers['x-forwarded-for'] ? headers : { ...headers, 'x-forwarded-for': address } })
   })
@@ -84,7 +98,7 @@ async function fromWorkerAddress(page: Page) {
  * base URL is another (a site's tests).
  */
 export async function signIn(page: Page, email: string, password: string, options: { stays?: boolean, at?: string } = {}) {
-  await fromWorkerAddress(page)
+  await fromTestAddress(page)
   await page.goto(`${options.at ?? ''}/login`)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
