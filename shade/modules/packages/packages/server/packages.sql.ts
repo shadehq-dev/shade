@@ -1,18 +1,38 @@
-import { jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { customType, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../team/team/server/index.ts'
 import { moduleApprovals } from './approvals.sql.ts'
 
+/** A file's bytes as a Buffer (Postgres BYTEA). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea'
+})
+
+/**
+ * The bytes of every file of every server package, keyed by their SHA-256 (hex). A file identical across packages
+ * and versions is stored once: the manifest in `module_packages` names the hash, this table holds the bytes.
+ * Content-addressable, so an update stores only what changed and two modules sharing a file share its row.
+ */
+export const moduleFiles = pgTable('module_files', {
+  /** The SHA-256 of the content, as 64 lowercase hex characters. */
+  hash: text('hash').primaryKey(),
+  content: bytea('content').notNull(),
+  /** The content's size in bytes (the manifest names it too; kept here for queries without reading the bytes). */
+  size: integer('size').notNull(),
+  createdAt: createdAt()
+})
+
 /**
  * Server packages of trusted modules (decision 0011): signed by a trusted key or approved by an admin (point 6), loaded
  * by the API at start.
- * `package` is the file as it was signed, signature included, so every start checks it again (a key taken out of
- * SHADE_TRUSTED_MODULE_KEYS stops its packages from loading). Their switch and settings are rows of `modules`.
+ * `package` is the manifest as it was signed, signature included (format 3: files by content hash, their bytes in
+ * `module_files`), so every start checks it again (a key taken out of SHADE_TRUSTED_MODULE_KEYS stops its packages
+ * from loading). Their switch and settings are rows of `modules`.
  */
 export const modulePackages = pgTable('module_packages', {
   name: text('name').primaryKey(),
   version: text('version').notNull(),
-  /** The whole package file (ModulePackageFile), as signed. */
+  /** The package manifest (ModulePackageFile, format 3), as signed. File bytes are in `module_files`. */
   package: jsonb('package').$type<Record<string, unknown>>().notNull(),
   /** The trusted key it was signed with; null for an approved package. */
   signedBy: text('signed_by'),
@@ -42,7 +62,7 @@ export const modulePackages = pgTable('module_packages', {
 export const moduleStagedPackages = pgTable('module_staged_packages', {
   name: text('name').primaryKey(),
   version: text('version').notNull(),
-  /** The whole package file (ModulePackageFile), as signed. */
+  /** The package manifest (ModulePackageFile, format 3), as signed. */
   package: jsonb('package').$type<Record<string, unknown>>().notNull(),
   signedBy: text('signed_by').notNull(),
   /** What the admin agreed to (`PackageConsentInput`): its capabilities' states are recorded from it when it switches in. */
@@ -58,7 +78,7 @@ export const moduleStagedPackages = pgTable('module_staged_packages', {
 export const modulePreviousPackages = pgTable('module_previous_packages', {
   name: text('name').primaryKey(),
   version: text('version').notNull(),
-  /** The whole package file (ModulePackageFile), as signed or approved. */
+  /** The package manifest (ModulePackageFile, format 3), as signed or approved. */
   package: jsonb('package').$type<Record<string, unknown>>().notNull(),
   signedBy: text('signed_by'),
   approvalId: uuid('approval_id').references(() => moduleApprovals.id, { onDelete: 'set null' }),
