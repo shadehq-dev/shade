@@ -11,10 +11,11 @@ import { assertCan, assertSignedIn } from '../../../../kernel/permissions.ts'
 import { packageHash } from '../../../../kernel/modules/signing.ts'
 import { hitRateLimit } from '../../../../kernel/protection/protection.ts'
 import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMemberNames, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../../team/team/server/index.ts'
-import type { ModulePackageFile } from '../shared/packages.ts'
+import { ModulePackageFile } from '../shared/packages.ts'
 import { ApproveModuleInput, ReauthenticateForApprovalInput, type AdvisoryList, type ApprovalChecks, type PendingApproval, type SecondFactors } from '../shared/trust.ts'
 import { SHIPPED_ADVISORIES } from './advisories.ts'
 import { approvalChecks } from './approval-checks.ts'
+import { resolvePackage, storeFiles } from './file-store.ts'
 import { moduleApprovals, modulePackagePending } from './approvals.sql.ts'
 import { assertNoUntrustedNamed, checkConsent, packageProblems, storePackage, summaryOf, type ModulePackageSummary } from './packages.ts'
 import { modulePackages } from './packages.sql.ts'
@@ -101,8 +102,8 @@ function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts
 const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'module-packages')
 
 /** A pending row's package, checked again as at upload (a stored row is never trusted to still be one). */
-function pendingPackage(row: typeof modulePackagePending.$inferSelect): ModulePackageFile {
-  const checked = packageProblems(row.package)
+function pendingPackage(row: typeof modulePackagePending.$inferSelect, moduleMjs?: string): ModulePackageFile {
+  const checked = packageProblems(row.package, { moduleMjs })
   if ('error' in checked) throw checked.error
   return checked.pkg
 }
@@ -117,12 +118,13 @@ function pendingPackage(row: typeof modulePackagePending.$inferSelect): ModulePa
  * - VALIDATION for a package a trusted key signed: it is installed, not approved.
  * - Audit `packages.approval-requested` with the version and hash.
  */
-export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSetting, file: unknown): Promise<PendingApproval> {
+export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSetting, file: unknown, fileContents: ReadonlyMap<string, Buffer>): Promise<PendingApproval> {
   assertApprovals(ctx, setting)
   if (file && typeof file === 'object' && (file as { format?: unknown }).format === 1) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'format', message: 'A sandbox package always runs untrusted: install it under Untrusted modules. Only server packages are approved', key: 'packages.errors.sandboxNotApproved' }])
   }
-  const checked = packageProblems(file)
+  const moduleMjs = fileContents.get('module.mjs')?.toString('utf8')
+  const checked = packageProblems(file, { moduleMjs })
   if ('error' in checked) throw checked.error
   const { pkg } = checked
   const whole = file as Record<string, unknown>
@@ -141,6 +143,8 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     const tx = db(inTx)
     await lockPackages(tx)
     await assertNoUntrustedNamed(tx, pkg.name)
+    // Store the file bytes in module_files, keyed by content hash; the pending row holds the manifest.
+    await storeFiles(tx, fileContents)
     const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(modulePackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: modulePackagePending.name, set: values }).returning()
@@ -153,7 +157,8 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     })
     return stored!
   })
-  return pendingView(db(ctx), row, approvalChecks(row.package, SHIPPED_ADVISORIES))
+  const resolved = await resolvePackage(db(ctx), pkg)
+  return pendingView(db(ctx), row, approvalChecks(row.package, SHIPPED_ADVISORIES, resolved.files['module.mjs']?.toString('utf8') ?? ''))
 }
 
 async function pendingView(db: DbOrTx, row: typeof modulePackagePending.$inferSelect, checks: ApprovalChecks): Promise<PendingApproval> {
@@ -174,7 +179,9 @@ export async function listPendingApprovals(ctx: ServiceContext, setting: Approva
   assertApprovals(ctx, setting)
   const rows = await db(ctx).select().from(modulePackagePending).orderBy(modulePackagePending.name)
   return Promise.all(rows.map(async (row) => {
-    const checks = approvalChecks(row.package, SHIPPED_ADVISORIES)
+    const pkg = ModulePackageFile.parse(row.package)
+    const resolved = await resolvePackage(db(ctx), pkg)
+    const checks = approvalChecks(row.package, SHIPPED_ADVISORIES, resolved.files['module.mjs']?.toString('utf8') ?? '')
     return { ...await pendingView(db(ctx), row, checks), checks }
   }))
 }
@@ -201,11 +208,13 @@ export async function approvalReview(ctx: ServiceContext, setting: ApprovalSetti
   assertApprovals(ctx, setting)
   const [row] = await db(ctx).select().from(modulePackagePending).where(eq(modulePackagePending.name, name))
   if (!row) throw notFound({ key: 'packages.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
-  const checks = approvalChecks(row.package, advisories)
+  const pendingPkg = ModulePackageFile.parse(row.package)
+  const resolved = await resolvePackage(db(ctx), pendingPkg)
+  const checks = approvalChecks(row.package, advisories, resolved.files['module.mjs']?.toString('utf8') ?? '')
   let summary: ModulePackageSummary | null = null
   const problems: string[] = []
   try {
-    summary = await summaryOf(db(ctx), pendingPackage(row), null)
+    summary = await summaryOf(db(ctx), pendingPackage(row, resolved.files['module.mjs']?.toString('utf8')), null)
   } catch (error) {
     if (!(error instanceof ShadeError)) throw error
     problems.push(...(error.issues?.length ? error.issues.map(issue => issue.message) : [error.message]))
@@ -307,12 +316,15 @@ export async function approveModulePackage(ctx: ServiceContext, setting: Approva
   const [waiting] = await db(ctx).select().from(modulePackagePending).where(eq(modulePackagePending.name, name))
   if (!waiting) throw notFound({ key: 'packages.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
   if (waiting.hash !== hash) throw conflict({ key: 'packages.errors.uploadReplaced' }, 'A newer upload of this package replaced the one you reviewed: review it again')
-  const checks = approvalChecks(waiting.package, SHIPPED_ADVISORIES)
+  const waitingPkg = ModulePackageFile.parse(waiting.package)
+  const waitingResolved = await resolvePackage(db(ctx), waitingPkg)
+  const waitingModuleMjs = waitingResolved.files['module.mjs']?.toString('utf8') ?? ''
+  const checks = approvalChecks(waiting.package, SHIPPED_ADVISORIES, waitingModuleMjs)
   const unread = checks.findings.filter(finding => !acknowledged.includes(finding.id))
   if (unread.length) throw validation({ key: 'packages.errors.acknowledgeFindings' }, 'Acknowledge every finding of the checks', unread.map(finding => ({ path: 'acknowledged', message: `Not acknowledged: ${finding.id}` })))
   // The consent and what it builds on, before the ticket is taken (read only; checked again under the lock): a consent
   // item left unticked doesn't cost the admin a sign-in again.
-  await checkConsent(db(ctx), pendingPackage(waiting), null, accepted)
+  await checkConsent(db(ctx), pendingPackage(waiting, waitingModuleMjs), null, accepted)
 
   const sessionId = await identity.sessionId()
   const bound = await (ctx.cache ?? null)?.take<Ticket>(ticketKey(ticket))
@@ -327,11 +339,11 @@ export async function approveModulePackage(ctx: ServiceContext, setting: Approva
     const [row] = await tx.select().from(modulePackagePending).where(eq(modulePackagePending.name, name))
     if (!row) throw notFound({ key: 'packages.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
     if (row.hash !== hash) throw conflict({ key: 'packages.errors.uploadReplaced' }, 'A newer upload of this package replaced the one you reviewed: review it again')
-    const pkg = pendingPackage(row)
+    const pkg = pendingPackage(row, waitingModuleMjs)
     const [approval] = await tx.insert(moduleApprovals)
       .values({ name, version: pkg.version, hash, checks, approvedBy: teamMemberIdOf(ctx) })
       .returning({ id: moduleApprovals.id })
-    const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, signedBy: null, approvalId: approval!.id, accepted })
+    const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, fileContents: new Map(Object.entries(waitingResolved.files)), signedBy: null, approvalId: approval!.id, accepted })
     await tx.delete(modulePackagePending).where(eq(modulePackagePending.name, name))
     await recordAudit(withDb(ctx, tx), ctx, {
       action: 'packages.approve',

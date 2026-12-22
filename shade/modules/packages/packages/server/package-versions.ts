@@ -15,6 +15,7 @@ import { packageCapabilities, ModulePackageFile, type InstalledModulePackage, ty
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { approvalsForTrust, checkConsent, checkedPackage, detailOf, keepReplaced, listInstalledPackages, requirementsOf, summaryOf } from './packages.ts'
+import { resolvePackage } from './file-store.ts'
 import { modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import type { TrustedModuleKey } from './signatures.ts'
 import type { ReleaseKey } from '../../../../kernel/modules/release-keys.ts'
@@ -129,7 +130,8 @@ async function keptProblem(db: Database, kept: PreviousRow, installed: Installed
     if (!isShadeError(error)) throw error
     return detailOf(error)
   }
-  const carried = new Set(packageJournal(checked.pkg).map(entry => entry.when))
+  const keptResolved = await resolvePackage(db, checked.pkg)
+  const carried = new Set(packageJournal(keptResolved.files).map(entry => entry.when))
   const unknown = [...await appliedStamps(db, moduleMigrationsTable(kept.name))].filter(stamp => !carried.has(stamp))
   if (unknown.length) return `${installed.version} changed the module's tables in ${unknown.length === 1 ? 'a migration' : `${unknown.length} migrations`} ${kept.version} doesn't have`
   const ran = await moduleDataMigrationsRunSince(db, kept.name, installed.updatedAt)
