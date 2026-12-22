@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { generateModuleKeys } from '../../shade/modules/packages/packages/server/signatures.ts'
 import { ModulePackageFile } from '../../shade/modules/packages/packages/shared/packages.ts'
-import { signModulePackage } from '../../shade/module-sdk/tools/package.ts'
+import { signModulePackage, transportOf } from '../../shade/module-sdk/tools/package.ts'
 
 /*
  * Makes the e2e tests' packages of modules that build on other modules (decision 0012), signed with a new key whose
@@ -25,8 +26,10 @@ const packages = [
   { name: 'needs-probe', version: '0.1.0', requires: { 'absent-probe': '^1.0.0' } }
 ]
 for (const { name, version, requires, capabilities = {}, uses = [] } of packages) {
+  const code = Buffer.from(manifest({ name, version, ...(requires ? { requires } : {}) }), 'utf8')
+  const hash = createHash('sha256').update(code).digest('hex')
   const pkg = ModulePackageFile.parse({
-    format: 2,
+    format: 3,
     name,
     version,
     shade: '*',
@@ -35,10 +38,12 @@ for (const { name, version, requires, capabilities = {}, uses = [] } of packages
     capabilities,
     uses,
     dashPlaces: {},
-    files: { 'module.mjs': manifest({ name, version, ...(requires ? { requires } : {}) }) }
+    files: [{ path: 'module.mjs', hash, size: code.length }]
   })
+  const signed = signModulePackage(pkg, keys.privateKeyPem, 'shade-tests-requires')
+  const transport = transportOf({ manifest: signed, files: new Map([['module.mjs', code]]) })
   const file = join(repo, `e2e/fixtures/${name}-${version}.shade-module.json`)
-  writeFileSync(file, `${JSON.stringify(signModulePackage(pkg, keys.privateKeyPem, 'shade-tests-requires'), null, 2)}\n`)
+  writeFileSync(file, `${JSON.stringify(transport, null, 2)}\n`)
   console.info(file)
 }
 console.info(`For e2e/fixtures/trusted-keys.ts: REQUIRES_TEST_KEY = 'shade-tests-requires=${keys.publicKey}'`)

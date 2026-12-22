@@ -16,6 +16,7 @@ import { createTeamMember, log, registerServicePortsFor, trace, SYSTEM_ACTOR_ID,
 import { createDb } from '@shadestack/core/db'
 import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
+import { fromTransport, type ModulePackageTransport } from '../shade/module-sdk/tools/package.ts'
 import { startFakeHost } from './fake-host.ts'
 import { PACKAGE_TEST_KEY, RELEASE_TEST_PUBLIC_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
 import { e2eModuleFolders, installE2eModules, packE2eModules, type E2eModule } from './modules.ts'
@@ -70,16 +71,29 @@ async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise
     get rebuild() { return unavailable() }
   })
   try {
+    /** Inserts a transport-format package: its files in module_package_files, then the manifest in module_packages. */
+    const insertPackage = async (fixture: string, name: string, version: string, signedBy: string, manifestOverride?: Record<string, unknown>) => {
+      const transport = JSON.parse(readFileSync(`${root}e2e/fixtures/${fixture}`, 'utf8')) as ModulePackageTransport
+      const { manifest, files } = fromTransport(transport)
+      for (const ref of manifest.files) {
+        const content = files.get(ref.path)!
+        await db.insert(tables.modulePackageFiles).values({ hash: ref.hash, content, size: content.length }).onConflictDoNothing()
+      }
+      await db.insert(tables.modulePackages).values({
+        name,
+        version,
+        package: { ...manifest, ...manifestOverride } as unknown as Record<string, unknown>,
+        signedBy
+      })
+    }
     // A trusted module's server package (decision 0011), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
-    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-module.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
+    await insertPackage('dev-probe-0.0.1.shade-module.json', 'dev-probe', '0.0.1', 'shade-tests-packages')
     await db.insert(tables.modules).values({ name: 'dev-probe', enabled: true, settings: {} })
     // And one changed after it was signed (renamed): the API leaves it out at start, and the Modules screen says why.
-    await db.insert(tables.modulePackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
+    await insertPackage('dev-probe-0.0.1.shade-module.json', 'tampered-probe', '0.0.1', 'shade-tests-packages', { name: 'tampered-probe' })
     // And one that builds on a module that is not installed (decision 0012): the API leaves it out at start too.
-    const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-module.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.modulePackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
+    await insertPackage('needs-probe-0.1.0.shade-module.json', 'needs-probe', '0.1.0', 'shade-tests-requires')
     // A module repository's browser tests: its own package (SHADE_E2E_MODULES, modules.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for
     // the content screens; its account-probe fixture,

@@ -147,10 +147,11 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(panel.getByTestId('module-packages-restart')).toHaveCount(0)
 
   // A package changed after it was signed is refused, and nothing is installed.
+  const tamperedTransport = JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-module.json'), 'utf8')) as { manifest: Record<string, unknown>, files: Record<string, string> }
   await panel.getByTestId('module-packages-file').setInputFiles({
     name: 'tampered.shade-module.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-module.json'), 'utf8')) as object, description: 'Changed' }))
+    buffer: Buffer.from(JSON.stringify({ manifest: { ...tamperedTransport.manifest, description: 'Changed' }, files: tamperedTransport.files }))
   })
   await expect(toasts(page).getByText('This is not a SHADE server package', { exact: true })).toBeVisible()
 

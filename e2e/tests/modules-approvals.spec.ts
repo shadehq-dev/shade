@@ -15,11 +15,12 @@ const SIGNED_OUT = { cookies: [], origins: [] }
 
 /**
  * A server package nobody signed: the signed fixture, renamed and without its signature, and without the list of what
- * it bundles, so the review says that is unknown.
+ * it bundles, so the review says that is unknown. Format 3 transport: `{ manifest, files }`.
  */
 function unsignedPackage(): Record<string, unknown> {
-  const { signature: _signature, bundled: _bundled, ...file } = JSON.parse(readFileSync('fixtures/dev-probe-0.0.2.shade-module.json', 'utf8')) as Record<string, unknown>
-  return { ...file, name: 'approve-probe', description: 'A package nobody signed' }
+  const transport = JSON.parse(readFileSync('fixtures/dev-probe-0.0.2.shade-module.json', 'utf8')) as { manifest: Record<string, unknown>, files: Record<string, string> }
+  const { signature: _signature, bundled: _bundled, ...manifest } = transport.manifest
+  return { manifest: { ...manifest, name: 'approve-probe', description: 'A package nobody signed' }, files: transport.files }
 }
 
 test('approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0011)', async ({ page, browser }) => {
