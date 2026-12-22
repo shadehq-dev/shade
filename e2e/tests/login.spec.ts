@@ -42,7 +42,7 @@ test.describe('login', () => {
   })
 
   test('rejects a wrong password', async ({ page }) => {
-    await signIn(page, process.env.E2E_ADMIN_EMAIL!, 'not-the-password', { stays: true })
+    await signIn(page, process.env.E2E_DASH_EMAIL!, 'not-the-password', { stays: true })
     await expect(page.getByText('Invalid email or password')).toBeVisible()
     await expect(page).toHaveURL(/\/login/)
     await expectAccessible(page)

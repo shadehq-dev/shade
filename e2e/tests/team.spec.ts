@@ -3,15 +3,15 @@ import { createTeamMember, setUpEmail, signIn } from '../helpers.ts'
 
 test('lists admins, editors and AI team members on separate tabs', async ({ page }) => {
   await page.goto('/team')
-  await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeVisible()
+  await expect(page.getByRole('cell', { name: process.env.E2E_DASH_EMAIL! })).toBeVisible()
 
   await page.getByRole('tab', { name: 'Editors' }).click()
   await expect(page).toHaveURL(/role=editor/)
-  await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeHidden()
+  await expect(page.getByRole('cell', { name: process.env.E2E_DASH_EMAIL! })).toBeHidden()
 
   await page.getByRole('tab', { name: 'AI team members' }).click()
   await expect(page).toHaveURL(/role=ai/)
-  await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeHidden()
+  await expect(page.getByRole('cell', { name: process.env.E2E_DASH_EMAIL! })).toBeHidden()
 })
 
 test('creates an editor from the Editors tab', async ({ page }) => {
@@ -64,7 +64,7 @@ test('invites a new user right away, unless a password is given (decision 16)', 
 
 test('locks the role on your own row', async ({ page }) => {
   await page.goto('/team')
-  const row = page.getByRole('row').filter({ hasText: process.env.E2E_ADMIN_EMAIL! })
+  const row = page.getByRole('row').filter({ hasText: process.env.E2E_DASH_EMAIL! })
   await row.getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   const modal = page.getByRole('dialog', { name: 'Edit team member' })
@@ -133,7 +133,7 @@ test('says when someone else changed the team member meanwhile, and saves only w
 
 test('shows admins the identity providers set in the environment, read-only (decision 0009 point 10)', async ({ page }) => {
   await page.goto('/team')
-  await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeVisible()
+  await expect(page.getByRole('cell', { name: process.env.E2E_DASH_EMAIL! })).toBeVisible()
   // None is set on the test instance: no card.
   await expect(page.getByRole('heading', { name: 'Sign-in through identity providers' })).toHaveCount(0)
 

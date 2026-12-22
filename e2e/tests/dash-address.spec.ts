@@ -25,7 +25,7 @@ test.afterAll(() => stopServer?.())
 test('leads to the admin\'s own address, signs in there, and keeps the session on its host', async ({ page }) => {
   await page.goto(`${API}/login`)
   await expect(page).toHaveURL(`${ADMIN}/login`)
-  await page.getByLabel('Email').fill(process.env.E2E_ADMIN_EMAIL!)
+  await page.getByLabel('Email').fill(process.env.E2E_DASH_EMAIL!)
   await page.getByLabel('Password').fill(process.env.E2E_ADMIN_PASSWORD!)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)

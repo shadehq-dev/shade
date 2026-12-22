@@ -54,7 +54,7 @@ test('a lead sees only the members of the roles it manages on the Team screen, a
   await expect(lea.getByRole('cell', { name: helper })).toBeVisible()
   await expect(lea.getByRole('cell', { name: lead })).toBeVisible()
   await expect(lea.getByRole('cell', { name: editor })).toHaveCount(0)
-  await expect(lea.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toHaveCount(0)
+  await expect(lea.getByRole('cell', { name: process.env.E2E_DASH_EMAIL! })).toHaveCount(0)
   await expect(lea.getByRole('tab', { name: 'Admins' })).toHaveCount(0)
 
   // She invites a helper: no role to choose beyond those she manages, no password.

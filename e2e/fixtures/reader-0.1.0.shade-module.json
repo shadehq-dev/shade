@@ -1,23 +1,32 @@
 {
-  "format": 2,
-  "name": "reader",
-  "version": "0.1.0",
-  "shade": "*",
-  "description": "For the e2e tests of decision 0012",
-  "requires": {
-    "shelf": "^1.0.0"
+  "manifest": {
+    "format": 3,
+    "name": "reader",
+    "version": "0.1.0",
+    "shade": "*",
+    "description": "For the e2e tests of decision 0012",
+    "requires": {
+      "shelf": "^1.0.0"
+    },
+    "capabilities": {},
+    "uses": [
+      "collections.shelf-items.create",
+      "collections.shelf-items.read"
+    ],
+    "dashPlaces": {},
+    "files": [
+      {
+        "path": "module.mjs",
+        "hash": "c90fbdebf728f4600cf7ec54b3e7e46e76aa29403ef049b1556763e5bdff489b",
+        "size": 144
+      }
+    ],
+    "signature": {
+      "key": "shade-tests-requires",
+      "value": "dAHLSNwdGST3gOQEtE8g+7B4Ug8lxBf8ZRQo94eizJLFtq9vo0ebH1DkuI75xMnxe/184ibnkVnIQHIaE0EaCg=="
+    }
   },
-  "capabilities": {},
-  "uses": [
-    "collections.shelf-items.create",
-    "collections.shelf-items.read"
-  ],
-  "dashPlaces": {},
   "files": {
-    "module.mjs": "export default {\"description\":\"For the e2e tests of decision 0012\",\"shade\":\"*\",\"name\":\"reader\",\"version\":\"0.1.0\",\"requires\":{\"shelf\":\"^1.0.0\"}}\n"
-  },
-  "signature": {
-    "key": "shade-tests-requires",
-    "value": "cNVQYelp0fknuO47XH5ICtlxcbtislUplxdif7HYThO8qMrhoZsERvN44+TuLALtRj4dcN9jWwktGR2nMuKtCw=="
+    "module.mjs": "ZXhwb3J0IGRlZmF1bHQgeyJkZXNjcmlwdGlvbiI6IkZvciB0aGUgZTJlIHRlc3RzIG9mIGRlY2lzaW9uIDAwMTIiLCJzaGFkZSI6IioiLCJuYW1lIjoicmVhZGVyIiwidmVyc2lvbiI6IjAuMS4wIiwicmVxdWlyZXMiOnsic2hlbGYiOiJeMS4wLjAifX0K"
   }
 }
