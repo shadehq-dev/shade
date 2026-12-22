@@ -30,6 +30,12 @@ describe('a module package (decision 0011)', () => {
     expect(ModulePackageFile.safeParse(pkg({ 'module.mjs': 'export default {}', 'migrations/meta/_journal.json': '{}', 'dash/locales/nl.json': '{}' })).success).toBe(true)
   })
 
+  it('accepts a zero-byte file: esbuild emits an empty shared chunk when pages side-effect-import a module that compiles to nothing', () => {
+    const parsed = ModulePackageFile.safeParse(pkg({ 'module.mjs': 'export default {}', 'dash-dist/chunks/chunk-EC2CDZ7M.mjs': '' }))
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.files.find(file => file.path === 'dash-dist/chunks/chunk-EC2CDZ7M.mjs')?.size).toBe(0)
+  })
+
   it('refuses a path that would leave the module folder when unpacked, and a package without module.mjs', () => {
     for (const path of ['../evil.mjs', '/etc/passwd', 'dash/../../x', 'a/./b', `C:${String.fromCharCode(92)}x`, 'dash//x', '.hidden']) {
       expect(ModulePackageFile.safeParse(pkg({ 'module.mjs': '', [path]: '' })).success, path).toBe(false)

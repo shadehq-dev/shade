@@ -61,12 +61,14 @@ const FileHash = z.string().regex(/^[0-9a-f]{64}$/, 'Use a SHA-256 hash as 64 lo
  * One file of the package, by content hash: where it goes in the module's folder, the SHA-256 of its bytes (hex), its
  * size in bytes, and whether it is binary (not UTF-8 text: an image, font or other asset). The bytes themselves are
  * stored in `module_package_files`, keyed by the hash, never inside the manifest: the signature covers the hashes, and
- * installing checks each file's bytes against its hash.
+ * installing checks each file's bytes against its hash. A file may be zero bytes: esbuild's code splitting emits an
+ * empty shared chunk when several admin pages side-effect-import a module that compiles to nothing (types only), and
+ * the pages import that chunk by path, so it ships in the package like any other file.
  */
 export const ModulePackageFileRef = z.object({
   path: PackagePath,
   hash: FileHash,
-  size: z.number().int().positive().max(MAX_PLUGIN_PACKAGE_BYTES),
+  size: z.number().int().nonnegative().max(MAX_PLUGIN_PACKAGE_BYTES),
   binary: z.boolean().optional()
 })
 export type ModulePackageFileRef = z.infer<typeof ModulePackageFileRef>

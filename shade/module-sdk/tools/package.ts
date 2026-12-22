@@ -336,7 +336,8 @@ export function fromTransport(transport: ModulePackageTransport): BuiltModulePac
   const files = new Map<string, Buffer>()
   for (const ref of transport.manifest.files) {
     const base64 = transport.files[ref.path]
-    if (!base64) throw new Error(`The transport file is missing ${ref.path}`)
+    // A zero-byte file's base64 is the empty string: present, not missing (esbuild emits empty shared chunks).
+    if (base64 === undefined) throw new Error(`The transport file is missing ${ref.path}`)
     const content = Buffer.from(base64, 'base64')
     const hash = createHash('sha256').update(content).digest('hex')
     if (hash !== ref.hash) throw new Error(`The transport file's ${ref.path} does not match its signed hash`)

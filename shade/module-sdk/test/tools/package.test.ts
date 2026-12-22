@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { generateModuleKeys, signatureOf } from '../../../modules/packages/packages/server/signatures.ts'
 import { asksForMore } from '../../../kernel/modules/capabilities/index.ts'
 import { compileDashPages } from '../../tools/dash.ts'
-import { buildModulePackage, bundledPackagesOf, changelogFromMarkdown, loadModuleManifest, neededDeclaration, signModulePackage } from '../../tools/package.ts'
+import { buildModulePackage, bundledPackagesOf, changelogFromMarkdown, fromTransport, loadModuleManifest, neededDeclaration, signModulePackage, transportOf } from '../../tools/package.ts'
 
 // Core's fixture module: server code, a table with its migration, an admin page with texts, a site head part.
 const probe = fileURLToPath(new URL('../../../test/testing/fixtures/modules/package-probe', import.meta.url))
@@ -283,6 +283,66 @@ describe('packaging a module (decision 0011)', () => {
     expect(css).toMatch(/:where\(\[data-shade-module=dev-probe\]\) \.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
     expect(css.split(root).length).toBeGreaterThan(2)
+  })
+
+  it('builds a package whose pages side-effect-import a shared module that compiles to nothing: esbuild emits a zero-byte chunk, and it ships', async () => {
+    const dir = join(scratch, 'empty-chunk')
+    mkdirSync(join(dir, 'dash'), { recursive: true })
+    mkdirSync(join(dir, 'shared'), { recursive: true })
+    // Nothing at runtime: the augmentation is types, erased, and the const no page value-imports is tree-shaken, so
+    // the module compiles to nothing. Pages import it for its side effects (as the official modules' pages do for
+    // their actions' type augmentation). With three or more entries in the build esbuild's splitting puts the shared,
+    // empty module in a chunk of its own — zero bytes, so the same hash name in every module — and the pages keep
+    // their import of it by path. The package must carry that file: format 2 had no size field, format 3's must take
+    // zero, or the release build refuses modules whose pages are fine.
+    writeFileSync(join(dir, 'shared', 'actions.ts'), [
+      'export const ACTIONS = { \'empty-chunk.read\': [] } as const',
+      '',
+      'declare module \'@shadestack/module-sdk/shared\' {',
+      '  interface ActionRegistry {',
+      '    \'empty-chunk.read\': true',
+      '  }',
+      '}',
+      ''
+    ].join('\n'))
+    const page = (id: string, actions: boolean) => [
+      '<script setup lang="ts">',
+      ...(actions ? ['import \'../shared/actions\''] : []),
+      '</script>',
+      '',
+      '<template>',
+      '  <UDashboardPanel id="empty-chunk">',
+      '    <template #header><DashTopBar title="Empty" /></template>',
+      `    <template #body><p>${id}</p></template>`,
+      '  </UDashboardPanel>',
+      '</template>',
+      ''
+    ].join('\n')
+    writeFileSync(join(dir, 'dash', 'FirstPage.vue'), page('first', true))
+    writeFileSync(join(dir, 'dash', 'SecondPage.vue'), page('second', true))
+    writeFileSync(join(dir, 'dash', 'PlainPage.vue'), page('plain', false))
+    writeFileSync(join(dir, 'module.ts'), [
+      'import { defineModule } from \'@shadestack/module-sdk/server\'',
+      'export default defineModule({ name: \'empty-chunk\', version: \'0.0.1\', shade: \'*\', description: \'Pages that share an empty module\',',
+      '  dash: { pages: [',
+      '    { path: \'/modules/empty-chunk/first\', file: \'dash/FirstPage.vue\' },',
+      '    { path: \'/modules/empty-chunk/second\', file: \'dash/SecondPage.vue\' },',
+      '    { path: \'/modules/empty-chunk/plain\', file: \'dash/PlainPage.vue\' }',
+      '  ] } })',
+      ''
+    ].join('\n'))
+    const { manifest, files } = await buildModulePackage(dir)
+    const chunk = manifest.files.find(ref => ref.path.startsWith('dash-dist/chunks/') && ref.size === 0)
+    expect(chunk).toBeDefined()
+    expect(files.get(chunk!.path)!.length).toBe(0)
+    // The pages import the chunk by path, so it ships in the package: without it the admin cannot load them.
+    for (const name of ['FirstPage', 'SecondPage']) {
+      expect(files.get(`dash-dist/dash/${name}.mjs`)!.toString('utf8')).toContain(chunk!.path.split('/').pop()!)
+    }
+    // The transport format carries it too: a zero-byte file's base64 is the empty string, present, not missing.
+    const back = fromTransport(JSON.parse(JSON.stringify(transportOf({ manifest, files }))) as ReturnType<typeof transportOf>)
+    expect([...back.files.keys()].sort()).toEqual([...files.keys()].sort())
+    expect(back.files.get(chunk!.path)!.length).toBe(0)
   })
 
   it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0012)', async () => {
