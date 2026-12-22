@@ -61,7 +61,7 @@ export default defineNuxtModule({
       filename: 'types/shade-feature-nav.d.ts',
       getContents: () => [
         'declare module \'#build/shade-feature-nav.mjs\' {',
-        '  export const nav: import(\'~/utils/admin-nav\').DashNavEntry[]',
+        '  export const nav: import(\'~/utils/dash-nav\').DashNavEntry[]',
         '}',
         ''
       ].join('\n')
@@ -72,7 +72,7 @@ export default defineNuxtModule({
       filename: 'types/shade-feature-inbox.d.ts',
       getContents: () => [
         'declare module \'#build/shade-feature-inbox.mjs\' {',
-        '  export const inbox: import(\'~/utils/admin-nav\').DashInboxSource[]',
+        '  export const inbox: import(\'~/utils/dash-nav\').DashInboxSource[]',
         '}',
         ''
       ].join('\n')
