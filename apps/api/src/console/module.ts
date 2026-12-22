@@ -155,7 +155,7 @@ async function main(argv: string[]): Promise<number> {
         await db.$client.end()
       }
     },
-    readFile: async path => {
+    readFile: async (path) => {
       // A .shade-module directory: manifest.json + files/<sha256hex>, the format `shade-module build` writes.
       const manifestPath = join(path, 'manifest.json')
       const manifest = JSON.parse(await readFileText(manifestPath, 'utf8')) as { format: number, files: { path: string, hash: string }[] }

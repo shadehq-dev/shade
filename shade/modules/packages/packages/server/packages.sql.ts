@@ -4,7 +4,7 @@ import { teamMembers } from '../../../team/team/server/index.ts'
 import { moduleApprovals } from './approvals.sql.ts'
 
 /** A file's bytes as a Buffer (Postgres BYTEA). */
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+const bytea = customType<{ data: Buffer, driverData: Buffer }>({
   dataType: () => 'bytea'
 })
 

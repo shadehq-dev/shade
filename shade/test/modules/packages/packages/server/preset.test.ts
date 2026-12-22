@@ -16,7 +16,7 @@ import * as tables from '../../../../../exports/tables-all.ts'
 import { installPreset } from '../../../../../modules/packages/packages/server/preset.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../../modules/packages/packages/server/signatures.ts'
 import { refreshInstalledModuleSwitch } from '../../../../../modules/packages/packages/server/modules.ts'
-import { presetPath, packagePath, packageFilePath } from '../../../../../modules/packages/packages/shared/preset.ts'
+import { presetPath, packagePath } from '../../../../../modules/packages/packages/shared/preset.ts'
 import { testActor, testContext } from '../../../../testing/context.ts'
 
 /*

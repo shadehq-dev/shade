@@ -44,7 +44,7 @@ async function readFiles(picked: File[]): Promise<TransportUpload[] | null> {
     return null
   }
   try {
-    return await Promise.all(picked.map(async file => {
+    return await Promise.all(picked.map(async (file) => {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>
       // Format 3 transport: `{ manifest, files: { path: base64 } }`. The API expects `{ file, files }`.
       if (parsed.manifest && typeof parsed.files === 'object' && parsed.files !== null) {

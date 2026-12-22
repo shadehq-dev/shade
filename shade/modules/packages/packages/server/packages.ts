@@ -28,7 +28,7 @@ import { DASH_STYLE_PATH, dashModulePath, type ModulePackageDash, type ModulePac
 import { dashPartsView, dashPlacesBeyond, dashPlacesOf, ModuleDashPlaces, sidebarEntriesOf } from '../shared/dash-parts.ts'
 import { InstallModulePackageConsent, InstallModulePackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
 import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary, type ResolvedModulePackage } from '../shared/packages.ts'
-import { contentsByHash, hashContent, resolvePackage, storeFiles } from './file-store.ts'
+import { contentsByHash, resolvePackage, storeFiles } from './file-store.ts'
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshInstalledModuleSwitch } from './modules.ts'

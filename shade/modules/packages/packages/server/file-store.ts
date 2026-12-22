@@ -92,7 +92,9 @@ export function fileEntries(files: ReadonlyMap<string, Buffer>): { path: string,
  */
 export function contentsByHash(pkg: ModulePackageFile, files: Record<string, Buffer> | ReadonlyMap<string, Buffer>): Map<string, Buffer> {
   const get = (path: string): Buffer | undefined =>
-    files instanceof Map ? files.get(path) : (files as Record<string, Buffer>)[path]
+    files instanceof Map
+      ? (files as ReadonlyMap<string, Buffer>).get(path)
+      : (files as Record<string, Buffer>)[path]
   const result = new Map<string, Buffer>()
   for (const ref of pkg.files) {
     const content = get(ref.path)

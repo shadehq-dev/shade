@@ -42,7 +42,7 @@ export function unpackModulePackages(packages: readonly ResolvedModulePackage[],
 export async function importModulePackages(unpacked: readonly { pkg: ModulePackageFile, dir: string, files: Record<string, Buffer> }[]): Promise<{ loaded: LoadedModulePackage[], refused: ({ name: string } & ModulePackageLeftOut)[] }> {
   const loaded: LoadedModulePackage[] = []
   const refused: ({ name: string } & ModulePackageLeftOut)[] = []
-  for (const { pkg, dir, files } of unpacked ) {
+  for (const { pkg, dir, files } of unpacked) {
     let plugin: ShadeModule | undefined
     try {
       plugin = ((await import(pathToFileURL(join(dir, 'module.mjs')).href)) as { default?: ShadeModule }).default
