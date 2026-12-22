@@ -27,8 +27,8 @@ describe('a new plugin repository (shade-module init)', () => {
     expect(() => validateModule(loaded!.plugin)).not.toThrow()
     expect(loaded!.plugin.dash?.pages?.[0]?.path).toBe('/modules/opening-times/opening-times')
 
-    const pkg = await buildModulePackage(dir)
-    expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['module.mjs', 'dash-dist/dash/OpeningTimesPage.mjs', 'dash-dist/style.css', 'dash/locales/nl.json', 'shared/schema.ts']))
+    const { manifest } = await buildModulePackage(dir)
+    expect(manifest.files.map(ref => ref.path)).toEqual(expect.arrayContaining(['module.mjs', 'dash-dist/dash/OpeningTimesPage.mjs', 'dash-dist/style.css', 'dash/locales/nl.json', 'shared/schema.ts']))
   })
 
   it('depends on the SDK from npm in the SHADE range and needs no .npmrc (decision 0005)', () => {

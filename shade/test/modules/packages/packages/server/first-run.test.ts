@@ -1,4 +1,5 @@
 import '../../../../../exports/register-modules.ts'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,9 +32,11 @@ const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as co
 
 const leafletsModule = defineModule({ name: 'leaflets', version: '1.2.0', description: 'The leaflets module.' })
 
+const moduleMjsCode = Buffer.from('export default {}', 'utf8')
 const pkg = (name: string, version: string) => ({
-  format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
-  capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' }
+  format: 3, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
+  capabilities: {}, uses: [], dashPlaces: {},
+  files: [{ path: 'module.mjs', hash: createHash('sha256').update(moduleMjsCode).digest('hex'), size: moduleMjsCode.length }]
 })
 const signedLeaflets = signModuleFile(pkg('leaflets', '1.2.0'), main.privateKeyPem, 'main')
 
@@ -74,6 +77,13 @@ async function mirror(): Promise<string> {
   await writeFile(join(dir, 'index.json'), JSON.stringify(indexFile()))
   await writeFile(join(dir, PRESET_FILE), JSON.stringify(listFile()))
   await writeFile(join(dir, LEAFLETS_FILE), JSON.stringify(signedLeaflets))
+  // Format 3: the package's bytes under `.files/<hash>`, beside the manifest.
+  const manifest = signedLeaflets as unknown as { name: string, version: string, files: { hash: string }[] }
+  const filesDir = join(dir, 'packages', `${manifest.name}-${manifest.version}.files`)
+  await mkdir(filesDir, { recursive: true })
+  for (const ref of manifest.files ?? []) {
+    await writeFile(join(filesDir, ref.hash), moduleMjsCode)
+  }
   return dir
 }
 

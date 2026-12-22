@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,7 +25,12 @@ const main = generateModuleKeys()
 const stranger = generateModuleKeys()
 const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as const }]
 
-const serverPackage = (name: string, version = '1.0.0') => ({ format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`, capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' } })
+const moduleMjsCode = Buffer.from('export default {}', 'utf8')
+const serverPackage = (name: string, version = '1.0.0') => ({
+  format: 3, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
+  capabilities: {}, uses: [], dashPlaces: {},
+  files: [{ path: 'module.mjs', hash: createHash('sha256').update(moduleMjsCode).digest('hex'), size: moduleMjsCode.length }]
+})
 const signedPages = signModuleFile(serverPackage('pages'), main.privateKeyPem, 'main')
 const signedPages2 = signModuleFile(serverPackage('pages', '1.1.0'), main.privateKeyPem, 'main')
 
@@ -56,6 +62,15 @@ async function mirror(index: unknown = indexFile()): Promise<string> {
   await writeFile(join(dir, 'index.json'), JSON.stringify(index))
   await writeFile(join(dir, 'packages', 'pages-1.0.0.json'), JSON.stringify(signedPages))
   await writeFile(join(dir, 'packages', 'pages-1.1.0.json'), JSON.stringify(signedPages2))
+  // Format 3: each package's bytes under `.files/<hash>`, beside the manifest.
+  for (const signed of [signedPages, signedPages2]) {
+    const manifest = signed as unknown as { name: string, version: string, files: { hash: string }[] }
+    const filesDir = join(dir, 'packages', `${manifest.name}-${manifest.version}.files`)
+    await mkdir(filesDir, { recursive: true })
+    for (const ref of manifest.files ?? []) {
+      await writeFile(join(filesDir, ref.hash), moduleMjsCode)
+    }
+  }
   return dir
 }
 

@@ -12,6 +12,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | Migration | What it changes | Why |
 | --- | --- | --- |
 | `0000_baseline` | Every table of core, from scratch, generated from the tables in code; written by hand at its end, `search_normalize(text)` (accents removed with the `unaccent` extension where the database allows it) | Core's 54 migrations (0000–0053) squashed into one (the second migration squash, 17 December 2026): until 0.1.0 there are no live instances (decision 0002 point 6). The earlier history is in git |
+| `0001_packages_module_package_files` | Adds `module_package_files` (hash PK, content BYTEA, size, created_at): the bytes of every server package file, keyed by SHA-256 | Format 3 content-addressable package storage: the manifest in `module_packages` names file hashes, this table holds the bytes. Identical files across packages and versions share one row; an update writes only what changed |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

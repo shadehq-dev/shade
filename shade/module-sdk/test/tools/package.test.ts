@@ -164,7 +164,7 @@ describe('packaging a module (decision 0011)', () => {
     ].join('\n'))
     await expect(buildModulePackage(dir)).rejects.toThrow(/reads environment variables \(server\/key\.ts\).*settings\.secrets/)
     // The fixture module, which reads none, packages as before.
-    await expect(buildModulePackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
+    await expect(buildModulePackage(probe)).resolves.toMatchObject({ manifest: { name: 'dev-probe' } })
   })
 
   it('warns when a module\'s own code calls out past moduleFetch: the global fetch or node\'s network modules (decision 0011 point 13), and refuses it in a release build', async () => {
@@ -188,7 +188,7 @@ describe('packaging a module (decision 0011)', () => {
     ].join('\n'))
     const warnings: string[] = []
     // A warning, not a refusal: nothing can stop trusted code that sets out to call around moduleFetch (decision 0011).
-    await expect(buildModulePackage(dir, { onWarning: message => warnings.push(message) })).resolves.toMatchObject({ name: 'direct-caller' })
+    await expect(buildModulePackage(dir, { onWarning: message => warnings.push(message) })).resolves.toMatchObject({ manifest: { name: 'direct-caller' } })
     expect(warnings).toEqual([expect.stringMatching(/^Module "direct-caller" calls out past moduleFetch \(server\/weather\.ts: fetch, node:https\)\. Use moduleFetch\(ctx, url, init\)/)])
     // The fixture module calls nothing itself: no warning.
     const quiet: string[] = []
@@ -196,7 +196,7 @@ describe('packaging a module (decision 0011)', () => {
     expect(quiet.filter(message => message.includes('moduleFetch'))).toEqual([])
     // A package the release job signs (`release: true`) is refused instead: the official catalogue's code goes through the SDK's network capability.
     await expect(buildModulePackage(dir, { release: true })).rejects.toThrow(/^Module "direct-caller" calls out past moduleFetch \(server\/weather\.ts: fetch, node:https\)\..*release/)
-    await expect(buildModulePackage(probe, { release: true })).resolves.toMatchObject({ name: 'dev-probe' })
+    await expect(buildModulePackage(probe, { release: true })).resolves.toMatchObject({ manifest: { name: 'dev-probe' } })
   })
 
   it('refuses a module whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0009)', async () => {
@@ -213,7 +213,7 @@ describe('packaging a module (decision 0011)', () => {
     writeFileSync(join(dir, 'server', 'groups.test.ts'), 'import { accountRouteContext } from \'@shadestack/module-sdk/testing\'\nexport const made = accountRouteContext\n')
     writeFileSync(join(dir, 'e2e', 'seed.ts'), 'import { tables } from \'@shadestack/module-sdk/testing\'\nexport const seeded = tables\n')
     plugin('')
-    await expect(buildModulePackage(dir)).resolves.toMatchObject({ name: 'test-helper-user' })
+    await expect(buildModulePackage(dir)).resolves.toMatchObject({ manifest: { name: 'test-helper-user' } })
 
     // Its server code, through any file the manifest imports.
     writeFileSync(join(dir, 'server', 'groups.ts'), 'import { accountRouteContext } from \'@shadestack/module-sdk/testing\'\nexport const asVisitor = accountRouteContext\n')

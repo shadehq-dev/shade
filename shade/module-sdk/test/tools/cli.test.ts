@@ -25,11 +25,12 @@ describe('shade-module', () => {
     expect(readFileSync(keyFile, 'utf8')).toBe(pem)
     // Into a folder that does not exist yet, as `--out dist` in a fresh checkout.
     expect(await run(['build', probe, '--out', join(scratch, 'dist')], {}, log, log)).toBe(0)
-    const file = join(scratch, 'dist', 'dev-probe-0.0.1.shade-module.json')
+    const packageDir = join(scratch, 'dist', 'dev-probe-0.0.1.shade-module')
+    // Format 3: build writes a directory (manifest.json + files/<hash>); sign takes the directory.
+    expect(existsSync(join(packageDir, 'manifest.json'))).toBe(true)
     // The key from the environment, as CI keeps it.
-    expect(await run(['sign', file, '--name', 'rg-digital'], { SHADE_MODULE_SIGNING_KEY: readFileSync(keyFile, 'utf8') }, log, log)).toBe(0)
-
-    const signed = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    expect(await run(['sign', packageDir, '--name', 'rg-digital'], { SHADE_MODULE_SIGNING_KEY: readFileSync(keyFile, 'utf8') }, log, log)).toBe(0)
+    const signed = JSON.parse(readFileSync(join(packageDir, 'manifest.json'), 'utf8')) as Record<string, unknown>
     expect(signatureOf(signed, [{ name: 'rg-digital', publicKey }])).toEqual({ status: 'trusted', key: 'rg-digital' })
   })
 
@@ -68,7 +69,7 @@ describe('shade-module', () => {
     const said: string[] = []
     const log = (line: string) => void said.push(line)
     expect(await run(['sign', 'x.json'], {}, log, log)).toBe(1)
-    expect(said.join('\n')).toMatch(/sign needs a package, --name and a key/)
+    expect(said.join('\n')).toMatch(/sign needs a package directory, --name and a key/)
     expect(await run(['nonsense'], {}, log, log)).toBe(1)
     expect(said.join('\n')).toMatch(/Usage:/)
   })
