@@ -13,7 +13,13 @@ export const linkField: SharedFieldType<LinkField> = {
   kind: 'link',
   component: 'FieldLink',
   translatable: false,
-  schema: () => ({ value: LinkValue }),
+  schema: field => ({
+    value: field.allow
+      ? LinkValue.refine(link => field.allow!.includes(link.kind), {
+          message: `This field only allows ${field.allow.join(' or ')} links`
+        })
+      : LinkValue
+  }),
   plan: (_field, { name, fieldPath, notNull, onMain, column }) => {
     column({ name: `${name}_kind`, fieldPath, type: { kind: 'text' }, notNull, ...(onMain ? { allowedValues: ['entry', 'url'], linkKind: true } : {}) })
     column({ name: `${name}_collection`, fieldPath, type: { kind: 'text' }, notNull: false })
