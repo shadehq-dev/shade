@@ -7,7 +7,7 @@ import { MODULE_ROOT_ATTRIBUTE } from '@shadestack/core/schema'
  * (ModulePart) render inside `data-shade-module="<name>"`, the only place a server package's stylesheet applies
  * (`shade-module build` scopes it there). Its modals, menus and popovers open in a container of its own at the end of
  * the page, marked the same way (`modulePortal`), and so do the overlays it opens with `useOverlay` (the module host).
- * Without a module it adds nothing: the admin's own screens keep the admin's portal. `display: contents`: the wrapper
+ * Without a module it adds nothing: the dash's own screens keep the dash's portal. `display: contents`: the wrapper
  * takes no room in the layout.
  */
 const props = defineProps<{ plugin?: string | null }>()

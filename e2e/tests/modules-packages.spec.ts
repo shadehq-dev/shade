@@ -195,7 +195,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(capabilities.getByTestId('plugin-install-capability-accounts')).toHaveCount(0)
   await expect(consent.getByTestId('plugin-install-uses')).toHaveCount(0)
   await expect(capabilities.getByTestId('plugin-install-asks-more')).toHaveCount(0)
-  // Where it shows in the admin besides its pages (decision 0012): nowhere, as its signed list says.
+  // Where it shows in the dash besides its pages (decision 0012): nowhere, as its signed list says.
   await expect(consent.getByTestId('plugin-install-places')).toContainText('Only on its own pages.')
   await expect(page.getByTestId('plugin-install-confirm')).toBeDisabled()
   await page.getByTestId('plugin-install-name').fill('dev-probe')

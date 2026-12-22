@@ -1,9 +1,9 @@
 @import "tailwindcss" theme(static);
 @import "@nuxt/ui";
 
-/* Admin parts of features live outside this app; server packages bring their own CSS. */
+/* Dash parts of features live outside this app; server packages bring their own CSS. */
 @source "../../../../../shade/features";
-/* A ported module's admin parts live under shade/modules/<module>/<part>/admin (RS9a): scan them too, or the classes
+/* A ported module's dash parts live under shade/modules/<module>/<part>/dash (RS9a): scan them too, or the classes
    their components use (MediaThumb's object-contain, say) are never generated. */
 @source "../../../../../shade/modules";
 /* InstalledModule folders in development mode (modules/shade-installed-modules.ts writes it; empty otherwise). */
@@ -12,7 +12,7 @@
 /*
  * SHADE's theme (fonts, radius, colours for light and dark, the contrast shades of decision 0015), generated from
  * shade-brand/tokens.json; the docs site has the same copy. Don't edit it: `pnpm brand:check` in the workspace fails
- * when it differs from the tokens. What is the admin's own stays below.
+ * when it differs from the tokens. What is the dash's own stays below.
  */
 @import "./shade-theme.css";
 
@@ -49,7 +49,7 @@
 
 /*
  * An empty table (UTable's empty row): its empty state alone, without column headers over nothing. One rule for every
- * list in the admin and the modules' screens.
+ * list in the dash and the modules' screens.
  */
 table:has(> tbody > tr > td[data-slot="empty"]) > thead {
   display: none;
@@ -75,7 +75,7 @@ html[data-density='compact'] {
   --shade-space: 0.75;
 }
 
-/* The admin's tables (UTable cells), not prose or a module's own markup. */
+/* The dash's tables (UTable cells), not prose or a module's own markup. */
 html:is([data-density='roomy'], [data-density='compact']) #main [data-slot='td'],
 html:is([data-density='roomy'], [data-density='compact']) #main [data-slot='th'] {
   padding-block: calc(0.875rem * var(--shade-space));

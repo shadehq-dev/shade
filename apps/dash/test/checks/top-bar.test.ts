@@ -23,7 +23,7 @@ describe('the top bar', () => {
     expect(files.filter(({ file, text }) => text.includes('<UDashboardNavbar') && file !== 'apps/dash/app/components/DashTopBar.vue').map(({ file }) => file)).toEqual([])
   })
 
-  // The error page stands outside the admin's navigation; full-screen editors have no panel and bring their own header.
+  // The error page stands outside the dash's navigation; full-screen editors have no panel and bring their own header.
   it('starts every panel', () => {
     const panels = files.filter(({ text }) => text.includes('<UDashboardPanel'))
     expect(panels.length).toBeGreaterThan(30)

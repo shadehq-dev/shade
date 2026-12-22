@@ -62,7 +62,7 @@ export const DASH_HOST_IMPORTS = [
  * - `AlertBanner` (a message that is not a list's error: a saved change, a warning, a note; `tone` sets the colour and
  *   icon, `dismissible` adds a close button) and `DataTable` (a table with its loading, error, empty and pager states
  *   wired together, so a list screen is one component instead of five);
- * - the admin patterns (plan admin-patterns, decision 0012 point 16), built from Nuxt UI and the theme only, experimental
+ * - the dash patterns (plan admin-patterns, decision 0012 point 16), built from Nuxt UI and the theme only, experimental
  *   until a second screen uses each (`apps/dash/app/components/patterns`, shown in the gallery): `PageHeader` (a
  *   page's title, lead, actions and note), `StatCard` in a `StatRow` (a figure with its change on the period before),
  *   `RankList` (ranked values with a bar behind each), `BarChart` (bars with a text summary and a table), `CopyField`

@@ -15,7 +15,7 @@ export interface NavCollection {
   dash?: { icon?: string, section?: NavSection }
 }
 
-/** Everything the admin's navigation is built from: what is installed, what is on, and what the team member may do. */
+/** Everything the dash's navigation is built from: what is installed, what is on, and what the team member may do. */
 export interface AdminNavInput {
   /** Core features' entries (`dash/nav.ts`, gathered by modules/shade-modules.ts). */
   core: readonly DashNavEntry[]
@@ -37,12 +37,12 @@ export interface AdminNavInput {
   inboxSources: readonly InboxSource[]
   /** What waits in each source, by its `key`. */
   inboxCounts: Readonly<Record<string, number>>
-  /** The pages the team member pinned (admin paths), in order: the ones that no longer lead to a page they may open are left out. */
+  /** The pages the team member pinned (dash paths), in order: the ones that no longer lead to a page they may open are left out. */
   pinned?: readonly string[]
   can: (action: Action) => boolean
   /** The team member's role manages others (module roles): they see the Team screen too. */
   managesTeam: boolean
-  /** The admin's texts: `has` for a key that may be plain text instead (modules' labels). */
+  /** The dash's texts: `has` for a key that may be plain text instead (modules' labels). */
   texts: { t: (key: string, values?: Record<string, string>) => string, has: (key: string) => boolean }
   locale: string
   /** A module's title in the dash's language (useModuleTitle). */
@@ -131,7 +131,7 @@ export interface AdminNav {
 }
 
 /**
- * A source of the Inbox (decision 0012 point 12): core's (`dash/inbox.ts`) or a module's (`admin.inbox`), with the
+ * A source of the Inbox (decision 0012 point 12): core's (`dash/inbox.ts`) or a module's (`dash.inbox`), with the
  * API addresses of its count and items.
  */
 export interface InboxSource {
@@ -183,7 +183,7 @@ interface SidebarLink extends NavigationMenuItem {
 }
 
 /**
- * The admin's navigation: two places, work (the main sidebar with what editors use every day)
+ * The dash's navigation: two places, work (the main sidebar with what editors use every day)
  * and settings (running the instance, with a menu of its own), and search over both. Pure: the layout gathers the
  * input and renders the result.
  */

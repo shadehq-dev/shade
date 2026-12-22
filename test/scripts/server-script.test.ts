@@ -676,7 +676,7 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
     expect(failed.calls).not.toContain('console/install.mjs')
   })
 
-  it('prints the owner link from the admin log when no admin was made', () => {
+  it('prints the owner link from the dash's log when no admin was made', () => {
     server(STAGING)
     const block = '===== SHADE: CREATE THE OWNER ACCOUNT =====\nOpen https://api.example.com/create-owner and enter this code: 7KQM-4XZP-93RT\n===== SHADE: CREATE THE OWNER ACCOUNT ====='
     const result = run(install, { STUB_CA: STAGING, STUB_OWNER_BLOCK: block })

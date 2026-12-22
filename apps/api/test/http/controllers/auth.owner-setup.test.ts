@@ -10,8 +10,8 @@ import { TEST_PASSWORD as PASSWORD } from '../../testing/auth.ts'
 import { postJson } from '../../testing/http.ts'
 
 /*
- * The owner's account on a fresh instance's first visit (decision 0009 point 2), through the API: only on the admin's
- * own address and the admin's container role, only until the first team member exists, and the code from the startup
+ * The owner's account on a fresh instance's first visit (decision 0009 point 2), through the API: only on the dash's
+ * own address and the dash container role, only until the first team member exists, and the code from the startup
  * log seen nowhere else.
  */
 

@@ -4,7 +4,7 @@ import { themeProperties, type Appearance, type Theme } from '@shadestack/core/s
 export const colourModeChosenKey = (memberId: string) => `shade:colour-mode-chosen:${memberId}`
 
 /**
- * The admin's theme in use (decision 0012 point 12): loaded once per session, put on the page as variables and data
+ * The dash's theme in use (decision 0012 point 12): loaded once per session, put on the page as variables and data
  * attributes without a rebuild. Light or dark: the account menu's choice wins (`colourModeChosenKey`); until
  * they have made one, the theme's `mode` sets it.
  */

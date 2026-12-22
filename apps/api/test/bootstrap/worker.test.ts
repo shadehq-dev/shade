@@ -20,7 +20,7 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
 
 /*
  * The worker container role's background work (decision 0004 point 3, decision 0018; module platform design §4.1, §8):
- * the heartbeat it writes, and the admin's clear error, on every screen and once an hour in the error log, when none
+ * the heartbeat it writes, and the dash's clear error, on every screen and once an hour in the error log, when none
  * came in for two minutes. Each container is a runtime on the same memory ports and test clock.
  */
 
@@ -41,7 +41,7 @@ function asking(runtime: Runtime, role: 'admin' | 'editor'): ServiceContext {
   return { ...baseContext(runtime, 'admin'), actor: { id: '00000000-0000-4000-8000-000000000001', role, name: role } }
 }
 
-/** What the admin's screens get from `GET /api/health/worker` on `runtime`, at the clock's time. */
+/** What the dash's screens get from `GET /api/health/worker` on `runtime`, at the clock's time. */
 const status = (runtime: Runtime, role: 'admin' | 'editor', clock: ManualClock) => backgroundWorkStatus(asking(runtime, role), { here: runtime.config.runsBackground }, clock.now())
 
 describe('startBackground', () => {

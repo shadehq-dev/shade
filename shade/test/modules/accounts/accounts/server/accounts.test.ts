@@ -310,7 +310,7 @@ describe('accounts', () => {
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
   })
 
-  it('keeps accounts out of the admin: an editor session is not an account session, and the other way round', async () => {
+  it('keeps accounts out of the dash: an editor session is not an account session, and the other way round', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await test.owner.update(tables.accountLogins).set({ emailVerified: true })
     const visitor = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))

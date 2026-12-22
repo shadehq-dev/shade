@@ -76,7 +76,7 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
     return contextFromToken(c, 'admin', 'api')
   }
   const ctx = requestContext(c, 'admin')
-  // The admin's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
+  // The dash's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
   const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: !options.background && c.req.header('x-shade-background') !== '1' })
   // Read once for the request (decision 0019 point 8.3): a session ended or a role changed meanwhile counts from the next one.
   bindPrincipal(ctx, session.value)

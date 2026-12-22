@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * "Back soon" (decision 0004 point 14.2): what a team member without `maintenance.manage` sees while maintenance mode is
- * on, at sign-in too, with the admin's message as text. "Try again" asks the API once more (and enters the admin when it
+ * on, at sign-in too, with the dash's message as text. "Try again" asks the API once more (and enters the dash when it
  * is off); signing out stays possible.
  */
 definePageMeta({ layout: false, public: true })

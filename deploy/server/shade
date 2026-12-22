@@ -72,7 +72,7 @@ compose() {
 
 setting() { sed -n "s/^$1=//p" "$SHADE_DIR/${COMPOSE_ENV:-.env}"; }
 
-# The container that runs the admin: `dash`, or the small profile's one `shade`.
+# The container that runs the dash: `dash`, or the small profile's one `shade`.
 admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say dash; fi; }
 
 need_root() { [ "$(id -u)" = 0 ] || fail "run it as root: sudo shade $1"; }
@@ -634,7 +634,7 @@ cmd_install() {
     fi
   fi
   if [ "$admin_made" = 0 ]; then
-    # No owner yet: the admin's log holds the one-time create-owner link; print it instead of leaving it buried.
+    # No owner yet: the dash's log holds the one-time create-owner link; print it instead of leaving it buried.
     owner_block=$(compose logs --no-color "$service" 2>/dev/null | sed -n '/===== SHADE: CREATE THE OWNER ACCOUNT/,/===== SHADE: CREATE THE OWNER ACCOUNT/p' | tail -n 8)
     [ -n "$owner_block" ] && say "$owner_block"
   fi
@@ -740,7 +740,7 @@ SHADE then switches maintenance on (visitors see \"back soon\", static pages sta
   old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
   # Postgres, Valkey and Caddy cannot be updated without a gap on one server: say which this release restarts, and do it
-  # after SHADE's containers (Caddy last). That means they restart after the new admin has migrated the database, so a
+  # after SHADE's containers (Caddy last). That means they restart after the new dash container has migrated the database, so a
   # release whose migrations need a newer Postgres must say so in its notes.
   restarts=$(changed_services "$others" | tr '\n' ' ')
   for service in $restarts; do
@@ -752,24 +752,24 @@ SHADE then switches maintenance on (visitors see \"back soon\", static pages sta
     *' caddy '*) ;;
     *) reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; fix it, then roll forward with: shade update --image $image$flag" ;;
   esac
-  # A marked release: maintenance goes on while the old admin still runs (it writes the switch every container reads within
-  # 5 seconds), before the new admin starts and migrates.
+  # A marked release: maintenance goes on while the old dash container still runs (it writes the switch every container reads within
+  # 5 seconds), before the new dash container starts and migrates.
   if [ -n "$in_maintenance" ]; then
     say 'Switching maintenance on: visitors get "back soon" until every container is healthy again...'
-    compose exec -T "$(admin_service)" node console/maintenance.mjs on --message 'SHADE is being updated. Back soon.' || fail "Maintenance could not be switched on (see above), so no container was updated (the new Caddyfile is already live; the old containers serve with it unchanged). Is the admin running? Start it, then run: shade update --image $image --maintenance"
-    # The worker would run old code against a schema the new admin is about to change: stop it now, and it is recreated in its
+    compose exec -T "$(admin_service)" node console/maintenance.mjs on --message 'SHADE is being updated. Back soon.' || fail "Maintenance could not be switched on (see above), so no container was updated (the new Caddyfile is already live; the old containers serve with it unchanged). Is the dash container running? Start it, then run: shade update --image $image --maintenance"
+    # The worker would run old code against a schema the new dash container is about to change: stop it now, and it is recreated in its
     # turn. `public` keeps serving (static pages, and "back soon" for what writes).
     case " $order " in
       *' worker '*) compose stop worker >/dev/null || warn "The worker did not stop (see above); it is recreated in its turn all the same." ;;
     esac
   fi
-  # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next. Each gets a second
+  # SHADE's containers one at a time: the dash container first (it migrates), each healthy before the next. Each gets a second
   # container on the new image beside the old one, which is stopped once the new one is healthy.
   for service in $order; do
     roll_service "$service" "$timeout" "$service is not healthy on $image, so the update stopped here; the containers after it still run $current.
 Fix what its log says, then roll forward with: shade update --image $image$flag
 ${in_maintenance:+Maintenance stays on until then: the roll-forward switches it off once every container is healthy.
-}To go back: shade update --image $current. If the new admin already migrated the database, the old image does not undo that:
+}To go back: shade update --image $current. If the new dash container already migrated the database, the old image does not undo that:
 restore the backup taken before the update first (docs: Updating and backups). .env keeps naming $current until an update succeeds."
   done
   for service in $restarts; do
@@ -822,7 +822,7 @@ cmd_doctor() {
   compose exec -T "$(admin_service)" node console/doctor.mjs --proxy caddy:8443 --host-clock "$clock" "$@"
 }
 
-# `shade module …`: the module console command in the admin container (console/module.mjs): `shade module install
+# `shade module …`: the module console command in the dash container (console/module.mjs): `shade module install
 # <package-file>` installs one signed package from a file — from the mirror's folder or any package file — through
 # the same path an upload takes (batch RS6e); `shade module check` checks modules under development.
 # shade site add --domain <domain> --image <site image>: the site's own container behind Caddy, on its domain. Writes

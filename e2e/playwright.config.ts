@@ -43,7 +43,7 @@ export default defineConfig({
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'], ...inArea }
   ],
-  // One server per worker (servers.ts). The one whose admin has an address of its own starts with its spec.
+  // One server per worker (servers.ts). The one whose dash has an address of its own starts with its spec.
   webServer: Array.from({ length: E2E_WORKERS }, (_, index) => ({
     command: 'node server.ts',
     url: `${e2eBaseUrl(index)}/health`,

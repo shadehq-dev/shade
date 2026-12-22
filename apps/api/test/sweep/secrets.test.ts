@@ -41,7 +41,7 @@ const escapes = (file: string) => ['../', '../../', '..%2f', '..%2F..%2F', '%2e%
   '%252e%252e%252f', '....//', '..;/', '', 'media/../../', 'media/..%2f..%2f', 'media/..%5c..%5c'].map(up => `${up}${file}`)
 
 describe('files outside what the API serves', () => {
-  it('never come back from the admin’s file server', async () => {
+  it('never come back from the dash’s file server', async () => {
     const api = createApp(app())
     for (const escape of escapes('.env')) {
       const response = await api.request(`/${escape}`)

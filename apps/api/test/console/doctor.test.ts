@@ -54,7 +54,7 @@ describe('the secrets check (decision 0004 point 17)', () => {
     // The public container holds no backup key: it cannot tell, and says where to look.
     const unknown = { ...upgrade, keptCopy: { known: false, confirmed: false, confirmedAt: null } }
     expect(keptCopyCheck(unknown, 'public')).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the dash container') })
-    // Where it already runs in the admin (or any other role), it does not send you there.
+    // Where it already runs in the dash (or any other role), it does not send you there.
     for (const role of ['dash', 'worker', 'all', undefined]) expect(keptCopyCheck(unknown, role).message, String(role)).not.toContain('dash container')
     expect(keptCopyCheck(new Error('no database'))).toMatchObject({ status: 'warning', message: expect.stringContaining('no database') })
   })

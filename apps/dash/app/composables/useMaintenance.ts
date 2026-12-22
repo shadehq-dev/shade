@@ -1,6 +1,6 @@
 import type { MaintenanceInfo } from '@shadestack/core/schema'
 
-/** The admin's message when an answer is the maintenance refusal (503, `api.errors.maintenance`), else undefined. */
+/** The dash's message when an answer is the maintenance refusal (503, `api.errors.maintenance`), else undefined. */
 export function maintenanceRefusalOf(error: unknown): { message: string | null } | undefined {
   if ((error as { statusCode?: number } | null)?.statusCode !== 503) return undefined
   const body = apiErrorOf(error)
@@ -10,8 +10,8 @@ export function maintenanceRefusalOf(error: unknown): { message: string | null }
 }
 
 /**
- * Maintenance mode in the admin (decision 0004 point 14): `state` for admins (the banner, Settings), `closed` once the API
- * refused this team member (the "back soon" screen, `/maintenance`, with the admin's message). Shared across the app.
+ * Maintenance mode in the dash (decision 0004 point 14): `state` for admins (the banner, Settings), `closed` once the API
+ * refused this team member (the "back soon" screen, `/maintenance`, with the dash's message). Shared across the app.
  */
 export function useMaintenance() {
   const state = useState<MaintenanceInfo | null>('maintenance:state', () => null)

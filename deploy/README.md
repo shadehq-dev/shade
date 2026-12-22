@@ -137,7 +137,7 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   serving. Of two running ones the current one is kept only once it is healthy; its restart count is not checked there,
   since it has been serving and a restart last week says nothing about now. Postgres, Redis and Caddy are named before
   the update starts when their settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers
-  (so after the new admin migrated: a release whose migrations need a newer Postgres must say so), Caddy at the very
+  (so after the new dash container migrated: a release whose migrations need a newer Postgres must say so), Caddy at the very
   end; when Caddy is among them the old Caddy is not reloaded with the new Caddyfile, the recreated one reads it.
   `shade install` starts Caddy after every other container is healthy. It also enables Docker at boot when it isn't,
   sets `ufw` up with SSH allowed when no firewall is active, asks on a terminal for the flags it was not given (the
@@ -179,13 +179,13 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   what `shade update` does to requests on a server of your own. It starts a Docker host of its own (`docker:dind`,
   privileged, nothing of yours mounted), installs the server profile in it with the real `shade install` and Pebble as
   the ACME server, builds a second image that is the first with one label, and sends about 20 requests a second
-  through Caddy while `shade update` moves to it: the public content API, the admin's page and one of its scripts, a
+  through Caddy while `shade update` moves to it: the public content API, the dash's page and one of its scripts, a
   POST to the site's error endpoint, one stream when a signed-in team member can open one without a plugin, and a 20 MB
-  upload started when the new admin container starts (paced by `--upload-seconds`, 40 by default, to outlast its
+  upload started when the new dash container starts (paced by `--upload-seconds`, 40 by default, to outlast its
   start-up), so it is running when the old one is told to stop; the report gives the real time between the two. It
   reports per route the failed requests (by status or error) and the
   longest time without an answer, the stream's reconnects, and whether the upload finished; `--json` prints it as data.
   With no threshold it only reports; `--expect-zero` is the pass mark for a zero-downtime update and fails on any failed
   request, a gap or reconnect over two seconds, or an upload that did not finish, and `--max-failed`, `--max-gap`,
-  `--max-reconnect` (seconds), `--require-upload` and `--require-stream` set them one by one. Core alone has no stream that opens without a plugin (the presence stream needs an entry of a collection), so the stream is skipped here: `--expect-zero` says so in the report and the JSON (`streamSkipped`), and `--require-stream` makes it a failure. The first seconds (`--settle`) are not counted, the next ones (`--baseline`) must be clean or the run stops with exit 2 ("probe not clean"), the rate is at least 8 a second, and local errors (a timeout, no free port or file) are listed apart from the server's. An upload that did not start before the admin's restart, or a restart the update's output never showed, fails the run. The admin's password and the read token are
-  made for the run and never printed; `--no-upload` leaves the upload out, which holds the old admin up until it ends and so adds to the admin's gap; and the Docker host is removed with its volumes at the end (`--keep` leaves it).
+  `--max-reconnect` (seconds), `--require-upload` and `--require-stream` set them one by one. Core alone has no stream that opens without a plugin (the presence stream needs an entry of a collection), so the stream is skipped here: `--expect-zero` says so in the report and the JSON (`streamSkipped`), and `--require-stream` makes it a failure. The first seconds (`--settle`) are not counted, the next ones (`--baseline`) must be clean or the run stops with exit 2 ("probe not clean"), the rate is at least 8 a second, and local errors (a timeout, no free port or file) are listed apart from the server's. An upload that did not start before the dash container's restart, or a restart the update's output never showed, fails the run. The admin's password and the read token are
+  made for the run and never printed; `--no-upload` leaves the upload out, which holds the old dash container up until it ends and so adds to the dash container's gap; and the Docker host is removed with its volumes at the end (`--keep` leaves it).

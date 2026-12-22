@@ -309,7 +309,7 @@ describe('the dash parts the server knows of', () => {
     expect(moduleHasDashPart('slot-probe', 'panel', 'everyone')).toBe(false)
     expect(moduleHasDashPart('slot-probe', 'widget', 'made-up')).toBe(false)
     expect(moduleHasDashPart('made-up', 'widget', 'broken')).toBe(false)
-    // Switched off, its parts are nowhere in the admin: a report of one is made up.
+    // Switched off, its parts are nowhere in the dash: a report of one is made up.
     setInstalledModuleSwitch(['slot-probe'], [])
     expect(moduleHasDashPart('slot-probe', 'widget', 'broken')).toBe(false)
     setInstalledModuleSwitch(['slot-probe'], ['slot-probe'])

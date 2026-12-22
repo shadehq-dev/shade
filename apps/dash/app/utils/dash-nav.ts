@@ -1,8 +1,8 @@
 import type { NavSection } from '@shadestack/core/collections'
 
 /**
- * A core feature's place in the admin's sidebar (review API 6), declared in its `dash/nav.ts` the way a module declares
- * its sidebar entries (`admin.sidebar`): the layout gathers every feature's (modules/shade-modules.ts) and shows those
+ * A core feature's place in the dash's sidebar (review API 6), declared in its `dash/nav.ts` the way a module declares
+ * its sidebar entries (`dash.sidebar`): the layout gathers every feature's (modules/shade-modules.ts) and shows those
  * the signed-in editor may use.
  */
 interface AdminNavPlace {
@@ -53,7 +53,7 @@ export const defineDashNav = (entries: DashNavEntry[]): DashNavEntry[] => entrie
 
 /**
  * A core feature's source of the Inbox (decision 0012 point 12), declared in its `dash/inbox.ts` the way a module
- * declares one (`admin.inbox`): what waits for the team member there, counted in the sidebar's Inbox row and listed on
+ * declares one (`dash.inbox`): what waits for the team member there, counted in the sidebar's Inbox row and listed on
  * the Inbox screen. The layout gathers every feature's (modules/shade-modules.ts).
  */
 export interface DashInboxSource {

@@ -8,7 +8,7 @@ export interface ActionName {
   label: string
 }
 
-/** Where `nameAction` finds its words: the admin's texts and the collections' names. */
+/** Where `nameAction` finds its words: the dash's texts and the collections' names. */
 export interface ActionTexts {
   has: (key: string) => boolean
   text: (key: string) => string
@@ -54,8 +54,8 @@ export function nameAction(action: string, texts: ActionTexts): ActionName {
 }
 
 /**
- * `nameAction` with the admin's texts in its language and the collections' names: for the role picker, the token
- * list and the audit log, so the admin never shows a raw action id where a person reads.
+ * `nameAction` with the dash's texts in its language and the collections' names: for the role picker, the token
+ * list and the audit log, so the dash never shows a raw action id where a person reads.
  */
 export function useActionLabel() {
   const { t, te } = useI18n()

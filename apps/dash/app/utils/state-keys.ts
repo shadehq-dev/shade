@@ -1,5 +1,5 @@
 /**
- * The keys of the admin's shared state (`useState`), in one place so two composables never name the same state
+ * The keys of the dash's shared state (`useState`), in one place so two composables never name the same state
  * differently (review API 5).
  */
 export const STATE_KEYS = {
@@ -7,6 +7,6 @@ export const STATE_KEYS = {
   installedModuleSwitch: 'plugin-switch',
   /** The switchable modules that are off, by name (useInstalledModuleSwitch); empty until read. */
   offModules: 'off-features',
-  /** The server packages' admin screens (useModulePackages); null until read. */
+  /** The server packages' dash screens (useModulePackages); null until read. */
   modulePackages: 'module-packages'
 } as const

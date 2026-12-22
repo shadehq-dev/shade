@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The component gallery (plan admin-patterns, AP0): development only, mounted by modules/shade-gallery.ts. Shows the
- * Nuxt UI parts and the admin patterns in the current theme; the colour mode switch is here too, so light and dark are
+ * Nuxt UI parts and the dash patterns in the current theme; the colour mode switch is here too, so light and dark are
  * one click apart (the screenshot spec takes both).
  */
 defineOptions({ name: 'ComponentGallery' })

@@ -104,13 +104,13 @@ export type { Logger as ModuleLogger } from '../kernel/log.ts'
 export type { SpanAttributes as ModuleSpanAttributes, TraceFn as ModuleTrace } from '../kernel/trace.ts'
 export type { KvValue, ModuleKv } from '../modules/kv/kv/server/kv.ts'
 export type { ModuleFile, ModuleFileInfo, ModuleFiles } from '../modules/files/files/server/files.ts'
-// The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0012).
+// The dash's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0012).
 export type { ModuleDash, ModuleDashPage, ModuleListAction, ModulePanel, ModuleSettingsSection, ModuleSidebarEntry, ModuleSidebarGroup, ModuleWidget, ModuleWidgetSize } from '../modules/packages/packages/shared/index.ts'
 // The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
 export type { ModuleEntryColumn, ModuleEntryColumnValues, ModuleEntrySlot } from '../modules/packages/packages/shared/index.ts'
 // What waits for the editor in the module, in the Inbox (decision 0012 point 12).
 export type { ModuleInboxItem, ModuleInboxItems, ModuleInboxSource } from '../modules/packages/packages/shared/index.ts'
-// What the admin's search finds in the module (decision 0012 point 12).
+// What the dash's search finds in the module (decision 0012 point 12).
 export type { ModuleSearchItem, ModuleSearchItems, ModuleSearchSource } from '../modules/packages/packages/shared/index.ts'
 
 // Services: context, permissions, errors, audit.
@@ -527,7 +527,7 @@ export type { ChannelMessage } from '../modules/channels/channels/shared/channel
 export { cancelModuleJob, enqueueJob, type ModuleJob } from '../kernel/queue/module-jobs.ts'
 // Thrown by a job's try to be tried again after `ms` without counting a try (work another try holds). Experimental.
 export { QueueHandBack } from '../kernel/queue/consumer.ts'
-// The module's data migrations (decision 0004 point 6.1; decision 0002 point 9.2), "background tasks" in the admin: the
+// The module's data migrations (decision 0004 point 6.1; decision 0002 point 9.2), "background tasks" in the dash: the
 // manifest part `dataMigrations`, each a `ModuleDataMigration` whose `run(ctx, input)` does one batch
 // (`DataMigrationInput`) and answers where it got (`DataMigrationBatch`).
 export type { DataMigration as ModuleDataMigration, DataMigrationBatch, DataMigrationInput } from '../kernel/upgrades/data-migrations.ts'
@@ -601,9 +601,9 @@ export type { PreviewTokenClaims } from '../kernel/ports.ts'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../modules/content/paths/server/index.ts'
 export type { ModuleMediaUse, ModuleMediaUsers } from '../modules/media/media/server/manifest.ts'
 /**
- * A build hook an admin entered: as the admin shows it (masked), the mask sent back recognised, and what a failed build
+ * A build hook an admin entered: as the dash shows it (masked), the mask sent back recognised, and what a failed build
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
- * address needs updating; the admin shows it in Dutch too).
+ * address needs updating; the dash shows it in Dutch too).
  */
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.

@@ -38,6 +38,6 @@ points 9 and 14.
 - `shade/test/modules/kv/kv/server/kv.test.ts` (Postgres): one module kept from another's keys, the capability checked on
   every call for both kinds of module, the quotas, atomic increments under concurrency, an account's keys exported and
   erased with them.
-- `shade/test/modules/kv/kv/server/admin-values.test.ts`: an untrusted module's admin page values.
+- `shade/test/modules/kv/kv/server/admin-values.test.ts`: an untrusted module's dash page values.
 - `apps/api/test/sandbox/host.test.ts`: "gives an untrusted module kv.increment only with the kv capability,
   atomically".

@@ -1,12 +1,12 @@
 import type { ComputedRef, InjectionKey } from 'vue'
 import { MODULE_ROOT_ATTRIBUTE, modulePortalId, type DashPartKind } from '@shadestack/core/schema'
 
-/** Parts whose error was reported while the admin is open, with its message: each is reported once. */
+/** Parts whose error was reported while the dash is open, with its message: each is reported once. */
 const reported = new Set<string>()
 
 /**
  * Sends a module part's error to the error log (decision 0012; POST /api/errors/module-parts), once per part and
- * message while the admin is open, and to the console. Only the error and the admin's path go: never the screen's
+ * message while the dash is open, and to the console. Only the error and the dash's path go: never the screen's
  * data. A report that cannot be sent is dropped.
  */
 export function reportModulePartError(part: { plugin: string, kind: DashPartKind, id: string }, error: unknown, path: string): void {
@@ -29,7 +29,7 @@ export function reportModulePartError(part: { plugin: string, kind: DashPartKind
   }).catch(() => {})
 }
 
-/** The module whose markup a component is in (ModuleScope), or null in the admin's own screens. */
+/** The module whose markup a component is in (ModuleScope), or null in the dash's own screens. */
 export const PLUGIN_SCOPE_KEY: InjectionKey<ComputedRef<string | null>> = Symbol('shade-module-scope')
 
 /**

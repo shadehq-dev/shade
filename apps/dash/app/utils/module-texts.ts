@@ -1,9 +1,9 @@
 /*
  * Modules' own translations of their English texts (known issue 3.3): of their definitions' texts (`labels`) and of
- * the error messages their server code sends (`errors`), per language. A module keeps them next to its admin texts
+ * the error messages their server code sends (`errors`), per language. A module keeps them next to its dash texts
  * (`labels.nl.json`, `errors.nl.json`); built-in and development modules' are added at start
  * (plugins/module-permissions.ts), server packages' once they are read (useModulePackages). useLabel and
- * serverMessage look here after the admin's own files.
+ * serverMessage look here after the dash's own files.
  */
 type Kind = 'labels' | 'errors'
 

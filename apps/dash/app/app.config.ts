@@ -1,5 +1,5 @@
 // SHADE's component overrides, generated from shade-brand/tokens.json with the colours in assets/css/shade-theme.css;
-// the docs site has the same copy. What is the admin's own is added here.
+// the docs site has the same copy. What is the dash's own is added here.
 import { shadeUi } from './shade-theme.app-config.ts'
 
 export default defineAppConfig({

@@ -4,12 +4,12 @@ import type { FieldDescriptor } from '@shadestack/core/schema'
 
 /**
  * Renders the input component for one field descriptor. Used by EntryForm, FieldGroup and
- * FieldRepeater (nested fields), so every form in the admin goes through here. Shows the server's validation
+ * FieldRepeater (nested fields), so every form in the dash goes through here. Shows the server's validation
  * message for this field's `path` (provided by the enclosing form, see useFieldIssues).
  * In another language than the default, fields that are the same in every language are locked, and text that is
  * not translated yet says so (decision 0008). `readOnly`: the team member's role may read the field, not change it
  * (decision 0010 point 18): it is shown disabled, with a note screen readers read with the field.
- * A toggle is drawn as a `SettingRow` (an admin pattern, decision 0012 point 16): its label and one line of help beside
+ * A toggle is drawn as a `SettingRow` (a dash pattern, decision 0012 point 16): its label and one line of help beside
  * the switch, so every form's on/off settings look the same, a module's settings among them.
  */
 const props = defineProps<{
@@ -25,7 +25,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: unknown]
 }>()
 
-// Each field type names its editor component (shade/fields/<kind>/admin).
+// Each field type names its editor component (shade/modules/content/fields/<kind>/dash).
 const component = computed(() => resolveComponent(FIELD_TYPES[props.field.kind].component))
 const fieldPath = computed(() => props.path ?? props.field.name)
 const issue = useFieldIssue(fieldPath)

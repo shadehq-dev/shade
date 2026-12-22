@@ -124,7 +124,7 @@ describe('who else has an entry open', () => {
     await expect(entryPresence(asAnna('nothing'), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('is for team members in person in the admin: never anonymous, a token, a module or core\'s own work', async () => {
+  it('is for team members in person in the dash: never anonymous, a token, a module or core\'s own work', async () => {
     await expect(heartbeatEntry(context(null), POSTS, postId)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(entryPresence(context({ id: anna.id, role: 'editor', name: 'Anna' }, 'api'), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(entryPresence(context({ id: anna.id, role: 'admin', name: 'Anna', token: { kind: 'automation', actions: [`collections.${POSTS}.read`] } }), POSTS, postId)).rejects.toMatchObject({ code: 'FORBIDDEN' })

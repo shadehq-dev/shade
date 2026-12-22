@@ -3,7 +3,7 @@ import type { NuxtError } from '#app'
 import * as uiLocales from '@nuxt/ui/locale'
 
 /**
- * The admin's error page: a page that is not found, not allowed or failed. Signed in, it stays inside the admin (the
+ * The dash's error page: a page that is not found, not allowed or failed. Signed in, it stays inside the dash (the
  * sidebar, so every screen is still a click away) with what went wrong and a way back to the dashboard; signed out (a
  * link before signing in), it is the page alone.
  */

@@ -32,7 +32,7 @@ Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to
   CI on pull requests and by `pnpm test`) fails a migration added since the last `vX.Y.Z` tag that drops or renames a
   table, column or type, changes a column's type, adds `NOT NULL` without a default (a `serial` has one), drops a
   default, or adds a constraint or unique index that old writes could break. The previous release's containers still
-  serve while the new admin migrates (decision 0004 point 6 and 13.5). What a new table holds is free, and so is a
+  serve while the new dash container migrates (decision 0004 point 6 and 13.5). What a new table holds is free, and so is a
   foreign key, check or unique constraint that names only columns the same migration adds (not when they get a default).
   `DROP CONSTRAINT` is flagged, since the SQL does not say whether it was unique or a primary key, which old `ON CONFLICT`
   writes rely on (not a foreign key or check named `_fk`, `_fkey` or `_check`, which only restrict writes); so is `DROP INDEX` of an index whose name has `uniq` or ends `_key`. A DO block is read

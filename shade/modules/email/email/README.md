@@ -83,7 +83,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
     `PUT /api/email/templates/:id/:language` and `DELETE /api/email/templates/:id/:language?baseUpdatedAt=`.
   - Admin: `dash/components/EmailTabs.vue` (Settings and Messages), `dash/pages/email/messages/index.vue` (the list,
     grouped) and `dash/pages/email/messages/[id].vue` (a tab per language of the email, named by `Intl.DisplayNames` in
-    the admin's language (`useLanguages().nameOf`), editing one at a time, the placeholders inserted at the cursor, the
+    the dash's language (`useLanguages().nameOf`), editing one at a time, the placeholders inserted at the cursor, the
     preview, Save, Reset to default, Send test to me).
 
 **Sending from a module.** Declare the capability in `module.ts` (`capabilities: { email: {} }`, decision 0011), so

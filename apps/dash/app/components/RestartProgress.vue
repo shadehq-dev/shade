@@ -2,7 +2,7 @@
 import { checkHealth, followRestart, type RestartPhase } from '../utils/restart.ts'
 
 /**
- * Follows a restart the team member asked for: it polls `/health` (stopping, starting, ready) and reloads the admin by
+ * Follows a restart the team member asked for: it polls `/health` (stopping, starting, ready) and reloads the dash by
  * itself once SHADE answers again. When it does not come back, it says so and links to the Errors page.
  */
 

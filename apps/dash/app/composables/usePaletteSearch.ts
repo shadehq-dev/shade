@@ -7,7 +7,7 @@ const SEARCH_DEBOUNCE_MS = 250
 
 /**
  * What the search palette (Ctrl+K) finds for what is typed (decision 0012 point 12): core's entries and contacts and
- * the modules' search sources (`admin.search`) this team member may ask, each its own group, shown as it answers; a
+ * the modules' search sources (`dash.search`) this team member may ask, each its own group, shown as it answers; a
  * source that answers late is left out, one that fails is one line.
  */
 export function usePaletteSearch(term: Ref<string>) {

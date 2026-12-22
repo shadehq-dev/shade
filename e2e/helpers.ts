@@ -80,7 +80,7 @@ async function fromWorkerAddress(page: Page) {
 
 /**
  * Signs in on the login screen and waits until it is left. `stays` is for a sign-in that is not over at the screen
- * (a second factor to give, a refusal to read): the form is only sent. `at` is the admin's address, for a page whose
+ * (a second factor to give, a refusal to read): the form is only sent. `at` is the dash's address, for a page whose
  * base URL is another (a site's tests).
  */
 export async function signIn(page: Page, email: string, password: string, options: { stays?: boolean, at?: string } = {}) {

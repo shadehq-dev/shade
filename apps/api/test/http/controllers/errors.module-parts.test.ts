@@ -17,7 +17,7 @@ import * as errors from '../../../src/http/controllers/errors.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
- * POST /api/errors/module-parts (decision 0012): what the admin's error boundaries send when a module's widget, panel
+ * POST /api/errors/module-parts (decision 0012): what the dash's error boundaries send when a module's widget, panel
  * or settings section fails. The platform plan's rule 5 for a new route: an input schema, a body limit, a rate limit,
  * the session routes' origin check. Not audited: the error log is its own record, and holds no personal data.
  */
@@ -84,7 +84,7 @@ describe('reports of modules’ dash parts', () => {
   })
 })
 
-describe('the route among the admin’s routes', () => {
+describe('the route among the dash’s routes', () => {
   let dist: string
   beforeAll(() => {
     dist = mkdtempSync(join(tmpdir(), 'shade-dash-'))

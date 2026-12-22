@@ -1,7 +1,7 @@
 import type { CurrentTeamMember } from '@shadestack/core/schema'
 
 /*
- * Every date the admin shows (UI review 5c): in the admin's language, never the browser's, and in the site's time zone
+ * Every date the dash shows (UI review 5c): in the dash's language, never the browser's, and in the site's time zone
  * (Settings), never the browser's. Lists show how long ago ("3 hours ago", `<RelativeTime>`, the exact moment on
  * hover); details show the exact moment (`formatDate`). A calendar date without a time (a date field's value) is a
  * day, not a moment: `formatDay` shows it as it is, in no time zone.
@@ -10,7 +10,7 @@ import type { CurrentTeamMember } from '@shadestack/core/schema'
 type DateKind = 'date' | 'dateTime'
 
 /**
- * The conventions dates are written in per admin language: English ones the European way ("11 Nov 2026, 00:30",
+ * The conventions dates are written in per dash language: English ones the European way ("11 Nov 2026, 00:30",
  * day first, 24-hour clock), as SHADE's market is (decision 0017), not the American default of `en`.
  */
 const dateLocale = (locale: string) => (locale === 'en' ? 'en-GB' : locale)
@@ -50,17 +50,17 @@ function siteTimeZone(): string | undefined {
   return useState<CurrentTeamMember | null | undefined>('session:teamMember').value?.siteTimeZone
 }
 
-/** A date, or a date and time, in the admin's language and the site's time zone ("17 okt 2026, 14:05"). */
+/** A date, or a date and time, in the dash's language and the site's time zone ("17 okt 2026, 14:05"). */
 export function formatDate(value: string | Date, kind: DateKind = 'dateTime'): string {
   return formatMoment(value, useNuxtApp().$i18n.locale.value, siteTimeZone(), kind)
 }
 
-/** A calendar date without a time (a date field's value) in the admin's language. */
+/** A calendar date without a time (a date field's value) in the dash's language. */
 export function formatDay(day: string): string {
   return formatCalendarDay(day, useNuxtApp().$i18n.locale.value)
 }
 
-/** "3 hours ago", "yesterday", "just now", in the admin's language. In a list, `<RelativeTime>` adds the exact moment. */
+/** "3 hours ago", "yesterday", "just now", in the dash's language. In a list, `<RelativeTime>` adds the exact moment. */
 export function timeAgo(iso: string): string {
   const { locale, t } = useNuxtApp().$i18n
   return relativeTo(iso, Date.now(), locale.value) ?? t('common.time.justNow')

@@ -81,7 +81,7 @@ webhook signature checks as middleware (`http/middleware/`).
 
 The admin (`apps/dash`, `nuxt generate`) is served by the API with the admin's security headers. With an admin address
 of its own, the same containers serve the admin and the team's API there, and an admin screen opened at the API's
-address is led there (308, path and query kept; `http/controllers/dash.ts`). In development the admin's dev server
+address is led there (308, path and query kept; `http/controllers/dash.ts`). In development the dash's dev server
 forwards `/api` and `/uploads` to the API, and `pnpm dev` starts both. Route tests live in `apps/api/test`; the browser
 tests run against the API serving the admin, as in production.
 

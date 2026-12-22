@@ -122,7 +122,7 @@ return { 1, 1 }
 
 /**
  * After a call. KEYS[1] the breaker, KEYS[2] its owner's index (a sorted set by last use; used when ARGV[13] > 0),
- * KEYS[3] the index of breakers that are not closed (by name, for the admin's list).
+ * KEYS[3] the index of breakers that are not closed (by name, for the dash's list).
  * ARGV: [1] now, [2] ok (1/0), [3] probe (1/0), [4] note, [5] a 429's wait, [6] random in [0, 1), [7] the window,
  * [8] the failures that open, [9] the first open time, [10] the longest, [11] the jitter share, [12] how long a quiet
  * breaker is kept, [13] the owner's most keys (0: no limit), [14] the breaker's name. Returns

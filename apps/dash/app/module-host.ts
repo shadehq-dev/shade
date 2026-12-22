@@ -5,7 +5,7 @@ import ModuleScope from '~/components/module/ModuleScope.vue'
 
 /*
  * The host for server packages' dash pages (roadmap 15.3). A page compiled by `shade-module build` brings no Vue,
- * components or composables of its own: it reads them from this global, set before the admin imports a page
+ * components or composables of its own: it reads them from this global, set before the dash imports a page
  * (useModulePackages). The names in `imports` are exactly DASH_HOST_IMPORTS (shared/dash-host.ts in core);
  * module-host.test.ts checks that.
  */
@@ -16,7 +16,7 @@ const loaded = new Map<string, Vue.Component>()
 const pascal = (name: string) => name.replace(/(^|-)(\w)/g, (_, _dash, letter: string) => letter.toUpperCase())
 
 /**
- * Components by name, as a page's template asks for them: the admin's own (Nuxt UI's, SHADE's), loaded the first time
+ * Components by name, as a page's template asks for them: the dash's own (Nuxt UI's, SHADE's), loaded the first time
  * one is used; anything else as Vue would resolve it (RouterLink, components the page registered itself).
  */
 function resolveComponent(name: string, maybeSelfReference?: boolean): Vue.Component | string {
@@ -28,7 +28,7 @@ function resolveComponent(name: string, maybeSelfReference?: boolean): Vue.Compo
 }
 
 /**
- * Nuxt UI's `useOverlay` for a module's screens: an overlay the module creates opens at the admin's root, outside the
+ * Nuxt UI's `useOverlay` for a module's screens: an overlay the module creates opens at the dash's root, outside the
  * module's markup, so its component is wrapped in the module's scope (ModuleScope, decision 0012) and its package's
  * stylesheet still applies to it. Outside a module's markup it is Nuxt UI's own.
  */

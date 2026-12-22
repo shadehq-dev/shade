@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
 
 /**
- * The admin patterns the gallery shows (plan admin-patterns). A pattern is added with one line here, plus the demo
+ * The dash patterns the gallery shows (plan admin-patterns). A pattern is added with one line here, plus the demo
  * component beside it: the demo shows the pattern in each of its states, using only Nuxt UI parts and the theme.
  * `title` is a translation key in `gallery/locales`.
  */

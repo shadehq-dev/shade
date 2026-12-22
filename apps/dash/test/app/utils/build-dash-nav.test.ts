@@ -66,7 +66,7 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
 
 const labels = (items: NavigationMenuItem[]): unknown[] => items.map(item => item.children ? [item.label, item.value === 'section:more' ? item.children.map(group => [group.label, group.children?.map((child: NavigationMenuItem) => child.label)]) : item.children.map(child => child.label)] : item.label)
 
-describe('the admin’s navigation', () => {
+describe('the dash’s navigation', () => {
   it('builds the work sidebar: Home, each section that holds something, in order, then More', () => {
     expect(labels(buildDashNav(input()).work)).toEqual([
       '«app.nav.home»',
@@ -281,7 +281,7 @@ describe('what waits', () => {
     expect(buildDashNav(input({ offModules: ['ai'] })).inbox.map(source => source.key)).toEqual(['greeter:messages'])
   })
 
-  it('names each source in the admin’s language, a plugin’s plain text as it is', () => {
+  it('names each source in the dash’s language, a plugin’s plain text as it is', () => {
     expect(buildDashNav(input()).inbox.map(source => [source.key, source.name, source.waiting])).toEqual([['core:ai-changes', '«nav.ai-changes»', 3], ['greeter:messages', 'Messages', 2]])
   })
 
@@ -353,7 +353,7 @@ describe('the site link', () => {
   })
 })
 
-describe('the admin’s search', () => {
+describe('the dash’s search', () => {
   const texts = {
     t: (key: string, values?: Record<string, string>) => (values ? `«${key}» ${Object.values(values).join(' ')}` : key === 'kw.contacts' ? 'customer, client' : `«${key}»`),
     has: (key: string) => key.includes('.') && !key.includes(' ')
@@ -422,7 +422,7 @@ describe('the phone’s bottom bar', () => {
   })
 })
 
-describe('the admin’s pinned pages', () => {
+describe('the dash’s pinned pages', () => {
   const rows = (nav: ReturnType<typeof buildDashNav>) => nav.work.map(item => item.to ?? item.value)
 
   it('shows each pinned page as a flat row under the Inbox, in the order pinned', () => {

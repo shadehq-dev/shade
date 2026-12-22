@@ -13,7 +13,7 @@ import site from './site.config.ts'
  *   import { moduleE2eConfig } from '@shadestack/e2e/module-config'
  *   export default moduleE2eConfig(new URL('..', import.meta.url))
  *
- * Its tests are `e2e/*.spec.ts` (the admin, signed in as the test admin) and `e2e/site/*.spec.ts` (the built site,
+ * Its tests are `e2e/*.spec.ts` (the dash, signed in as the test admin) and `e2e/site/*.spec.ts` (the built site,
  * `moduleSiteE2eConfig`), with `e2e/site-seed.ts` for the site's content. Build the admin and the API first
  * (`pnpm --dir shade build`), as for SHADE's own browser tests.
  */
@@ -37,7 +37,7 @@ const folderOf = (dir: URL | string) => (typeof dir === 'string' ? dir : fileURL
 const moduleList = (folders: readonly (URL | string)[]) => folders.map(folderOf).join(',')
 
 /**
- * The admin: SHADE's sign-in first, then the module's `e2e/*.spec.ts`. One worker and one server (servers.ts, server
+ * The dash: SHADE's sign-in first, then the module's `e2e/*.spec.ts`. One worker and one server (servers.ts, server
  * 0): a module's specs import `@playwright/test` itself, so its address and session are set here. `modules`: the
  * modules it builds on, installed as packages first (switched off, like the module itself: a test switches them on).
  */

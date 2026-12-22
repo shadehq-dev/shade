@@ -4,8 +4,8 @@ import { addComponentsDir, defineNuxtModule, extendPages } from 'nuxt/kit'
 import { ADMIN_LOCALES, scanPages } from './shade-modules.ts'
 
 /**
- * The component gallery (plan admin-patterns, AP0): one page, `/gallery`, showing the Nuxt UI parts the admin uses and
- * every admin pattern, in the theme, so a restyle is looked at in one place first.
+ * The component gallery (plan admin-patterns, AP0): one page, `/gallery`, showing the Nuxt UI parts the dash uses and
+ * every dash pattern, in the theme, so a restyle is looked at in one place first.
  *
  * It is a development tool: its page, components, patterns and texts live in `apps/dash/gallery/` and are mounted
  * only while the dev server runs, when `nuxt typecheck` prepares the types, or when a build is asked for it with

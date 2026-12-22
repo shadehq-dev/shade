@@ -16,7 +16,7 @@ export interface AccessibleOptions {
  * readable list of what is wrong: the rule, its impact, how many elements, the first few selectors and why.
  */
 export async function expectAccessible(page: Page, options: AccessibleOptions = {}): Promise<void> {
-  // The admin is a single-page app: it sets the page's language and title once it has mounted, which under load can
+  // The dash is a single-page app: it sets the page's language and title once it has mounted, which under load can
   // be after the network went quiet. Checked before that, every screen lacks both.
   await page.waitForFunction('!!document.documentElement.lang && !!document.title')
   let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
