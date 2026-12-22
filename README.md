@@ -183,16 +183,17 @@ the image's: `/health` answers the same and `SIGTERM` drains the same.
 
 ## Contributing and security
 
-Issues, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability
-privately, never in a public issue: see [SECURITY.md](SECURITY.md).
+Issues and bug reports are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests from outside the team are
+not accepted. Report a vulnerability privately, never in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## Forks and contributions
 
 Most changes don't need a fork. When SHADE doesn't do what a business needs, a module can usually add it, and when a
 module can't, an issue shows where SHADE falls short, which is something we want to hear about.
 
-If you do change SHADE itself, please send the change back as a pull request. Everyone who runs SHADE gains from it, and
-so do you: a change that lives in SHADE is one you no longer carry along through every update.
+If you do change SHADE itself, open an issue rather than a pull request: pull requests from outside the team are not
+accepted, the team does the work itself, and when your issue leads to a fix you are credited in the commit and the
+release notes.
 
 You may fork SHADE, commercially too. The one request is in [BRAND.md](BRAND.md): please don't rebrand it and sell it
 as your own product.
@@ -208,7 +209,6 @@ How the licence is kept (decision 0001 point 26): `package.json` `license` is `A
 repository has the Apache License as `LICENSE` and SHADE's `NOTICE`. `pnpm release:packages` refuses a package with
 another `license` or a licence file of its own, and checks that every packed tarball carries `LICENSE` and `NOTICE`.
 `apps/dash/LICENSE` (the MIT notice of the Nuxt UI dashboard template) stays, and `NOTICE` names it. The admin's About
-screen shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`). Contributions are
-signed off under the Developer Certificate of Origin (`git commit -s`, [CONTRIBUTING.md](CONTRIBUTING.md)). Before a
+screen shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`). Before a
 repository goes public its whole history is scanned for secrets: `shade` on 19 October 2026 with gitleaks, with no real
 secrets and four test fixtures allow-listed in `.gitleaks.toml`.

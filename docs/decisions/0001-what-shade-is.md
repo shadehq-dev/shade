@@ -205,13 +205,14 @@ audience, and settled the one-liner, the description, the "Our approach" text an
      official plugins, `shade-docs`, `shade-site` and `shade-programs` ([0006](0006-programs-and-shade-desk.md) point 2),
      each version from the day it is published, with no change date and no change licence. `shade-workspace` has no
      licence: it only gathers the other repositories. Why: anyone can check what they may do without asking; a change
-     sent back as a pull request helps everyone, where a licence that limits use pushes people towards forks. Any use is
+     sent back helps everyone, where a licence that limits use pushes people towards forks. Any use is
      allowed, hosting SHADE for others included.
    - **The attribution stays** through the `NOTICE` file a fork must keep (the licence's section 4(d)), `BRAND.md`
      (point 17) and the admin's About screen, which shows the `NOTICE` text from the built image so it stays visible in
      a running fork. Every package and repository carries the licence, and the release refuses one that does not.
-   - **Contributions** are welcome, signed off under the Developer Certificate of Origin; no contributor agreement,
-     since there is no later licence choice for one to keep.
+   - **Contributions** come as issues, not pull requests: pull requests from outside the team are not accepted, the
+     team does the work itself, and the person who opened an issue that leads to a fix or a feature is credited for
+     it, in the commit that resolves it (`Reported by @<username>`) and in the release notes.
    - **Public at the first stable release:** `shade`, `shade-docs`, `shade-site`, `shade-programs`, every official
      plugin (website, appointments, commerce, analytics, error forwarding and nl; payments, forms, editorial and import
      public from the start), `shade-desk`, and `shade-frontend` once 0016 point 12 has moved the kit there, so anyone
