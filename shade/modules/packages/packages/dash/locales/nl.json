@@ -448,6 +448,9 @@
       "saveFailed": "De limiet kon niet worden opgeslagen"
     },
     "errors": {
+      "fileMissing": "Het bestand {path} ontbreekt in de opslag",
+      "fileChanged": "Het bestand {path} komt niet overeen met de ondertekende hash",
+      "fileSize": "Het bestand {path} heeft een andere grootte dan het ondertekende manifest aangeeft",
       "contractAfter": "\"{plugin}\" {version} heeft eerst zijn achtergrondtaak {task} nodig. Kijk bij Instellingen, Achtergrondtaken, en installeer het daarna opnieuw",
       "needsSetUp": "\"{plugin}\" heeft eerst {services} nodig, ingesteld",
       "needsSettings": "\"{plugin}\" moet eerst ingesteld worden: vul de verplichte instellingen in",
