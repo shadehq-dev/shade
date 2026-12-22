@@ -11,7 +11,7 @@ import {
 } from '@shadestack/core/services'
 import { ApproveModuleInput, ReauthenticateForApprovalInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
-import { body, FileBody, param } from '../input.ts'
+import { body, FileBody, fileContentsOf, param } from '../input.ts'
 import { forwardAuthHeaders } from '../middleware/auth.ts'
 
 /*
@@ -24,7 +24,10 @@ const setting = (c: Ctx) => ({ approvalsOn: c.var.runtime.config.moduleApprovals
 const identity = async (c: Ctx) => teamIdentity(await c.var.runtime.auth, c.var.ctx, c.req.raw.headers)
 
 /** Uploads a server package no trusted key signed: it waits for approval, nothing runs. */
-export const store = async (c: Ctx) => c.json(await submitForApproval(c.var.ctx, setting(c), (await body(c, FileBody)).file), 201)
+export const store = async (c: Ctx) => {
+  const upload = await body(c, FileBody)
+  return c.json(await submitForApproval(c.var.ctx, setting(c), upload.file, fileContentsOf(upload)), 201)
+}
 
 /** The packages waiting for approval, each with its checks. */
 export const index = async (c: Ctx) => c.json(await listPendingApprovals(c.var.ctx, setting(c)))

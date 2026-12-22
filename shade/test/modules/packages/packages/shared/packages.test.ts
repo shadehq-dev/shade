@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { ModulePackageFile } from '../../../../../modules/packages/packages/shared/packages.ts'
+import { ModulePackageFile, type ModulePackageFileRef } from '../../../../../modules/packages/packages/shared/packages.ts'
 
-const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', capabilities: {}, uses: [], dashPlaces: {}, files })
+/**
+ * A format 3 package: files as hash refs, built from the given path → content map. The schema checks only the hash's
+ * format (64 lowercase hex), not its value — real SHA-256 is computed and verified server-side (the file-store tests) —
+ * and a shared/ file may not import node:crypto or server code (decision 0003), so each file gets a deterministic
+ * stand-in hash here.
+ */
+const pkg = (files: Record<string, string>) => {
+  let n = 0
+  return {
+    format: 3 as const,
+    name: 'notes',
+    version: '1.0.0',
+    shade: '^0.1.0',
+    description: 'Notes',
+    capabilities: {},
+    uses: [],
+    dashPlaces: {},
+    files: Object.entries(files).map(([path, content]): ModulePackageFileRef => {
+      const bytes = Buffer.from(content, 'utf8')
+      return { path, hash: (++n).toString(16).padStart(64, '0'), size: bytes.length }
+    })
+  }
+}
 
 describe('a module package (decision 0011)', () => {
   it('accepts files inside the module folder', () => {

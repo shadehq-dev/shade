@@ -1133,6 +1133,20 @@
       "packages"
     ]
   },
+  "module_package_files": {
+    "select": [
+      "packages"
+    ],
+    "insert": [
+      "packages"
+    ],
+    "update": [
+      "packages"
+    ],
+    "delete": [
+      "packages"
+    ]
+  },
   "module_package_pending": {
     "select": [
       "packages"

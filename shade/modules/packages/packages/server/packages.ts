@@ -27,7 +27,8 @@ import { changelogBetween } from '../shared/changelog.ts'
 import { DASH_STYLE_PATH, dashModulePath, type ModulePackageDash, type ModulePackageSite } from '../shared/dash-host.ts'
 import { dashPartsView, dashPlacesBeyond, dashPlacesOf, ModuleDashPlaces, sidebarEntriesOf } from '../shared/dash-parts.ts'
 import { InstallModulePackageConsent, InstallModulePackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
-import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary } from '../shared/packages.ts'
+import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary, type ResolvedModulePackage } from '../shared/packages.ts'
+import { contentsByHash, resolvePackage, storeFiles } from './file-store.ts'
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshInstalledModuleSwitch } from './modules.ts'
@@ -79,8 +80,8 @@ export function importedModules(code: string): string[] {
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted module of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[], revocations: { keys: readonly string[], packages: readonly string[] } = { keys: [], packages: [] }): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
-  const checked = checkedPackage(file, trusted, undefined, null, { later: true, releaseKeys, revocations })
+function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[], revocations: { keys: readonly string[], packages: readonly string[] } = { keys: [], packages: [] }, moduleMjs?: string): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
+  const checked = checkedPackage(file, trusted, undefined, null, { later: true, moduleMjs, releaseKeys, revocations })
   if ('error' in checked) {
     // The way left for a package nobody signed (decision 0011 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
@@ -121,7 +122,7 @@ export interface ApprovalsForTrust {
  * key, or approved for exactly this hash while approvals are on); a package installed by an approval (`approvalId`)
  * that no longer holds is left out for its approval (`approval`), saying what lapsed.
  */
-export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
+export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, moduleMjs?: string, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
   const parsed = ModulePackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const whole = file as Record<string, unknown>
@@ -130,7 +131,7 @@ export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey
   if (revocations.packages.includes(packageHash(whole))) {
     return { reason: 'revoked', error: forbidden({ key: 'packages.errors.revokedHash' }, 'This package is revoked: its hash is on the revocation list') }
   }
-  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
+  const trust = trustOf({ format: 3, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
   const problems = packageProblems(file, options)
   // A package claiming trust is refused for that first, whoever signed or approved it.
   if ('error' in problems && problems.reason === 'invalid') return problems
@@ -166,7 +167,7 @@ function approvalLapsed(file: Record<string, unknown>, approved: ApprovalsForTru
  * no trust itself, made for this SHADE, importing only what SHADE shares. Approving checks the same as signing (decision
  * 0011 point 6).
  */
-export function packageProblems(file: unknown, options: { later?: boolean } = {}): { pkg: ModulePackageFile, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
+export function packageProblems(file: unknown, options: { later?: boolean, moduleMjs?: string } = {}): { pkg: ModulePackageFile, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
   const parsed = ModulePackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const pkg = parsed.data
@@ -183,9 +184,12 @@ export function packageProblems(file: unknown, options: { later?: boolean } = {}
     if (options.later && onlyLaterThan(pkg.shade, SHADE_VERSION)) return { pkg, later: true }
     return { reason: 'shade', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
-  const foreign = importedModules(pkg.files['module.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
-  if (foreign.length) {
-    return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.module.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
+  // The import check reads module.mjs: provided by the caller (the upload has the bytes, start resolves them).
+  if (options.moduleMjs !== undefined) {
+    const foreign = importedModules(options.moduleMjs).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
+    if (foreign.length) {
+      return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.module.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
+    }
   }
   return { pkg }
 }
@@ -400,8 +404,8 @@ export async function requirementsOf(db: DbOrTx, pkg: ModulePackageFile, options
 }
 
 /** What installing `file` would do, for the consent screen. Permission: `packages.manage`. Errors as `checkPackage`. */
-export async function inspectModulePackage(ctx: ServiceContext, file: unknown): Promise<ModulePackageSummary> {
-  const [summary] = await inspectModulePackages(ctx, [file])
+export async function inspectModulePackage(ctx: ServiceContext, file: unknown, fileContents: ReadonlyMap<string, Buffer>): Promise<ModulePackageSummary> {
+  const [summary] = await inspectModulePackages(ctx, [file], [fileContents])
   return summary!
 }
 
@@ -409,19 +413,22 @@ export async function inspectModulePackage(ctx: ServiceContext, file: unknown): 
  * What installing `files` together would do (batch UP2), one summary each, in their order: each checked with the others
  * in place. VALIDATION when two are of one module. Permission: `packages.manage`. Errors as `checkPackage`.
  */
-export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[]): Promise<ModulePackageSummary[]> {
+export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[], fileContentsList: readonly ReadonlyMap<string, Buffer>[]): Promise<ModulePackageSummary[]> {
   assertCan(ctx.actor, 'packages.manage')
-  const checked = await checkedUpload(ctx, files)
+  const checked = await checkedUpload(ctx, files, fileContentsList)
   const summaries: ModulePackageSummary[] = []
   for (const { pkg, signedBy, official, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }, official))
   return summaries
 }
 
 /** Each file of one upload checked (`checkPackage`), refusing two of one module. */
-async function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): Promise<{ pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[]> {
+async function checkedUpload(ctx: ServiceContext, files: readonly unknown[], fileContentsList: readonly ReadonlyMap<string, Buffer>[]): Promise<{ pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[]> {
   // A revoked package is not installed, whatever signs it (decision 0019 point 6.4, batch RS6b).
   const revocations = await currentRevocations(ctx)
-  const checked = files.map(file => checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? [], revocations))
+  const checked = files.map((file, at) => {
+    const moduleMjs = fileContentsList[at]?.get('module.mjs')?.toString('utf8')
+    return checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? [], revocations, moduleMjs)
+  })
   const twice = checked.map(({ pkg }) => pkg.name).filter((name, at, names) => names.indexOf(name) !== at)
   if (twice.length) throw validation({ key: 'packages.errors.packageTwice', params: { plugin: twice[0]! } }, `Two packages of ${twice[0]} in one upload: choose one`)
   return checked
@@ -441,10 +448,10 @@ async function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): Pr
  * - Audit `packages.install` (or `packages.stage`), with the capabilities and uses, the modules it requires and the shared
  *   collections it uses (0012).
  */
-export async function installModulePackage(ctx: ServiceContext, file: unknown, consent: InstallModulePackageConsent): Promise<ModulePackageSummary> {
+export async function installModulePackage(ctx: ServiceContext, file: unknown, consent: InstallModulePackageConsent, fileContents: ReadonlyMap<string, Buffer>): Promise<ModulePackageSummary> {
   assertCan(ctx.actor, 'packages.manage')
   const { accepted, ...rest } = parseInput(InstallModulePackageConsent, consent)
-  const [summary] = await installModulePackages(ctx, { ...rest, packages: [{ file, ...(accepted ? { accepted } : {}) }] })
+  const [summary] = await installModulePackages(ctx, { ...rest, packages: [{ file, ...(accepted ? { accepted } : {}) }] }, [fileContents])
   return summary!
 }
 
@@ -453,11 +460,11 @@ export async function installModulePackage(ctx: ServiceContext, file: unknown, c
  * `installModulePackage` installs one, checked with the others in place (one may require another's new version), in one
  * transaction, so all are stored or none. An audit entry each.
  */
-export async function installModulePackages(ctx: ServiceContext, input: InstallModulePackagesInput): Promise<ModulePackageSummary[]> {
+export async function installModulePackages(ctx: ServiceContext, input: InstallModulePackagesInput, fileContentsList: readonly ReadonlyMap<string, Buffer>[]): Promise<ModulePackageSummary[]> {
   assertCan(ctx.actor, 'packages.manage')
   const { packages } = parseInput(InstallModulePackagesInput, input)
   const accepted = packages.map(item => parseInput(PackageConsentInput, item.accepted ?? {}))
-  const checked = await checkedUpload(ctx, packages.map(item => item.file))
+  const checked = await checkedUpload(ctx, packages.map(item => item.file), fileContentsList)
   const alongside = checked.map(({ pkg }) => pkg)
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
@@ -465,7 +472,7 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
     await advisoryLock(tx, 'module-packages')
     const summaries: ModulePackageSummary[] = []
     for (const [at, { pkg, signedBy, official, staged }] of checked.entries()) {
-      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, official, approvalId: null, accepted: accepted[at]!, alongside, staged })
+      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, fileContents: fileContentsList[at]!, signedBy, official, approvalId: null, accepted: accepted[at]!, alongside, staged })
       const words = official ? `${pkg.version} (trusted, official)` : `${pkg.version} (trusted, signed by ${signedBy})`
       await recordAudit(withDb(ctx, tx), ctx, {
         action: staged ? 'packages.stage' : 'packages.install',
@@ -537,9 +544,12 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
  * goes, since it was consented to against the version replaced. A package made for a later SHADE (`staged`) is stored
  * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
-export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
-  const { pkg, file, signedBy, official = false, approvalId, accepted, alongside, staged } = input
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, /** Path → bytes; converted to hash-keyed for module_package_files. */ fileContents: ReadonlyMap<string, Buffer> | Record<string, Buffer>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
+  const { pkg, file, fileContents, signedBy, official = false, approvalId, accepted, alongside, staged } = input
   const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged }, official)
+  // Store the file bytes in module_package_files, keyed by their content hash; identical files across packages share one row.
+  // fileContents is keyed by path; contentsByHash converts to the hash keying module_package_files uses.
+  await storeFiles(tx, contentsByHash(pkg, fileContents))
   // The signer the package was installed under (decision 0019 point 6.1; question 2 of the RS6 split): the release key
   // makes it "official", an approval "approved", else the operator key's name — so the label stays true after a key is
   // added or removed.
@@ -722,19 +732,30 @@ export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
  * the API can say why, in its log and on the Modules screen (listModulePackages). An approved package whose approval no
  * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
  */
-export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): Promise<{ packages: ModulePackageFile[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
+export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): Promise<{ packages: ResolvedModulePackage[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
   const rows = await db(ctx).select().from(modulePackages).orderBy(modulePackages.name)
   const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db(ctx)), approvalsOn: options.approvalsOn ?? false }
-  const packages: ModulePackageFile[] = []
+  const packages: ResolvedModulePackage[] = []
   const skipped: ({ name: string } & ModulePackageLeftOut)[] = []
   const trust: Record<string, ModuleTrust> = {}
   for (const row of rows) {
-    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { releaseKeys: options.releaseKeys ?? [], revocations: options.revocations })
+    // Resolve the files first, so the import check in checkedPackage can read module.mjs.
+    let resolved: ResolvedModulePackage | null = null
+    try {
+      const manifest = ModulePackageFile.parse(row.package)
+      resolved = await resolvePackage(db(ctx), manifest)
+    } catch {
+      // Unparseable manifest or missing files: checkedPackage below says why.
+    }
+    const moduleMjs = resolved?.files['module.mjs']?.toString('utf8')
+    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { moduleMjs, releaseKeys: options.releaseKeys ?? [], revocations: options.revocations })
     if ('error' in checked) {
       skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
-    } else {
-      packages.push(checked.pkg)
+    } else if (resolved) {
+      packages.push(resolved)
       trust[checked.pkg.name] = checked.trust
+    } else {
+      skipped.push({ name: row.name, version: row.version, reason: 'invalid', detail: 'The package files could not be resolved from storage' })
     }
   }
   return { packages, skipped, trust }
@@ -801,10 +822,14 @@ export function unlistedDashPlaces(plugin: ShadeModule, pkg: ModulePackageFile):
   return dashPlacesBeyond(dashPlacesOf(plugin.dash), dashPlacesOfPackage(pkg))
 }
 
-/** A package this process loaded at start, with its manifest. */
+/** A package this process loaded at start, with its manifest and resolved file bytes. */
 export interface LoadedModulePackage {
   plugin: ShadeModule
   pkg: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes, resolved from `module_package_files` at start. */
+  files: Record<string, Buffer>
+  /** The folder the package was unpacked into at start, for importing module.mjs and serving dash-dist. */
+  dir: string
 }
 
 /** Where the admin fetches a loaded package's files (`modulePackageFile`). */
@@ -815,16 +840,16 @@ const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/server/
  * `kind`, the translations of its definitions' texts (`labels.<language>.json`) or error messages
  * (`errors.<language>.json`).
  */
-function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 'errors'): Record<string, Record<string, string>> {
+function textsOf(plugin: ShadeModule, files: Record<string, Buffer>, kind?: 'labels' | 'errors'): Record<string, Record<string, string>> {
   const folder = plugin.dash?.locales?.replace(/^\.\//, '').replace(/\/$/, '')
   if (!folder) return {}
   const name = new RegExp(`^${kind ? `${kind}\\.` : ''}([a-z]{2}(?:-[A-Za-z]+)?)\\.json$`)
   const texts: Record<string, Record<string, string>> = {}
-  for (const [path, text] of Object.entries(pkg.files)) {
+  for (const [path, content] of Object.entries(files)) {
     const match = path.startsWith(`${folder}/`) ? name.exec(path.slice(folder.length + 1)) : null
     if (!match) continue
     try {
-      texts[match[1]!] = JSON.parse(text) as Record<string, string>
+      texts[match[1]!] = JSON.parse(content.toString('utf8')) as Record<string, string>
     } catch {
       // A file that isn't JSON leaves that language without the module's texts; its keys show instead.
     }
@@ -843,7 +868,7 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
 export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageDash[] {
   assertSignedIn(ctx.actor)
   const admin = can(ctx.actor, 'packages.manage')
-  return loaded.filter(({ plugin }) => plugin.dash || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
+  return loaded.filter(({ plugin }) => plugin.dash || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg, files }) => ({
     ...dashPartsView(plugin.dash, file => fileUrl(pkg, dashModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
@@ -862,10 +887,10 @@ export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedM
       ? { actions: Object.fromEntries(Object.entries(plugin.permissions.actions).map(([action, classes]) => [action, [...classes as readonly ActionClass[]]])), grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
       : null,
     collections: JSON.parse(JSON.stringify(plugin.collections ?? [])) as unknown[],
-    messages: textsOf(plugin, pkg),
-    labels: textsOf(plugin, pkg, 'labels'),
-    errors: textsOf(plugin, pkg, 'errors'),
-    style: DASH_STYLE_PATH in pkg.files ? fileUrl(pkg, DASH_STYLE_PATH) : null
+    messages: textsOf(plugin, files),
+    labels: textsOf(plugin, files, 'labels'),
+    errors: textsOf(plugin, files, 'errors'),
+    style: DASH_STYLE_PATH in files ? fileUrl(pkg, DASH_STYLE_PATH) : null
   }))
 }
 
@@ -876,10 +901,10 @@ export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedM
  */
 export function modulePackageFile(ctx: ServiceContext, loaded: readonly LoadedModulePackage[], name: string, version: string, path: string): { contents: string, type: string } {
   assertSignedIn(ctx.actor)
-  const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
-  const contents = path.startsWith('dash-dist/') ? pkg?.files[path] : undefined
-  if (contents === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
-  return { contents, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
+  const entry = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)
+  const content = path.startsWith('dash-dist/') ? entry?.files[path] : undefined
+  if (content === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
+  return { contents: content.toString('utf8'), type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
 }
 
 /**
@@ -890,6 +915,10 @@ export function modulePackageFile(ctx: ServiceContext, loaded: readonly LoadedMo
 export function modulePackagesSite(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageSite[] {
   assertCan(ctx.actor, 'content.read')
   return loaded
-    .map(({ pkg }) => ({ name: pkg.name, version: pkg.version, files: Object.fromEntries(Object.entries(pkg.files).filter(([path]) => path.startsWith('site/') || path.startsWith('shared/'))) }))
+    .map(({ pkg, files }) => ({
+      name: pkg.name,
+      version: pkg.version,
+      files: Object.fromEntries(Object.entries(files).filter(([path]) => path.startsWith('site/') || path.startsWith('shared/')).map(([path, content]) => [path, content.toString('utf8')]))
+    }))
     .filter(part => Object.keys(part.files).some(path => path.startsWith('site/')))
 }

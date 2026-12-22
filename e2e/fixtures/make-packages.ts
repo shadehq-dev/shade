@@ -2,7 +2,7 @@ import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { generateModuleKeys } from '../../shade/modules/packages/packages/server/signatures.ts'
-import { buildModulePackage, signModulePackage } from '../../shade/module-sdk/tools/package.ts'
+import { buildModulePackage, signModulePackage, transportOf } from '../../shade/module-sdk/tools/package.ts'
 
 /*
  * Makes the e2e tests' server packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
@@ -33,9 +33,11 @@ for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
   // 0.0.3's user route needs the accounts capability to build.
   if (version === '0.0.3') manifest = manifest.replace('routes: [', accountRoute).replace('shade: \'*\',', uses).replace('capabilities: { http: {},', 'capabilities: { http: {}, accounts: {},')
   writeFileSync(join(dir, 'module.ts'), manifest)
-  const pkg = signModulePackage(await buildModulePackage(dir), keys.privateKeyPem, 'shade-tests-packages')
-  writeFileSync(join(repo, `e2e/fixtures/dev-probe-${version}.shade-module.json`), `${JSON.stringify(pkg, null, 2)}\n`)
-  console.info(`e2e/fixtures/dev-probe-${version}.shade-module.json: ${Object.keys(pkg.files).join(', ')}`)
+  const { manifest, files } = await buildModulePackage(dir)
+  const signed = signModulePackage(manifest, keys.privateKeyPem, 'shade-tests-packages')
+  const transport = transportOf({ manifest: signed, files })
+  writeFileSync(join(repo, `e2e/fixtures/dev-probe-${version}.shade-module.json`), `${JSON.stringify(transport, null, 2)}\n`)
+  console.info(`e2e/fixtures/dev-probe-${version}.shade-module.json: ${manifest.files.map(ref => ref.path).join(', ')}`)
 }
 rmSync(scratch, { recursive: true, force: true })
 console.info(`For e2e/fixtures/trusted-keys.ts: PACKAGE_TEST_KEY = 'shade-tests-packages=${keys.publicKey}'`)

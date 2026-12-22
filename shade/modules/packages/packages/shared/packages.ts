@@ -6,10 +6,12 @@ import { ModuleDashPlaces } from './dash-parts.ts'
 import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabilities.ts'
 
 /*
- * A server package (decision 0011): one file, `<name>-<version>.shade-module.json`, made by `shade-module build` and
- * installed as a trusted module when it is signed by a trusted key or an admin approved it (point 6). Format 2; format 1
- * is the sandbox package of decision 0011 (untrusted.ts). Its `files` mirror the module's folder, so installing is
- * unpacking them.
+ * A server package (decision 0011): a manifest, `<name>-<version>.shade-module/manifest.json`, made by
+ * `shade-module build` and installed as a trusted module when it is signed by a trusted key or an admin approved it
+ * (point 6). Format 3; formats 1 (sandbox, untrusted.ts) and 2 (files inline) are no longer read. Its `files` list
+ * mirrors the module's folder by content hash: each file's bytes are stored once in `module_package_files`, keyed by their
+ * SHA-256, so identical files across packages and versions are stored once, and an update sends only what changed.
+ * The signature covers the manifest (the hashes, not the bytes); installing verifies each file's hash against it.
  */
 
 /**
@@ -48,12 +50,35 @@ export const MAX_PLUGIN_PACKAGE_BYTES = 10 * 1024 * 1024
  * A path inside the package: relative, forward slashes, no `.` or `..` segments, plain characters only. So unpacking
  * can never write outside the module's own folder.
  */
-const PackagePath = z.string().min(1).max(300)
+export const PackagePath = z.string().min(1).max(300)
   .regex(/^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@-]*)*$/, 'Use a relative path inside the package')
   .refine(path => !path.split('/').some(part => part === '.' || part === '..'), 'Use a relative path inside the package')
 
+/** A file's SHA-256, as 64 lowercase hex characters. */
+const FileHash = z.string().regex(/^[0-9a-f]{64}$/, 'Use a SHA-256 hash as 64 lowercase hex characters')
+
+/**
+ * One file of the package, by content hash: where it goes in the module's folder, the SHA-256 of its bytes (hex), its
+ * size in bytes, and whether it is binary (not UTF-8 text: an image, font or other asset). The bytes themselves are
+ * stored in `module_package_files`, keyed by the hash, never inside the manifest: the signature covers the hashes, and
+ * installing checks each file's bytes against its hash.
+ */
+export const ModulePackageFileRef = z.object({
+  path: PackagePath,
+  hash: FileHash,
+  size: z.number().int().positive().max(MAX_PLUGIN_PACKAGE_BYTES),
+  binary: z.boolean().optional()
+})
+export type ModulePackageFileRef = z.infer<typeof ModulePackageFileRef>
+
+/** A file's bytes as stored in `module_package_files` and sent over the API. */
+export interface ModuleFileContent {
+  hash: string
+  content: Buffer
+}
+
 export const ModulePackageFile = z.object({
-  format: z.literal(2),
+  format: z.literal(3),
   name: z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40),
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
   /** The SHADE versions it works with, e.g. `^0.1.0`. */
@@ -94,11 +119,22 @@ export const ModulePackageFile = z.object({
   dashPlaces: ModuleDashPlaces,
   /** What changed in each version, newest first (`shared/changelog.ts`), from its CHANGELOG.md; covered by the signature. */
   changelog: ModuleChangelog.optional(),
-  /** Path inside the module's folder → contents (UTF-8 text). `module.mjs` is the manifest and server code. */
-  files: z.record(PackagePath, z.string()).refine(files => 'module.mjs' in files, 'A package needs module.mjs'),
+  /** Files by content hash: path inside the module's folder → SHA-256 of its bytes. `module.mjs` must be among them. */
+  files: z.array(ModulePackageFileRef).refine(files => files.some(file => file.path === 'module.mjs'), 'A package needs module.mjs')
+    .refine(files => new Set(files.map(file => file.path)).size === files.length, 'Each path appears once'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()
 })
 export type ModulePackageFile = z.infer<typeof ModulePackageFile>
+
+/**
+ * A package resolved for loading: its manifest and each file's bytes, keyed by path. The API builds this at start
+ * from the manifest in `module_packages` and the bytes in `module_package_files`, verifies every hash, and unpacks it.
+ */
+export interface ResolvedModulePackage {
+  pkg: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes. */
+  files: Record<string, Buffer>
+}
 
 /** A server package as the Modules screen shows it. */
 export interface InstalledModulePackage {

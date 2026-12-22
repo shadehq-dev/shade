@@ -448,6 +448,9 @@
       "saveFailed": "The limit could not be saved"
     },
     "errors": {
+      "fileMissing": "The file {path} is missing from storage",
+      "fileChanged": "The file {path} does not match its signed hash",
+      "fileSize": "The file {path} has a different size than its signed manifest says",
       "needsSetUp": "\"{plugin}\" needs {services} to be set up first",
       "contractAfter": "\"{plugin}\" {version} needs its background task {task} to be done first. Check Settings, Background tasks, then install it again",
       "needsSettings": "\"{plugin}\" needs setup first: fill in its required settings",

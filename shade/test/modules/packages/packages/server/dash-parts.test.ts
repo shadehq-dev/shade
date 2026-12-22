@@ -328,7 +328,7 @@ describe('the dash parts the server knows of', () => {
 
   it('hands every signed-in editor the widgets and panels, and settings sections to admins only', async () => {
     await loadModules([slotProbe], { db: unusedDb, migrate: false })
-    const loaded: LoadedModulePackage[] = [{ plugin: slotProbe, pkg: { name: 'slot-probe', version: '0.1.0', files: {} } as never }]
+    const loaded: LoadedModulePackage[] = [{ plugin: slotProbe, pkg: { name: 'slot-probe', version: '0.1.0', files: {} } as never, files: {}, dir: '' }]
     const as = (actor: Actor | null): ServiceContext => ({ actor } as ServiceContext)
     const admin = modulePackagesDash(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
     expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])

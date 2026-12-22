@@ -29,16 +29,19 @@ async function chosen(event: Event) {
     toast.add({ title: t('packages.approval.tooLarge'), color: 'error' })
     return
   }
-  let file: unknown
+  let body: { file: unknown, files: Record<string, string> }
   try {
-    file = JSON.parse(await picked.text())
+    const parsed = JSON.parse(await picked.text()) as Record<string, unknown>
+    // Format 3 transport: `{ manifest, files: { path: base64 } }`. The API expects `{ file, files }`.
+    if (!parsed.manifest || typeof parsed.files !== 'object' || parsed.files === null) throw new Error('not a transport package')
+    body = { file: parsed.manifest, files: parsed.files as Record<string, string> }
   } catch {
     toast.add({ title: t('packages.approval.notAPackage'), color: 'error' })
     return
   }
   uploading.value = true
   try {
-    const stored = await $fetch<PendingApproval>('/api/packages/approvals', { method: 'POST', body: { file } })
+    const stored = await $fetch<PendingApproval>('/api/packages/approvals', { method: 'POST', body })
     toast.add({ title: t('packages.approval.uploaded', { name: stored.name, version: stored.version }), color: 'success' })
     await refresh()
   } catch (error) {
@@ -115,7 +118,7 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
       <input
         ref="input"
         type="file"
-        accept=".json,application/json"
+        accept=".shade-module.json,.json,application/json"
         class="hidden"
         data-testid="plugin-approvals-file"
         @change="chosen"

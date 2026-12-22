@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildModulePackage } from '../../../../../module-sdk/tools/package.ts'
@@ -33,30 +34,47 @@ const code = [
   'export default defineModule({ name: "weather", version: "1.0.0", description: "Weather" })'
 ].join('\n')
 
-const pkg = (changes: Record<string, unknown> = {}) => ({
-  format: 2,
-  name: 'weather',
-  version: '1.0.0',
-  shade: '*',
-  description: 'Weather',
-  capabilities: {
-    network: { need: 'required', params: { hosts: ['api.weather.example'] }, lines: ['api.weather.example'] },
-    http: { need: 'optional', params: {}, lines: ['GET /now (public)'] }
-  },
-  uses: ['collections.posts.read'],
-  dashPlaces: { widgets: ['now'] },
-  bundled: ['lodash@4.17.20', '@scope/left-pad@1.1.0', '@scope/left-pad@1.2.0', 'zod-extra@1.0.0'],
-  files: {
-    'module.mjs': code,
-    'dash-dist/pages/index.js': 'import "@shadestack/module-sdk/test-database"',
-    [DASH_STYLE_PATH]: ':where([data-shade-module="weather"]) .flex{display:flex}body{margin:0}@keyframes weather-spin{from{opacity:0}to{opacity:1}}'
-  },
-  ...changes
-})
+const defaultFiles: Record<string, string> = {
+  'module.mjs': code,
+  'dash-dist/pages/index.js': 'import "@shadestack/module-sdk/test-database"',
+  [DASH_STYLE_PATH]: ':where([data-shade-module="weather"]) .flex{display:flex}body{margin:0}@keyframes weather-spin{from{opacity:0}to{opacity:1}}'
+}
+
+/**
+ * A format 3 package for the checks: the manifest (its files as hash refs) and each file's text, keyed by path.
+ * `changes.files` replaces the file texts; the manifest's refs follow them.
+ */
+const pkg = (changes: Record<string, unknown> = {}) => {
+  const { files, ...rest } = changes
+  const texts = (files as Record<string, string> | undefined) ?? defaultFiles
+  const manifest = {
+    format: 3,
+    name: 'weather',
+    version: '1.0.0',
+    shade: '*',
+    description: 'Weather',
+    capabilities: {
+      network: { need: 'required', params: { hosts: ['api.weather.example'] }, lines: ['api.weather.example'] },
+      http: { need: 'optional', params: {}, lines: ['GET /now (public)'] }
+    },
+    uses: ['collections.posts.read'],
+    dashPlaces: { widgets: ['now'] },
+    bundled: ['lodash@4.17.20', '@scope/left-pad@1.1.0', '@scope/left-pad@1.2.0', 'zod-extra@1.0.0'],
+    ...rest,
+    files: Object.entries(texts).map(([path, text]) => ({ path, hash: createHash('sha256').update(text).digest('hex'), size: text.length }))
+  }
+  return { manifest, files: texts }
+}
+
+/** The approval checks of a package built with `pkg`. */
+const checksOf = (changes: Record<string, unknown> = {}, list: AdvisoryList = advisories) => {
+  const { manifest, files } = pkg(changes)
+  return approvalChecks(manifest, list, files)
+}
 
 describe('approvalChecks', () => {
   it('lists risky node imports, environment reads, test entry imports, undeclared hosts, unscoped styles and bundled dependencies on the advisory list', () => {
-    const checks = approvalChecks(pkg(), advisories)
+    const checks = checksOf()
     // Imports: risky built-ins flagged, `node:crypto` and the shared modules not.
     expect(checks.imports).toEqual([
       { module: '@shadestack/module-sdk/server', risky: false },
@@ -103,25 +121,25 @@ describe('approvalChecks', () => {
       'stylesheet:'
     ])
     // Pure: the same package gives the same checks.
-    expect(approvalChecks(pkg(), advisories)).toEqual(checks)
+    expect(checksOf()).toEqual(checks)
 
     // A package that doesn't list what it bundles: unknown, and that is a finding too. A wildcard host covers its
     // subdomains. No stylesheet: nothing to scope.
-    const quiet = approvalChecks(pkg({
+    const quiet = checksOf({
       bundled: undefined,
       capabilities: { network: { need: 'required', params: { hosts: ['*.weather.example', 'docs.other.example'] }, lines: [] } },
       files: { 'module.mjs': 'export default {}\nconst a = "https://api.weather.example"' }
-    }), advisories)
+    })
     expect(quiet).toMatchObject({ vulnerable: null, hosts: { undeclared: [] }, testEntries: [], environmentReads: 0, stylesheetScoped: null })
     expect(quiet.findings).toEqual([{ id: 'bundled-unknown:', kind: 'bundled-unknown', subject: '' }])
 
     // The list shipped with this release: dated, no outside call.
     expect(SHIPPED_ADVISORIES.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(approvalChecks(pkg(), SHIPPED_ADVISORIES).vulnerable?.advisories.map(item => item.bundled)).toEqual(['lodash@4.17.20', 'lodash@4.17.20'])
+    expect(checksOf({}, SHIPPED_ADVISORIES).vulnerable?.advisories.map(item => item.bundled)).toEqual(['lodash@4.17.20', 'lodash@4.17.20'])
   })
 
   it('flags calls of the global fetch and node network modules, past moduleFetch (decision 0011 point 13), not a method named fetch', () => {
-    const calling = approvalChecks(pkg({
+    const calling = checksOf({
       files: {
         'module.mjs': [
           'import { moduleFetch } from "@shadestack/module-sdk/server"',
@@ -133,16 +151,16 @@ describe('approvalChecks', () => {
           'await client.fetch(url); prefetch(url)'
         ].join('\n')
       }
-    }), advisories)
+    })
     expect(calling.findings.filter(finding => finding.kind === 'fetch' || finding.kind === 'import')).toEqual([
       { id: 'import:node:tls', kind: 'import', subject: 'node:tls' },
       { id: 'fetch:3', kind: 'fetch', subject: '3' }
     ])
-    expect(approvalChecks(pkg(), advisories).findings.some(finding => finding.kind === 'fetch')).toBe(false)
+    expect(checksOf().findings.some(finding => finding.kind === 'fetch')).toBe(false)
   })
 
   it('reads an advisory\'s several ranges: a version just inside each is on the list, one just outside is not', () => {
-    const flagged = (bundled: string[]) => approvalChecks(pkg({ bundled }), SHIPPED_ADVISORIES).vulnerable!.advisories.map(item => item.bundled)
+    const flagged = (bundled: string[]) => checksOf({ bundled }, SHIPPED_ADVISORIES).vulnerable!.advisories.map(item => item.bundled)
     // lodash: < 4.17.21 (command injection), and 4.0.0 to 4.17.23 (code injection in _.template). 4.18.0 on is safe.
     expect(flagged(['lodash@4.17.20', 'lodash@4.17.21', 'lodash@4.17.23', 'lodash@4.18.0'])).toEqual(['lodash@4.17.20', 'lodash@4.17.20', 'lodash@4.17.21', 'lodash@4.17.23'])
     // minimist: >= 1.0.0 < 1.2.6, or < 0.2.4. 0.2.4 to 0.x and 1.2.6 on are safe.
@@ -160,10 +178,11 @@ describe('approvalChecks', () => {
     expect(unscopedRules('@import url("x.css");@scope (body){.a{color:red}}', 'weather')).toEqual(['@import url("x.css")', '@scope (body)'])
     expect(unscopedRules('/* body{} */@font-face{font-family:weather-sans}@keyframes weather-x{from{opacity:0}}', 'weather')).toEqual([])
     // What the build makes of a real module's stylesheet (Tailwind's output included) keeps to its own markup.
-    const built = await buildModulePackage(fileURLToPath(new URL('../../../../testing/fixtures/modules/package-probe', import.meta.url)))
-    const style = built.files[DASH_STYLE_PATH]
+    const { manifest, files } = await buildModulePackage(fileURLToPath(new URL('../../../../testing/fixtures/modules/package-probe', import.meta.url)))
+    const style = files.get(DASH_STYLE_PATH)
     expect(style).toBeTruthy()
-    expect(unscopedRules(style!, built.name)).toEqual([])
-    expect(approvalChecks(built, SHIPPED_ADVISORIES).stylesheetScoped).toBe(true)
+    expect(unscopedRules(style!.toString('utf8'), manifest.name)).toEqual([])
+    const texts = Object.fromEntries([...files.entries()].map(([path, bytes]) => [path, bytes.toString('utf8')]))
+    expect(approvalChecks(manifest, SHIPPED_ADVISORIES, texts).stylesheetScoped).toBe(true)
   }, 60_000)
 })

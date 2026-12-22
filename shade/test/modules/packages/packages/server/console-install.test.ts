@@ -26,15 +26,18 @@ const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as co
 
 describe('installing one package from a file as the console (batch RS6e)', () => {
   let test: TestDatabase
-  let pkg: ModulePackage
+  let manifest: ModulePackage
+  let files: Map<string, Buffer>
 
   const ctx = (): ServiceContext => testContext(test.db, { actor: testActor('admin'), via: 'cli', trustedModuleKeys: [{ name: 'rg-digital', publicKey: operator.publicKey }], releaseKeys })
   /** An official package: signed by the test release key, `kind: "package"` inside the signed bytes. */
-  const official = (name: string) => signModulePackage({ ...pkg, name, kind: 'package' } as unknown as ModulePackage, main.privateKeyPem, 'main')
+  const official = (name: string) => signModulePackage({ ...manifest, name, kind: 'package' } as unknown as ModulePackage, main.privateKeyPem, 'main')
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    pkg = await buildModulePackage(probe)
+    const built = await buildModulePackage(probe)
+    manifest = built.manifest
+    files = built.files
   }, 60_000)
   afterAll(async () => {
     await test.drop()
@@ -45,7 +48,7 @@ describe('installing one package from a file as the console (batch RS6e)', () =>
   })
 
   it('installs a release-signed package from a file, consenting to everything it asks, audited as the console', async () => {
-    const summary = await installModulePackageFromFile(ctx(), official('console-probe'))
+    const summary = await installModulePackageFromFile(ctx(), official('console-probe'), files)
     expect(summary).toMatchObject({ name: 'console-probe' })
     const [row] = await test.owner.select().from(tables.modulePackages)
     expect(row).toMatchObject({ name: 'console-probe', signer: 'official' })
@@ -54,10 +57,10 @@ describe('installing one package from a file as the console (batch RS6e)', () =>
   })
 
   it('installs an operator-signed package, and refuses an unsigned one', async () => {
-    const signed = signModulePackage({ ...pkg, name: 'operator-probe', kind: 'package' } as unknown as ModulePackage, operator.privateKeyPem, 'rg-digital')
-    const summary = await installModulePackageFromFile(ctx(), signed)
+    const signed = signModulePackage({ ...manifest, name: 'operator-probe', kind: 'package' } as unknown as ModulePackage, operator.privateKeyPem, 'rg-digital')
+    const summary = await installModulePackageFromFile(ctx(), signed, files)
     expect(summary.name).toBe('operator-probe')
-    await expect(installModulePackageFromFile(ctx(), { ...pkg, name: 'unsigned-probe', kind: 'package' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(installModulePackageFromFile(ctx(), { ...manifest, name: 'unsigned-probe', kind: 'package' }, files)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await test.owner.$count(tables.modulePackages)).toBe(1)
   })
 })

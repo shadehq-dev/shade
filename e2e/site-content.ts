@@ -12,6 +12,7 @@ import { registerCollectionActions, registerCollections } from '@shadestack/core
 import { builtinCollections } from '@shadestack/core/collections'
 import { createDb, type Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/testing'
+import { fromTransport, type ModulePackageTransport } from '../shade/module-sdk/tools/package.ts'
 import { installE2eModules, type E2eModule } from './modules.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -85,8 +86,13 @@ export async function seedSiteContent(databaseUrl: string, modules: readonly E2e
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
     // A trusted module's server package (decision 0011), switched on: the site build fetches its site part from the
     // API and compiles it with the site (roadmap 15.3).
-    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-module.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
+    const transport = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-module.json`, 'utf8')) as ModulePackageTransport
+    const { manifest, files } = fromTransport(transport)
+    for (const ref of manifest.files) {
+      const content = files.get(ref.path)!
+      await db.insert(tables.modulePackageFiles).values({ hash: ref.hash, content, size: content.length }).onConflictDoNothing()
+    }
+    await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: manifest as unknown as Record<string, unknown>, signedBy: 'shade-tests-packages' })
     await db.insert(tables.modules).values({ name: 'dev-probe', enabled: true, settings: {} })
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a module repository's own
     // package (SHADE_E2E_MODULES), installed and switched on; their content is seeded once the API runs (modules.ts).

@@ -15,6 +15,7 @@ import { packageCapabilities, ModulePackageFile, type InstalledModulePackage, ty
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { approvalsForTrust, checkConsent, checkedPackage, detailOf, keepReplaced, listInstalledPackages, requirementsOf, summaryOf } from './packages.ts'
+import { resolvePackage } from './file-store.ts'
 import { modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import type { TrustedModuleKey } from './signatures.ts'
 import type { ReleaseKey } from '../../../../kernel/modules/release-keys.ts'
@@ -97,11 +98,11 @@ export async function switchInStagedPackages(ctx: ServiceContext): Promise<{ swi
 // The kept version
 
 /** The migrations a package carries: its drizzle journal (`<migrationsFolder>/meta/_journal.json`), or none. */
-export function packageJournal(pkg: ModulePackageFile): JournalEntry[] {
-  const path = Object.keys(pkg.files).find(name => name === 'meta/_journal.json' || name.endsWith('/meta/_journal.json'))
+export function packageJournal(files: Record<string, Buffer>): JournalEntry[] {
+  const path = Object.keys(files).find(name => name === 'meta/_journal.json' || name.endsWith('/meta/_journal.json'))
   if (!path) return []
   try {
-    const journal = JSON.parse(pkg.files[path]!) as { entries?: { tag?: unknown, when?: unknown }[] }
+    const journal = JSON.parse(files[path]!.toString('utf8')) as { entries?: { tag?: unknown, when?: unknown }[] }
     return (journal.entries ?? []).flatMap(entry => typeof entry.tag === 'string' && typeof entry.when === 'number' ? [{ tag: entry.tag, when: entry.when }] : [])
   } catch {
     return []
@@ -129,7 +130,8 @@ async function keptProblem(db: Database, kept: PreviousRow, installed: Installed
     if (!isShadeError(error)) throw error
     return detailOf(error)
   }
-  const carried = new Set(packageJournal(checked.pkg).map(entry => entry.when))
+  const keptResolved = await resolvePackage(db, checked.pkg)
+  const carried = new Set(packageJournal(keptResolved.files).map(entry => entry.when))
   const unknown = [...await appliedStamps(db, moduleMigrationsTable(kept.name))].filter(stamp => !carried.has(stamp))
   if (unknown.length) return `${installed.version} changed the module's tables in ${unknown.length === 1 ? 'a migration' : `${unknown.length} migrations`} ${kept.version} doesn't have`
   const ran = await moduleDataMigrationsRunSince(db, kept.name, installed.updatedAt)

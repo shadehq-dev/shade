@@ -4,7 +4,7 @@ import { keyFingerprintFull, packageHash, verifiedSigner } from './signing.ts'
 /*
  * Whether a module is trusted or untrusted (decision 0011): SHADE decides it from the package and the instance's
  * state (the keys in the environment, the release keys in the image, the approvals table), never from anything a
- * module writes. A sandbox package (format 1) is always untrusted; a server package (format 2) is trusted,
+ * module writes. A sandbox package (format 1) is always untrusted; a server package (format 3) is trusted,
  * official, signed or approved, or doesn't run.
  *
  * The module manager decides with `trustOf` at install and at every start (`checkedPackage`, `modulePackagesForStart`,
@@ -46,8 +46,8 @@ export interface TrustApproval {
 
 /** Everything `trustOf` may read: the package and the instance's state, nothing else. */
 export interface TrustInput {
-  /** The package's format: 1 is a sandbox package, 2 a server package. */
-  format: 1 | 2
+  /** The package's format: 1 is a sandbox package, 3 a server package (format 2 is no longer read). */
+  format: 1 | 2 | 3
   /** The whole package file, as installed (its signature and SHA-256 of its canonical JSON decide). */
   file: Readonly<Record<string, unknown>>
   /** `SHADE_TRUSTED_MODULE_KEYS`, parsed. */
@@ -89,7 +89,7 @@ export function trustOf(input: TrustInput): ModuleTrust | null {
   // Set only outside production (`devModulesRefusal`): the module runs from its own folder, not from a package.
   if (devFolder !== null) return { level: 'trusted', by: 'development', folder: devFolder }
   // A server package's file that says it is something else is no server package.
-  if (file.format !== 2) return null
+  if (file.format !== 3) return null
   const signer = verifiedSigner(file, trusted)
   if (signer) return { level: 'trusted', by: 'signature', key: signer }
   // A release key signs the project's own server packages only when the signed bytes say so (`kind: "package"`,

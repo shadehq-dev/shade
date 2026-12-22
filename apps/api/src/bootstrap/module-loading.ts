@@ -108,14 +108,14 @@ export async function loadInstalledAndDevModules(
   const atStart: ModulesAtStart = {
     // The Modules screen says why (listModulePackages).
     leftOutPackages: Object.fromEntries([...skipped, ...refused, ...unmet].map(({ name, ...why }) => [name, why])),
-    installedPackages: running.map(({ plugin, pkg }) => ({ plugin, pkg })),
+    installedPackages: running.map(({ plugin, pkg, files, dir }) => ({ plugin, pkg, files, dir })),
     loadedPackages: Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version])),
     // Their trust, as worked out at this start (decision 0011): signed or approved packages, and a folder replaces a
     // package of the same name.
     moduleTrust: {
       ...Object.fromEntries(running.flatMap(({ plugin, pkg }) => trust[pkg.name] ? [[plugin.name, trust[pkg.name]!]] : [])),
       ...Object.fromEntries(devLoaded.flatMap(({ plugin, dir }) => {
-        const folder = trustOf({ format: 2, file: {}, trustedKeys: config.trustedModuleKeys, releaseKeys: config.releaseKeys, approvals: [], approvalsOn: false, devFolder: dir })
+        const folder = trustOf({ format: 3, file: {}, trustedKeys: config.trustedModuleKeys, releaseKeys: config.releaseKeys, approvals: [], approvalsOn: false, devFolder: dir })
         return folder ? [[plugin.name, folder]] : []
       }))
     },

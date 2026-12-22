@@ -1,4 +1,5 @@
 import '../../../../../exports/register-modules.ts'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,9 +38,11 @@ const releaseKeys = [{ id: 'main', publicKey: main.publicKey, slot: 'main' as co
 const leafletsModule = defineModule({ name: 'leaflets', version: '1.2.0', description: 'The leaflets module.' })
 const signupsModule = defineModule({ name: 'signups', version: '1.0.3', description: 'Sign-up forms.', requires: { leaflets: '^1.0.0' } })
 
+const moduleMjsCode = Buffer.from('export default {}', 'utf8')
+const moduleMjsRef = { path: 'module.mjs', hash: createHash('sha256').update(moduleMjsCode).digest('hex'), size: moduleMjsCode.length }
 const pkg = (name: string, version: string, requires?: Record<string, string>) => ({
-  format: 2, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
-  ...(requires ? { requires } : {}), capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' }
+  format: 3, kind: 'package', name, version, shade: '*', description: `The ${name} module.`,
+  ...(requires ? { requires } : {}), capabilities: {}, uses: [], dashPlaces: {}, files: [moduleMjsRef]
 })
 const signedLeaflets = signModuleFile(pkg('leaflets', '1.2.0'), main.privateKeyPem, 'main')
 const signedSignups = signModuleFile(pkg('signups', '1.0.3', { leaflets: '^1.0.0' }), main.privateKeyPem, 'main')
@@ -76,7 +79,7 @@ const LEAFLETS_FILE = packagePath('leaflets', '1.2.0')
 const SIGNUPS_FILE = packagePath('signups', '1.0.3')
 const PRESET_FILE = presetPath('website')
 
-/** A local mirror holding the signed files at the fixed paths. */
+/** A local mirror holding the signed files at the fixed paths, with each package's bytes under `.files/<hash>`. */
 async function mirror(files: { index?: unknown, list?: unknown, packages?: Record<string, unknown> } = {}): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'shade-preset-'))
   await mkdir(join(dir, 'presets'))
@@ -85,6 +88,13 @@ async function mirror(files: { index?: unknown, list?: unknown, packages?: Recor
   await writeFile(join(dir, PRESET_FILE), JSON.stringify(files.list ?? listFile()))
   for (const [name, file] of Object.entries(files.packages ?? { [LEAFLETS_FILE]: signedLeaflets, [SIGNUPS_FILE]: signedSignups })) {
     await writeFile(join(dir, name), JSON.stringify(file))
+    // Format 3: each file's bytes under `<name>-<version>.files/<hash>`, beside the manifest.
+    const manifest = file as { name: string, version: string, files: { path: string, hash: string }[] }
+    const filesDir = join(dir, 'packages', `${manifest.name}-${manifest.version}.files`)
+    await mkdir(filesDir, { recursive: true })
+    for (const ref of manifest.files ?? []) {
+      await writeFile(join(filesDir, ref.hash), moduleMjsCode)
+    }
   }
   return dir
 }
@@ -92,11 +102,21 @@ async function mirror(files: { index?: unknown, list?: unknown, packages?: Recor
 /** A fake address server behind the outbound guard's `send` seam: every call recorded, the mirror's files answered. */
 function fakeServer(files: Record<string, unknown>) {
   const calls: { url: string, headers: Record<string, string> }[] = []
+  // Format 3: also serve each package's bytes under `.files/<hash>`, as binary.
+  const binary: Record<string, Buffer> = {}
+  for (const [path, file] of Object.entries(files)) {
+    const manifest = file as { name?: string, version?: string, files?: { hash: string }[] }
+    if (!manifest.name || !manifest.version || !manifest.files) continue
+    const base = path.replace(/\.json$/, '')
+    for (const ref of manifest.files) binary[`${base}.files/${ref.hash}`] = moduleMjsCode
+  }
   const seams = {
     resolve: async () => ['93.184.216.34'],
     send: async (url: URL, request: { headers: Headers }) => {
       calls.push({ url: url.pathname + url.search, headers: Object.fromEntries(request.headers.entries()) })
-      const body = files[url.pathname]
+      const path = url.pathname
+      if (binary[path]) return new Response(new Uint8Array(binary[path]), { status: 200, headers: { 'content-type': 'application/octet-stream' } })
+      const body = files[path]
       return new Response(body === undefined ? 'not found' : JSON.stringify(body), { status: body === undefined ? 404 : 200 })
     }
   }
@@ -156,7 +176,14 @@ describe('the preset install pipeline (batch RS6c)', () => {
     })
     const report = await installPreset(admin(), { preset: 'website' }, { catalogue: 'https://catalogue.example.test' }, { seams })
     expect(report.installed.map(item => item.name)).toEqual(['leaflets', 'signups'])
-    expect(calls.map(call => call.url)).toEqual(['/index.json', `/${PRESET_FILE}`, `/${LEAFLETS_FILE}`, `/${SIGNUPS_FILE}`])
+    // Each package's manifest, then its file's bytes under `.files/<hash>` (format 3).
+    const leafletsHash = (signedLeaflets as { files: { hash: string }[] }).files[0]!.hash
+    const signupsHash = (signedSignups as { files: { hash: string }[] }).files[0]!.hash
+    expect(calls.map(call => call.url)).toEqual([
+      '/index.json', `/${PRESET_FILE}`,
+      `/${LEAFLETS_FILE}`, `/packages/leaflets-1.2.0.files/${leafletsHash}`,
+      `/${SIGNUPS_FILE}`, `/packages/signups-1.0.3.files/${signupsHash}`
+    ])
     for (const call of calls) expect(Object.keys(call.headers)).toEqual(['accept'])
   })
 

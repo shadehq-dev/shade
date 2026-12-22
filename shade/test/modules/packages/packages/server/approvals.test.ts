@@ -1,5 +1,6 @@
 // The alert rule it raises, registered by its part as the API loads it (review foundation 9).
 import '../../../../../modules/packages/packages/server/alerts.ts'
+import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { moduleActor } from '../../../../../kernel/actor.ts'
@@ -36,20 +37,30 @@ const PASSWORD = 'a long enough password'
 const ON: ApprovalSetting = { approvalsOn: true }
 const OFF: ApprovalSetting = { approvalsOn: false }
 
-/** An unsigned server package (format 2), made in the test: no key signed it. */
-const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {}) => ({
-  format: 2,
-  name: 'approve-probe',
-  version,
-  shade: '*',
-  description: 'A module to approve',
-  capabilities: {},
-  uses: [],
-  dashPlaces: {},
-  bundled: ['lodash@4.17.20', 'zod-extra@1.0.0'],
-  files: { 'module.mjs': 'import { readFile } from "node:fs/promises"\nexport default { name: "approve-probe", version: "1.0.0", description: "x" }\nconst docs = "https://example.org/docs"\n' },
-  ...changes
-})
+/**
+ * An unsigned server package (format 3), made in the test: no key signed it. Returns the manifest (its files as hash
+ * refs) and each file's bytes, keyed by path, as the services take them.
+ */
+const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {}) => {
+  const texts: Record<string, string> = {
+    'module.mjs': 'import { readFile } from "node:fs/promises"\nexport default { name: "approve-probe", version: "1.0.0", description: "x" }\nconst docs = "https://example.org/docs"\n'
+  }
+  const manifest = {
+    format: 3,
+    name: 'approve-probe',
+    version,
+    shade: '*',
+    description: 'A module to approve',
+    capabilities: {},
+    uses: [],
+    dashPlaces: {},
+    bundled: ['lodash@4.17.20', 'zod-extra@1.0.0'],
+    ...changes,
+    files: Object.entries(texts).map(([path, text]) => ({ path, hash: createHash('sha256').update(text, 'utf8').digest('hex'), size: text.length }))
+  }
+  const files = new Map(Object.entries(texts).map(([path, text]) => [path, Buffer.from(text, 'utf8')]))
+  return { manifest, files }
+}
 
 describe('the approval flow (decision 0011)', () => {
   let test: TestDatabase
@@ -113,14 +124,14 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('answers NOT_FOUND to every approval call while approvals are off', async () => {
-    const file = serverPackage()
+    const { manifest, files } = serverPackage()
     for (const ctx of [as(ann), context({ id: ann.id, role: 'editor', name: 'Ed' }), context(null)]) {
       const identity = teamIdentity(auth, ctx, annCookie)
-      await expect(submitForApproval(ctx, OFF, file)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(submitForApproval(ctx, OFF, manifest, files)).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(listPendingApprovals(ctx, OFF)).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(approvalReview(ctx, OFF, identity, 'approve-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      await expect(reauthenticateForApproval(ctx, OFF, identity, { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      await expect(approveModulePackage(ctx, OFF, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(reauthenticateForApproval(ctx, OFF, identity, { name: 'approve-probe', hash: packageHash(manifest), password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(approveModulePackage(ctx, OFF, identity, 'approve-probe', { hash: packageHash(manifest), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(discardPendingApproval(ctx, OFF, 'approve-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
       await expect(revokeModuleApproval(ctx, OFF, '00000000-0000-4000-8000-0000000000a1')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }
@@ -130,9 +141,9 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('approves only after signing in again within five minutes: the password with two-factor or a passkey, never the password alone', async () => {
-    const file = serverPackage()
-    const hash = packageHash(file)
-    const pending = await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage()
+    const hash = packageHash(manifest)
+    const pending = await submitForApproval(as(ann), ON, manifest, files)
     expect(pending).toMatchObject({ name: 'approve-probe', version: '1.0.0', hash, uploadedBy: 'Ann' })
     const identity = identityOf(ann, annCookie)
     const attempt = (input: Record<string, unknown>) => reauthenticateForApproval(as(ann), ON, identity, { name: 'approve-probe', hash, password: PASSWORD, ...input } as never)
@@ -171,10 +182,10 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('limits signing in again to five attempts per team member in a quarter hour, each failure audited', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
     const identity = identityOf(ann, annCookie)
-    const attempt = (password: string) => reauthenticateForApproval(as(ann), ON, identity, { name: 'approve-probe', hash: packageHash(file), password, code: code() })
+    const attempt = (password: string) => reauthenticateForApproval(as(ann), ON, identity, { name: 'approve-probe', hash: packageHash(manifest), password, code: code() })
     for (let tries = 0; tries < 5; tries++) await expect(attempt('wrong password!')).rejects.toMatchObject({ code: 'VALIDATION' })
     // The sixth, even with the right password, waits.
     await expect(attempt(PASSWORD)).rejects.toMatchObject({ code: 'RATE_LIMITED' })
@@ -183,8 +194,8 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
     let checked = 0
     const identity = {
       ...identityOf(ann, annCookie),
@@ -193,7 +204,7 @@ describe('the approval flow (decision 0011)', () => {
         return null
       }
     }
-    const input = { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: code() }
+    const input = { name: 'approve-probe', hash: packageHash(manifest), password: PASSWORD, code: code() }
     const withoutCounters = as(ann)
     delete withoutCounters.counters
     await expect(reauthenticateForApproval(withoutCounters, ON, identity, input)).rejects.toMatchObject({ code: 'UNAVAILABLE' })
@@ -211,14 +222,14 @@ describe('the approval flow (decision 0011)', () => {
   it('refuses an admin with neither two-factor nor a passkey, and tells them to set one up', async () => {
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')
-    const file = serverPackage()
-    await submitForApproval(as(bob), ON, file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(bob), ON, manifest, files)
     // The screen knows before it asks anything.
     const review = await approvalReview(as(bob), ON, identityOf(bob, bobCookie), 'approve-probe')
     expect(review.factors).toEqual({ twoFactor: false, passkey: false })
     expect(NEEDS_SECOND_FACTOR).toBe('Set up two-factor or a passkey on your account page before you approve a module')
     // His right password and any code: refused with the same words, audited.
-    await expect(reauthenticateForApproval(as(bob), ON, identityOf(bob, bobCookie), { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: '123456' }))
+    await expect(reauthenticateForApproval(as(bob), ON, identityOf(bob, bobCookie), { name: 'approve-probe', hash: packageHash(manifest), password: PASSWORD, code: '123456' }))
       .rejects.toMatchObject({ code: 'FORBIDDEN', message: NEEDS_SECOND_FACTOR })
     expect((await listAudit(system(), { action: 'packages.approve-failed' })).items[0]).toMatchObject({ meta: { reason: 'no second factor' } })
     // Ann has two-factor: her screen asks for her code.
@@ -226,9 +237,9 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('uses a ticket once, for one session and one package hash', async () => {
-    const file = serverPackage()
-    const hash = packageHash(file)
-    await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage()
+    const hash = packageHash(manifest)
+    await submitForApproval(as(ann), ON, manifest, files)
     const review = await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')
     const acknowledged = review.checks.findings.map(finding => finding.id)
     const ticketFor = async (cookie: Headers, forHash = hash) => (await reauthenticateForApproval(as(ann), ON, identityOf(ann, cookie), { name: 'approve-probe', hash: forHash, password: PASSWORD, code: code() })).ticket
@@ -248,27 +259,28 @@ describe('the approval flow (decision 0011)', () => {
     // A ticket for one hash, when a newer upload replaced the package meanwhile: refused (and used up).
     const forOld = await ticketFor(annCookie)
     const newer = serverPackage('1.0.1')
-    await submitForApproval(as(ann), ON, newer)
+    await submitForApproval(as(ann), ON, newer.manifest, newer.files)
     const newerAcknowledged = (await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')).checks.findings.map(finding => finding.id)
-    await expect(approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer), ticket: forOld, confirm: 'approve-probe', acknowledged: newerAcknowledged }))
+    await expect(approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer.manifest), ticket: forOld, confirm: 'approve-probe', acknowledged: newerAcknowledged }))
       .rejects.toMatchObject({ code: 'FORBIDDEN' })
     // The old hash is no longer waiting at all.
     await expect(approve(annCookie, forOld)).rejects.toMatchObject({ code: 'CONFLICT' })
 
     // A replayed ticket: the first use approves, the second finds it gone.
-    const ticket = await ticketFor(annCookie, packageHash(newer))
-    await approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer), ticket, confirm: 'approve-probe', acknowledged: newerAcknowledged })
-    await submitForApproval(as(ann), ON, serverPackage('1.0.2'))
-    const latest = packageHash(serverPackage('1.0.2'))
+    const ticket = await ticketFor(annCookie, packageHash(newer.manifest))
+    await approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: packageHash(newer.manifest), ticket, confirm: 'approve-probe', acknowledged: newerAcknowledged })
+    const latestPackage = serverPackage('1.0.2')
+    await submitForApproval(as(ann), ON, latestPackage.manifest, latestPackage.files)
+    const latest = packageHash(latestPackage.manifest)
     await expect(approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: latest, ticket, confirm: 'approve-probe', acknowledged: newerAcknowledged }))
       .rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect((await listAudit(system(), { action: 'packages.approve-failed' })).items.map(item => item.meta?.reason)).toEqual(Array(5).fill('no valid confirmation'))
   })
 
   it('keeps the ticket when the consent misses what the package asks: it is checked before the ticket is taken', async () => {
-    const file = serverPackage('1.0.0', { uses: ['media.read'] })
-    const hash = packageHash(file)
-    await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage('1.0.0', { uses: ['media.read'] })
+    const hash = packageHash(manifest)
+    await submitForApproval(as(ann), ON, manifest, files)
     const acknowledged = (await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')).checks.findings.map(finding => finding.id)
     const { ticket } = await reauthenticateForApproval(as(ann), ON, identityOf(ann, annCookie), { name: 'approve-probe', hash, password: PASSWORD, code: code() })
     const approve = (uses: string[]) => approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash, ticket, confirm: 'approve-probe', accepted: { capabilities: {}, uses }, acknowledged })
@@ -281,17 +293,17 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('records the hash, the approver and the time, audits packages.approve and raises the modules alert', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
     const review = await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')
     // The checks, from the package alone: the risky import, the bundled lodash on the shipped list, the host it names.
     expect(review.checks.findings.map(finding => finding.id)).toEqual(['import:node:fs/promises', 'advisory:lodash@4.17.20:GHSA-35jh-r3h4-6jhm', 'advisory:lodash@4.17.20:GHSA-r5fr-rjxr-66jc', 'host:example.org'])
     expect(review.summary).toMatchObject({ name: 'approve-probe', signedBy: null, replaces: null })
     const before = Date.now()
-    const approvalId = await approveAsAnn(file)
+    const approvalId = await approveAsAnn(manifest)
 
     const [approval] = await test.owner.select().from(moduleApprovals).where(eq(moduleApprovals.id, approvalId))
-    expect(approval).toMatchObject({ name: 'approve-probe', version: '1.0.0', hash: packageHash(file), approvedBy: ann.id, revokedAt: null })
+    expect(approval).toMatchObject({ name: 'approve-probe', version: '1.0.0', hash: packageHash(manifest), approvedBy: ann.id, revokedAt: null })
     expect(approval!.approvedAt.getTime()).toBeGreaterThanOrEqual(before - 1000)
     expect(approval!.checks).toMatchObject({ findings: review.checks.findings })
     // Installed without a signature, with its approval; no longer waiting.
@@ -301,7 +313,7 @@ describe('the approval flow (decision 0011)', () => {
     expect((await listModulePackages(as(ann), {})).packages[0]).toMatchObject({ signedBy: null, approval: { approvedBy: 'Ann', revoked: false } })
 
     const [audit] = (await listAudit(system(), { action: 'packages.approve' })).items
-    expect(audit).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, version: '1.0.0', hash: packageHash(file), findings: review.checks.findings.map(finding => finding.id) } })
+    expect(audit).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, version: '1.0.0', hash: packageHash(manifest), findings: review.checks.findings.map(finding => finding.id) } })
     // Every admin is told (decision 0018).
     expect(await checkAlerts(system())).toContain('packages')
     expect((await listAlerts(system())).find(alert => alert.rule === 'packages')?.items.join(' ')).toContain('Approved the approve-probe package 1.0.0')
@@ -309,38 +321,39 @@ describe('the approval flow (decision 0011)', () => {
 
   it('keeps the approved version running until a new version is approved', async () => {
     const first = serverPackage()
-    await submitForApproval(as(ann), ON, first)
-    await approveAsAnn(first)
+    await submitForApproval(as(ann), ON, first.manifest, first.files)
+    await approveAsAnn(first.manifest)
     const start = () => modulePackagesForStart(test, [], { approvalsOn: true })
-    expect((await start()).packages.map(pkg => pkg.version)).toEqual(['1.0.0'])
-    expect((await start()).trust['approve-probe']).toMatchObject({ level: 'trusted', by: 'approval', hash: packageHash(first), approvedBy: ann.id })
+    expect((await start()).packages.map(pkg => pkg.pkg.version)).toEqual(['1.0.0'])
+    expect((await start()).trust['approve-probe']).toMatchObject({ level: 'trusted', by: 'approval', hash: packageHash(first.manifest), approvedBy: ann.id })
 
     // A new version waits, and the approved one keeps running meanwhile.
     const second = serverPackage('1.1.0')
-    await submitForApproval(as(ann), ON, second)
-    expect((await start()).packages.map(pkg => pkg.version)).toEqual(['1.0.0'])
+    await submitForApproval(as(ann), ON, second.manifest, second.files)
+    expect((await start()).packages.map(pkg => pkg.pkg.version)).toEqual(['1.0.0'])
     expect((await test.owner.select().from(modulePackages))[0]).toMatchObject({ version: '1.0.0' })
 
-    await approveAsAnn(second)
-    expect((await start()).packages.map(pkg => pkg.version)).toEqual(['1.1.0'])
-    expect((await start()).trust['approve-probe']).toMatchObject({ by: 'approval', hash: packageHash(second) })
+    await approveAsAnn(second.manifest)
+    expect((await start()).packages.map(pkg => pkg.pkg.version)).toEqual(['1.1.0'])
+    expect((await start()).trust['approve-probe']).toMatchObject({ by: 'approval', hash: packageHash(second.manifest) })
   })
 
   it('leaves a package changed after its approval out at the next start: one changed byte is another hash (decision 0011)', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
-    await approveAsAnn(file)
-    // The stored file changed behind SHADE's back: its hash is no longer the approved one.
-    await test.owner.update(modulePackages).set({ package: { ...file, files: { 'module.mjs': `${file.files['module.mjs']} ` } } }).where(eq(modulePackages.name, 'approve-probe'))
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
+    await approveAsAnn(manifest)
+    // The stored manifest changed behind SHADE's back: the approval covers its hash (the file hashes with it), so one
+    // changed byte is another hash and no longer the package an admin approved.
+    await test.owner.update(modulePackages).set({ package: { ...manifest, description: 'Changed behind SHADE\'s back' } }).where(eq(modulePackages.name, 'approve-probe'))
     const { packages, skipped } = await modulePackagesForStart(test, [], { approvalsOn: true })
     expect(packages).toEqual([])
     expect(skipped).toEqual([{ name: 'approve-probe', version: '1.0.0', reason: 'approval', detail: 'This version of approve-probe is not the one an admin approved' }])
   })
 
   it('ignores approvals while SHADE_PACKAGE_APPROVAL is off: an approved package is left out at start, saying so', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
-    await approveAsAnn(file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
+    await approveAsAnn(manifest)
     const { packages, skipped, trust } = await modulePackagesForStart(test, [], { approvalsOn: false })
     expect(packages).toEqual([])
     expect(trust).toEqual({})
@@ -348,18 +361,19 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('never lets a module\'s own actor approve, install or revoke (packages.* is never grantable)', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
     const plugin = context(moduleActor('approve-probe'))
     const identity = teamIdentity(auth, plugin, annCookie)
-    await expect(submitForApproval(plugin, ON, serverPackage('2.0.0'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const newer = serverPackage('2.0.0')
+    await expect(submitForApproval(plugin, ON, newer.manifest, newer.files)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listPendingApprovals(plugin, ON)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(approvalReview(plugin, ON, identity, 'approve-probe')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(reauthenticateForApproval(plugin, ON, identity, { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: code() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(approveModulePackage(plugin, ON, identity, 'approve-probe', { hash: packageHash(file), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(reauthenticateForApproval(plugin, ON, identity, { name: 'approve-probe', hash: packageHash(manifest), password: PASSWORD, code: code() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(approveModulePackage(plugin, ON, identity, 'approve-probe', { hash: packageHash(manifest), ticket: 'x', confirm: 'approve-probe', acknowledged: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(discardPendingApproval(plugin, ON, 'approve-probe')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(installModulePackage(plugin, file, trusting())).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    const approvalId = await approveAsAnn(file)
+    await expect(installModulePackage(plugin, manifest, trusting(), files)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const approvalId = await approveAsAnn(manifest)
     await expect(revokeModuleApproval(plugin, ON, approvalId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Nor an editor, nor anyone signed out.
     const ed = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
@@ -370,9 +384,9 @@ describe('the approval flow (decision 0011)', () => {
   })
 
   it('leaves a revoked package out at the next start, with the reason', async () => {
-    const file = serverPackage()
-    await submitForApproval(as(ann), ON, file)
-    const approvalId = await approveAsAnn(file)
+    const { manifest, files } = serverPackage()
+    await submitForApproval(as(ann), ON, manifest, files)
+    const approvalId = await approveAsAnn(manifest)
     await test.owner.insert(modulesTable).values({ name: 'approve-probe', enabled: true })
     const published: string[] = []
     await ports.messages.subscribe('packages', message => published.push(message.kind))
@@ -382,7 +396,7 @@ describe('the approval flow (decision 0011)', () => {
     expect((await test.owner.select().from(modulesTable))[0]).toMatchObject({ enabled: false })
     await clock.advance(0)
     expect(published).toContain('disabled')
-    expect((await listAudit(system(), { action: 'packages.revoke' })).items[0]).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, hash: packageHash(file) } })
+    expect((await listAudit(system(), { action: 'packages.revoke' })).items[0]).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, hash: packageHash(manifest) } })
     expect(await checkAlerts(system())).toContain('packages')
     await expect(revokeModuleApproval(as(ann), ON, approvalId)).rejects.toMatchObject({ code: 'CONFLICT' })
 
@@ -395,18 +409,21 @@ describe('the approval flow (decision 0011)', () => {
   it('never approves a sandbox package or one that claims trust: they stay what they are', async () => {
     // A sandbox package (format 1) is always untrusted (decision 0011 point 7).
     const sandbox = { format: 1, formatVersion: 2, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], code: 'export default {}' }
-    await expect(submitForApproval(as(ann), ON, sandbox)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'format', message: expect.stringContaining('always runs untrusted') }] })
+    await expect(submitForApproval(as(ann), ON, sandbox, new Map<string, Buffer>())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'format', message: expect.stringContaining('always runs untrusted') }] })
     // A package claiming trust itself is refused, as at install.
     for (const key of ['trust', 'trusted', 'approval']) {
-      await expect(submitForApproval(as(ann), ON, { ...serverPackage(), [key]: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: key }] })
+      const claiming = serverPackage()
+      await expect(submitForApproval(as(ann), ON, { ...claiming.manifest, [key]: true }, claiming.files)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: key }] })
     }
     // A package a trusted key signed is installed, not approved.
     const keys = generateModuleKeys()
-    const signed = signModuleFile(serverPackage(), keys.privateKeyPem, 'rg-digital')
-    await expect(submitForApproval(Object.assign(as(ann), { trustedModuleKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }] }), ON, signed))
+    const toSign = serverPackage()
+    const signed = signModuleFile(toSign.manifest, keys.privateKeyPem, 'rg-digital')
+    await expect(submitForApproval(Object.assign(as(ann), { trustedModuleKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }] }), ON, signed, toSign.files))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'signature' }] })
     // And an unsigned package can't be installed around the approval.
-    await expect(installModulePackage(as(ann), serverPackage(), trusting())).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('approve') })
+    const unsigned = serverPackage()
+    await expect(installModulePackage(as(ann), unsigned.manifest, trusting(), unsigned.files)).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('approve') })
     expect(await test.owner.select().from(modulePackagePending)).toEqual([])
   })
 })

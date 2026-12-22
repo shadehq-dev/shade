@@ -60,7 +60,7 @@ describe('the fetch at fixed paths', () => {
       const source: CatalogueSource = { kind: 'folder', dir }
       expect(await fetchCatalogueIndex(source)).toEqual({ kind: 'index' })
       expect(await fetchPresetList(source, 'shop')).toEqual({ kind: 'preset' })
-      expect(await fetchCataloguePackage(source, 'leaflets', '1.2.0')).toEqual({ kind: 'package' })
+      expect((await fetchCataloguePackage(source, 'leaflets', '1.2.0')).file).toEqual({ kind: 'package' })
       // A name that builds no fixed path is an error, not a read.
       await expect(fetchCataloguePackage(source, '../index', '1.2.0')).rejects.toThrow(/could not be read|outside its folder/)
     } finally {
@@ -88,7 +88,7 @@ describe('the fetch at fixed paths', () => {
     }
     expect(await fetchCatalogueIndex(source, seams)).toEqual({ kind: 'index' })
     expect(await fetchPresetList(source, 'shop', seams)).toEqual({ kind: 'preset' })
-    expect(await fetchCataloguePackage(source, 'leaflets', '1.2.0', seams)).toEqual({ kind: 'package' })
+    expect((await fetchCataloguePackage(source, 'leaflets', '1.2.0', seams)).file).toEqual({ kind: 'package' })
     // Exactly the fixed paths, no query, and no cookie, authorization or other header naming the instance.
     expect(calls.map(call => call.url)).toEqual([`/${CATALOGUE_INDEX_PATH}`, `/${PRESET}`, `/${PACKAGE}`])
     for (const call of calls) expect(Object.keys(call.headers)).toEqual(['accept'])
@@ -146,7 +146,7 @@ describe('the mirror (batch RS6e, offline)', () => {
       expect(verifyCatalogueIndex(await fetchCatalogueIndex(source), releaseKeys).sequence).toBe(1)
       expect(verifyRevocationList(await fetchRevocationList(source), releaseKeys).sequence).toBe(1)
       expect(await fetchPresetList(source, 'shop')).toEqual({ kind: 'preset' })
-      expect(await fetchCataloguePackage(source, 'leaflets', '1.2.0')).toEqual({ kind: 'package' })
+      expect((await fetchCataloguePackage(source, 'leaflets', '1.2.0')).file).toEqual({ kind: 'package' })
       // The revocation list is one of the fixed paths the address policy allows too.
       expect(cataloguePolicy(new URL('https://catalogue.example.test')).check(new URL(`https://catalogue.example.test/${REVOCATIONS_PATH}`), 0)).toEqual({ allow: true })
     } finally {

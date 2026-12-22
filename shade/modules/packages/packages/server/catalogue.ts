@@ -101,7 +101,9 @@ export async function cataloguePackageFile(ctx: ServiceContext, config: Catalogu
   if (!versions.length) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The module catalogue has no such package')
   const version = versions.sort(compareVersions).at(-1)!
   // Only the fixed path the index's entry names: never a path built from the request.
-  return await fetchCataloguePackage(source, name, version, seams) as Record<string, unknown>
+  // Returns the manifest; the file bytes stay in the catalogue (format 3: fetched separately at install).
+  const { file } = await fetchCataloguePackage(source, name, version, seams)
+  return file as Record<string, unknown>
 }
 
 /**

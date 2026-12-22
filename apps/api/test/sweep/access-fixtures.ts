@@ -175,7 +175,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/packages/server': { body: { file: 'not a package', acceptTrusted: true } },
   'POST /api/packages/server/check': { body: { file: 'not a package' } },
   'POST /api/packages/server/batch': { body: { acceptTrusted: true, packages: [{ file: 'not a package' }] } },
-  'POST /api/packages/server/batch/check': { body: { files: ['not a package'] } },
+  'POST /api/packages/server/batch/check': { body: { files: [{ file: 'not a package' }] } },
   'POST /api/packages/server/:name/kept': { body: {} },
   'POST /api/packages/untrusted': { body: { file: 'not a module', confirm: 'no-such-plugin' } },
   'POST /api/packages/untrusted/check': { body: { file: 'not a module' } },

@@ -23,13 +23,18 @@ const { data: settings } = await useFetch<UntrustedModuleSettingsInfo>('/api/pac
 const input = ref<HTMLInputElement | null>(null)
 const checking = ref(false)
 /** The packages chosen, their consent screens, the one shown (`at`) and what was agreed to for those before it. */
-const pending = ref<{ files: unknown[], consents: InstallConsent[], at: number, accepted: { capabilities: Record<string, { on: boolean }>, uses: string[] }[] } | null>(null)
+const pending = ref<{ files: TransportUpload[], consents: InstallConsent[], at: number, accepted: { capabilities: Record<string, { on: boolean }>, uses: string[] }[] } | null>(null)
 const shown = computed(() => pending.value?.consents[pending.value.at] ?? null)
 const installing = ref(false)
 const removing = ref<string | null>(null)
 
-/** Each chosen file read as JSON, or a toast saying why not. */
-async function readFiles(picked: File[]): Promise<unknown[] | null> {
+/** A chosen file read as a transport package: `{ manifest, files: { path: base64 } }`, or a toast saying why not. */
+interface TransportUpload {
+  file: unknown
+  files: Record<string, string>
+}
+
+async function readFiles(picked: File[]): Promise<TransportUpload[] | null> {
   if (picked.length > MAX_PACKAGES_AT_ONCE) {
     toast.add({ title: t('packages.packages.tooMany', { count: MAX_PACKAGES_AT_ONCE }), color: 'error' })
     return null
@@ -39,7 +44,14 @@ async function readFiles(picked: File[]): Promise<unknown[] | null> {
     return null
   }
   try {
-    return await Promise.all(picked.map(async file => JSON.parse(await file.text()) as unknown))
+    return await Promise.all(picked.map(async (file) => {
+      const parsed = JSON.parse(await file.text()) as Record<string, unknown>
+      // Format 3 transport: `{ manifest, files: { path: base64 } }`. The API expects `{ file, files }`.
+      if (parsed.manifest && typeof parsed.files === 'object' && parsed.files !== null) {
+        return { file: parsed.manifest, files: parsed.files as Record<string, string> }
+      }
+      throw new Error('not a transport package')
+    }))
   } catch {
     toast.add({ title: t('packages.packages.notAPackage'), color: 'error' })
     return null
@@ -50,12 +62,15 @@ async function chosen(event: Event) {
   const picked = [...(event.target as HTMLInputElement).files ?? []]
   if (input.value) input.value.value = ''
   if (!picked.length) return
-  const files = await readFiles(picked)
-  if (!files) return
+  const uploads = await readFiles(picked)
+  if (!uploads) return
   checking.value = true
   try {
-    const summaries = await $fetch<ModulePackageSummary[]>('/api/packages/server/batch/check', { method: 'POST', body: { files } })
-    pending.value = { files, consents: summaries.map(summary => packageInstallConsent(summary, 'package')), at: 0, accepted: [] }
+    const summaries = await $fetch<ModulePackageSummary[]>('/api/packages/server/batch/check', {
+      method: 'POST',
+      body: { files: uploads.map(upload => ({ file: upload.file, files: upload.files })) }
+    })
+    pending.value = { files: uploads, consents: summaries.map(summary => packageInstallConsent(summary, 'package')), at: 0, accepted: [] }
   } catch (error) {
     toast.add({ title: t('packages.packages.notAPackage'), description: apiErrorMessage(error), color: 'error' })
   } finally {
@@ -75,7 +90,13 @@ async function agreed(capabilities: Record<string, { on: boolean }>) {
   }
   installing.value = true
   try {
-    await $fetch('/api/packages/server/batch', { method: 'POST', body: { acceptTrusted: true, packages: batch.files.map((file, at) => ({ file, accepted: batch.accepted[at] })) } })
+    await $fetch('/api/packages/server/batch', {
+      method: 'POST',
+      body: {
+        acceptTrusted: true,
+        packages: batch.files.map((upload, at) => ({ file: upload.file, files: upload.files, accepted: batch.accepted[at] }))
+      }
+    })
     toast.add({ title: batch.consents.length === 1 ? t('packages.packages.installed', { name: batch.consents[0]!.name }) : t('packages.packages.installedMany', { count: batch.consents.length }), color: 'success' })
     pending.value = null
     await refresh()
@@ -178,7 +199,7 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
         ref="input"
         type="file"
         multiple
-        accept=".json,application/json"
+        accept=".shade-module.json,.json,application/json"
         class="hidden"
         data-testid="module-packages-file"
         @change="chosen"

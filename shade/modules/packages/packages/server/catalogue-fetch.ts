@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { join, normalize } from 'node:path'
 
 import { guardedFetch, type OutboundSeams, type OutboundVerdict } from '../../../../kernel/outbound.ts'
-import { CATALOGUE_INDEX_PATH, presetPath, packagePath, samplePath, REVOCATIONS_PATH } from '../shared/preset.ts'
+import { CATALOGUE_INDEX_PATH, presetPath, packagePath, packageFilePath, samplePath, REVOCATIONS_PATH } from '../shared/preset.ts'
+import { ModulePackageFile } from '../shared/packages.ts'
 
 /*
  * The catalogue's fetch (decision 0019 point 5.5, batch RS6c): `SHADE_MODULE_CATALOGUE` is an address
@@ -48,7 +49,7 @@ export function defaultCatalogueSource(): CatalogueSource {
 }
 
 /** The fixed paths the catalogue holds, as path shapes: the policy allows these and nothing else. */
-const FIXED_PATHS = [/^\/index\.json$/, /^\/revocations\.json$/, /^\/presets\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/sample\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/packages\/[a-z0-9][a-z0-9-]{0,38}-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.json$/]
+const FIXED_PATHS = [/^\/index\.json$/, /^\/revocations\.json$/, /^\/presets\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/sample\/[a-z0-9][a-z0-9-]{0,39}\.json$/, /^\/packages\/[a-z0-9][a-z0-9-]{0,38}-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.json$/, /^\/packages\/[a-z0-9][a-z0-9-]{0,38}-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.files\/[a-f0-9]{64}$/]
 
 /**
  * The outbound policy for the catalogue's address: only the configured origin (scheme, host and port), only a fixed
@@ -107,9 +108,37 @@ export function fetchPresetList(source: CatalogueSource, id: string, seams?: Out
   return readCatalogueJson(source, presetPath(id), seams)
 }
 
-/** One package the preset's list names (`packages/<name>-<version>.json`): the fetch takes nothing the list doesn't name. */
-export function fetchCataloguePackage(source: CatalogueSource, name: string, version: string, seams?: OutboundSeams): Promise<unknown> {
-  return readCatalogueJson(source, packagePath(name, version), seams)
+/** Reads one fixed path of the catalogue as binary: over the outbound guard for an address, from the folder for a mirror. */
+async function readCatalogueBinary(source: CatalogueSource, path: string, seams?: OutboundSeams): Promise<Buffer> {
+  if (source.kind === 'folder') {
+    const file = normalize(join(source.dir, path))
+    if (!file.startsWith(normalize(source.dir))) throw new Error(`The catalogue's ${path} is outside its folder`)
+    try {
+      return await readFile(file)
+    } catch (error) {
+      throw new Error(`The catalogue's ${path} could not be read from ${source.dir}: ${(error as NodeJS.ErrnoException).code ?? 'error'}`, { cause: error })
+    }
+  }
+  const url = new URL(`/${path}`, source.url)
+  const response = await guardedFetch(url, { method: 'GET', headers: { accept: 'application/octet-stream' } }, cataloguePolicy(source.url), { ...seams, owner: 'packages', redirect: 'manual' })
+  if (response.status !== 200) throw new Error(`The catalogue answered ${response.status} for ${path}`)
+  return Buffer.from(await response.arrayBuffer())
+}
+
+/**
+ * One package the preset's list names (`packages/<name>-<version>.json` plus its files under
+ * `packages/<name>-<version>.files/<hash>`): the manifest and each file's bytes by path (format 3).
+ */
+export async function fetchCataloguePackage(source: CatalogueSource, name: string, version: string, seams?: OutboundSeams): Promise<{ file: unknown, fileContents: Map<string, Buffer> }> {
+  const file = await readCatalogueJson(source, packagePath(name, version), seams)
+  const parsed = ModulePackageFile.safeParse(file)
+  if (!parsed.success) return { file, fileContents: new Map() }
+  const fileContents = new Map<string, Buffer>()
+  for (const ref of parsed.data.files) {
+    const content = await readCatalogueBinary(source, packageFilePath(name, version, ref.hash), seams)
+    fileContents.set(ref.path, content)
+  }
+  return { file, fileContents }
 }
 
 /** A preset's signed sample content (`sample/<id>.json`, RS6f): fetched only when the preset offers sample content. */

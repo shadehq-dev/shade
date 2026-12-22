@@ -2,7 +2,7 @@ import { cpSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } fr
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { generateModuleKeys } from '../../shade/modules/packages/packages/server/signatures.ts'
-import { buildModulePackage, signModulePackage } from '../../shade/module-sdk/tools/package.ts'
+import { buildModulePackage, signModulePackage, transportOf } from '../../shade/module-sdk/tools/package.ts'
 
 /*
  * Makes the e2e tests' release-signed server package, `official-probe-0.0.1.shade-module.json`, from
@@ -33,7 +33,9 @@ const rename = (at: string) => {
 rename(dir)
 // `kind: "package"` goes inside the signed bytes, as the release job puts it there: only such a file signed by a
 // release key is an official server package (`trustOf`).
-const pkg = signModulePackage({ ...await buildModulePackage(dir), kind: 'package' } as never, release.privateKeyPem, 'main')
-writeFileSync(join(repo, 'e2e/fixtures/official-probe-0.0.1.shade-module.json'), `${JSON.stringify(pkg, null, 2)}\n`)
+const { manifest, files } = await buildModulePackage(dir)
+const signed = signModulePackage({ ...manifest, kind: 'package' } as never, release.privateKeyPem, 'main')
+const transport = transportOf({ manifest: signed, files })
+writeFileSync(join(repo, 'e2e/fixtures/official-probe-0.0.1.shade-module.json'), `${JSON.stringify(transport, null, 2)}\n`)
 rmSync(scratch, { recursive: true, force: true })
 console.info('For e2e/fixtures/trusted-keys.ts: RELEASE_TEST_PUBLIC_KEY =', release.publicKey)

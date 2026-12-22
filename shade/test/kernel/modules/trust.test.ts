@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { generateModuleKeys, signModuleFile } from '../../../modules/packages/packages/server/signatures.ts'
 import { SandboxPackageFile } from '../../../modules/packages/packages/shared/untrusted.ts'
@@ -18,13 +19,24 @@ const trustedKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
 const releaseKeys = generateModuleKeys()
 const releaseKeyList = [{ id: 'main', publicKey: releaseKeys.publicKey, slot: 'main' as const }]
 
-/** A server package (format 2) as `shade-module build` writes it, before signing. */
-const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], dashPlaces: {}, files: { 'module.mjs': 'export default {}' } }
+/** A server package (format 3) as `shade-module build` writes it, before signing. */
+const moduleMjs = Buffer.from('export default {}', 'utf8')
+const serverPackage = {
+  format: 3,
+  name: 'readme-cards',
+  version: '1.0.0',
+  shade: '*',
+  description: 'Cards',
+  capabilities: {},
+  uses: [],
+  dashPlaces: {},
+  files: [{ path: 'module.mjs', hash: createHash('sha256').update(moduleMjs).digest('hex'), size: moduleMjs.length }]
+}
 /** A sandbox package (format 1). */
 const sandboxPackage = { format: 1, formatVersion: 2, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], code: 'export default {}' }
 
 const input = (changes: Partial<TrustInput>): TrustInput => ({
-  format: 2,
+  format: 3,
   file: serverPackage,
   trustedKeys,
   releaseKeys: [],
@@ -107,7 +119,7 @@ describe('trustOf (decision 0011)', () => {
     })
     // The hash is SHA-256 of the whole package's canonical JSON: the order of its keys doesn't count, a byte does.
     expect(packageHash({ ...serverPackage })).toBe(packageHash(Object.fromEntries(Object.entries(serverPackage).reverse())))
-    expect(trustOf(input({ approvalsOn: true, approvals: [approval], file: { ...serverPackage, files: { 'module.mjs': 'export default {} ' } } }))).toBeNull()
+    expect(trustOf(input({ approvalsOn: true, approvals: [approval], file: { ...serverPackage, files: [{ path: 'module.mjs', hash: createHash('sha256').update('export default {} ').digest('hex'), size: 19 }] } }))).toBeNull()
     expect(trustOf(input({ approvalsOn: true, approvals: [approval], file: { ...serverPackage, version: '1.0.1' } }))).toBeNull()
     // A revoked approval, or one for another module's name with the same hash, is none.
     expect(trustOf(input({ approvalsOn: true, approvals: [approvalOf(serverPackage, { revokedAt: '2026-10-22T10:00:00.000Z' })] }))).toBeNull()

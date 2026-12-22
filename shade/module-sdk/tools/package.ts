@@ -2,13 +2,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { builtinModules } from 'node:module'
+import { createHash } from 'node:crypto'
 import { build, type Plugin } from 'esbuild'
 // Every feature's part of the manifest, so the checks and the capabilities below see them all.
 import '../../exports/manifest-parts.ts'
 import { signModuleFile } from '../../modules/packages/packages/server/signatures.ts'
 import { dashFilesOf, dashPlacesOf } from '../../modules/packages/packages/shared/dash-parts.ts'
 import { MAX_CHANGELOG_NOTES, MAX_CHANGELOG_VERSIONS, type ModuleChangelogEntry } from '../../modules/packages/packages/shared/changelog.ts'
-import { ModulePackageFile } from '../../modules/packages/packages/shared/packages.ts'
+import { ModulePackageFile, type ModulePackageFileRef } from '../../modules/packages/packages/shared/packages.ts'
 import { capabilitiesBeyond, derivedCapabilities, missingCapabilityMessages, resolveCapabilities } from '../../kernel/modules/capabilities/index.ts'
 import type { ShadeModule } from '../../kernel/modules/define.ts'
 import { requiredModules } from '../../kernel/modules/requires.ts'
@@ -18,7 +19,8 @@ import { compileDashPages, topBarProblems } from './dash.ts'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
 
 /*
- * Packaging a module (decision 0011, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-module.json`.
+ * Packaging a module (decision 0011, roadmap 15.1): a directory an instance installs, `<name>-<version>.shade-module/`
+ * (manifest.json + files/), wrapped as one transport file for the dashboard upload (packageTransportName).
  * Its `files` mirror the module's folder, so installing is unpacking them: `module.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
  * (`dash-dist/`, tools/dash.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0012)
@@ -32,6 +34,17 @@ import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationW
 
 /** A package as `ModulePackageFile` (packages/shared/packages.ts) describes it. */
 export type ModulePackage = ModulePackageFile
+
+/**
+ * What `buildModulePackage` produces: the signed manifest (format 3, files by content hash) and each file's bytes,
+ * keyed by path. The CLI writes the manifest as `manifest.json` and each file under `files/<hash>`; the server stores
+ * the bytes in `module_files` and the manifest in `module_packages`.
+ */
+export interface BuiltModulePackage {
+  manifest: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes. */
+  files: Map<string, Buffer>
+}
 
 /**
  * Left out of the bundle: the modules the instance shares (SHARED_MODULES), and any other module of those libraries,
@@ -193,7 +206,7 @@ export function changelogFromMarkdown(markdown: string, plugin: string): ModuleC
   })
 }
 
-export async function buildModulePackage(folder: string, options: BuildOptions = {}): Promise<ModulePackage> {
+export async function buildModulePackage(folder: string, options: BuildOptions = {}): Promise<BuiltModulePackage> {
   const dir = resolve(folder)
   const entry = join(dir, 'module.ts')
   const plugin = await loadModuleManifest(dir)
@@ -218,15 +231,15 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   if (readers.length) {
     throw new Error(`Module "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Modules screen and SHADE stores them encrypted; getModuleSettings(ctx, name) gives them to the module.`)
   }
-  const files: Record<string, string> = { 'module.mjs': bundled.outputFiles[0]!.text, ...await compileDashPages(dir, plugin.name, dashFilesOf(plugin.dash)) }
+  const files = new Map<string, Buffer>([['module.mjs', Buffer.from(bundled.outputFiles[0]!.text, 'utf8')], ...Object.entries(await compileDashPages(dir, plugin.name, dashFilesOf(plugin.dash))).map(([path, text]) => [path, Buffer.from(text, 'utf8')] as [string, Buffer])])
   for (const folder of [plugin.db?.migrationsFolder, plugin.dash?.locales, 'locales', 'site', 'shared']) {
     if (!folder) continue
-    for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
+    for (const path of filesUnder(dir, folder)) files.set(path, readFileSync(join(dir, path)))
   }
   const dashSources = Object.fromEntries([...new Set([...filesUnder(dir, 'dash'), ...dashFilesOf(plugin.dash)])]
     .filter(path => /\.(vue|ts|tsx|js|mjs)$/.test(path) && existsSync(join(dir, path)))
     .map(path => [path, readFileSync(join(dir, path), 'utf8')]))
-  const shippedSources = Object.fromEntries(Object.entries(files).filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'module.mjs' && !path.startsWith('dash-dist/')))
+  const shippedSources = Object.fromEntries([...files.entries()].filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'module.mjs' && !path.startsWith('dash-dist/')).map(([path, content]) => [path, content.toString('utf8')]))
   const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...dashSources })
   if (testImports.length) {
     throw new Error(`Module "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a module's context); use it in *.test.ts files and e2e/ only.`)
@@ -235,7 +248,8 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   if (barProblems.length) {
     throw new Error(`Module "${plugin.name}"'s admin pages must start with the admin's top bar, <DashTopBar :title="…"> in the panel's header (its own buttons in the bar's right slot): ${barProblems.join('; ')}.`)
   }
-  for (const warning of buildWarnings(dir, plugin, files['module.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
+  const moduleMjs = files.get('module.mjs')!.toString('utf8')
+  for (const warning of buildWarnings(dir, plugin, moduleMjs, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
   const notice = experimentalNoticeOf(plugin, options.contract ?? SDK_CONTRACT)
   if (notice) options.onNotice?.(notice)
   const direct = directNetworkCalls(dir, Object.keys(bundled.metafile.inputs))
@@ -254,7 +268,27 @@ export async function buildModulePackage(folder: string, options: BuildOptions =
   const bundledPackages = bundledPackagesOf(Object.keys(bundled.metafile.inputs))
   const changelogFile = join(dir, 'CHANGELOG.md')
   const changelog = existsSync(changelogFile) ? changelogFromMarkdown(readFileSync(changelogFile, 'utf8'), plugin.name) : []
-  return ModulePackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, dashPlaces, bundled: bundledPackages, ...(changelog.length ? { changelog } : {}), files })
+  // Format 3: files by content hash. Each file's bytes go to `module_files`; the manifest names the hashes.
+  const fileRefs: ModulePackageFileRef[] = [...files.entries()].map(([path, content]) => ({
+    path,
+    hash: createHash('sha256').update(content).digest('hex'),
+    size: content.length,
+    ...(isBinaryContent(content) ? { binary: true as const } : {})
+  })).sort((a, b) => a.path.localeCompare(b.path))
+  const manifest = ModulePackageFile.parse({ format: 3, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, dashPlaces, bundled: bundledPackages, ...(changelog.length ? { changelog } : {}), files: fileRefs })
+  return { manifest, files }
+}
+
+/** Whether the bytes are not valid UTF-8 text: an image, font or other binary asset. */
+function isBinaryContent(content: Buffer): boolean {
+  const sample = content.subarray(0, 8192)
+  if (sample.includes(0)) return true
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(sample)
+    return false
+  } catch {
+    return true
+  }
 }
 
 /**
@@ -273,10 +307,45 @@ function buildWarnings(dir: string, plugin: ShadeModule, code: string, contract:
   return [...deprecationWarningsOf(plugin, code, contract), ...deprecatedUses(host, contract).map(use => deprecationWarning(plugin.name, use))]
 }
 
-/** The file name a package is written under. */
-export const packageFileName = (pkg: Pick<ModulePackage, 'name' | 'version'>) => `${pkg.name}-${pkg.version}.shade-module.json`
+/** The directory name a package is written under: `<name>-<version>.shade-module/` holding `manifest.json` and `files/`. */
+export const packageDirName = (pkg: Pick<ModulePackage, 'name' | 'version'>) => `${pkg.name}-${pkg.version}.shade-module`
 
-/** Signs a package with a private key (PEM) under the key's name; an earlier signature is replaced. */
+/** The transport file name: `<name>-<version>.shade-module.json`, a single file the dashboard uploads. */
+export const packageTransportName = (pkg: Pick<ModulePackage, 'name' | 'version'>) => `${pkg.name}-${pkg.version}.shade-module.json`
+
+/**
+ * The transport format of a package: one JSON file holding the manifest and each file's bytes as base64, keyed by
+ * path. The dashboard reads this and sends `{ file: manifest, files }` to the API; the console install and the
+ * catalogue use the directory format instead. Signing covers the manifest either way.
+ */
+export interface ModulePackageTransport {
+  manifest: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes as base64. */
+  files: Record<string, string>
+}
+
+/** Converts a built package to its transport format, for the dashboard's single-file upload. */
+export function transportOf(built: BuiltModulePackage): ModulePackageTransport {
+  const files: Record<string, string> = {}
+  for (const [path, content] of built.files) files[path] = content.toString('base64')
+  return { manifest: built.manifest, files }
+}
+
+/** Reads a transport file back into a built package, verifying each file against its manifest hash. */
+export function fromTransport(transport: ModulePackageTransport): BuiltModulePackage {
+  const files = new Map<string, Buffer>()
+  for (const ref of transport.manifest.files) {
+    const base64 = transport.files[ref.path]
+    if (!base64) throw new Error(`The transport file is missing ${ref.path}`)
+    const content = Buffer.from(base64, 'base64')
+    const hash = createHash('sha256').update(content).digest('hex')
+    if (hash !== ref.hash) throw new Error(`The transport file's ${ref.path} does not match its signed hash`)
+    files.set(ref.path, content)
+  }
+  return { manifest: transport.manifest, files }
+}
+
+/** Signs a package manifest with a private key (PEM) under the key's name; an earlier signature is replaced. */
 export function signModulePackage(pkg: ModulePackage, privateKeyPem: string, keyName: string): ModulePackage {
   return signModuleFile(pkg, privateKeyPem, keyName)
 }
