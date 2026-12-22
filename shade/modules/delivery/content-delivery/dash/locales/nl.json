@@ -50,7 +50,7 @@
       "noPreviewSets": "Deze module geeft geen sets van versies om te bekijken",
       "previewSetGone": "Er is niets te bekijken: het is weg",
       "previewShareNotFound": "Deellink niet gevonden",
-      "previewExpired": "Deze voorbeeldlink is verlopen. Open het voorbeeld opnieuw vanuit de beheeromgeving.",
+      "previewExpired": "Deze voorbeeldlink is verlopen. Open het voorbeeld opnieuw vanuit de dash.",
       "previewPathExample": "Gebruik een pad zoals /preview",
       "linksPathExample": "Gebruik een pad zoals /links"
     },

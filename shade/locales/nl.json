@@ -1,8 +1,8 @@
 {
   "emails": {
     "team.invite": {
-      "subject": "Je bent uitgenodigd voor het beheer van {siteName}",
-      "body": "Beste {name},\n\nJe hebt een account gekregen voor het beheer van {siteName}. Kies een wachtwoord om in te loggen:\n\n{link}\n\nDe link werkt zeven dagen en één keer.",
+      "subject": "Je bent uitgenodigd voor de dash van {siteName}",
+      "body": "Beste {name},\n\nJe hebt een account gekregen voor de dash van {siteName}. Kies een wachtwoord om in te loggen:\n\n{link}\n\nDe link werkt zeven dagen en één keer.",
       "samples": {
         "name": "Ann de Vries",
         "siteName": "Voorbeeld",
@@ -10,8 +10,8 @@
       }
     },
     "team.password-reset": {
-      "subject": "Nieuw wachtwoord voor het beheer van {siteName}",
-      "body": "Beste {name},\n\nKies een nieuw wachtwoord voor het beheer van {siteName}:\n\n{link}\n\nDe link werkt een uur en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft hetzelfde.",
+      "subject": "Nieuw wachtwoord voor de dash van {siteName}",
+      "body": "Beste {name},\n\nKies een nieuw wachtwoord voor de dash van {siteName}:\n\n{link}\n\nDe link werkt een uur en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft hetzelfde.",
       "samples": {
         "name": "Ann de Vries",
         "siteName": "Voorbeeld",
@@ -19,8 +19,8 @@
       }
     },
     "team.email-change": {
-      "subject": "Bevestig je nieuwe e-mailadres voor het beheer van {siteName}",
-      "body": "Beste {name},\n\nBevestig dat je voortaan met dit adres inlogt op het beheer van {siteName}:\n\n{link}\n\nDe link werkt een dag en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.",
+      "subject": "Bevestig je nieuwe e-mailadres voor de dash van {siteName}",
+      "body": "Beste {name},\n\nBevestig dat je voortaan met dit adres inlogt op de dash van {siteName}:\n\n{link}\n\nDe link werkt een dag en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.",
       "samples": {
         "name": "Ann de Vries",
         "siteName": "Voorbeeld",
@@ -28,8 +28,8 @@
       }
     },
     "team.email-change-notice": {
-      "subject": "Je e-mailadres voor het beheer van {siteName} wordt gewijzigd",
-      "body": "Beste {name},\n\nEr is gevraagd om je e-mailadres voor het beheer van {siteName} te wijzigen in {newEmail}. Het verandert pas als dat adres het bevestigt.\n\nHeb je dit niet gedaan? Wijzig dan je wachtwoord en laat het een beheerder weten.",
+      "subject": "Je e-mailadres voor de dash van {siteName} wordt gewijzigd",
+      "body": "Beste {name},\n\nEr is gevraagd om je e-mailadres voor de dash van {siteName} te wijzigen in {newEmail}. Het verandert pas als dat adres het bevestigt.\n\nHeb je dit niet gedaan? Wijzig dan je wachtwoord en laat het een beheerder weten.",
       "samples": {
         "name": "Ann de Vries",
         "siteName": "Voorbeeld",
@@ -75,7 +75,7 @@
     },
     "alerts.security": {
       "subject": "{siteName}: {title}",
-      "body": "{title}\n\n{items}\n\nJe krijgt hooguit één e-mail per soort melding per uur. Alle meldingen staan onder Fouten in je SHADE-beheer; zet ze aan of uit onder Instellingen.",
+      "body": "{title}\n\n{items}\n\nJe krijgt hooguit één e-mail per soort melding per uur. Alle meldingen staan onder Fouten in je SHADE-dash; zet ze aan of uit onder Instellingen.",
       "samples": {
         "siteName": "Voorbeeld",
         "title": "Een nieuw API-token",
@@ -120,7 +120,7 @@
     },
     "alerts.package-switched-off": {
       "subject": "De module {module} is uitgezet",
-      "body": "{who} heeft de module {module} uitgezet.\n\n{redirects}\n\nDe gegevens van de module zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Modules in je SHADE-beheer.",
+      "body": "{who} heeft de module {module} uitgezet.\n\n{redirects}\n\nDe gegevens van de module zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Modules in je SHADE-dash.",
       "samples": {
         "who": "Ann de Vries",
         "module": "newsletter",

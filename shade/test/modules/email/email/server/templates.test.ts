@@ -91,7 +91,7 @@ describe('email templates', () => {
 
   it('sends the default until an edit is saved, then the edit, in the language asked for', async () => {
     const values = { name: 'Ann', siteName: 'Voorbeeld', link: 'https://admin.example.org/reset-password?token=x' }
-    expect(await composeEmail(test, 'team.invite', 'nl', values)).toEqual({ subject: 'Je bent uitgenodigd voor het beheer van Voorbeeld', text: 'Beste Ann,\n\nJe hebt een account gekregen voor het beheer van Voorbeeld. Kies een wachtwoord om in te loggen:\n\nhttps://admin.example.org/reset-password?token=x\n\nDe link werkt zeven dagen en één keer.' })
+    expect(await composeEmail(test, 'team.invite', 'nl', values)).toEqual({ subject: 'Je bent uitgenodigd voor de dash van Voorbeeld', text: 'Beste Ann,\n\nJe hebt een account gekregen voor de dash van Voorbeeld. Kies een wachtwoord om in te loggen:\n\nhttps://admin.example.org/reset-password?token=x\n\nDe link werkt zeven dagen en één keer.' })
 
     const view = await updateEmailTemplate(context(), 'team.invite', 'nl', { ...invite, baseUpdatedAt: null })
     expect(view.languages.nl).toMatchObject({ ...invite, edited: true })
@@ -205,10 +205,10 @@ describe('email templates', () => {
 
     it('sends a site language without a file the site default\'s text, and offers it for editing', async () => {
       configureCoreLocales(dir)
-      expect((await composeEmail(test, 'team.invite', 'de-DE', values)).subject).toBe('Je bent uitgenodigd voor het beheer van Voorbeeld')
+      expect((await composeEmail(test, 'team.invite', 'de-DE', values)).subject).toBe('Je bent uitgenodigd voor de dash van Voorbeeld')
       const view = (await listEmailTemplates(context())).find(item => item.id === 'team.invite')!
       expect(view.order).toEqual(['nl', 'en', 'de'])
-      expect(view.languages.de).toMatchObject({ edited: false, subject: 'Je bent uitgenodigd voor het beheer van {siteName}' })
+      expect(view.languages.de).toMatchObject({ edited: false, subject: 'Je bent uitgenodigd voor de dash van {siteName}' })
       await updateEmailTemplate(context(), 'team.invite', 'de', { subject: 'Willkommen bei {siteName}', body: 'Hallo {name}: {link}' })
       expect((await composeEmail(test, 'team.invite', 'de', values)).subject).toBe('Willkommen bei Voorbeeld')
     })
@@ -220,7 +220,7 @@ describe('email templates', () => {
       const view = (await listEmailTemplates(context())).find(item => item.id === 'team.invite')!
       expect(view.placeholders[0]?.sample).toEqual({ nl: 'Ann de Vries', en: 'Ann de Vries', de: 'Anna Schmidt' })
       // A language neither the site nor a file has gets the site's default.
-      expect((await composeEmail(test, 'team.invite', 'fr', values)).subject).toBe('Je bent uitgenodigd voor het beheer van Voorbeeld')
+      expect((await composeEmail(test, 'team.invite', 'fr', values)).subject).toBe('Je bent uitgenodigd voor de dash van Voorbeeld')
     })
   })
 

@@ -39,7 +39,7 @@
     },
     "appearance": {
       "title": "Weergave",
-      "intro": "Hoe het beheer er voor jou uitziet. Een beheerder kan de standaard van het team instellen; iedereen kan zelf kiezen.",
+      "intro": "Hoe de dash er voor jou uitziet. Een beheerder kan de standaard van het team instellen; iedereen kan zelf kiezen.",
       "theme": "Thema",
       "modulesLater": "Modules kunnen ook thema's meebrengen; die verschijnen hier.",
       "presets": {
@@ -66,7 +66,7 @@
       "modeHelp": "Licht of donker gekozen in je accountmenu gaat hier voor.",
       "accentHelp": "Een kleur als #rrggbb, of leeg voor de neutrale standaard.",
       "accentInvalid": "Schrijf een kleur als #rrggbb, bijvoorbeeld #1d4ed8.",
-      "sidebarHelp": "De iconenbalk geldt bij het openen van het beheer, totdat je de zijbalk zelf in deze browser in- of uitklapt.",
+      "sidebarHelp": "De iconenbalk geldt bij het openen van de dash, totdat je de zijbalk zelf in deze browser in- of uitklapt.",
       "mode": { "system": "Systeem", "light": "Licht", "dark": "Donker" },
       "density": { "roomy": "Ruim", "standard": "Standaard", "compact": "Compact" },
       "labels": { "sans": "Sans", "mono": "Mono" },
@@ -347,7 +347,7 @@
       "busy": "Bezig met bevestigen…",
       "done": "Je e-mailadres is nu {email}. Log voortaan daarmee in.",
       "invalid": "Deze link is ongeldig of verlopen. Vraag een nieuwe aan op je Account-pagina.",
-      "toAdmin": "Naar het beheer"
+      "toAdmin": "Naar de dash"
     },
     "customRoles": {
       "pageTitle": "Rollen",
