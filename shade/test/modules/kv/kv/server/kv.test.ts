@@ -341,14 +341,14 @@ describe('moduleKv (decision 0013)', () => {
     await own('shop').forAccount(ann!.id).set('cart', ['mug'])
     await own('shop').set('fresh', 1)
     await own('shop').set('stale', 1)
-    // An admin's own values for the module's admin page are core's, not the module's data: never purged (review F3).
-    await writeDashKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
+    // An admin's own values for the module's dash page are core's, not the module's data: never purged (review F3).
+    await writeDashKvValue(test, 'shop', 'dash:settings', { greeting: 'Hallo' })
     // A module that declares no retention keeps its keys until it is uninstalled, however old.
     await own('counter').set('stale', 1)
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`
-    await test.owner.update(tables.moduleKvData).set({ updatedAt: days(31) }).where(sql`${tables.moduleKvData.key} in ('stale', 'admin:settings') or ${tables.moduleKvData.accountId} is not null`)
+    await test.owner.update(tables.moduleKvData).set({ updatedAt: days(31) }).where(sql`${tables.moduleKvData.key} in ('stale', 'dash:settings') or ${tables.moduleKvData.accountId} is not null`)
     expect(await purgeExpired(as())).toMatchObject({ 'shop.carts': 2 })
-    expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.module} ${row.key}`).sort()).toEqual(['counter stale', 'shop admin:settings', 'shop fresh'])
+    expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.module} ${row.key}`).sort()).toEqual(['counter stale', 'shop dash:settings', 'shop fresh'])
     const [entry] = (await listAudit(as(), { action: 'retention.purge' })).items
     expect(entry).toMatchObject({ targetId: 'shop.carts', meta: { count: 2, capability: 'kv' } })
     // The period is the admin's: longer, and a key written 31 days ago stays.

@@ -6,15 +6,15 @@ import type { DataContext } from '../../../../kernel/data/module-data.ts'
 
 /*
  * What the module manager asks kv for an admin's own values (decision 0003, point 20.2): the values of an untrusted
- * module's admin page are kept in the module's kv, under a key core makes. Not the capability's calls: these are core's,
+ * module's dash page are kept in the module's kv, under a key core makes. Not the capability's calls: these are core's,
  * after the caller's own permission check, so they work on the module named, whatever it declared.
  */
 
 /**
- * Where an admin's own values live among a module's keys (`admin:<page>`, the module manager's `dashPageKey`). They
+ * Where an admin's own values live among a module's keys (`dash:<page>`, the module manager's `dashPageKey`). They
  * are core's, not the module's data: kv's retention purge leaves them alone (review F3).
  */
-export const ADMIN_KV_PREFIX = 'admin:'
+export const ADMIN_KV_PREFIX = 'dash:'
 
 /** The value kept under `key` for the module, as a plain value of its own (not an account's), with when it was written; null when there is none. */
 export async function readDashKvValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null> {

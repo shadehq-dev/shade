@@ -22,7 +22,7 @@ const { data, error, refresh } = await useFetch<VatRatesView>('/api/tax/rates')
 type Kind = 'standard' | 'reduced'
 const KINDS: Kind[] = ['standard', 'reduced']
 const rate = (value: number) => formatVatRate(value, locale.value)
-/** A local date (`2027-01-01`) as a day in the admin's language. */
+/** A local date (`2027-01-01`) as a day in the dash's language. */
 const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(locale.value === 'en' ? 'en-GB' : locale.value, { dateStyle: 'medium', timeZone: 'UTC' })
 const country = (code: string) => countryName(code, locale.value)
 

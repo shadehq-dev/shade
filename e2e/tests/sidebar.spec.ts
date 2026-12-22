@@ -8,7 +8,7 @@ test('the sidebar holds daily work in sections, and the settings area its own me
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
-  // Work: Home, the sections that hold something (the customers among them), the modules' pages; no admin screens, no
+  // Work: Home, the sections that hold something (the customers among them), the modules' pages; no dash screens, no
   // "Extensions", and no section with nothing in it.
   const work = page.getByTestId('work-nav')
   await expect(work.getByRole('link', { name: 'Home' })).toBeVisible()

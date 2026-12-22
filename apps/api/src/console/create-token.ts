@@ -163,7 +163,7 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
     deps.writeSecret(args.to.file, `${made.raw}\n`)
   } catch (error) {
     // Made but not written: say which token to revoke, by its prefix (never the token itself).
-    deps.err(`The ${args.kind} token was made (${made.prefix}…) but could not be written to ${args.to.file}: ${(error as Error).message}. Revoke it in the admin.`)
+    deps.err(`The ${args.kind} token was made (${made.prefix}…) but could not be written to ${args.to.file}: ${(error as Error).message}. Revoke it in the dash.`)
     return 1
   }
   deps.err(`Wrote a ${args.kind} token for ${member.email} (${made.prefix}…) to ${resolve(args.to.file)}, readable by you only.`)

@@ -138,7 +138,7 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
 export type { EmailLanguage }
 
 /**
- * Splits the addresses of an email by the language to write it in, a tag: an editor's own admin language when the
+ * Splits the addresses of an email by the language to write it in, a tag: an editor's own dash language when the
  * address belongs to one who chose it, else the language a contact with that address last used (`nl`, `en-GB`), else
  * the site's default language. Groups keep the order the addresses came in; empty groups are left out.
  */
@@ -156,7 +156,7 @@ export async function languageGroups(ctx: DataContext, recipients: readonly stri
 }
 
 /**
- * Sends one email per language to `recipients` (`languageGroups`: an editor's own admin language, else a contact's
+ * Sends one email per language to `recipients` (`languageGroups`: an editor's own dash language, else a contact's
  * last used language, else the site's default; a tag), each composed by `compose` for its language: the business's side of a form, an order or a booking. Sends
  * nothing without recipients. As `sendEmail` otherwise (`options`).
  */
@@ -429,7 +429,7 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
 export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof SendTestEmailInput>): Promise<{ ok: true }> {
   assertCan(ctx.actor, 'settings.update')
   const { to } = parseInput(SendTestEmailInput, input)
-  // In the admin language of whoever sends it (English when they chose none), from core's locale files.
+  // In the dash language of whoever sends it (English when they chose none), from core's locale files.
   const language = (ctx.actor ? await editorLanguages().byId(db(ctx), ctx.actor.id) : null) ?? 'en'
   const words = messagesFrom(coreCatalogue(), language, 'en', 'SHADE')
   await sendSettingsTest(ctx, to, { subject: words.t('testEmail.subject'), text: words.t('testEmail.body') })

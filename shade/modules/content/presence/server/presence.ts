@@ -49,7 +49,7 @@ function cacheOf(ctx: ServiceContext): Cache {
  */
 async function checked(ctx: ServiceContext, slug: string, id: string): Promise<{ key: string, updatedBy: string | null }> {
   assertInPerson(ctx.actor)
-  if (ctx.via !== 'admin') throw forbidden({ key: 'presence.errors.inPerson' }, 'Who else has an entry open is for team members in the admin')
+  if (ctx.via !== 'admin') throw forbidden({ key: 'presence.errors.inPerson' }, 'Who else has an entry open is for team members in the dash')
   return entryLastSave(ctx, slug, id)
 }
 

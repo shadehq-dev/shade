@@ -7,7 +7,7 @@ import { keptSecretsFingerprint } from '../../instance-secrets.ts'
 import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
-/** What this container knows of the instance's backups, for the admin's card (routes/api.ts: /api/backups; decision 0007 point 9). */
+/** What this container knows of the instance's backups, for the dash's card (routes/api.ts: /api/backups; decision 0007 point 9). */
 const environmentOf = (config: Config): BackupEnvironment => {
   // Where it is set, as this container read it at its start (backup-target.ts); never a key. A config given without
   // reading the env files (tests) has it all from the environment.

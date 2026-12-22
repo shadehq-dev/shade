@@ -24,7 +24,7 @@ const stamp = () => new Date().toISOString().slice(0, 10)
  */
 export const index = async (c: Ctx) => c.json(await listInstalledModules(c.var.ctx, c.var.runtime.moduleTrust()))
 /** Names of the modules that are on: the admin hides what belongs to the others. Any signed-in user. */
-/** The installed modules and the ones that are on, for the admin's switch. */
+/** The installed modules and the ones that are on, for the dash's switch. */
 export const switches = async (c: Ctx) => c.json(await getSwitches(c.var.ctx))
 export const backups = async (c: Ctx) => c.json(await listModuleBackups(c.var.ctx))
 export const backup = async (c: Ctx) =>

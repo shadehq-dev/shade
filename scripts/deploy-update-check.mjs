@@ -313,7 +313,7 @@ async function main() {
     : spawn('docker', ['exec', host, 'shade', 'update', '--image', 'shade-update-check:to'], { stdio: ['ignore', 'pipe', 'pipe'] })
   const watchLine = (line) => {
     log(`  | ${line}`)
-    // The upload starts when the new admin container starts, and is paced to outlast its start-up, so it is already running when the old one is told to stop and crosses that container's drain and grace period.
+    // The upload starts when the new dash container starts, and is paced to outlast its start-up, so it is already running when the old one is told to stop and crosses that container's drain and grace period.
     if (!values['no-upload'] && !uploadRun && /Updating (admin|shade): starting the new container/.test(line)) startUpload()
     if (restartAt === null && /Stopping the old (admin|shade)/.test(line)) restartAt = probe.now()
   }

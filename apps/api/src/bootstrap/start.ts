@@ -10,7 +10,7 @@ import { baseContext } from '../http/context.ts'
 
 /**
  * Start-up, before the first request is served: the database checks (it answers, and DATABASE_URL's role is one that
- * row-level security applies to), the Redis check, core migrations (admin role, MIGRATE_ON_START, after the backup, as
+ * row-level security applies to), the Redis check, core migrations (dash role, MIGRATE_ON_START, after the backup, as
  * the owner), then the modules (their own migrations after the backup, or the wait for them;
  * permissions, routes), then the content model, which may hold modules' collections; the container that migrated
  * writes a row of the upgrade history; every table it uses must have row-level security on; last the process follows other containers' changes through messages. Each
@@ -53,7 +53,7 @@ export async function start(runtime: Runtime): Promise<void> {
     // This container never migrates: it waits for the admin to (decision 0004 point 13.2), and for the modules'
     // migrations once it knows its modules (`runtime.plugins`).
     await waitForMigrations(runtime, { core: config.MIGRATIONS_DIR }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
-    // The module packages staged for this SHADE are switched in by the admin container too (batch UP2): this one loads
+    // The module packages staged for this SHADE are switched in by the dash container too (batch UP2): this one loads
     // their new versions, never the ones they replace.
     await waitForStagedPackages(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
     log.info('loading modules')
@@ -76,7 +76,7 @@ export async function start(runtime: Runtime): Promise<void> {
 export const OWNER_LINK_REPEAT_MS = 5 * 60_000
 
 /**
- * On a fresh instance (no team member yet), the one-time code that opens "Create the owner account" on the admin's
+ * On a fresh instance (no team member yet), the one-time code that opens "Create the owner account" on the dash's
  * address (decision 0009 point 2). It goes to this container's log and nowhere else: not over OTLP, not to the
  * database or the error log; Redis keeps only its hash, for an hour.
  *

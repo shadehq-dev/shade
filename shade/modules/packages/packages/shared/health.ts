@@ -3,7 +3,7 @@
  * SHADE measured beside the module's own check, from `GET /api/packages/health`. Browser-safe.
  */
 
-/** Why SHADE counts a module as unhealthy; the admin shows each in its own words. */
+/** Why SHADE counts a module as unhealthy; the dash shows each in its own words. */
 export type HealthProblem
   = | { kind: 'process', process: string, status: 'failed' | 'backoff' }
     | { kind: 'schedule', schedule: string }

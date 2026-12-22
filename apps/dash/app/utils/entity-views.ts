@@ -3,8 +3,8 @@ import { isRegistered, registerModulePermissions } from '@shadestack/core/permis
 import type { EntityDescriptor, EntityListColumn, EntityListFilter, FieldDescriptor } from '@shadestack/core/schema'
 
 /*
- * The pure parts of the generated admin views (RS5e: EntityList, EntityForm), kept apart from the components so the
- * admin's tests run them in Node: the list's cell text (the field kind's own list cell), the `where` of the list's
+ * The pure parts of the generated dash views (RS5e: EntityList, EntityForm), kept apart from the components so the
+ * dash's tests run them in Node: the list's cell text (the field kind's own list cell), the `where` of the list's
  * filters and the list's query string. The components add the phone line (`wideOnly`/`phoneLine`), the pager and the
  * Sheet layout (`ListDetail`) around them.
  */

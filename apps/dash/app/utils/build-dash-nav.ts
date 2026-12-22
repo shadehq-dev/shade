@@ -15,7 +15,7 @@ export interface NavCollection {
   dash?: { icon?: string, section?: NavSection }
 }
 
-/** Everything the admin's navigation is built from: what is installed, what is on, and what the team member may do. */
+/** Everything the dash's navigation is built from: what is installed, what is on, and what the team member may do. */
 export interface AdminNavInput {
   /** Core features' entries (`dash/nav.ts`, gathered by modules/shade-modules.ts). */
   core: readonly DashNavEntry[]
@@ -29,7 +29,7 @@ export interface AdminNavInput {
   catalog: readonly Pick<InstalledModuleInfo, 'name' | 'enabled' | 'settings'>[]
   /** Modules with settings sections of their own (useModuleParts). */
   settingsSectionModules: readonly string[]
-  /** Untrusted modules' admin pages; empty for whoever may not manage modules. */
+  /** Untrusted modules' dash pages; empty for whoever may not manage modules. */
   modulePages: readonly UntrustedModulePageLink[]
   /** Counts of new items, by the entry's `to`. */
   badges: Readonly<Record<string, number>>
@@ -37,15 +37,15 @@ export interface AdminNavInput {
   inboxSources: readonly InboxSource[]
   /** What waits in each source, by its `key`. */
   inboxCounts: Readonly<Record<string, number>>
-  /** The pages the team member pinned (admin paths), in order: the ones that no longer lead to a page they may open are left out. */
+  /** The pages the team member pinned (dash paths), in order: the ones that no longer lead to a page they may open are left out. */
   pinned?: readonly string[]
   can: (action: Action) => boolean
   /** The team member's role manages others (module roles): they see the Team screen too. */
   managesTeam: boolean
-  /** The admin's texts: `has` for a key that may be plain text instead (modules' labels). */
+  /** The dash's texts: `has` for a key that may be plain text instead (modules' labels). */
   texts: { t: (key: string, values?: Record<string, string>) => string, has: (key: string) => boolean }
   locale: string
-  /** A module's title in the admin's language (useModuleTitle). */
+  /** A module's title in the dash's language (useModuleTitle). */
   moduleTitle: (name: string) => string
   /** What choosing a link does besides going there: the phone's menu closes. */
   onSelect: () => void
@@ -124,14 +124,14 @@ export interface AdminNav {
   pinnable: { to: string, label: string }[]
   /** Core's entries that are on, in order: their keyboard shortcuts and badges. */
   core: DashNavEntry[]
-  /** The Inbox's sources this team member may see, with their names in the admin's language and their counts. */
+  /** The Inbox's sources this team member may see, with their names in the dash's language and their counts. */
   inbox: InboxSourceView[]
   /** What waits: the sources with a count above nought (the top bar's bell), each opening the Inbox at it. */
   waiting: WaitingItem[]
 }
 
 /**
- * A source of the Inbox (decision 0012 point 12): core's (`dash/inbox.ts`) or a module's (`admin.inbox`), with the
+ * A source of the Inbox (decision 0012 point 12): core's (`dash/inbox.ts`) or a module's (`dash.inbox`), with the
  * API addresses of its count and items.
  */
 export interface InboxSource {
@@ -153,7 +153,7 @@ export interface InboxSource {
 
 /** A source as the Inbox screen and the bell show it. */
 export interface InboxSourceView extends InboxSource {
-  /** Its name in the admin's language. */
+  /** Its name in the dash's language. */
   name: string
   waiting: number
 }
@@ -183,7 +183,7 @@ interface SidebarLink extends NavigationMenuItem {
 }
 
 /**
- * The admin's navigation: two places, work (the main sidebar with what editors use every day)
+ * The dash's navigation: two places, work (the main sidebar with what editors use every day)
  * and settings (running the instance, with a menu of its own), and search over both. Pure: the layout gathers the
  * input and renders the result.
  */
@@ -206,7 +206,7 @@ export function buildDashNav(input: AdminNavInput): AdminNav {
   const inGroup = (group: SettingsGroup) => core.filter(entry => entry.settings === group)
   const inSidebar = (entries: DashNavEntry[]) => entries.filter(entry => entry.inSidebar !== false).map(coreLink)
   const moduleLink = (entry: ClientModuleSidebarEntry): SidebarLink => ({ label: textOf(entry.label), icon: entry.icon, to: entry.to, requires: entry.requires as Action, ...badge(entry.to) })
-  /** Each screen's keywords in the admin's language, by its `to`: one text may hold several, separated by commas. */
+  /** Each screen's keywords in the dash's language, by its `to`: one text may hold several, separated by commas. */
   const keywordsOf = (keys: readonly string[] | undefined) => (keys ?? []).flatMap(key => textOf(key).split(',')).map(word => word.trim()).filter(Boolean)
   const keywords = new Map<string, string[]>([
     ...core.map(entry => [entry.to, keywordsOf(entry.keywords)] as const),

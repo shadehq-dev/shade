@@ -36,6 +36,6 @@ export async function revokeToken(c: Ctx) {
 export const audit = async (c: Ctx) => c.json(await listAudit(c.var.ctx, query(c, AuditQuery)))
 export const auditActions = async (c: Ctx) => c.json(await listAuditActions(c.var.ctx))
 
-/** The signed-in team member's pinned admin pages (routes/api.ts: /api/me/pinned-pages). */
+/** The signed-in team member's pinned dash pages (routes/api.ts: /api/me/pinned-pages). */
 export const pinnedPages = async (c: Ctx) => c.json(await getPinnedPages(c.var.ctx))
 export const savePinnedPages = async (c: Ctx) => c.json(await setPinnedPages(c.var.ctx, await body(c, SetPinnedPagesInput)))

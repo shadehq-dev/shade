@@ -126,7 +126,7 @@ export function accessSweep(file: string): void {
       credentials.set('mcp-admin', await token('mcp', formerAi.id))
       await test.owner.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
       for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
-      // An admin's automation token (decision 0010 point 14), made as an admin makes one, on the admin API: it may read
+      // An admin's automation token (decision 0010 point 14), made as an admin makes one, on the dash API: it may read
       // and upload media, read and edit the posts, and read the settings and the modules, nothing else.
       const automation = await request('/api/tokens', {
         method: 'POST',
@@ -266,7 +266,7 @@ export function accessSweep(file: string): void {
       expect(passed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
     })
 
-    it.runIf(part === 0)('takes an automation token or a session on the admin API, never both, and never mixes them up (decision 0010 point 14)', async () => {
+    it.runIf(part === 0)('takes an automation token or a session on the dash API, never both, and never mixes them up (decision 0010 point 14)', async () => {
       const get = (path: string, headers: Record<string, string>) => request(path, { headers: { 'x-forwarded-for': nextAddress(), ...headers } })
       const automation = credentials.get('automation')!
       const admin = credentials.get('admin')!
@@ -306,14 +306,14 @@ export function accessSweep(file: string): void {
       expect(described.filter(route => !routes.has(route))).toEqual([])
     })
 
-    it.runIf(part === 0)('serves none of the admin role\'s routes on the public role (decision 0004)', () => {
+    it.runIf(part === 0)('serves none of the dash role\'s routes on the public role (decision 0004)', () => {
       const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public' })
       Object.assign(publicRuntime, { plugins: async () => loaded })
       const served = servedRoutes(createApp(publicRuntime))
       expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/(account|content)(\/|$))/.test(route))).toEqual([])
     })
 
-    it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0004 point 3)', async () => {
+    it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the dash role serves it to them (decision 0004 point 3)', async () => {
       const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), MODULE_PACKAGES_DIR: join(scratch, 'module-packages') }, { redis: memoryRedis() })
       Object.assign(publicRuntime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
       const publicApp = createApp(publicRuntime)

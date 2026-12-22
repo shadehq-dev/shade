@@ -16,7 +16,7 @@ export interface ModuleSearchSourceItem {
 }
 
 /**
- * A source of the admin's search (decision 0012 point 12): core's entries and contacts, or a module's (`admin.search`),
+ * A source of the dash's search (decision 0012 point 12): core's entries and contacts, or a module's (`dash.search`),
  * with the API address it is asked at (`?q=`).
  */
 export interface SearchSource {

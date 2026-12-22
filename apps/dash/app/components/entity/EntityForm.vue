@@ -6,7 +6,7 @@ import type { Action, EntityDescriptor, RecordRow, ValidationIssue } from '@shad
  * The generated form of one record entity (RS5e): the declaration's fields through FieldForm (a FieldRenderer per
  * field), served at the entity's own routes — POST to create, PATCH to edit, DELETE behind a question. The server's
  * VALIDATION issues (paths `data.<field>`) appear next to their fields. `id` null starts a new record. Labels come from
- * the descriptor as declared and are shown in the admin's language, through the module's locales (useLabel).
+ * the descriptor as declared and are shown in the dash's language, through the module's locales (useLabel).
  * Emits `saved` with the row the API answered and `deleted` after a delete.
  */
 const props = defineProps<{

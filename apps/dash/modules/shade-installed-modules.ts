@@ -12,7 +12,7 @@ import { ADMIN_LOCALES } from './shade-modules.ts'
 
 /**
  * Nuxt UI components that need a package Nuxt UI leaves optional (UChart: @tanstack/charts since 4.12). The module host
- * imports every component, so one whose package is not installed would break the admin's build: it is left out.
+ * imports every component, so one whose package is not installed would break the dash's build: it is left out.
  */
 const OPTIONAL_PACKAGES: Record<string, string> = { UChart: '@tanstack/charts' }
 
@@ -63,7 +63,7 @@ export interface ClientModuleParts {
   entryColumns: ModuleEntryColumnView[]
   /** What waits for the editor, in the Inbox: its routes are the module's own paths. */
   inbox?: ModuleInboxSourceView[]
-  /** What the admin's search finds in the module: its routes are the module's own paths. */
+  /** What the dash's search finds in the module: its routes are the module's own paths. */
   search?: ModuleSearchSourceView[]
 }
 
@@ -81,18 +81,18 @@ export interface ClientModulePermissions {
 }
 
 /**
- * Modules in the admin's build:
+ * Modules in the dash's build:
  * - development mode only: the module folders of SHADE_DEV_MODULES, their pages, texts, sidebar entries and group,
  *   dashboard widgets, entry panels and settings sections (decision 0012), permissions and collections through public
  *   runtime config (plain data only — module manifests import server code and must
  *   not reach the browser bundle); server packages' come from the API at runtime (useModulePackages);
- * - always: the map of the admin's components that server packages' compiled pages use.
+ * - always: the map of the dash's components that server packages' compiled pages use.
  */
 export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
     // Development mode (decision 0011): the dev server builds the module folders in SHADE_DEV_MODULES (from the
-    // repository's .env) into the admin, so a change shows at once. A build never does: server packages' screens
+    // repository's .env) into the dash, so a change shows at once. A build never does: server packages' screens
     // load at runtime (useModulePackages). Manifests import server code; only plain data from them reaches the browser.
     // That data is kept between starts while no file the modules' load ran has changed (devModules below).
     const repoRoot = resolve(nuxt.options.rootDir, '../..')
@@ -150,7 +150,7 @@ function writeTailwindSources(rootDir: string, dev: CachedDevModule[]): void {
   writeFileSync(sourcesFile, sources.map(source => `${source}\n`).join(''))
 }
 
-/** Their admin texts (a folder per module) and pages. */
+/** Their dash texts (a folder per module) and pages. */
 function mountPagesAndTexts(nuxt: Nuxt, plugins: DevModules): void {
   nuxt.hook('i18n:registerModule', (register) => {
     for (const plugin of plugins.manifests) {
@@ -162,7 +162,7 @@ function mountPagesAndTexts(nuxt: Nuxt, plugins: DevModules): void {
   extendPages((pages) => {
     for (const plugin of plugins.manifests) {
       for (const page of plugin.dash?.pages ?? []) {
-        // `meta.plugin`: the admin's middleware answers 404 while the module is off. A full-screen page has its own layout.
+        // `meta.plugin`: the dash's middleware answers 404 while the module is off. A full-screen page has its own layout.
         pages.push({ path: page.path, file: plugins.pageFile(plugin.name, page.file), name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, meta: { plugin: plugin.name, ...(page.fullScreen ? { layout: 'full-screen' } : {}) } })
       }
     }
@@ -198,7 +198,7 @@ function permissionsOf(plugins: CachedDevModule['plugin'][]): ClientModulePermis
 
 /**
  * Their dashboard widgets, entry panels and settings sections (decision 0012): plain data through the runtime config
- * (returned), their components through a template the admin imports them from, each the first time it is shown.
+ * (returned), their components through a template the dash imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevModules): ClientModuleParts[] {
   const parts: ClientModuleParts[] = plugins.manifests.filter(plugin => plugin.dash?.widgets?.length || plugin.dash?.panels?.length || plugin.dash?.contactPanels?.length || plugin.dash?.organisationPanels?.length || plugin.dash?.settings?.length || plugin.dash?.listActions?.length || plugin.dash?.entryActions?.length || plugin.dash?.entryChips?.length || plugin.dash?.entryColumns?.length || plugin.dash?.inbox?.length || plugin.dash?.search?.length).map((plugin) => {
@@ -238,12 +238,12 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
   return parts
 }
 
-/** Typecheck module admin pages together with the app (`nuxt typecheck`), and their other screen parts. */
+/** Typecheck module dash pages together with the app (`nuxt typecheck`), and their other screen parts. */
 function includeDashFilesInTypes(nuxt: Nuxt, plugins: DevModules): void {
   const dashDirs = [...new Set(plugins.manifests.flatMap(plugin => dashFilesOf(plugin.dash).map(file => dirname(plugins.pageFile(plugin.name, file)))))]
   // vue-tsc's code for a template imports `vue` from the .vue file's own folder. A module folder has no `vue` of its
-  // own (the admin brings it) and Nuxt maps none, as the app depends on it: unresolved, every module template would be
-  // typed as `any` and go unchecked. The admin's `vue` for them too.
+  // own (the dash brings it) and Nuxt maps none, as the app depends on it: unresolved, every module template would be
+  // typed as `any` and go unchecked. The dash's `vue` for them too.
   const vueDir = relative(nuxt.options.buildDir, dirname(createRequire(join(nuxt.options.rootDir, 'package.json')).resolve('vue/package.json'))).split(sep).join('/')
   nuxt.hook('prepare:types', ({ tsConfig }) => {
     tsConfig.include ??= []
@@ -257,8 +257,8 @@ function includeDashFilesInTypes(nuxt: Nuxt, plugins: DevModules): void {
 }
 
 /**
- * Server packages' pages (roadmap 15.3) are compiled apart and name the components they use; the admin finds them
- * here, each loaded the first time a page uses it (app/module-host.ts). Every component the admin knows: Nuxt UI's,
+ * Server packages' pages (roadmap 15.3) are compiled apart and name the components they use; the dash finds them
+ * here, each loaded the first time a page uses it (app/module-host.ts). Every component the dash knows: Nuxt UI's,
  * SHADE's features', Nuxt's own. The one of highest priority wins a name, as in Nuxt.
  */
 function addModuleComponents(): void {
@@ -286,7 +286,7 @@ function addModuleComponents(): void {
 
 /**
  * Their translations of their definitions' texts and error messages: `labels.<language>.json` and
- * `errors.<language>.json` next to their admin texts (app/utils/module-texts.ts).
+ * `errors.<language>.json` next to their dash texts (app/utils/module-texts.ts).
  */
 function moduleTextsOf(plugins: DevModules): Record<'labels' | 'errors', Record<string, Record<string, string>>> {
   const moduleTexts: Record<'labels' | 'errors', Record<string, Record<string, string>>> = { labels: {}, errors: {} }

@@ -181,7 +181,7 @@ export type AcceptedCapabilities = z.infer<typeof AcceptedCapabilities>
 export const SetOptionalCapabilityInput = z.strictObject({ on: z.boolean() })
 export type SetOptionalCapabilityInput = z.infer<typeof SetOptionalCapabilityInput>
 
-/** The declaration's type, for the parts of the admin that show it. */
+/** The declaration's type, for the parts of the dash that show it. */
 export type { ModuleCapabilities }
 
 /**

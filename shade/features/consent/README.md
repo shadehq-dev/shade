@@ -45,7 +45,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   `POST /api/v1/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
   `findConsentReceipts` and `eraseConsentReceipts` by receipt id (`settings.update`, audited as `privacy.erase` on a
   `consent-receipt` without the id) and `listConsentConfigurations` (`settings.update`; the newest 100) for the Privacy screen
-  (`features/privacy/dash/pages/privacy.vue`; admin API `POST /api/consent/receipts/find`, `…/erase`,
+  (`features/privacy/dash/pages/privacy.vue`; dash API `POST /api/consent/receipts/find`, `…/erase`,
   `GET /api/consent/configurations`). A signed-in user's receipts are account data (`registerAccountData`,
   `consent-receipts`); retention kind `consent-receipts`, fixed at 3 years (`RECEIPT_DAYS`). In the browser: the
   banner's `configuration` and `accountApiUrl` options (`ConsentBannerOptions`), the receipt id kept with the choice

@@ -3,7 +3,7 @@ import type { ModuleTrustLevel } from '../../../../kernel/modules/trust.ts'
 import { PackageConsentInput } from './capabilities.ts'
 
 /*
- * Trust as the admin sees it (decision 0011): the instance's trust card (`GET /api/packages/trust`), each module's badge
+ * Trust as the dash sees it (decision 0011): the instance's trust card (`GET /api/packages/trust`), each module's badge
  * (`ModuleInfo.trust`), and the approval flow's checks and inputs (decision 0011 point 6; module platform design §2.3).
  * Browser-safe.
  */
@@ -79,7 +79,7 @@ export interface AdvisoryList {
  * - `test-entry`: an import of the SDK's testing entries;
  * - `environment`: `process.env` read in its code, dependencies included (`subject`: how many times);
  * - `fetch`: the global `fetch` called in its code, dependencies included, past `moduleFetch`'s rules (`subject`: how many times);
- * - `stylesheet`: its admin stylesheet has rules outside the module's own markup.
+ * - `stylesheet`: its dash stylesheet has rules outside the module's own markup.
  */
 export interface ApprovalFinding {
   /** Unique per package, `<kind>:<subject>` (`<kind>:<subject>:<detail>` for an advisory): what `acknowledged` lists. */
@@ -98,7 +98,7 @@ export interface ApprovalChecks {
   imports: { module: string, risky: boolean }[]
   /**
    * What its declaration says it does: each capability with its need and lines, the actions its own actor may perform
-   * and where it shows in the admin. The code is held to it at every start (`unlistedCapabilities`,
+   * and where it shows in the dash. The code is held to it at every start (`unlistedCapabilities`,
    * `unlistedDashPlaces`): a package whose code does more is left out with reason `capabilities`. Comparing before
    * that would mean reading the manifest, which runs the code, and nothing runs before it is approved.
    */
@@ -114,7 +114,7 @@ export interface ApprovalChecks {
   testEntries: string[]
   /** `process.env` reads anywhere in `module.mjs`, dependencies included. */
   environmentReads: number
-  /** Whether its admin stylesheet keeps to the module's own markup; null without a stylesheet. */
+  /** Whether its dash stylesheet keeps to the module's own markup; null without a stylesheet. */
   stylesheetScoped: boolean | null
   /** Everything above that the admin acknowledges, one by one. */
   findings: ApprovalFinding[]

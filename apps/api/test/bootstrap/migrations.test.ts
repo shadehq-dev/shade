@@ -98,7 +98,7 @@ describe('waitForStagedPackages (batch UP2)', () => {
     await test.drop()
   })
 
-  it('waits while a staged package fits this SHADE, until the admin container switched it in', async () => {
+  it('waits while a staged package fits this SHADE, until the dash container switched it in', async () => {
     const stored = (shade: string) => ({ name: 'shop', version: '2.0.0', shade })
     await test.owner.insert(moduleStagedPackages).values({ name: 'shop', version: '2.0.0', package: stored('*'), signedBy: 'rg-digital', accepted: {} })
     const lifecycle = createLifecycle()
@@ -114,7 +114,7 @@ describe('waitForStagedPackages (batch UP2)', () => {
       await test.owner.insert(moduleStagedPackages).values({ name: 'shop', version: '2.0.0', package: stored('^99.0.0'), signedBy: 'rg-digital', accepted: {} })
       await waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })
       await test.owner.update(moduleStagedPackages).set({ package: stored('*') })
-      await expect(waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })).rejects.toThrow('The staged shop 2.0.0 package was not switched in after waiting 0 seconds. Start the admin container')
+      await expect(waitForStagedPackages({ db: test.db, lifecycle }, { waitMs: 50, everyMs: 20 })).rejects.toThrow('The staged shop 2.0.0 package was not switched in after waiting 0 seconds. Start the dash container')
     } finally {
       info.mockRestore()
     }

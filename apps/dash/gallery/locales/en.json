@@ -1,7 +1,7 @@
 {
   "gallery": {
     "title": "Component gallery",
-    "lead": "Development only. The Nuxt UI parts the admin uses and the admin patterns, in the current theme, in light and dark. Not part of a production build.",
+    "lead": "Development only. The Nuxt UI parts the dash uses and the dash patterns, in the current theme, in light and dark. Not part of a production build.",
     "mode": {
       "label": "Colour mode",
       "light": "Light",

@@ -12,7 +12,7 @@
  * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_OWNER_URL, as the
  * restore drops and makes the schema again (decision 0007 point 9), REDIS_URL,
  * STORAGE_LOCAL_ROOT; the target and its keys from the backup-target command's file where the environment does not set
- * them, as the admin and the worker read them), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
+ * them, as the dash and the worker read them), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
  * heartbeat in the last two minutes (decision 0004 point 14.5), and when Redis cannot be asked, unless `--worker-stopped`
  * says the operator stopped every worker by hand. `pg_restore` and `tar` must be on the path (the
  * image has them).
@@ -185,7 +185,7 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
       const running = await deps.workerRunning()
       if (running) {
         out('A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.')
-        out('Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.')
+        out('Set SHADE_MAINTENANCE=true on the dash and public containers, stop the worker, then restore.')
         return 1
       }
       // Redis that cannot be asked can't say the worker is stopped: only the operator can (--worker-stopped).
@@ -237,7 +237,7 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
     } else if (empty) {
       out('Erasures of personal data made after this backup are not in it. Check your records, and do them again.')
     }
-    out('Remove SHADE_MAINTENANCE and start every container now: the admin applies any newer migrations. Sign in as an admin, redo the erasures, check, then switch maintenance mode off.')
+    out('Remove SHADE_MAINTENANCE and start every container now: the dash applies any newer migrations. Sign in as an admin, redo the erasures, check, then switch maintenance mode off.')
     return 0
   } finally {
     await deps.close(db)
@@ -268,7 +268,7 @@ Keep the two apart from this folder: a copy of the folder together with the key 
 
 1. Run SHADE's image of version ${manifest.shadeVersion} or newer, and an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer) with SHADE's three roles: its owner, the role SHADE runs as and the backup role. The deployment template's database makes them on its first start.
 2. Put this folder's \`${manifest.id}/\` in an S3-compatible bucket under a prefix of your own, such as \`s3://my-bucket/shade-backups/\`, so the files lie at \`shade-backups/${manifest.id}/\`. Any S3-compatible service will do, RustFS on your own machine included.
-3. Give the API's container \`DATABASE_URL\` and \`DATABASE_OWNER_URL\` of the empty database, \`APP_SECRET\` of the old instance and \`SHADE_BACKUP_KEY\`. Then tell it where the bucket is. In the deployment template, run \`node console/backup-target.mjs set --url s3://my-bucket/shade-backups --access-key-id <id>\` in the admin container (add \`--endpoint <address>\` for a service that is not AWS, and \`--no-audit\` while the database is still empty, as it has no audit log yet; it asks for the secret access key). Anywhere else, set \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\` and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
+3. Give the API's container \`DATABASE_URL\` and \`DATABASE_OWNER_URL\` of the empty database, \`APP_SECRET\` of the old instance and \`SHADE_BACKUP_KEY\`. Then tell it where the bucket is. In the deployment template, run \`node console/backup-target.mjs set --url s3://my-bucket/shade-backups --access-key-id <id>\` in the dash container (add \`--endpoint <address>\` for a service that is not AWS, and \`--no-audit\` while the database is still empty, as it has no audit log yet; it asks for the secret access key). Anywhere else, set \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\` and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
 4. With the API stopped, run in its container:
 
        node console/restore.mjs list
@@ -328,7 +328,7 @@ async function handover(folder: string, showSecrets: boolean, deps: RestoreDeps 
     return 1
   }
   out(`Done: ${manifest.parts.length + 1} files and a README.md in ${folder}. They are still encrypted.`)
-  out('The key is SHADE_BACKUP_KEY of this instance\'s admin and worker containers: set in their environment, or generated in their secrets-backup volume (/app/secrets/backup/SHADE_BACKUP_KEY). APP_SECRET is beside it (/app/secrets/app/APP_SECRET when generated).')
+  out('The key is SHADE_BACKUP_KEY of this instance\'s dash and worker containers: set in their environment, or generated in their secrets-backup volume (/app/secrets/backup/SHADE_BACKUP_KEY). APP_SECRET is beside it (/app/secrets/app/APP_SECRET when generated).')
   out('Hand them over apart from the folder, not in the same message or place. Run again with --show-secrets to print them here.')
   if (showSecrets) {
     out('')
@@ -403,7 +403,7 @@ function consoleContext(db: Database): ServiceContext {
 
 /** DATABASE_OWNER_URL, which the restore needs: the running role owns nothing and may not make a table. */
 function ownerUrl(config: Config): string {
-  if (!config.DATABASE_OWNER_URL) throw new Error('DATABASE_OWNER_URL is not set: the restore runs as the database\'s owner (run it in the admin container)')
+  if (!config.DATABASE_OWNER_URL) throw new Error('DATABASE_OWNER_URL is not set: the restore runs as the database\'s owner (run it in the dash container)')
   return config.DATABASE_OWNER_URL
 }
 

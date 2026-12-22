@@ -365,7 +365,7 @@ describe('search (decision 0008 point 12)', () => {
     expect(await queueRebuilds(admin())).not.toContain(POSTS)
   })
 
-  it('finds drafts for the admin’s search palette, only in collections the team member may read, at most five', async () => {
+  it('finds drafts for the dash’s search palette, only in collections the team member may read, at most five', async () => {
     const draft = await post('Kerstmarkt concept')
     await indexEntry(admin(), POSTS, draft.id)
     const found = await searchEntries(admin(), { q: 'kerst' })

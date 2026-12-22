@@ -1,14 +1,14 @@
 /**
- * Every feature's Dutch for the texts of its definitions (review API 9): `dash/locales/labels.nl.json` beside its admin
+ * Every feature's Dutch for the texts of its definitions (review API 9): `dash/locales/labels.nl.json` beside its dash
  * texts, as a module keeps its own `labels.nl.json`.
  */
 const DUTCH: Record<string, string> = Object.fromEntries(Object.values(import.meta.glob<Record<string, string>>(
   ['../../../../shade/features/*/dash/locales/labels.nl.json', '../../../../shade/modules/business/*/dash/locales/labels.nl.json'], { eager: true, import: 'default' })).flatMap(texts => Object.entries(texts)))
 
 /**
- * Shows a text from a content definition (a collection or field label, help, choice or variant) in the admin's
+ * Shows a text from a content definition (a collection or field label, help, choice or variant) in the dash's
  * language (known issue 3.3). Definitions are written in English; a translation key (`commerce.settings.…`) goes
- * through i18n, and plain English text is looked up in the features' `labels.nl.json` on a Dutch admin, then in the
+ * through i18n, and plain English text is looked up in the features' `labels.nl.json` on a Dutch dash, then in the
  * modules' own translations (utils/module-texts.ts). Unknown texts stay as they are. Uses the app's i18n instance, so it
  * also works inside computed values outside a component's setup, and follows a language switch there.
  */
@@ -24,7 +24,7 @@ export function useLabel() {
 /** `Array.isArray` that keeps a typed list's item type (it makes a readonly one `any[]`). */
 const isList: (value: unknown) => value is readonly unknown[] = Array.isArray
 
-/** A field descriptor with its shown texts (label, help, choices, add button, placeholder) in the admin's language. */
+/** A field descriptor with its shown texts (label, help, choices, add button, placeholder) in the dash's language. */
 export function useLabelledField() {
   const label = useLabel()
   return <F extends { label: string }>(field: F): F => {

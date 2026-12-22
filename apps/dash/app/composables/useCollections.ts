@@ -7,7 +7,7 @@ import { builtinCollections, type CollectionConfig } from '@shadestack/core/coll
  */
 export function useCollections() {
   const moduleCollections = useModuleContributions().collections.value
-  // Names, groups and field labels in the admin's language (known issue 3.3). Call it where the language may change
+  // Names, groups and field labels in the dash's language (known issue 3.3). Call it where the language may change
   // (a computed value), and it follows.
   const label = useLabel()
   const labelled = useLabelledField()

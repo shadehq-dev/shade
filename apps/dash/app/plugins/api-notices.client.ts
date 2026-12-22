@@ -1,5 +1,5 @@
 /**
- * Notices what changes while the admin is open (review P3): a session that ended, and maintenance mode switched on.
+ * Notices what changes while the dash is open (review P3): a session that ended, and maintenance mode switched on.
  * It watches the answers of SHADE's own API at the one place every call passes, `fetch` ($fetch, useFetch and the
  * packages' pages all end there; Nuxt keeps its own `$fetch` function apart, so wrapping that would miss calls):
  * - a 401 for a lost session sets `useSession().ended`: the screen stays, with the draft on it, under a notice that
@@ -7,7 +7,7 @@
  * - the maintenance refusal (decision 0004 point 14) shows the "back soon" screen at once, after the unsaved-changes question
  *   when there are edits;
  * - an answer that succeeds again (signed in elsewhere) takes the notice away.
- * It does not change how often the admin asks, or whether asking extends the session.
+ * It does not change how often the dash asks, or whether asking extends the session.
  */
 export default defineNuxtPlugin(() => {
   const session = useSession()

@@ -1,10 +1,10 @@
 /**
- * Picks the admin language: the editor's saved choice (cookie), else the first browser language the admin has,
+ * Picks the dash language: the editor's saved choice (cookie), else the first browser language the dash has,
  * else English. Saves the choice whenever the editor switches.
  */
 export default defineNuxtPlugin(async (nuxtApp) => {
   const i18n = nuxtApp.$i18n
-  const saved = useCookie<string | null>('shade_admin_locale', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
+  const saved = useCookie<string | null>('shade_dash_locale', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
   const supported: string[] = i18n.availableLocales
   const fromBrowser = navigator.languages.map(tag => tag.slice(0, 2).toLowerCase()).find(code => supported.includes(code))
   const wanted = saved.value && supported.includes(saved.value) ? saved.value : fromBrowser ?? 'en'

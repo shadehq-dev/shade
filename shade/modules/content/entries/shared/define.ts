@@ -20,7 +20,7 @@ export type NavSection = (typeof NAV_SECTIONS)[number]
 
 /**
  * A content type, defined in code. The single source of truth for validation, database tables
- * (shade-docs: content/4.developers/2.collections.md), versions, permissions, API routes, admin screens, SDK types and MCP access.
+ * (shade-docs: content/4.developers/2.collections.md), versions, permissions, API routes, dash screens, SDK types and MCP access.
  */
 export interface CollectionConfig<
   S extends string = string,

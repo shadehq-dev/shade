@@ -53,9 +53,9 @@ describe('the secrets check (decision 0004 point 17)', () => {
     expect(keptCopyCheck({ ...upgrade, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } })).toMatchObject({ status: 'ok' })
     // The public container holds no backup key: it cannot tell, and says where to look.
     const unknown = { ...upgrade, keptCopy: { known: false, confirmed: false, confirmedAt: null } }
-    expect(keptCopyCheck(unknown, 'public')).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the admin container') })
-    // Where it already runs in the admin (or any other role), it does not send you there.
-    for (const role of ['dash', 'worker', 'all', undefined]) expect(keptCopyCheck(unknown, role).message, String(role)).not.toContain('admin container')
+    expect(keptCopyCheck(unknown, 'public')).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the dash container') })
+    // Where it already runs in the dash (or any other role), it does not send you there.
+    for (const role of ['dash', 'worker', 'all', undefined]) expect(keptCopyCheck(unknown, role).message, String(role)).not.toContain('dash container')
     expect(keptCopyCheck(new Error('no database'))).toMatchObject({ status: 'warning', message: expect.stringContaining('no database') })
   })
 
@@ -288,7 +288,7 @@ describe('the account route check', () => {
   })
 
   it('fails on 404, naming the proxy', async () => {
-    expect(await outsideRouteCheck(PUBLIC, asked(404).ask)).toMatchObject({ status: 'failed', message: expect.stringMatching(/answers 404: the proxy sends \/api\/v1\/account to the admin container.* or strips the prefix/) })
+    expect(await outsideRouteCheck(PUBLIC, asked(404).ask)).toMatchObject({ status: 'failed', message: expect.stringMatching(/answers 404: the proxy sends \/api\/v1\/account to the dash container.* or strips the prefix/) })
   })
 
   it('warns on an answer that is not what the account API sends: a redirect, an access gate, a 204 without the methods', async () => {
@@ -340,7 +340,7 @@ describe('the doctor command', () => {
       'ok       trust-proxy: SHADE_TRUST_PROXY_IDS is off: no router in front, so every request gets its own id.',
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
-      'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
+      'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the dash and worker containers the same one.',
       'ok       backup-target: Backups go to s3://bucket; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.',
       'ok       fresh-instance: Not tried: this run has no database or Redis to ask.',
       'ok       database-role: DATABASE_URL\'s role owns no table, schema or database, is no superuser, has no BYPASSRLS and is a member of no role that has one of these.',
@@ -354,7 +354,7 @@ describe('the doctor command', () => {
     ])
   })
 
-  it('fails when the proxy sends the account API to the admin', async () => {
+  it('fails when the proxy sends the account API to the dash', async () => {
     const run = deps({ env: { ...ENV, SHADE_API_URL: 'https://www.example.org' }, askOutside: async () => ({ status: 404, allowsMethods: false }) })
     expect(await runDoctor([], run.real)).toBe(1)
     expect(run.out.find(line => line.includes(' account-route: '))).toMatch(/^failed {3}account-route: https:\/\/www\.example\.org\/api\/v1\/account\/session answers 404/)

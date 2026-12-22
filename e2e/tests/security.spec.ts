@@ -114,7 +114,7 @@ test('refuses a sign-in sent from another site', async ({ request }) => {
   expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
 })
 
-test('the admin screens run under a Content-Security-Policy without breaking it', async ({ page }) => {
+test('the dash screens run under a Content-Security-Policy without breaking it', async ({ page }) => {
   // Chromium logs every blocked script, style, image or frame as "Refused to …".
   const refused: string[] = []
   page.on('console', (message) => {

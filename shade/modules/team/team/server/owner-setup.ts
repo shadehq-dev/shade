@@ -17,7 +17,7 @@ import type { DataContext } from '../../../../kernel/data/module-data.ts'
 
 /*
  * The owner's account on a fresh instance's first visit (decision 0009 point 2): while no team member exists, the
- * admin's address offers "Create the owner account", guarded by a one-time code the admin container prints in its
+ * dash's address offers "Create the owner account", guarded by a one-time code the dash container prints in its
  * startup log. Someone who can read that log runs the server, so the code proves the visitor is the operator, not
  * someone who reached a fresh instance first. The code is kept in Redis only as a hash, for an hour, and taken once.
  * Creating the owner locks, then checks under the lock that no team member exists, so two submits never make two.
@@ -25,7 +25,7 @@ import type { DataContext } from '../../../../kernel/data/module-data.ts'
 
 /**
  * How long a printed code works. A restart prints a new one and leaves the earlier ones to their hour: with several
- * admin containers each printing its own, cancelling on start would cancel a sibling's code.
+ * dash containers each printing its own, cancelling on start would cancel a sibling's code.
  */
 export const OWNER_CODE_MS = 60 * 60_000
 
@@ -35,7 +35,7 @@ const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const CODE_LENGTH = 12
 
 /**
- * The lock every way of making a team member takes (`createTeamMember` too, so `create-admin` and the admin's Team
+ * The lock every way of making a team member takes (`createTeamMember` too, so `create-admin` and the dash's Team
  * screen), so the owner's check that no team member exists never misses one being made at that moment.
  */
 export const TEAM_CREATION_LOCK = 'team:owner-setup'
@@ -54,7 +54,7 @@ export async function ownerSetupOpen(ctx: DataContext): Promise<boolean> {
 }
 
 /**
- * A new one-time code for the startup log, or null when a team member exists. Each admin container that starts on a
+ * A new one-time code for the startup log, or null when a team member exists. Each dash container that starts on a
  * fresh instance prints its own; any of them works until it expires or the owner is made.
  */
 export async function issueOwnerSetupCode(ports: { db: DbOrTx, cache: Cache }): Promise<string | null> {

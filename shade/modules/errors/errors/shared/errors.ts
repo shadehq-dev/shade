@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { ListQuery } from '../../../../kernel/common.ts'
 
 /*
- * The error log and security alerts (decision 0018): browser-safe types and input schemas, for the API, the admin's
+ * The error log and security alerts (decision 0018): browser-safe types and input schemas, for the API, the dash's
  * Errors screen and the site's error reports.
  */
 
@@ -35,7 +35,7 @@ export interface ErrorGroup {
   /** The job or task it came from (`retention.purge`). */
   scope: string | null
   /**
-   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a module's admin part in
+   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a module's dash part in
    * an editor's browser (decision 0018). A browser's name, message and stack are its text, or an attacker's: a
    * forwarder of `errors.error.reported` sends them on as such, and nothing quotes them in an alert or an email (0018).
    */
@@ -100,13 +100,13 @@ export const SiteErrorInput = z.object({
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
-/** The places of the admin a module's screen parts fill (decision 0012), each in an error boundary of its own. */
+/** The places of the dash a module's screen parts fill (decision 0012), each in an error boundary of its own. */
 export const ADMIN_PART_KINDS = ['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const
 export type DashPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
- * What the admin reports when a module's dashboard widget, entry panel or settings section fails in an editor's
- * browser (`POST /api/errors/module-parts`, decision 0018): which part of which module, the error, and the admin's
+ * What the dash reports when a module's dashboard widget, entry panel or settings section fails in an editor's
+ * browser (`POST /api/errors/module-parts`, decision 0018): which part of which module, the error, and the dash's
  * path. Small, and never the screen's data, a cookie or who was signed in.
  */
 export const ModulePartErrorInput = z.object({
@@ -116,7 +116,7 @@ export const ModulePartErrorInput = z.object({
   name: z.string().trim().max(100).optional(),
   message: z.string().trim().min(1).max(1000),
   stack: z.string().max(8000).optional(),
-  /** The admin's path; its query string and hash are dropped. */
+  /** The dash's path; its query string and hash are dropped. */
   path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
 })
 export type ModulePartErrorInput = z.infer<typeof ModulePartErrorInput>
@@ -125,7 +125,7 @@ export type ModulePartErrorInput = z.infer<typeof ModulePartErrorInput>
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024
 
 /**
- * A security alert rule's text (its title, its help) in each admin language. The rules are registered by the parts
+ * A security alert rule's text (its title, its help) in each dash language. The rules are registered by the parts
  * whose records they read (`registerAlertRule`, errors/server/alerts.ts, plan F2c), each with its texts: there is no
  * central list.
  */
@@ -163,7 +163,7 @@ export interface SecurityAlert {
 
 /**
  * Whether background work runs (decision 0004 point 3, decision 0018): the worker container role writes a heartbeat;
- * without one for two minutes, every admin screen says so. The details are for those who read the error log.
+ * without one for two minutes, every dash screen says so. The details are for those who read the error log.
  */
 export interface BackgroundWorkStatus {
   /** False when no worker heartbeat came in for two minutes (never on the `all` container role, which runs it itself). */

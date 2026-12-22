@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { barsSummary, shareOf, shownRows, statChange, toneOf } from '../../../app/utils/patterns.ts'
 
-describe('the admin patterns’ figures (plan admin-patterns, AP1)', () => {
+describe('the dash patterns’ figures (plan admin-patterns, AP1)', () => {
   it('gives a stat’s change on the period before as a direction and a whole percentage', () => {
     expect(statChange(120, 100)).toEqual({ direction: 'up', percent: 20 })
     expect(statChange(75, 100)).toEqual({ direction: 'down', percent: 25 })

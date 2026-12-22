@@ -3,13 +3,13 @@ import { dirname, join, resolve } from 'node:path'
 import type { ModuleDash } from '@shadestack/core/schema'
 
 /*
- * The development modules' plain data, kept between starts of the admin's dev server (modules/shade-installed-modules.ts).
+ * The development modules' plain data, kept between starts of the dash's dev server (modules/shade-installed-modules.ts).
  * Reading it from the modules means importing each folder's `module.ts`, and through `@shadestack/module-sdk/server`
  * the whole of core's server code: seconds. The data only changes with a file that load ran, so the cache keeps the
  * size and time of change of each of them, and is used only while every one is unchanged.
  */
 
-/** What the admin's build reads of a development module: plain data only. */
+/** What the dash's build reads of a development module: plain data only. */
 export interface CachedDevModule {
   plugin: { name: string, dash?: ModuleDash, permissions?: { actions: Readonly<Record<string, readonly string[]>>, grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
   dir: string
@@ -56,7 +56,7 @@ export function installRecord(from: string): string | null {
 
 /**
  * The files whose change must reload the modules: every module loaded so far (`loaded`: `require.cache`, where jiti,
- * which loads the admin's modules and through them the modules, keeps each file it ran: each module's own files, core's
+ * which loads the dash's modules and through them the modules, keeps each file it ran: each module's own files, core's
  * and the packages' it reached), and the record of the installed packages, for the packages Node loads itself. Null
  * when a module's `module.ts` is not among them: it was loaded some other way, and nothing would tell when it changes.
  */

@@ -5,18 +5,18 @@ import { NAV_SECTIONS, type NavSection } from '../../../content/entries/shared/i
 import type { InstalledModuleAction } from '../../../../kernel/modules/define.ts'
 
 /*
- * Where a module appears in the admin (decision 0012): its pages and sidebar entries (decision 0011), a sidebar group of
+ * Where a module appears in the dash (decision 0012): its pages and sidebar entries (decision 0011), a sidebar group of
  * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`), panels on a contact of the
  * People screen (`contactPanels`, decision 0002 point 24.5), sections of the Settings
  * screen (`settings`), and the entry editor's and list's slots (`entryActions`, `entryChips`, `entryColumns`; E4). The manifest's `dash` part, declared on `ShadeModule` by the module manager's feature part
  * (server/manifest.ts), which checks it with `ModuleDashPart` below. Every screen part is a Vue file compiled like a
  * page (`shade-module build`) and shown only while the module is on; widgets and panels only to editors who may perform
- * their `requires`, settings sections only to admins. Browser-safe: the admin's screens use the types and views.
+ * their `requires`, settings sections only to admins. Browser-safe: the dash's screens use the types and views.
  */
 
 /**
  * A page of the module's own, at `path` (under `/modules/<name>/`). `file` is a .vue file relative to the module's
- * folder. A `fullScreen` page gets the whole window, without the admin's sidebar: it brings its own header, with a way
+ * folder. A `fullScreen` page gets the whole window, without the dash's sidebar: it brings its own header, with a way
  * back (the website editor).
  */
 export interface ModuleDashPage {
@@ -27,11 +27,11 @@ export interface ModuleDashPage {
 }
 
 export interface ModuleSidebarEntry<N extends string = string> {
-  /** Translation key from the module's admin texts (`appointments.sidebar`); plain text also works. */
+  /** Translation key from the module's dash texts (`appointments.sidebar`); plain text also works. */
   label: string
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
-  /** Admin route, under `/modules/<name>/`. */
+  /** Dash route, under `/modules/<name>/`. */
   to: string
   /** Hidden unless the user can perform this action. */
   requires: InstalledModuleAction<N> | Action
@@ -48,7 +48,7 @@ export interface ModuleSidebarEntry<N extends string = string> {
    */
   section?: ModuleNavSection
   /**
-   * More words the admin's search (Ctrl+K) finds the entry by, not shown: translation keys from the module's admin texts,
+   * More words the dash's search (Ctrl+K) finds the entry by, not shown: translation keys from the module's dash texts,
    * or plain text, each one word or several separated by commas (`commerce.sidebar.ordersKeywords`: "invoice, sale").
    */
   keywords?: string[]
@@ -56,7 +56,7 @@ export interface ModuleSidebarEntry<N extends string = string> {
 
 /** The title of the module's group in the main sidebar (decision 0012); without one, the module's own title. */
 export interface ModuleSidebarGroup {
-  /** Translation key from the module's admin texts, or plain text. */
+  /** Translation key from the module's dash texts, or plain text. */
   label: string
   /** Iconify name; `i-lucide-blocks` when left out. */
   icon?: string
@@ -75,7 +75,7 @@ export type ModuleNavSection = Exclude<NavSection, 'inbox'>
  */
 export interface ModuleInboxSource<N extends string = string> {
   id: string
-  /** Its name on the Inbox screen and in the top bar's list: a translation key from the module's admin texts, or plain text. */
+  /** Its name on the Inbox screen and in the top bar's list: a translation key from the module's dash texts, or plain text. */
   label: string
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
@@ -84,7 +84,7 @@ export interface ModuleInboxSource<N extends string = string> {
   count: string
   /** One of the module's routes (`/inbox`), under `/api/packages/<name>`, answering `ModuleInboxItems`. */
   items: string
-  /** Admin route under `/modules/<name>/`: the module's screen with all of it ("See all"). */
+  /** Dash route under `/modules/<name>/`: the module's screen with all of it ("See all"). */
   to: string
 }
 
@@ -98,7 +98,7 @@ export interface ModuleInboxItem {
   detail?: string
   /** When it arrived (ISO 8601): the Inbox lists every source's items newest first. */
   at: string
-  /** Admin route under `/modules/<name>/` that opens it; another is left out. */
+  /** Dash route under `/modules/<name>/` that opens it; another is left out. */
   to: string
 }
 
@@ -108,14 +108,14 @@ export interface ModuleInboxItems {
 }
 
 /**
- * A source of the admin's search (decision 0012 point 12): what the module finds for what the team member types in the
+ * A source of the dash's search (decision 0012 point 12): what the module finds for what the team member types in the
  * search palette (Ctrl+K), such as orders by number or name. Its results are a group of their own; a source that
  * answers late (`SEARCH_SOURCE_TIMEOUT_MS`) or wrongly is left out. The route checks the team member's rights itself;
  * the source is asked only for team members who may perform `requires`.
  */
 export interface ModuleSearchSource<N extends string = string> {
   id: string
-  /** The group's name in the palette: a translation key from the module's admin texts, or plain text. */
+  /** The group's name in the palette: a translation key from the module's dash texts, or plain text. */
   label: string
   /** Iconify name, e.g. `i-lucide-package`. */
   icon: string
@@ -132,7 +132,7 @@ export interface ModuleSearchItem {
   title: string
   /** A line beside the title: the customer's name, the status. */
   detail?: string
-  /** Admin route under `/modules/<name>/` that opens it; another is left out. */
+  /** Dash route under `/modules/<name>/` that opens it; another is left out. */
   to: string
 }
 
@@ -161,7 +161,7 @@ export type ModuleWidgetSize = (typeof WIDGET_SIZES)[number]
 export interface ModuleWidget<N extends string = string> {
   /** kebab-case, unique among the module's widgets; the card's id is `<module>:<id>`. */
   id: string
-  /** The card's heading: a translation key from the module's admin texts, or plain text. */
+  /** The card's heading: a translation key from the module's dash texts, or plain text. */
   label: string
   /** What it shows, for the list it is added from (Customize): a translation key or plain text. */
   description?: string
@@ -263,7 +263,7 @@ export interface ModuleEntrySlot<N extends string = string> {
  */
 export interface ModuleEntryColumn<N extends string = string> {
   id: string
-  /** The column's heading: a translation key from the module's admin texts, or plain text. */
+  /** The column's heading: a translation key from the module's dash texts, or plain text. */
   label: string
   /** One of the module's routes (`/translations/column`), under `/api/packages/<name>`. */
   route: string
@@ -285,7 +285,7 @@ export interface ModuleDash<N extends string = string> {
   /** Admin pages, mounted at `path` (must start with `/modules/<name>/`). */
   pages?: ModuleDashPage[]
   /**
-   * Folder with the module's admin texts, one `<language>.json` per admin language (`en.json`, `nl.json`),
+   * Folder with the module's dash texts, one `<language>.json` per dash language (`en.json`, `nl.json`),
    * relative to the module's folder, e.g. `src/dash/locales`. Keys start with the module name.
    */
   locales?: string
@@ -305,7 +305,7 @@ export interface ModuleDash<N extends string = string> {
   entryColumns?: ModuleEntryColumn<N>[]
   /** What waits for the editor, in the Inbox. */
   inbox?: ModuleInboxSource<N>[]
-  /** What the admin's search finds in the module. */
+  /** What the dash's search finds in the module. */
   search?: ModuleSearchSource<N>[]
 }
 
@@ -357,7 +357,7 @@ const Requires = z.string().min(1).max(200)
 /** A .vue file inside the module's folder: relative, forward slashes, no `..`. */
 const VueFile = z.string().max(300).regex(/^(?:\.\/)?(?!\/)(?:(?!\.\.?\/)[\w.@-]+\/)*[\w.@-]+\.vue$/, 'must be a .vue file inside the module\'s folder')
 const Icon = z.string().max(100).regex(/^i-[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an Iconify name such as i-lucide-inbox')
-/** A folder inside the module's folder (its admin texts): relative, forward slashes, no `.` or `..` segment. */
+/** A folder inside the module's folder (its dash texts): relative, forward slashes, no `.` or `..` segment. */
 const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the module\'s folder')
 
 // Their paths are checked with the module's name (`dashPathProblem`, server/manifest.ts).
@@ -438,12 +438,12 @@ function itemsOf<T extends { detail?: string | undefined, to: string }>(body: un
   return kept
 }
 
-/** An admin route of core's own: one path from the admin's root, without `//`, `\`, `%` or `..`. */
+/** A dash route of core's own: one path from the dash's root, without `//`, `\`, `%` or `..`. */
 const coreAdminPath = (path: string) => /^\/(?!\/)[^\s\\%]*$/.test(path) && !path.split(/[?#]/)[0]!.split('/').some(segment => segment === '.' || segment === '..')
 
 /**
  * What waits of one inbox source, from its `items` route's answer: the items of the right shape whose `to` is one of
- * the module's admin pages (`dashPathProblem`), or for core's own (`plugin` null) an admin route, at most 20.
+ * the module's dash pages (`dashPathProblem`), or for core's own (`plugin` null) a dash route, at most 20.
  * Anything else is left out, never shown.
  */
 export function inboxItemsOf(body: unknown, plugin: string | null): ModuleInboxItem[] {
@@ -452,14 +452,14 @@ export function inboxItemsOf(body: unknown, plugin: string | null): ModuleInboxI
 
 /**
  * What one search source found, from its route's answer: the items of the right shape whose `to` is one of the
- * module's admin pages, or for core's own (`plugin` null) an admin route, at most `SEARCH_SOURCE_LIMIT`. Anything else
+ * module's dash pages, or for core's own (`plugin` null) a dash route, at most `SEARCH_SOURCE_LIMIT`. Anything else
  * is left out, never shown.
  */
 export function searchItemsOf(body: unknown, plugin: string | null): ModuleSearchItem[] {
   return itemsOf(body, SearchItem, opensFor(plugin), SEARCH_SOURCE_LIMIT)
 }
 
-/** Whether an item's `to` opens one of the module's admin pages, or for core's own (null) an admin route. */
+/** Whether an item's `to` opens one of the module's dash pages, or for core's own (null) a dash route. */
 const opensFor = (plugin: string | null) => (to: string) => plugin === null ? coreAdminPath(to) : !dashPathProblem('item', to, 'link', plugin)
 
 /**
@@ -496,7 +496,7 @@ export function sidebarGroupOf(dash: ModuleDash | undefined): { label: string, i
   return { label: sidebar.group.label, icon: sidebar.group.icon ?? 'i-lucide-blocks' }
 }
 
-/** Every .vue file the admin loads of a module (pages, widgets, panels, contact and organisation panels, settings sections, entry actions and chips), once each: what is compiled. */
+/** Every .vue file the dash loads of a module (pages, widgets, panels, contact and organisation panels, settings sections, entry actions and chips), once each: what is compiled. */
 export function dashFilesOf(dash: ModuleDash | undefined): string[] {
   return [...new Set([
     ...(dash?.pages ?? []).map(page => page.file),
@@ -510,7 +510,7 @@ export function dashFilesOf(dash: ModuleDash | undefined): string[] {
   ])]
 }
 
-/** A widget as the admin gets it: where its compiled module is. */
+/** A widget as the dash gets it: where its compiled module is. */
 export interface ModuleWidgetView {
   id: string
   label: string
@@ -546,7 +546,7 @@ export interface ModuleOrganisationPanelView {
   module: string
 }
 
-/** An entry action or chip as the admin gets it. `collections` empty: every collection with drafts. */
+/** An entry action or chip as the dash gets it. `collections` empty: every collection with drafts. */
 export interface ModuleEntrySlotView {
   id: string
   requires: string
@@ -554,7 +554,7 @@ export interface ModuleEntrySlotView {
   module: string
 }
 
-/** An entry column as the admin gets it. `collections` empty: every collection with drafts. `route` is the module's own path. */
+/** An entry column as the dash gets it. `collections` empty: every collection with drafts. `route` is the module's own path. */
 export interface ModuleEntryColumnView {
   id: string
   label: string
@@ -564,7 +564,7 @@ export interface ModuleEntryColumnView {
   filter: { label: string, options: { value: string, label: string }[] } | null
 }
 
-/** A search source as the admin gets it. `route` is the module's own path. */
+/** A search source as the dash gets it. `route` is the module's own path. */
 export interface ModuleSearchSourceView {
   id: string
   label: string
@@ -573,7 +573,7 @@ export interface ModuleSearchSourceView {
   route: string
 }
 
-/** An inbox source as the admin gets it. `count` and `items` are the module's own paths; `to` an admin route. */
+/** An inbox source as the dash gets it. `count` and `items` are the module's own paths; `to` a dash route. */
 export interface ModuleInboxSourceView {
   id: string
   label: string
@@ -590,7 +590,7 @@ export interface ModuleSettingsView {
   module: string
 }
 
-/** What the admin gets of a module's places (decision 0012), next to its pages and sidebar entries. */
+/** What the dash gets of a module's places (decision 0012), next to its pages and sidebar entries. */
 export interface ModuleDashPartsView {
   sidebarGroup: { label: string, icon: string } | null
   widgets: ModuleWidgetView[]
@@ -607,12 +607,12 @@ export interface ModuleDashPartsView {
   entryColumns: ModuleEntryColumnView[]
   /** What waits for the editor, in the Inbox. */
   inbox: ModuleInboxSourceView[]
-  /** What the admin's search finds in the module. */
+  /** What the dash's search finds in the module. */
   search: ModuleSearchSourceView[]
 }
 
 /**
- * The places of a `dash` part for the admin, with each file's module from `moduleOf` (a server package's URL).
+ * The places of a `dash` part for the dash, with each file's module from `moduleOf` (a server package's URL).
  * Settings sections only when `admin` is true: module configuration is for admins only.
  */
 export function dashPartsView(part: ModuleDash | undefined, moduleOf: (file: string) => string, admin: boolean): ModuleDashPartsView {
@@ -655,7 +655,7 @@ const slotView = (slot: ModuleEntrySlot, moduleOf: (file: string) => string): Mo
 const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 
 /**
- * Where a package's code shows in the admin besides its own pages (decision 0012): its dashboard widgets (by id), the
+ * Where a package's code shows in the dash besides its own pages (decision 0012): its dashboard widgets (by id), the
  * collections its entry panels sit beside, its panels on the People screen's contacts and on organisations, its settings sections, and
  * its entry actions, chips and columns (by id). `shade-module build` writes it into the
  * package, where the signature covers it, and the install consent lists it for information: these parts run with the

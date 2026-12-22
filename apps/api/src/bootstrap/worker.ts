@@ -199,7 +199,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const queuedTasks = await queueDataMigrations(system(runtime, 'data-migrations.queue'))
   if (queuedTasks.length) log.info(`queued the background task${queuedTasks.length === 1 ? '' : 's'} ${queuedTasks.join(', ')}`)
 
-  // The heartbeat: a Redis that does not answer is logged once per outage, and the admin's error shows meanwhile.
+  // The heartbeat: a Redis that does not answer is logged once per outage, and the dash's error shows meanwhile.
   let heartbeatTimer: unknown
   let beating = true
   let failing = false
@@ -354,9 +354,9 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
 }
 
 /**
- * On the `admin` container role (not `all`, which runs the background work itself): every minute, while no worker
+ * On the `dash` container role (not `all`, which runs the background work itself): every minute, while no worker
  * heartbeat came in for two minutes, the error log gets "Background work is not running" once an hour across the
- * admin containers. The first check waits two minutes, so a worker starting beside the admin has time to beat.
+ * dash containers. The first check waits two minutes, so a worker starting beside the dash has time to beat.
  * Returns a function that stops it.
  */
 export function watchForWorker(runtime: Runtime, options: { holder?: string, clock?: CoordinationClock } = {}): () => void {

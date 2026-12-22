@@ -19,7 +19,7 @@ export type PresetId = (typeof PRESET_IDS)[number]
 export const BARE_PRESET = 'bare'
 
 const Name = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
-/** A text in the admin's languages: English always, Dutch when given (the admin falls back to English). */
+/** A text in the dash's languages: English always, Dutch when given (the dash falls back to English). */
 const Texts = z.object({ en: z.string().trim().min(1).max(200), nl: z.string().trim().min(1).max(200).optional() }).strict()
 const Language = z.string().regex(/^[a-z]{2}(?:-[A-Za-z]+)?$/, 'A language tag such as en or nl-NL')
 

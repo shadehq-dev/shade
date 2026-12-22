@@ -6,11 +6,11 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** What a route takes from browsers on other sites: one rule, read by `fromElsewhere` (review API 3). */
 export interface OriginRule {
-  /** The one origin a request may come from: the admin's, or the site's (null while it is unknown: none may). */
+  /** The one origin a request may come from: the dash's, or the site's (null while it is unknown: none may). */
   allowed: string | null
   /**
    * A request that changes something must name its origin. Browsers always send `Origin` on such a request, so only
-   * scripts and CLI tools leave it out: true for routes a browser calls (the site's), false for the admin's session
+   * scripts and CLI tools leave it out: true for routes a browser calls (the site's), false for the dash's session
    * routes, which scripts call too and which have no visitor's cookies to abuse.
    */
   requireOrigin: boolean
@@ -48,11 +48,11 @@ export async function siteRule(c: Context<AppEnv>): Promise<OriginRule> {
 }
 
 /**
- * Refuses state-changing requests to the admin's session routes that a browser sends from another site (CSRF,
+ * Refuses state-changing requests to the dash's session routes that a browser sends from another site (CSRF,
  * including login CSRF: signing a visitor's browser in to an account on this instance). The session cookie is
  * SameSite=Lax, which covers signed-in actions; this also covers sign-in itself, which Better Auth's origin check
  * does not reach (`/api/auth/login` and `/api/auth/two-factor` call its API directly).
- * - Refused (403): an `Origin` header that is not the admin's own origin, or `Sec-Fetch-Site: cross-site`.
+ * - Refused (403): an `Origin` header that is not the dash's own origin, or `Sec-Fetch-Site: cross-site`.
  * - Allowed: same-origin requests, and requests without either header (scripts and CLI tools, which have no
  *   visitor's cookies to abuse). Safe methods (GET, HEAD, OPTIONS) are never checked.
  * Applied by the route groups that take a browser session (routes/api.ts); token routes and the account API have their own

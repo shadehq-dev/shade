@@ -119,7 +119,7 @@ describe('an account’s link to choose a password', () => {
   })
 
   describe('sent by an admin (POST /api/accounts/:id/password-link)', () => {
-    /** Signs an editor of `role` in through the admin's API; their session cookie. */
+    /** Signs an editor of `role` in through the dash's API; their session cookie. */
     async function editor({ api, runtime }: App, role: 'admin' | 'editor', email: string) {
       const system = { ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' } }
       await createTeamMember(system, { email, name: role, role, password: PASSWORD })

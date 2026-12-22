@@ -55,7 +55,7 @@ export const LIMITS = {
   emailEvents: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'email.events' },
 
   // ── The team's tools ──
-  /** A module's admin part reporting its errors, per account (controllers/errors.ts). */
+  /** A module's dash part reporting its errors, per account (controllers/errors.ts). */
   modulePartErrors: { limit: 30, windowMs: 10 * MINUTE, name: 'errors.plugin-part' },
   /**
    * An open entry editor's heartbeat (who else has it open, controllers/presence.ts), per account: one every 10 seconds

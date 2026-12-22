@@ -555,7 +555,7 @@ export function canOnEntry(actor: Pick<Actor, 'id' | 'role' | 'readOnly' | 'cust
 
 /**
  * Which API a token is accepted on (decision 0010 point 5): the content API (`/api/v1/content`, and a build's report),
- * the data API (`/api/v1/data`), the admin API by bearer, or MCP (`/api/mcp`).
+ * the data API (`/api/v1/data`), the dash API by bearer, or MCP (`/api/mcp`).
  */
 export type TokenSurface = 'content' | 'data' | 'admin' | 'mcp'
 

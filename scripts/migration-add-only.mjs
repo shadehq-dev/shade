@@ -1,5 +1,5 @@
-// `pnpm migrations:add-only`: a release's new migrations may only add (decision 0004 point 6). While the new admin
-// migrates, the old admin, public and worker containers still serve (point 13.5), so a migration since the last
+// `pnpm migrations:add-only`: a release's new migrations may only add (decision 0004 point 6). While the new dash container
+// migrates, the old dash, public and worker containers still serve (point 13.5), so a migration since the last
 // release tag must not drop or rename a table, a column or an enum type or value, change a column's type, add `NOT NULL`
 // to a column old code does not write (no default), drop a default, or add a constraint or a unique index old code's
 // writes would break: dropping a constraint or a unique-named index goes too, since old code's ON CONFLICT may rely on

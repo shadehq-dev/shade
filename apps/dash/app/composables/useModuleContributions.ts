@@ -26,7 +26,7 @@ export interface ModulePartItem {
   load: () => Promise<Component>
 }
 
-/** A server package's compiled module (the admin's host is installed before, useModulePackages). */
+/** A server package's compiled module (the dash's host is installed before, useModulePackages). */
 const importModule = (url: string) => () => import(/* @vite-ignore */ url).then((module: { default: Component }) => module.default)
 
 /** A development module's part, from the build. */
@@ -34,8 +34,8 @@ const devPart = (plugin: string, kind: DashPartKind, id: string) =>
   devParts[`${plugin}/${kind}/${id}`] ?? (() => Promise.reject(new Error(`No component for ${plugin}/${kind}/${id}`)))
 
 /**
- * What the modules bring to the admin, from both places it comes from (review API 5): server packages, read from the
- * API once signed in (useModulePackages), and development modules, built into the admin (modules/shade-installed-modules.ts). A
+ * What the modules bring to the dash, from both places it comes from (review API 5): server packages, read from the
+ * API once signed in (useModulePackages), and development modules, built into the dash (modules/shade-installed-modules.ts). A
  * package replaces the development module of the same name, everything it brings at once: this is the one place that
  * rule is kept. All of it, whether the module is on or not; who sees what is the caller's (`useCan`, the module switch).
  * Untrusted modules' pages are not here: they are read from the API by the layout.
@@ -98,7 +98,7 @@ export function useModuleContributions() {
     ...(packages.value ?? []).flatMap(pkg => (pkg.inbox ?? []).map(source => ({ plugin: pkg.name, ...source })))
   ])
 
-  /** What the admin's search finds in each module (decision 0012 point 12): data, not components. */
+  /** What the dash's search finds in each module (decision 0012 point 12): data, not components. */
   const search = computed(() => [
     ...fromDevelopment(config.moduleParts as ClientModuleParts[]).flatMap(plugin => (plugin.search ?? []).map(source => ({ plugin: plugin.plugin, ...source }))),
     ...(packages.value ?? []).flatMap(pkg => (pkg.search ?? []).map(source => ({ plugin: pkg.name, ...source })))

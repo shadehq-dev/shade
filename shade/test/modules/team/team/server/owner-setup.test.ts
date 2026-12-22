@@ -122,7 +122,7 @@ describe('the owner\'s account on the first visit', () => {
     expect(await admins()).toBe(1)
   })
 
-  it('leaves an earlier code to its hour when a restart prints a new one: each admin container prints its own', async () => {
+  it('leaves an earlier code to its hour when a restart prints a new one: each dash container prints its own', async () => {
     const earlier = await issue()
     await issue()
     await clock.advance(OWNER_CODE_MS / 2)

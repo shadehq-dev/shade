@@ -39,7 +39,7 @@ const columns: TableColumn<ProcessStatusView>[] = [
   { id: 'actions' }
 ]
 
-/** The note beside the state, in the admin's language where SHADE wrote it. */
+/** The note beside the state, in the dash's language where SHADE wrote it. */
 function noteOf(row: ProcessStatusView): string | null {
   if (!row.note) return null
   const standby = /^standby on (.+)$/.exec(row.note)

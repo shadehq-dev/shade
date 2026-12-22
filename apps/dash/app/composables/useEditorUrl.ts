@@ -1,7 +1,7 @@
 import type { CollectionConfig } from '@shadestack/core/collections'
 
 /**
- * The admin path of an entry's editor: the collection's own (`dash.editorRoute`, where `:id` stands for the entry's
+ * The dash path of an entry's editor: the collection's own (`dash.editorRoute`, where `:id` stands for the entry's
  * id), else a singleton's form, else the collection's form for any other entry.
  */
 export function editorPath(config: Pick<CollectionConfig, 'singleton' | 'dash'> | undefined, collection: string, id: string): string {
@@ -12,7 +12,7 @@ export function editorPath(config: Pick<CollectionConfig, 'singleton' | 'dash'> 
 }
 
 /**
- * Where an entry is edited in the admin (cleanup step 4): one rule for every screen that links to an entry: AI
+ * Where an entry is edited in the dash (cleanup step 4): one rule for every screen that links to an entry: AI
  * changes, the dashboard, media usage, a module's turn-off report.
  */
 export function useEditorUrl() {

@@ -22,7 +22,7 @@ export async function start(c: Ctx) {
   return c.json(await startOAuth(c.var.ctx, await sessionOf(c), { plugin: param(c, 'plugin'), provider: param(c, 'provider'), ...input }))
 }
 
-/** Where the provider sends the browser back; on to the admin page the connection started from. */
+/** Where the provider sends the browser back; on to the dash page the connection started from. */
 export async function callback(c: Ctx) {
   const done = await finishOAuth(c.var.ctx, await sessionOf(c), query(c, Callback))
   return c.redirect(`${done.returnTo}${done.returnTo.includes('?') ? '&' : '?'}oauth=connected`, 302)

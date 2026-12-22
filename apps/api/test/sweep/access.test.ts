@@ -63,7 +63,7 @@ describe('the worker container role (decision 0004 point 3)', () => {
     expect((await app.request('/health/live')).status).toBe(200)
   })
 
-  it('runs no schedules or queued jobs on the admin container role', async () => {
+  it('runs no schedules or queued jobs on the dash container role', async () => {
     // This test's worker runs on a stub database (port 1): core's data-migration tasks are not queued here.
     unregisterDataMigration('core:personal-data-index')
     unregisterDataMigration('core:references-index')

@@ -38,7 +38,7 @@ export function moduleBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
 /**
  * Runs a module route. Two mounts with separate prefixes, so a proxy can send visitors' traffic to the
  * public role by path:
- * - `/api/packages/<module>/*` (admin role): routes with `auth: 'session'` or `'token'`.
+ * - `/api/packages/<module>/*` (dash role): routes with `auth: 'session'` or `'token'`.
  * - `/api/v1/account/<module>/*` (public role): routes with `auth: 'public'`, `'account'` or `{ account: '<ability>' }`.
  *   An account route never answers on the admin mount, so an account's session never reaches the admin (decisions 0010,
  *   0009). One that needs an ability answers 403 unless one of the account's roles gives it (decision 0009), read from the

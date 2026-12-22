@@ -55,7 +55,7 @@ const OIDC_CALLBACK = '/callback/'
 
 /*
  * Signing in and the editor's own account (routes/api.ts: /api/auth, /api/me). Sessions, passwords, two-factor
- * and passkeys are Better Auth's (runtime.auth); these actions keep the admin's API and add SHADE's rules and audit
+ * and passkeys are Better Auth's (runtime.auth); these actions keep the dash's API and add SHADE's rules and audit
  * entries. Only the passkey ceremonies reach Better Auth's own endpoints (`/api/auth/passkey/*`), because they run
  * in the browser with its client. Inputs are parsed before counting, so malformed requests are refused without
  * touching the database.
@@ -79,7 +79,7 @@ export async function twoFactor(c: Ctx) {
 }
 
 /**
- * The owner's account on a fresh instance (decision 0009 point 2): answered only on the admin's own address (never the
+ * The owner's account on a fresh instance (decision 0009 point 2): answered only on the dash's own address (never the
  * API's when the admin has one of its own, and never on the public container role, which has no team routes), and
  * only while no team member exists. Otherwise NOT_FOUND, as if the route did not exist.
  */
@@ -201,7 +201,7 @@ export function teamAuthPath(path: string): string {
   return path.slice('/api/auth'.length).replace(/\/{2,}/g, '/').toLowerCase()
 }
 
-// The editor's admin language, so emails to them use it (decision 0017).
+// The editor's dash language, so emails to them use it (decision 0017).
 export const setLocale = async (c: Ctx) => c.json(await setOwnLocale(c.var.ctx, await body(c, SetOwnLocaleInput)))
 export const updateProfile = async (c: Ctx) => c.json(await updateOwnProfile(c.var.ctx, await body(c, UpdateOwnProfileInput)))
 export const changeEmail = async (c: Ctx) => c.json(await requestEmailChange(c.var.ctx, await body(c, RequestEmailChangeInput)))

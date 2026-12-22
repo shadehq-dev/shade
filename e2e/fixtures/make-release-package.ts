@@ -22,7 +22,7 @@ const release = generateModuleKeys()
 const dir = join(scratch, 'official-probe')
 rmSync(dir, { recursive: true, force: true })
 cpSync(source, dir, { recursive: true })
-// The module's own name everywhere: its tables, actions, collection, migrations and admin texts all start with it.
+// The module's own name everywhere: its tables, actions, collection, migrations and dash texts all start with it.
 const rename = (at: string) => {
   for (const entry of readdirSync(at)) {
     const path = join(at, entry)

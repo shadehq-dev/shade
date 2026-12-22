@@ -193,7 +193,7 @@ test('shows the admin page of an uploaded module and keeps what is saved for the
   await expect(toasts(page).getByText('Saved', { exact: true })).toBeVisible()
 
   const stored = await (await page.request.get('/api/packages/untrusted/stations/export')).json() as { data: Record<string, unknown> }
-  expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
+  expect(stored.data['dash:settings']).toEqual({ station: 'De Bilt' })
 
   // Another admin saves the page meanwhile (the concurrency pass): this one's save is refused, said, and reloaded.
   const theirs = await (await page.request.get('/api/packages/untrusted/stations/pages/settings')).json() as { updatedAt: string }

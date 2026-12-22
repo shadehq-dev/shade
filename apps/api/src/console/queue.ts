@@ -15,7 +15,7 @@
  * outbox's retention) is how far back finished jobs count; `--limit` (50) caps the jobs listed, each list on its own.
  *
  * `--run-again`: a failed job whose `runAgain` is true delivers an event, and is sent again to its subscriber, as the
- * admin's Errors page does (audited as the console's). Any other job's work cannot be repeated: its data is gone.
+ * dash's Errors page does (audited as the console's). Any other job's work cannot be repeated: its data is gone.
  *
  * `--cancel`: takes back a job not finished, waiting or in flight (one in flight is skipped at its next try, though a
  * try running now still ends). It is kept as `cancelled`, without its data, and audited as the console's.

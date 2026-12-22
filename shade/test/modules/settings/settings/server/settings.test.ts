@@ -64,7 +64,7 @@ describe('site settings', () => {
   })
 
   it('no longer keeps a build hook or a Preview address: they are settings of a module', async () => {
-    // Sent anyway (an old admin screen): dropped, never stored.
+    // Sent anyway (an old dash screen): dropped, never stored.
     await updateSettings(context(), { siteName: 'Voorbeeld', buildHookUrl: 'https://deploy.example.com/hook', previewUrl: 'https://preview.example.com' } as never)
     const settings = await getSettings(context())
     expect(settings.siteName).toBe('Voorbeeld')

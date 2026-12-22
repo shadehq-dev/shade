@@ -50,7 +50,7 @@ async function main(): Promise<void> {
     void onUnhandledRejection(reason, error => runtime.reportError(error))
   })
   // The server listens before start-up is done: until then it answers only `/health` (not ready) and `/health/live`,
-  // so a container waiting for the admin's migrations says so (decision 0004 point 13.2; app.ts holds the other routes back).
+  // so a container waiting for the dash container's migrations says so (decision 0004 point 13.2; app.ts holds the other routes back).
   runtime.lifecycle.starting = true
   const app = createApp(runtime)
 

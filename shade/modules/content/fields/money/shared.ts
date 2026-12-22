@@ -6,7 +6,7 @@ import { formatMoney, money } from '../../../../kernel/money.ts'
 
 /**
  * An amount of money in euros (UI review 5e), kept as a whole number of cents: `1250` is € 12,50. The admin shows and
- * takes euros, with the admin language's decimal sign; the value, the column and the API stay cents. Euros only.
+ * takes euros, with the dash language's decimal sign; the value, the column and the API stay cents. Euros only.
  */
 export interface MoneyField<N extends string = string> extends BaseField<N> {
   kind: 'money'
@@ -16,7 +16,7 @@ export interface MoneyField<N extends string = string> extends BaseField<N> {
   max?: number
 }
 
-/** The conventions an amount is written in per admin language: English the European way (`€12.50`), as dates are. */
+/** The conventions an amount is written in per dash language: English the European way (`€12.50`), as dates are. */
 const moneyLocale = (locale: string) => (locale === 'en' ? 'en-GB' : locale)
 
 /** Euros typed in the admin to cents, rounded to the cent; null stays null. */

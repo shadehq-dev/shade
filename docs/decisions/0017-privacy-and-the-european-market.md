@@ -9,7 +9,7 @@ Changes: [history](history/0017.md).
 
 ## Context
 SHADE is built in the Netherlands, for Europe first, and runs anywhere: EU rules are the baseline for everyone, and
-what differs per country can be swapped ([0001](0001-what-shade-is.md) point 25). That shapes the admin's language,
+what differs per country can be swapped ([0001](0001-what-shade-is.md) point 25). That shapes the dash's language,
 privacy, accessibility and the providers behind SHADE's capabilities. The GDPR asks for personal data to be kept no
 longer than needed and to be found, exported and erased on request; Dutch law asks for bookkeeping records (orders,
 paid payments) to be kept seven years. The European Accessibility Act applies to e-commerce and other consumer services.
@@ -35,14 +35,14 @@ What changed against the old records:
 
 ## What it decides
 1. **The admin in Dutch and English** (old 0019). Every admin text goes through translation keys; Dutch and English
-   ship, more European languages can be added as files. Each team member picks their admin language (the default
+   ship, more European languages can be added as files. Each team member picks their dash language (the default
    follows the browser); dates, numbers and currency are formatted for it, EUR by default. Plugins bring their own
-   admin texts, in both languages. This is separate from content languages ([0008](0008-content.md)). The admin
+   dash texts, in both languages. This is separate from content languages ([0008](0008-content.md)). The admin
    translates with Nuxt's i18n module. The server's
    refusals carry a key beside their English sentence ([0003](0003-the-code-and-the-api.md) point 19); the admin shows
    that key's text with its values, falling back to the sentence only where it has no text for the key.
 2. **Accessibility is a commitment: WCAG 2.1 AA** for what visitors use (blocks and components, the site's live parts,
-   visitor flows such as checkout, booking and sign-in) and for SHADE's own admin screens. Pages the team builds are
+   visitor flows such as checkout, booking and sign-in) and for SHADE's own dash screens. Pages the team builds are
    checked on publish ([0015](0015-pages-are-typed-data.md)); SHADE's own screens and site are checked with axe in the
    browser tests (`e2e/a11y.ts`).
 3. **Privacy by default.**
@@ -125,7 +125,7 @@ What changed against the old records:
    - Admins change periods in Settings, *Data retention*, never below the minimum; the change is audited.
    - Core and plugins register their kinds, a plugin's keys prefixed with its name. A plugin's kinds apply while it is
      switched off too, since switching off keeps the data.
-   - A core schedule purges hourly on the worker container role, one run at a time, never on the admin role. Each kind
+   - A core schedule purges hourly on the worker container role, one run at a time, never on the dash role. Each kind
      is deleted in its own transaction; one that fails doesn't stop the others. Each clean-up that deleted something
      leaves an audit entry with the count, never the data.
    - **kv's purge**, a core schedule every 15 minutes on the worker role, deletes plugins' expired kv keys, and the

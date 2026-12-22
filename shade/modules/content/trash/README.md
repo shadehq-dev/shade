@@ -21,7 +21,7 @@ service.
   retention's), registered in `trash.ts`: entries' `purgeExpiredEntries` first, so media used only by an entry that goes
   in the same run goes too, then media's `purgeExpiredMedia`.
 - **Shared:** `shared/trash.ts`: `TrashType`, `TrashQuery`, `TrashItem`, `EmptyTrashResult`.
-- **Admin API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `GET` (`type`, `page`, `perPage`) and
+- **Dash API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `GET` (`type`, `page`, `perPage`) and
   `DELETE` (empty); the restore and delete-forever routes beside them call entries' and media's services.
 - **Admin screens:** `dash/pages/trash.vue` (in the sidebar's pinned foot, `dash/nav.ts`), texts under `trash.*`
   (`dash/locales`).

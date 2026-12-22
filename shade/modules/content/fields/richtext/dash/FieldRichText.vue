@@ -16,7 +16,7 @@ const { t } = useI18n()
 const DEFAULT_FEATURES: readonly RichTextFeature[] = ['bold', 'italic', 'link', 'bulletList', 'orderedList']
 const features = computed(() => new Set(props.field.features ?? DEFAULT_FEATURES))
 
-// A function so the aria-labels follow the admin language.
+// A function so the aria-labels follow the dash language.
 const toolbarItems = (): Record<RichTextFeature, EditorToolbarItem | EditorToolbarItem[]> => ({
   bold: { 'kind': 'mark', 'mark': 'bold', 'icon': 'i-lucide-bold', 'aria-label': t('app.fields.richText.bold') },
   italic: { 'kind': 'mark', 'mark': 'italic', 'icon': 'i-lucide-italic', 'aria-label': t('app.fields.richText.italic') },

@@ -57,12 +57,12 @@ export const SandboxSettingField = z.discriminatedUnion('kind', [
 ])
 export type SandboxSettingField = z.infer<typeof SandboxSettingField>
 
-/** A text in the admin's languages: English always, Dutch when given (English otherwise). */
+/** A text in the dash's languages: English always, Dutch when given (English otherwise). */
 const DashText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
 
 /**
- * An admin page described with fields (decision 0011): a form SHADE renders in the admin, for admins. What is saved
- * is kept in the module's own kv under `admin:<slug>`, where its code reads it.
+ * A dash page described with fields (decision 0011): a form SHADE renders in the dash, for admins. What is saved
+ * is kept in the module's own kv under `dash:<slug>`, where its code reads it.
  */
 export const SandboxDashPage = z.object({
   slug: Name,
@@ -73,8 +73,8 @@ export const SandboxDashPage = z.object({
 }).strict()
 export type SandboxDashPage = z.infer<typeof SandboxDashPage>
 
-/** The kv key an admin page's values are kept under. */
-export const dashPageKey = (slug: string) => `admin:${slug}`
+/** The kv key a dash page's values are kept under. */
+export const dashPageKey = (slug: string) => `dash:${slug}`
 
 export const SandboxRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
@@ -113,7 +113,7 @@ const MAX_SANDBOX_INTERVAL_MINUTES = 7 * 24 * 60
  * A schedule of an untrusted module (decision 0011 point 20): its name, and every so many minutes or a five-field cron
  * expression, in `timeZone` or the site's. SHADE's worker posts to `/__shade/schedules/<name>` in the sandbox at
  * each due time. A cron expression's own check, that it never runs more often than every 15 minutes, is the server's
- * (`sandboxScheduleProblems`), so the admin's screens need no cron parser.
+ * (`sandboxScheduleProblems`), so the dash's screens need no cron parser.
  */
 export const SandboxSchedule = z.union([
   z.object({ name: Name, intervalMinutes: z.number().int().min(MIN_SANDBOX_SCHEDULE_MINUTES, `At most every ${MIN_SANDBOX_SCHEDULE_MINUTES} minutes`).max(MAX_SANDBOX_INTERVAL_MINUTES) }).strict(),
@@ -265,7 +265,7 @@ export type InstallModuleInput = z.infer<typeof InstallModuleInput>
 export const RemoveUntrustedModuleInput = z.object({ confirm: z.string().max(40) })
 export type RemoveUntrustedModuleInput = z.infer<typeof RemoveUntrustedModuleInput>
 
-/** An untrusted module's admin page in the sidebar (modules that are on). */
+/** An untrusted module's dash page in the sidebar (modules that are on). */
 export interface UntrustedModulePageLink {
   plugin: string
   slug: string
@@ -273,7 +273,7 @@ export interface UntrustedModulePageLink {
   icon: string
 }
 
-/** An admin page with its fields and what was saved. */
+/** A dash page with its fields and what was saved. */
 export interface UntrustedModulePage extends UntrustedModulePageLink {
   description: { en: string, nl?: string } | null
   fields: SandboxSettingField[]
@@ -282,7 +282,7 @@ export interface UntrustedModulePage extends UntrustedModulePageLink {
   updatedAt: string | null
 }
 
-/** An admin page's values, with the `updatedAt` the page loaded: a save on a page someone else saved since is refused. */
+/** A dash page's values, with the `updatedAt` the page loaded: a save on a page someone else saved since is refused. */
 export const SaveUntrustedModulePageInput = z.object({ values: z.record(z.string(), z.unknown()), baseUpdatedAt: BaseUpdatedAt })
 export type SaveUntrustedModulePageInput = z.infer<typeof SaveUntrustedModulePageInput>
 

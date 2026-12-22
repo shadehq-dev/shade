@@ -46,7 +46,7 @@ export const FEATURE_SPECS = {
   'data': ['entries', 'lists'],
   'data-migrations': ['data-migrations'],
   'email': ['email', 'email-bounces', 'email-lists', 'email-messages'],
-  // The generated admin list and form of a record entity (RS5e) stand on entries' entity routes and service.
+  // The generated dash list and form of a record entity (RS5e) stand on entries' entity routes and service.
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits', 'entity-views'],
   'errors': ['errors', 'outside-services'],
   // The event bus is the kernel's (RS4a); its old paths still map here: webhooks deliver its events, errors resends their failed deliveries.
@@ -120,7 +120,7 @@ export const CONTROLLER_FEATURES = {
 }
 
 /**
- * The API's controllers every spec stands on (signing in, the team, accounts, the admin's files, icons, realtime updates, the
+ * The API's controllers every spec stands on (signing in, the team, accounts, the dash's files, icons, realtime updates, the
  * content API): changed, the full suite runs.
  */
 export const FULL_CONTROLLERS = ['dash', 'auth', 'content', 'icons', 'sockets', 'team', 'accounts']
@@ -182,7 +182,7 @@ const FULL = [
   [/^shade\/(?:modules\/accounts\/accounts|modules\/team\/team)\//, 'signing in, which every spec does first (team, accounts)'],
   [/^shade\/feature\.ts$|^shade\/(?:features|business)\/[^/]+\/feature\.ts$|^shade\/modules\/[^/]+\/[^/]+\/feature\.ts$|^shade\/fields\/feature\.ts$/, 'a feature\'s declaration'],
   [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
-  [/^apps\/dash\//, 'the admin\'s shell'],
+  [/^apps\/dash\//, 'the dash\'s shell'],
   [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
   [/^scripts\/(e2e-(build|lock|shard)|locked)\./, 'the harness\'s build, lock or shards'],
@@ -323,7 +323,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     else console.info(`No browser tests: nothing the specs exercise changed since ${base}.`)
     if (scope.site) console.info('The site reads what changed: run its browser tests too (pnpm test:e2e in site/).')
     if (!dry && (scope.full || scope.specs.length)) {
-      // The admin and the API, each built only when what it is built from changed (e2e-build.mjs).
+      // The dash and the API, each built only when what it is built from changed (e2e-build.mjs).
       buildForE2e()
       const files = scope.full ? [] : scope.specs.map(name => `tests/${name}.spec.ts`)
       process.exitCode = pnpm(['--filter', '@shadestack/e2e', 'e2e', ...files], { cwd: root, stdio: 'inherit' }).status ?? 1

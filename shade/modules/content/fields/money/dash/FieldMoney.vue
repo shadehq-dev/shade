@@ -2,7 +2,7 @@
 import type { FieldOf } from '../../descriptor'
 import { toCents, toEuros } from '../shared'
 
-/** An amount in euros, kept as cents: the input shows and takes euros in the admin's language ("12,50"). */
+/** An amount in euros, kept as cents: the input shows and takes euros in the dash's language ("12,50"). */
 const props = defineProps<{ field: FieldOf<'money'> }>()
 const model = defineModel<number | null>()
 const { locale } = useI18n()

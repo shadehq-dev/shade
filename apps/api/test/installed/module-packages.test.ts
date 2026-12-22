@@ -71,7 +71,7 @@ describe('loading installed packages (decisions 0011, 0009)', () => {
     expect(none.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'capabilities', detail: expect.stringContaining('GET /count (public)') }])
   })
 
-  it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0012)', async () => {
+  it('refuses a package whose manifest shows in more places of the dash than its signed list says (decision 0012)', async () => {
     const dash = 'dash: { widgets: [{ id: "to-ship", label: "To ship", file: "dash/ToShip.vue", requires: "content.read" }], panels: [{ id: "facts", label: "Facts", file: "dash/Facts.vue", requires: "content.read", collections: ["posts"] }] }, '
     const withDash = (version: string, dashPlaces: ModulePackageFile['dashPlaces'] = {}): ResolvedModulePackage => {
       // Its declaration names the places too (for information); here only the signed list of places differs.

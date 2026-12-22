@@ -150,7 +150,7 @@ async function main(): Promise<void> {
   const db = createDb(databaseUrl, { max: 1 })
   try {
     await seedE2eModuleSites(siteSeedContext(db, instance), modules)
-    // The site's addresses as publishing in the admin leaves them (modules may count only these): the seeds publish
+    // The site's addresses as publishing in the dash leaves them (modules may count only these): the seeds publish
     // through the collection services in this process, where no module hears it.
     await followPublicPaths(siteSeedContext(db, instance))
   } finally {

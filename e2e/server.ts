@@ -1,6 +1,6 @@
 /**
- * Starts the API for the browser tests, serving the admin's built files as in production (decision 0003): a fresh
- * database with migrations and one admin, empty uploads, the built admin (`pnpm --filter @shadestack/dash build`) and
+ * Starts the API for the browser tests, serving the dash's built files as in production (decision 0003): a fresh
+ * database with migrations and one admin, empty uploads, the built dash (`pnpm --filter @shadestack/dash build`) and
  * the built API (`pnpm --filter @shadestack/api build`). Started by Playwright's `webServer` (playwright.config.ts),
  * which passes the test admin's credentials in E2E_DASH_EMAIL / E2E_ADMIN_PASSWORD.
  *

@@ -6,18 +6,18 @@ import type { NuxtPage } from 'nuxt/schema'
 import { gatheredList } from './shade-modules/gathered.ts'
 
 /**
- * Mounts the admin part of every core feature (`shade/features/<name>/dash/` and a module's parts
+ * Mounts the dash part of every core feature (`shade/features/<name>/dash/` and a module's parts
  * `shade/modules/<module>/<part>/dash/`, the business module's `shade/modules/business/<name>/dash/` among them,
  * RS9a/RS10a), the way the app's own `app/` folder is mounted (decision 0003):
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
- * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name,
+ * - `locales/`     the feature's dash texts (`en.json`, `nl.json`), keys prefixed with the feature name,
  * - `nav.ts`       its sidebar entries (`DashNavEntry`), gathered in `#build/shade-feature-nav.mjs` for the layout,
  * - `inbox.ts`     its sources of the Inbox (`DashInboxSource`), gathered in `#build/shade-feature-inbox.mjs`,
  * - `entry-editor.ts` its parts of the entry editor (`EntryEditorPart`), gathered in `#build/shade-entry-editor.mjs`.
  * Field types' editor components (`shade/modules/content/fields/<kind>/dash/`, RS9d) are auto-imported the same way.
- * Modules' admin parts are mounted by modules/shade-installed-modules.ts.
+ * Modules' dash parts are mounted by modules/shade-installed-modules.ts.
  */
 export default defineNuxtModule({
   meta: { name: 'shade-modules' },
@@ -27,13 +27,13 @@ export default defineNuxtModule({
       const partsDir = join(shadeDir, folder)
       return readdirSync(partsDir).map(name => join(partsDir, name, 'dash'))
     }).concat(
-      // A ported module's parts, one dash folder each: shade/modules/<module>/<part>/admin (RS9a).
+      // A ported module's parts, one dash folder each: shade/modules/<module>/<part>/dash (RS9a).
       readdirSync(join(shadeDir, 'modules')).flatMap((module) => {
         const moduleDir = join(shadeDir, 'modules', module)
         return readdirSync(moduleDir).map(part => join(moduleDir, part, 'dash'))
       })
     ).filter(dir => existsSync(dir))
-    // Field types keep their editor component in fields/<kind>/admin (decision 0003).
+    // Field types keep their editor component in shade/modules/content/fields/<kind>/dash (decision 0003).
     const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/modules/content/fields')
     const fieldDashDirs = readdirSync(fieldsDir)
       .map(name => join(fieldsDir, name, 'dash'))
@@ -100,7 +100,7 @@ export default defineNuxtModule({
       }
     })
 
-    // Typecheck feature admin parts together with the app (`nuxt typecheck`).
+    // Typecheck feature dash parts together with the app (`nuxt typecheck`).
     nuxt.hook('prepare:types', ({ tsConfig }) => {
       tsConfig.include ??= []
       for (const dir of [...dashDirs, ...fieldDashDirs]) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))

@@ -1,5 +1,5 @@
 /*
- * The figures behind the admin patterns (plan admin-patterns, AP1): a stat's change on the period before
+ * The figures behind the dash patterns (plan admin-patterns, AP1): a stat's change on the period before
  * (`StatCard`), a bar's length (`RankList`, `BarChart`) and a chart's text summary (`BarChart`).
  */
 

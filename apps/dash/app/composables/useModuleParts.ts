@@ -1,7 +1,7 @@
 import type { Action, DashPartKind } from '@shadestack/core/schema'
 
 /**
- * The modules' places in the admin (decision 0012): their dashboard widgets, entry panels, contact panels, settings
+ * The modules' places in the dash (decision 0012): their dashboard widgets, entry panels, contact panels, settings
  * sections and the entry editor's and list's slots (E4), from server packages and development modules (useModuleContributions). Only what the signed-in editor may
  * see, of modules that are on:
  * - widgets, panels, contact and organisation panels: the editor may perform their `requires`;

@@ -42,7 +42,7 @@ export function apiErrorMessage(error: unknown, fallback?: string): string {
 }
 
 /**
- * Messages with a value filled in that the admin still shows in its own language: the English sentence's pattern, and
+ * Messages with a value filled in that the dash still shows in its own language: the English sentence's pattern, and
  * the shell's key that says it, given the pattern's groups as `target`. A build hook that answered with a redirect
  * (`buildHookRedirectMessage`, core's frontends and the website module alike) says where it points, scheme and host; so
  * does a webhook address's delivery (`webhookRedirectMessage`).
@@ -56,8 +56,8 @@ const MESSAGE_PATTERNS: { pattern: RegExp, key: (target: string | undefined) => 
 }]
 
 /**
- * A message from the API in the admin's language (known issue 3.3, decision 0003 point 19). One with a key (`keyed`) is said by
- * that admin text with its values filled in, when the admin has it: every message of core has one. Otherwise by its
+ * A message from the API in the dash's language (known issue 3.3, decision 0003 point 19). One with a key (`keyed`) is said by
+ * that dash text with its values filled in, when the dash has it: every message of core has one. Otherwise by its
  * English sentence: a module's fixed ones have a Dutch translation in its own `errors.nl.json` (utils/module-texts.ts);
  * the stored outcomes with a value filled in (a build hook's or a webhook's redirect) have a pattern
  * (`MESSAGE_PATTERNS`).
@@ -78,7 +78,7 @@ export function serverMessage(message: string): string {
 }
 
 /**
- * Zod's own English reasons (checks that carry no key, such as `z.email()`), said in the admin's language with what
+ * Zod's own English reasons (checks that carry no key, such as `z.email()`), said in the dash's language with what
  * they want: "Enter a valid email address" and the like. Anything else keeps the sentence the API gave.
  */
 const ZOD_REASONS: { pattern: RegExp, key: (match: RegExpExecArray) => { key: string, params?: Record<string, string> } }[] = [

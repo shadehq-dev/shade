@@ -7,7 +7,7 @@ import type { AlertRulesView } from '../../shared/errors.ts'
  * needs `errors.manage`, and a rule switched off is emailed to every active admin.
  */
 const { t, locale } = useI18n()
-/** A rule's text in the admin's language (the rules bring their own, plan F2c). */
+/** A rule's text in the dash's language (the rules bring their own, plan F2c). */
 const inLanguage = (text: { en: string, nl: string }) => locale.value === 'nl' ? text.nl : text.en
 const can = useCan()
 const toast = useToast()

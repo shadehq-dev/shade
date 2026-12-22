@@ -1,5 +1,5 @@
 /**
- * Changes an instance's settings from the command line, for setting an instance up from a script without the admin.
+ * Changes an instance's settings from the command line, for setting an instance up from a script without the dash.
  * Today: the email settings (decision 0013 point 22), SMTP.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/settings.mjs`):
@@ -8,7 +8,7 @@
  *
  * `--secure` is TLS from the start (port 465); without it the server must offer STARTTLS. The SMTP password is read
  * from the first line of stdin with `--password-stdin`, never from a flag; without it a stored password is kept. It is
- * sealed with APP_SECRET as the admin's form seals it, so the API reads it back. Saved by core's
+ * sealed with APP_SECRET as the dash's form seals it, so the API reads it back. Saved by core's
  * `updateEmailSettings` as the console (`CLI` in the audit log, which names the changed secret, never its value),
  * with its rules: a change that leaves email unusable while accounts or a module need it is refused.
  *

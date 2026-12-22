@@ -9,7 +9,7 @@ const all = () => true
 const ledger: SearchSource = { key: 'ledger:orders', plugin: 'ledger', label: 'Orders', icon: 'i-lucide-shopping-bag', url: '/api/packages/ledger/orders/search' }
 const answering = (body: unknown): SearchFetch => () => Promise.resolve(body)
 
-describe('the admin’s search sources', () => {
+describe('the dash’s search sources', () => {
   it('are core’s entries and contacts and the plugins’ that are on, each plugin’s route under its prefix', () => {
     const sources = searchSourcesOf(plugins, ['ledger'], [], all)
     expect(sources.map(source => [source.key, source.url])).toEqual([

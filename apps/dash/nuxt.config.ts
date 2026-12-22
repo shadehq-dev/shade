@@ -12,7 +12,7 @@ export default defineNuxtConfig({
   // server code; in development its dev server forwards the API's paths to the API (`pnpm dev` starts both).
   ssr: false,
 
-  // The admin patterns (plan admin-patterns, decision 0012 point 16) keep their own names (`PageHeader`, not
+  // The dash patterns (plan admin-patterns, decision 0012 point 16) keep their own names (`PageHeader`, not
   // `PatternsPageHeader`): modules' screens use them by those names.
   components: [{ path: '~/components/patterns', pathPrefix: false }, '~/components'],
 

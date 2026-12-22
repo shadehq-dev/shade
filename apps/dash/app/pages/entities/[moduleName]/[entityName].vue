@@ -3,7 +3,7 @@ import type { Action, EntityDescriptor } from '@shadestack/core/schema'
 
 /**
  * The generated list of one record entity (RS5e): `/entities/<module>/<entity>` mounts EntityList — the one line a
- * module's page writes (`<EntityList module="…" entity="…" />`) — under the admin's top bar. The entity's read
+ * module's page writes (`<EntityList module="…" entity="…" />`) — under the dash's top bar. The entity's read
  * permission is the screen's: the descriptor says which action it is, and the page refuses what it may not read.
  */
 const { t } = useI18n()

@@ -3,7 +3,7 @@ import type { NuxtError } from '#app'
 import * as uiLocales from '@nuxt/ui/locale'
 
 /**
- * The admin's error page: a page that is not found, not allowed or failed. Signed in, it stays inside the admin (the
+ * The dash's error page: a page that is not found, not allowed or failed. Signed in, it stays inside the dash (the
  * sidebar, so every screen is still a click away) with what went wrong and a way back to the dashboard; signed out (a
  * link before signing in), it is the page alone.
  */
@@ -12,7 +12,7 @@ defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-// Nuxt UI's own texts (the error page's button) in the admin's language, as in app.vue.
+// Nuxt UI's own texts (the error page's button) in the dash's language, as in app.vue.
 const uiLocale = computed(() => locale.value === 'nl' ? uiLocales.nl : uiLocales.en_gb)
 const session = useSession()
 

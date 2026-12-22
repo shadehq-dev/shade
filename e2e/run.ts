@@ -10,7 +10,7 @@ import { buildForE2e } from '../scripts/e2e-build.mjs'
 import { acquireE2eLock, heldByParent } from '../scripts/e2e-lock.mjs'
 import { playwrightArgs } from '../scripts/e2e-shard.mjs'
 
-// The admin and the API the specs run against are built first when their inputs changed (scripts/e2e-build.mjs, about
+// The dash and the API the specs run against are built first when their inputs changed (scripts/e2e-build.mjs, about
 // a second when nothing did, or copied from the machine's cache), so a module's or the site's browser tests start in a
 // fresh worktree too. Before the lock: a build needs no exclusive machine. In CI the build job's output is used as it is.
 if (!process.env.CI) buildForE2e()

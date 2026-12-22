@@ -112,7 +112,7 @@ export const ModulePackageFile = z.object({
    */
   bundled: z.array(z.string().min(1).max(300)).max(5000).optional(),
   /**
-   * Where it shows in the admin besides its pages (decision 0012: dashboard widgets, entry panels, settings sections),
+   * Where it shows in the dash besides its pages (decision 0012: dashboard widgets, entry panels, settings sections),
    * written by `shade-module build` and covered by the signature: the consent screen lists it for information, and the
    * API refuses the package when its manifest shows in more places.
    */
@@ -191,7 +191,7 @@ export interface KeptPackageSwitch extends KeptModulePackage {
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `capabilities`: its code needs more than its signed capabilities or uses, what the admin agreed to (decision
- *   0011), or shows in more places of the admin than its signed list.
+ *   0011), or shows in more places of the dash than its signed list.
  * - `requires`: a module it builds on is missing, of a version outside its range, or left out itself; modules
  *   require each other in a cycle; it is granted a collection another module does not share with it; or its manifest
  *   requires other modules than its signed list (decision 0012).
@@ -249,7 +249,7 @@ export interface ModulePackageSummary {
   /** True when it asks for something the installed version did not, or nothing is installed: the consent is asked again. */
   asksForMore: boolean
   /**
-   * Where it shows in the admin besides its pages (decision 0012), for information: no new data access, so nothing
+   * Where it shows in the dash besides its pages (decision 0012), for information: no new data access, so nothing
    * is asked again for them.
    */
   dashPlaces: ModuleDashPlaces

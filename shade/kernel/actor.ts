@@ -61,7 +61,7 @@ export type TokenGrants = z.infer<typeof TokenGrants>
 
 /**
  * An API token's kind (`api_tokens.kind`): `read` (published content), `build` (a read token that also reports builds),
- * `data` (chosen collections, decision 0010), `automation` (chosen actions on the admin API, decision 0010 point 14),
+ * `data` (chosen collections, decision 0010), `automation` (chosen actions on the dash API, decision 0010 point 14),
  * `mcp` (an AI team member's) and `program` (a client program's, decision 0006 point 2). Each is a preset of a
  * surface and the token's own set (decision 0010 point 5, `TOKEN_PRESETS`).
  */

@@ -2,7 +2,7 @@
 import type { ContactPanelItem } from '~/utils/patterns'
 
 /**
- * What a module keeps about one person, on a contact of the People screen (an admin pattern, decision 0012 point 16;
+ * What a module keeps about one person, on a contact of the People screen (a dash pattern, decision 0012 point 16;
  * decision 0002 point 24.5): its newest records in rows, a line for the ones not shown, and the way to the module's
  * screen. Each item: `key`, `title` (the row's lead: when, a number; `mono` for an id), a `detail` line, a `value` at
  * the end (a total, in tabular figures) and a `status` as a `StatusBadge`. `empty` is said when there are no items,

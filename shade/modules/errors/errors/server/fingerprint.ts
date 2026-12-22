@@ -95,7 +95,7 @@ export function normaliseMessage(message: string): string {
 
 /**
  * The group an error belongs to: a hash of where it came from (source and module), its name, and its top frames, or
- * its normalised message when it has none. `group` keeps a kind of report in groups of its own (a module's admin part
+ * its normalised message when it has none. `group` keeps a kind of report in groups of its own (a module's dash part
  * reported from a browser, `ErrorReport.group`); without it, the hash is what it always was. A warning is a group of its
  * own too, so it never counts on, or reopens, an error's group; an error's hash is what it always was.
  */

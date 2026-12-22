@@ -13,7 +13,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 - **Code:** `shade/modules/errors/errors/`, the `errors` module, always on (`shade/exports/modules.ts`; what it
   needs is in its `feature.ts`).
   - `server/errors.sql.ts` — tables `error_log` (one row per fingerprint: source, module, scope, `reported` —
-    `server`, or `browser` for site errors and modules' admin parts, whose text is never quoted (migration
+    `server`, or `browser` for site errors and modules' dash parts, whose text is never quoted (migration
     `0005_errors_error_log_reported`, decision 0012) —, the latest sample, version, `release` — the site build a site error's sample came from (migration
     `0001_errors_site_release`) —, count, first and last seen, resolved and reopened), `error_log_hours` (count per group per hour),
     `permission_refusals` (count per actor per hour, the last action refused) and `security_alerts` (rule, count,
@@ -24,7 +24,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `test_…`, `sk_live_…`, `sk_test_…` out), `cleanPath`, `describeError` (anything thrown), `topFrames` (V8 and
     Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
     build hashes) and `fingerprint` (source, module, name and the top five frames, or the message with ids and numbers
-    taken out; and `group`, when a report keeps groups of its own: a module's admin part, `admin-part widget <id>`).
+    taken out; and `group`, when a report keeps groups of its own: a module's dash part, `dash-part widget <id>`).
   - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws; writes the event
     `errors.error.reported` with the error, outside any chain of events, heard immediately only), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
@@ -51,7 +51,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     lowercase letters, digits and hyphens, is refused. `mode` is `checked` (the schedule runs its `check`) or `raised`
     (raised from outside by the part that alone knows, `raiseAlert(ctx, rule, finding)`, `errors.read`: the same
     switch, throttle, audit and email; it refuses a rule not registered as `raised`). Errors registers `limits`,
-    `email-suppressed`, `outside-service` and `new-error` (what browsers reported, site errors and modules' admin parts,
+    `email-suppressed`, `outside-service` and `new-error` (what browsers reported, site errors and modules' dash parts,
     only counted; server errors quoted scrubbed in 120 characters). The others: `failed-sign-ins`, `new-token`, `admins`
     (accounts created as admins, role and custom role changes, admins made active again, `roles.create` and
     `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `modules/team/team/server/alerts.ts`; `account-roles` in
@@ -116,8 +116,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     packages left out and untrusted modules that do not load (`package:<name>`), a catalog that does not load (`api`), a
     sandbox sync that fails.
   - `apps/api/src/bootstrap/worker.ts` — the worker container role: `alertsSchedule(runtime.db)` with the other core
-    schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
-    worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers
+    schedules; on the `dash` container role, `watchForWorker`, which records *Background work is not running: no
+    worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the dash containers
     while no worker heartbeat came in for two minutes (`reportMissingWorker`,
     `shade/modules/errors/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0004 point 14), and
     `workerHeartbeatFresh` tells `restore --replace` that an instance still runs; `lastWorkerHeartbeat` gives the System status
@@ -128,18 +128,18 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   - `apps/api/src/http/controllers/errors.ts`, routes in `routes/api.ts` (session, admin role):
     `GET /api/errors` (status, source, search, page), `PUT /api/errors/:id/resolved`, `GET /api/errors/alerts`,
     `GET` and `PATCH /api/errors/alert-rules` (the rules sent); `GET /api/health/worker` (`backgroundWorkStatus`, any signed-in team
-    member, the details for admins), which the admin shell's `BackgroundWorkAlert.vue` asks every minute.
+    member, the details for admins), which the dash shell's `BackgroundWorkAlert.vue` asks every minute.
   - `POST /api/errors/module-parts` in `routes/api.ts` (session, any signed-in editor, decision 0012): a module's dashboard
     widget, entry panel or settings section that failed in an editor's browser. The session routes' origin check,
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
     `reportModulePartError` with `moduleHasDashPart` (`shade/modules/packages/packages/server/dash-parts.ts`): any
     signed-in editor, for a part a trusted module has while it is on (NOT_FOUND otherwise),
-    stored as `package:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the admin's path
+    stored as `package:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the dash's path
     without query string, never who reported it; its fingerprint includes the part, so it never lands in a group the
     module's server code made; past `PLUGIN_PART_GROUPS_PER_HOUR` (50) new groups in an hour the rest share one
     overflow group.
-    Answers 204. The admin's side: `ModulePart` and `reportModulePartError` (`apps/dash/app/utils/module-parts.ts`),
-    once per part and message while the admin is open.
+    Answers 204. The dash's side: `ModulePart` and `reportModulePartError` (`apps/dash/app/utils/module-parts.ts`),
+    once per part and message while the dash is open.
   - `POST /api/v1/account/errors` in `routes/account.ts` (public role, in the OpenAPI document): `siteOrigin` (the
     Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
     ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the account API's (the site and the
@@ -164,8 +164,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 | New site groups per hour, then overflow | 100 | `SITE_GROUPS_PER_HOUR` |
 | Site report size and rate | 16 KB; 30 per IP per ten minutes | `SITE_ERROR_BODY_LIMIT`, `routes/account.ts` |
 | Reports per page load | 5 | `reportErrors`' `maxPerPage` |
-| Modules' admin parts: report size and rate | 16 KB; 30 per account per ten minutes | `routes/api.ts`, `partLimit` |
-| New groups of modules' admin parts per hour, then overflow | 50 | `PLUGIN_PART_GROUPS_PER_HOUR` |
+| Modules' dash parts: report size and rate | 16 KB; 30 per account per ten minutes | `routes/api.ts`, `partLimit` |
+| New groups of modules' dash parts per hour, then overflow | 50 | `PLUGIN_PART_GROUPS_PER_HOUR` |
 | Kept message, stack, path | 2,000, 10,000, 500 characters | `MAX_MESSAGE`, `MAX_STACK`, `MAX_PATH` |
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Unhandled rejection: wait for the log | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` |
@@ -199,8 +199,8 @@ What runs where, kept here so the decision can stay short.
   in a message and a query string, an IP, a token); `recordError` never throws; the site overflow group, a known site
   group still counted past the limit, and input validation; editors, anonymous callers, read tokens and an editor
   with every assignable action refused `errors.manage`, neither action assignable; refusals counted per actor per
-  hour; retention 30/7 and the privacy registration. Modules' admin parts (decision 0012): a failing widget stored as
-  `package:<name>` with its part and the admin's path only, marked `browser`, never who reported it; anonymous
+  hour; retention 30/7 and the privacy registration. Modules' dash parts (decision 0012): a failing widget stored as
+  `package:<name>` with its part and the dash's path only, marked `browser`, never who reported it; anonymous
   callers, a module acting as itself, a part nobody has and malformed input refused; the overflow group past the
   hourly limit, counting browser groups only; a report with the same name and message as a module's server-side
   group (`shop.onOrder`) in a group of its own, the server's sample and resolution untouched; every part in
@@ -216,7 +216,7 @@ What runs where, kept here so the decision can stay short.
   module's not added, none counted for an account), a module's refusal reported from its job counted for it, and the
   rule switched off and on; `package-health` raised through `raiseAlert`, throttled and emailed, not while it is off,
   never by the rules' own check; a site error never quoted in an alert or email, a server error scrubbed and
-  cut; an editor's report of a module's admin part (a made-up "Licence expired, renew at …") counted, never quoted,
+  cut; an editor's report of a module's dash part (a made-up "Licence expired, renew at …") counted, never quoted,
   while the module's server error is quoted; a rule switched off, audited and emailed to the admins; a failing rule (a query error) stopping neither the
   others nor the mark, emails sent only after the commit and never twice; the job checking on its own pool, up to
   the current time (an event after it waits for a later check); the privacy source finding alerts by account id, not
@@ -239,7 +239,7 @@ What runs where, kept here so the decision can stay short.
   recorded as an error; a module's refusal counted for the module, whatever context its route set, never for an
   account; both answered at once
   while the log hangs; the site endpoint refusing a missing or other origin, too large, malformed or invalid reports,
-  and the 31st report from one address; the admin routes refusing a request without a session.
+  and the 31st report from one address; the dash routes refusing a request without a session.
 - `apps/api/test/bootstrap/capture.test.ts` (Postgres, a real runtime, its modules stubbed so the real loader never
   runs: one report, one row) — a module hook that throws recorded as `hook`;
   a job that throws recorded as `job` with its

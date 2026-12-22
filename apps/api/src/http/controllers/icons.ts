@@ -2,7 +2,7 @@ import { icons as lucide } from '@iconify-json/lucide'
 import type { Ctx } from '../env.ts'
 
 /*
- * The icons the admin screens show (routes/web.ts, admin role). Nuxt Icon asks its server endpoint
+ * The icons the dash screens show (routes/web.ts, dash role). Nuxt Icon asks its server endpoint
  * (`localApiEndpoint` in apps/dash/nuxt.config.ts) for the icons it has not bundled: `/_nuxt_icon/lucide.json?icons=a,b`.
  * They come from the installed Lucide set, never from the Iconify API (no outside services, AGENTS.md). Editors can
  * name any Lucide icon, so the whole set is available, not only the icons in the code.

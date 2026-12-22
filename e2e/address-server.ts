@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { E2E_ADDRESS_SERVER, e2eBaseUrl, e2ePort } from './servers.ts'
 
 /*
- * The server whose admin has an address of its own (servers.ts), started by the one spec that uses it
+ * The server whose dash has an address of its own (servers.ts), started by the one spec that uses it
  * (admin-address.spec.ts) rather than by Playwright for the whole run: a fifth API beside the workers' own slowed
  * them enough that other specs timed out now and then.
  */

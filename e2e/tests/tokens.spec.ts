@@ -91,9 +91,9 @@ test('creates a data token for the posts that another system can write with (the
 
 /*
  * Automation tokens (decision 0010 point 14): an admin's own trusted script, such as the workspace's `pnpm site:content`,
- * on the admin API as the admin, with only the actions chosen, and always expiring.
+ * on the dash API as the admin, with only the actions chosen, and always expiring.
  */
-test('creates an automation token that may use the admin API with only the actions chosen', async ({ page, playwright, baseURL }) => {
+test('creates an automation token that may use the dash API with only the actions chosen', async ({ page, playwright, baseURL }) => {
   const name = `Content import ${Date.now()}`
   await page.goto('/tokens')
   await page.getByRole('link', { name: 'New token' }).click()

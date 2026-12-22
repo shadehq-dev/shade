@@ -80,11 +80,11 @@ useHead({
 })
 
 const route = useRoute()
-/** The module whose page this is (`meta.plugin`, set for every module page), or null on the admin's own screens. */
+/** The module whose page this is (`meta.plugin`, set for every module page), or null on the dash's own screens. */
 const pageModule = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
 const managesTeam = useManagesTeam()
 
-/** Admin pages of untrusted modules that are on (decision 0011), in the settings area's Modules group; admins only. */
+/** Dash pages of untrusted modules that are on (decision 0011), in the settings area's Modules group; admins only. */
 const modulePages = ref<UntrustedModulePageLink[]>([])
 /** The modules with settings of their own, each a page in the settings area's Modules group; admins only. */
 const configurable = ref<InstalledModuleInfo[]>([])

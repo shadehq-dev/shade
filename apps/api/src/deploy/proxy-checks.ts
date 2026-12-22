@@ -44,7 +44,7 @@ export function parseProxy(value: string): { host: string, port: number } {
   return { host: match[1]!, port }
 }
 
-/** The domains SHADE answers on, from its addresses: the API's, the admin's and the account API's (the site's), over https. */
+/** The domains SHADE answers on, from its addresses: the API's, the dash's and the account API's (the site's), over https. */
 export function proxyDomains(env: NodeJS.ProcessEnv): string[] {
   const hosts = ['SHADE_API_URL', 'SHADE_DASH_URL', 'SHADE_ACCOUNT_URL'].flatMap((name) => {
     try {
@@ -116,7 +116,7 @@ async function healthCheck(api: string, { host, port }: { host: string, port: nu
   try {
     const { status } = await probes.get(host, port, api, PROXY_HEALTH_PATH)
     if (status === 200) return check('proxy-health', 'ok', `${api}${PROXY_HEALTH_PATH} answers 200 through the proxy.`)
-    return check('proxy-health', 'failed', `${api}${PROXY_HEALTH_PATH} answers ${status} through the proxy: the admin container is not ready (docker compose ps).`)
+    return check('proxy-health', 'failed', `${api}${PROXY_HEALTH_PATH} answers ${status} through the proxy: the dash container is not ready (docker compose ps).`)
   } catch (error) {
     return check('proxy-health', 'failed', `${api}${PROXY_HEALTH_PATH} does not answer through the proxy: ${reason(error)}`)
   }

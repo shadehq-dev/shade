@@ -62,7 +62,7 @@ describe('the account prefix a proxy took off', () => {
     }
   })
 
-  it('is not done on the admin role, nor on all, which also serves the admin', async () => {
+  it('is not done on the dash role, nor on all, which also serves the dash', async () => {
     expect(await answered('dash', '/session')).toBe(false)
     expect(await answered('all', '/session')).toBe(false)
     expect(await answered('dash', '/session', { 'x-forwarded-prefix': '/api/v1/account' })).toBe(false)

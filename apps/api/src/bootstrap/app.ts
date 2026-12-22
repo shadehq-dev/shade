@@ -21,13 +21,13 @@ import type { Runtime } from './runtime.ts'
  * Builds the HTTP app for this process's role (decision 0004): the app-wide middleware, then the route groups the
  * role serves. Each group brings its own middleware (routes/*.ts).
  *
- * admin role  — routes/api.ts (editors, session cookie; plus the modules' editor routes), routes/content.ts (read
- *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
- *               the admin screens' files.
+ * dash role  — routes/api.ts (editors, session cookie; plus the modules' editor routes), routes/content.ts (read
+ *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the dash's icons and
+ *               the dash screens' files.
  * public role — routes/account.ts (visitors, CORS for the site origin; plus the modules' public and user routes), and
- *               routes/content.ts for read tokens only (server-rendered sites; the data API and MCP stay on admin).
+ *               routes/content.ts for read tokens only (server-rendered sites; the data API and MCP stay on dash).
  * worker role — `/health` and `/health/live` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
- * all         — admin and public (and the background work): development, and the small profile
+ * all         — dash and public (and the background work): development, and the small profile
  *               (deploy/compose.small.yml, decision 0004 point 3).
  */
 export function createApp(runtime: Runtime): Hono<AppEnv> {
@@ -37,8 +37,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   // The request's id, its async context and its one JSON log line (decision 0018 point 11).
   app.use(requestLog(config.SHADE_TRUST_PROXY_IDS))
   // API answers are data, so their policy loads nothing. Media may be loaded by the site's /preview, which runs on
-  // the site's origin (uploads set their own policy); everything else is same-origin. The admin's pages get their
-  // policy, with the hashes of their inline scripts, from the action that serves them (http/controllers/admin.ts).
+  // the site's origin (uploads set their own policy); everything else is same-origin. The dash's pages get their
+  // policy, with the hashes of their inline scripts, from the action that serves them (http/controllers/dash.ts).
   const secure = secureHeaders({ contentSecurityPolicy: { defaultSrc: ['\'none\''], frameAncestors: ['\'none\''] } })
   const secureMedia = secureHeaders({ crossOriginResourcePolicy: 'cross-origin' })
   const secureAdmin = secureHeaders({ xFrameOptions: 'DENY' })
@@ -82,7 +82,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   if (config.servePublic) accountRoutes(app, config)
   // A proxy that strips the account prefix on its way to the public role: put it back (bootstrap/account-prefix.ts).
   if (config.servePublic && !config.serveDash) restoreAccountPrefix(app)
-  // The content API: all of it on admin (and all), to read tokens only on public (decision 0004 point 3).
+  // The content API: all of it on dash (and all), to read tokens only on public (decision 0004 point 3).
   if (config.servePublic && !config.serveDash) contentRoutes(app, config, undefined, 'public')
   if (config.serveDash) {
     apiRoutes(app, config)
@@ -90,7 +90,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     dataRoutes(app, config)
     mcpRoutes(app, config)
   }
-  // Last: every GET no route answered is the admin's (its files, or its page).
+  // Last: every GET no route answered is the dash's (its files, or its page).
   dashRoutes(app, config)
 
   return app

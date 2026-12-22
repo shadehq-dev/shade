@@ -1,5 +1,5 @@
-// The module manager's browser-safe front door (decision 0003): the inputs of its admin API, what a module package
-// holds and its admin parts, as the schema entry point, the SDK and the testing helpers give them on.
+// The module manager's browser-safe front door (decision 0003): the inputs of its dash API, what a module package
+// holds and its dash parts, as the schema entry point, the SDK and the testing helpers give them on.
 export { type InstalledModuleInfo, SetModuleEnabledInput, TurnOffModuleInput, UninstallModuleInput, UpdateModuleSettingsInput } from './modules.ts'
 export { InstallModuleInput, MAX_SANDBOX_PACKAGE_BYTES, RemoveUntrustedModuleInput, SaveUntrustedModulePageInput, type UntrustedModulePageLink, UntrustedModuleSettings } from './untrusted.ts'
 export { SetOutboundLimitInput } from './outbound.ts'

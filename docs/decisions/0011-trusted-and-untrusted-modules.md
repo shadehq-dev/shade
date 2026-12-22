@@ -20,14 +20,14 @@ What a plugin may do was three lists (the sandbox's capabilities, a package's si
 (20 October 2026) one declaration for both kinds, from which the consent screen and the Plugins page are generated, and
 settled its names on 21 October 2026. Prior art: Cloudflare's EmDash (MIT) splits native and sandboxed plugins the same
 way, in `workerd` behind a bridge; SHADE took the split, the runtime and the bridge, and differs in storage through
-SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but data, and CPU and memory caps per process.
+SHADE, dash pages from SHADE's own fields, nothing of a plugin on the site but data, and CPU and memory caps per process.
 
 ## What it decides
 1. **Two kinds of module, named by what they are given.** Trusted and untrusted are their only names.
    - **Trusted**: a server package a release key of the image signed — **official**, [0019](0019-kernel-modules-and-presets.md)
      point 6.1 — or a trusted key signed (point 5) or an admin approved (point 6). "Official" names the signer, never a
      kind of trust: an official package is trusted exactly as a signed one, with no operator key and no approval. It runs in the API's
-     process, with its own tables, migrations, routes, schedules, admin screens, collections, site part and MCP tools,
+     process, with its own tables, migrations, routes, schedules, dash screens, collections, site part and MCP tools,
      and can do anything that process can; its declaration bounds what core grants it (its `uses`, what it may do as
      itself, its hosts), not what its code can do, and the consent says plainly that it can read and change everything.
      Its `ctx.db` runs as the module, and row-level security lets it reach only its own tables (and SHADE's data only
@@ -38,12 +38,12 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    - A server package neither signed by a trusted key nor approved does not run: its Node code cannot be sandboxed.
    - **SHADE works trust out, never the module**, from the package and the instance's state only, at install and at every
      start. A manifest or package with a `trust`, `trusted` or `approval` key is refused.
-   - The docs, the admin and the code say trusted and untrusted (not signed and unsigned, native and sandboxed,
+   - The docs, the dash and the code say trusted and untrusted (not signed and unsigned, native and sandboxed,
      installed and uploaded, or "full access").
 2. **Every module in this record is an installed package; none is built in.** A module is one package file, installed
    in the admin or by the operator; the official modules are server packages like any other, and a fresh instance has
    none. A server package holds its code (on the instance's own SDK and the few modules SHADE shares), its migrations
-   (only adding: removing a module keeps its tables until an admin deletes its data), its admin screens, site sources,
+   (only adding: removing a module keeps its tables until an admin deletes its data), its dash screens, site sources,
    texts in both languages and its signed declaration. Installs, updates and removals take effect after a restart; a
    module updates on its own, without a new image, in the same waves as SHADE's updates ([0004](0004-an-instance.md)). A package names the SHADE
    versions it works with, and SHADE refuses one made for another version. At start the API loads what still checks out and leaves out the rest with the reason, so one bad package never stops an instance.
@@ -92,7 +92,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    are information, not a sandbox**; approving makes the package trusted, as signing does.
 7. **Untrusted plugins run in the sandbox.**
    - **The sandbox package** is one JSON file: who it is (its name never a trusted plugin's), its declaration, settings with secrets, routes, the events it
-     hears (ids only), schedules, admin pages, contributions and one ES module in the Workers format.
+     hears (ids only), schedules, dash pages, contributions and one ES module in the Workers format.
    - **The runtime**: `workerd` (Apache-2.0, which needs glibc, so the image is Debian slim), one child process per
      plugin, started while any untrusted plugin is on, in every container role, the worker's included
      ([0004](0004-an-instance.md) point 3). It listens on 127.0.0.1, answers only SHADE, and has no `process`, file
@@ -110,7 +110,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      reaches visitors.
    - **What it does not get**: writing content, drafts, team members or accounts, form submissions, orders or any
      personal data, account routes and roles,
-     `uses`, `requires`, `shares`, admin parts in Vue, the event `errors.error.reported`, private files, webhooks and the
+     `uses`, `requires`, `shares`, dash parts in Vue, the event `errors.error.reported`, private files, webhooks and the
      queue (point 21). Schedules are within point 20's limits. A later decision may open one of these as a capability of
      its own, never what a trusted plugin can do. The events it hears carry ids only, an entry's only for a collection
      with a public API.
@@ -136,7 +136,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 8. **Lifecycle, for both kinds.**
    - **On and off at runtime**, by admins, with no rebuild or migration. **Off means unreachable, on the server**: routes
      answer 404, schedules and AI tools stop, the events it hears wait, its permissions are refused (admins too), its
-     admin pages, entries and parts are hidden, its collections' item pages leave the site. The site rebuilds when a
+     dash pages, entries and parts are hidden, its collections' item pages leave the site. The site rebuilds when a
      plugin that shows anything there is switched, and other containers hear of a switch through Redis at once.
      Switching is serialised by a Postgres advisory lock, which it keeps because it guards a transaction on records, not
      work in flight ([0007](0007-postgres-and-redis.md)), so a plugin and one it requires cannot be switched off together.
@@ -207,7 +207,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     counts its own. Core's own callers keep their breakers, not this limit. The Plugins page shows each plugin's calls in
     the last minute and those refused in the last hour, per host. Experimental
     ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 16) until a second plugin adopts it; its first user is
-    error forwarding, whose send over the limit is kept and recorded. Outside sources for site parts and admin screens are declared too and
+    error forwarding, whose send over the limit is kept and recorded. Outside sources for site parts and dash screens are declared too and
     feed the content security policy; a `script` source names one host, never its subdomains.
 14. **`uses`: what a plugin's own actor may do with core's actions**: exactly those listed, nothing by default.
     - A use is a core action, one of core's collections' or its own, its own declared actions, or a shared collection of
@@ -284,7 +284,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 ## Rejected alternatives
 - **A catalogue built into every image.** A client could not own the code made for them, and nobody else could ship one.
 - **Unsigned uploads that can do anything, as WordPress has.** Code nobody reviewed reaching the database and secrets.
-- **A Postgres role and schema each, a Node permission-model process, admin screens in a sandboxed iframe.** Large;
+- **A Postgres role and schema each, a Node permission-model process, dash screens in a sandboxed iframe.** Large;
   `workerd` is a stronger boundary for what untrusted plugins need, and trusted ones need core's services.
 - **Trusted plugins out of the API's process** (14 November 2026). It would cost direct use of the database and
   services and in-process speed; signing or approving stays the defence (point 9).
@@ -338,7 +338,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 | An untrusted plugin using the server's CPU or memory | A process each, a heap cap, a watchdog that stops it and switches it off | `host.test.ts`: "runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0011)", "caps the V8 heap of each plugin process", "averages CPU over the window and checks resident memory at once"; `untrusted.test.ts`: "is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0011)" |
 | Uploads without the admin allowing them, or an update quietly asking for more | The switch is off by default; an update asking more asks again | `untrusted.test.ts`: "refuses uploads until an admin allows them", "installs after the typed consent, switched off, in the catalog", "asks again when an update asks for more, and keeps the switch and settings"; e2e `plugins-untrusted.spec.ts`: "uploads a plugin, consents, runs it in the sandbox and removes it" |
 | A signed sandbox package's update losing its signature unseen | It counts as unsigned and is warned about | `untrusted.test.ts`: "installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0011)"; e2e `plugins-untrusted.spec.ts`: "installs a plugin signed with a trusted key while uploads are off" |
-| Untrusted code reaching visitors or the admin | What it contributes is plain JSON, checked by the loader and the receiver; admin pages from fields; no Vue parts | `shade/test/kernel/modules/contributions.test.ts`: "checks a manifest's contributions on their own: plain JSON under plugin names and keys, within the size limit"; `shade/test/modules/packages/packages/server/contributions.test.ts`: "hands the receiver what trusted and untrusted plugins that are on give it, and leaves out what doesn't fit"; `shade/test/modules/packages/packages/server/dash-parts.test.ts`: "leaves admin parts to plugins with full access: an uploaded plugin may not have them" |
+| Untrusted code reaching visitors or the dash | What it contributes is plain JSON, checked by the loader and the receiver; dash pages from fields; no Vue parts | `shade/test/kernel/modules/contributions.test.ts`: "checks a manifest's contributions on their own: plain JSON under plugin names and keys, within the size limit"; `shade/test/modules/packages/packages/server/contributions.test.ts`: "hands the receiver what trusted and untrusted plugins that are on give it, and leaves out what doesn't fit"; `shade/test/modules/packages/packages/server/dash-parts.test.ts`: "leaves dash parts to modules with full access: an uploaded plugin may not have them" |
 | An untrusted plugin asking for account routes, `uses`, form submissions, `requires` or `shares`, or account roles | Not parts it may have; refused at load | `shade/test/kernel/modules/loader.test.ts`: "refuses account routes in an uploaded plugin: they keep public and session routes (decision 0009)", "leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)", "leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0013)", "leaves requires and shares to plugins with full access: an uploaded plugin may not declare them", "refuses every part an uploaded plugin may not have, not only the ones listed once"; `shade/test/modules/accounts/accounts/server/manifest.test.ts`: "is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)" |
 | An untrusted plugin taking a trusted plugin's name | Refused | `untrusted.test.ts`: "refuses the name of a built-in plugin" |
 | A plugin's name inside core | The installed-module names rule | `test/scripts/installed-module-names.test.ts`: "finds no plugin’s name in core’s other files" |
@@ -382,7 +382,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 | An update quietly gaining grants or account roles | Each is in the signed list; the consent marks what is new and asks again | `packages.test.ts`: "asks again when an update's own actor may do more (decision 0011)", "asks again when an update adds a user role, an ability of one, or widens what a role can give (decision 0009)"; `shade/test/modules/accounts/accounts/server/manifest.test.ts`: "lists the roles on the consent, one line per scope, ability and canGive, so an update that widens them asks again" |
 | Code doing more with grants than its signed list | Left out at start | `packages.test.ts`: "lists what the plugin's own actor may do, and refuses code that does more than its signed list (decision 0011)" |
 | A consent hiding whose data a plugin reaches | The consumer's consent names the plugin it builds on and the shared collections it uses | `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0012)"; e2e `plugins-packages.spec.ts`: "a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0012)" |
-| An update quietly adding places in the admin, or code showing in more places than listed | Listed for information, signed, checked at start | `packages.test.ts`: "lists where an update shows in the admin for information, and asks nothing again for it (decision 0012)", "lists where it shows in the admin, and finds the places its signed list leaves out (decision 0012)"; `plugin-packages.test.ts`: "refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0012)"; `shade/test/modules/packages/packages/server/dash-parts.test.ts`: "asks no new consent: its parts run in the admin with the editor’s own rights, so they are listed for information only" |
+| An update quietly adding places in the dash, or code showing in more places than listed | Listed for information, signed, checked at start | `packages.test.ts`: "lists where an update shows in the dash for information, and asks nothing again for it (decision 0012)", "lists where it shows in the dash, and finds the places its signed list leaves out (decision 0012)"; `plugin-packages.test.ts`: "refuses a package whose manifest shows in more places of the dash than its signed list says (decision 0012)"; `shade/test/modules/packages/packages/server/dash-parts.test.ts`: "asks no new consent: its parts run in the dash with the editor’s own rights, so they are listed for information only" |
 | A person passing their work off as a plugin's, or an account given the plugin role | `actor_module` from the role; `TeamMemberName` refuses `package:`; `TeamRole` refuses `package` | `shade/test/modules/team/team/server/team.test.ts`: "never lets a person pass as a plugin: no "package:" names, and the audit log marks a plugin by its role (decision 0011)"; `permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0010)" |
 | A plugin actor getting into services meant for any signed-in team member | `assertSignedIn` refuses the plugin role | `team.test.ts`: "refuses a plugin acting as itself where any signed-in teamMember may go (decision 0011)"; `shade/test/modules/delivery/content-delivery/server/reviews.test.ts`: "a writer submits, a reviewer approves: the submitted version is published, by the reviewer" (a plugin has no review queue) |
 | Anyone raising the accounts' alert through a public route | A plugin's refusals are counted per plugin | `apps/api/test/http/errors.test.ts`: "counts a refusal of a plugin acting as itself for the plugin, never for the accounts' alert (decision 0011)" |

@@ -9,7 +9,7 @@ import type { ModuleConsent } from './untrusted.ts'
  * server package signed by a trusted key, one an admin approves, and a sandbox package. The API answers each with what
  * it knows (`ModulePackageSummary`, `ModuleConsent`); the screen reads them as one `InstallConsent`, so every path shows
  * the same things in the same order: who vouches for it, its capabilities with a switch per optional one, what its
- * own actor may do, what it builds on and where it shows in the admin.
+ * own actor may do, what it builds on and where it shows in the dash.
  */
 
 /** How a module arrives, which decides who vouches for it and how the admin confirms. */
@@ -44,7 +44,7 @@ export interface InstallConsent {
   /** The modules it builds on, and their shared collections its actor acts on (decision 0012). */
   requires: { name: string, range: string, installed: string }[]
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
-  /** Where it shows in the admin besides its pages (decision 0012), for information; and those new since. */
+  /** Where it shows in the dash besides its pages (decision 0012), for information; and those new since. */
   dashPlaces: ModuleDashPlaces | null
   newDashPlaces: ModuleDashPlaces
   /** What changed since the installed version, newest first; none for a new install or a package without a changelog. */
@@ -77,7 +77,7 @@ export function packageInstallConsent(summary: ModulePackageSummary, path: 'pack
   }
 }
 
-/** A sandbox package's consent on the install screen: an untrusted module, with no uses, requirements or admin places. */
+/** A sandbox package's consent on the install screen: an untrusted module, with no uses, requirements or dash places. */
 export function sandboxInstallConsent(consent: ModuleConsent): InstallConsent {
   return {
     path: 'sandbox',

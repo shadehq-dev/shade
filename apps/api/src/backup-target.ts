@@ -6,7 +6,7 @@ import { ASIDE, syncFolder } from './instance-secrets.ts'
 /*
  * Where the built-in backups go and the bucket's keys (decision 0007 point 9.1), kept in one file of the instance's
  * `backup` secrets folder (decision 0004 point 17: the `secrets-backup` volume, which only the admin and the worker
- * mount), set once with `node console/backup-target.mjs set` in the admin container. So a host that gives every
+ * mount), set once with `node console/backup-target.mjs set` in the dash container. So a host that gives every
  * container every variable (Coolify) never hands the bucket's keys to the public container. A variable set in the
  * environment wins over its line in the file, as with the generated secrets. The public role reads no backup setting
  * at all: it drops every `SHADE_BACKUP_*` it is given (`withoutBackupSettings`) and never opens this file.
@@ -87,7 +87,7 @@ export function writeBackupTargetFile(dir: string, values: BackupTargetValues): 
   try {
     owner = statSync(folder).uid
   } catch (error) {
-    throw new Error(`The backup folder of SHADE_SECRETS_DIR (${folder}) cannot be opened: ${(error as NodeJS.ErrnoException).code ?? (error as Error).message}. Run this in the admin container, which mounts the secrets-backup volume`, { cause: error })
+    throw new Error(`The backup folder of SHADE_SECRETS_DIR (${folder}) cannot be opened: ${(error as NodeJS.ErrnoException).code ?? (error as Error).message}. Run this in the dash container, which mounts the secrets-backup volume`, { cause: error })
   }
   if (process.getuid && process.getuid() !== owner) throw new Error(`${folder} belongs to uid ${owner} and this command runs as uid ${process.getuid()}: run it as the image's own user (without -u root), so the API can read what it writes`)
   const kept = Object.fromEntries(BACKUP_TARGET_NAMES.filter(name => values[name]).map(name => [name, values[name]]))
@@ -107,7 +107,7 @@ export function writeBackupTargetFile(dir: string, values: BackupTargetValues): 
     syncFolder(folder)
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
-    const hint = code === 'EROFS' ? ': this container mounts the secrets-backup volume read-only; run the command in the admin container' : ''
+    const hint = code === 'EROFS' ? ': this container mounts the secrets-backup volume read-only; run the command in the dash container' : ''
     throw new Error(`${BACKUP_TARGET_FILE} cannot be written in ${folder}: ${code ?? (error as Error).message}${hint}`, { cause: error })
   } finally {
     rmSync(aside, { force: true })

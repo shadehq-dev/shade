@@ -10,7 +10,7 @@ import type { AppEnv } from '../env.ts'
  */
 export const defaultBodyLimit = (config: Config): MiddlewareHandler<AppEnv> => bodyLimit({ maxSize: config.BODY_LIMIT_BYTES })
 
-/** A size limit of its own for a route, whose refusal is a VALIDATION error with the admin's translation `key`. */
+/** A size limit of its own for a route, whose refusal is a VALIDATION error with the dash's translation `key`. */
 export const limitBody = (maxSize: number, key: string, message: string): MiddlewareHandler<AppEnv> => bodyLimit({
   maxSize,
   onError: () => {

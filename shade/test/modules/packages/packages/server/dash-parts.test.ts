@@ -233,7 +233,7 @@ describe('the dash part (decision 0012)', () => {
     expect(inboxItemsOf({ items: 'nope' }, 'slot-test')).toEqual([])
     expect(inboxItemsOf(null, 'slot-test')).toEqual([])
     expect(inboxItemsOf({ items: Array.from({ length: 30 }, (_, index) => ({ ...item, id: String(index) })) }, 'slot-test')).toHaveLength(20)
-    // Core's own: any admin route, never another site.
+    // Core's own: any dash route, never another site.
     expect(inboxItemsOf({ items: [{ ...item, to: '/ai-changes?entry=1' }] }, null)).toHaveLength(1)
     expect(inboxItemsOf({ items: [{ ...item, to: '//evil.example' }, { ...item, to: 'https://evil.example' }, { ...item, to: '/a/../b' }] }, null)).toEqual([])
   })
@@ -261,7 +261,7 @@ describe('the dash part (decision 0012)', () => {
     expect(searchItemsOf({ items: [{ ...item, to: '/collections/pages/1' }, { ...item, to: '//evil.example' }] }, null)).toEqual([{ ...item, to: '/collections/pages/1' }])
   })
 
-  it('keeps a page’s name from replacing a route of the admin (review P3)', () => {
+  it('keeps a page’s name from replacing a route of the dash (review P3)', () => {
     const named = (...names: (string | undefined)[]) => withDash({ pages: names.map((name, index) => ({ path: `/modules/slot-test/p${index}`, file: 'dash/Home.vue', ...(name === undefined ? {} : { name }) })) })
     for (const name of ['index', 'login', 'settings', 'team', 'other-plugin-page']) {
       expect(() => validateModule(named(name))).toThrow(new RegExp(`its name "${name}" must be "slot-test" or start with "slot-test-"`))
@@ -270,7 +270,7 @@ describe('the dash part (decision 0012)', () => {
     expect(() => validateModule(named('slot-test-a', 'slot-test-a'))).toThrow(/page name/)
   })
 
-  it('reads the module’s admin texts from a folder inside its own', () => {
+  it('reads the module’s dash texts from a folder inside its own', () => {
     for (const locales of ['../other/locales', '/etc/locales', 'dash/../../locales', '..', 'dash\\locales', 'C:/locales']) {
       expect(() => validateModule(withDash({ locales })), locales).toThrow(/dash\.locales: must be a folder inside the module's folder/)
     }
@@ -292,7 +292,7 @@ describe('the dash part (decision 0012)', () => {
     setUntrustedModules([])
   })
 
-  it('asks no new consent: its parts run in the admin with the editor’s own rights, so they are listed for information only', () => {
+  it('asks no new consent: its parts run in the dash with the editor’s own rights, so they are listed for information only', () => {
     const plain = derivedCapabilities(withDash({}))
     expect(asksForMore(plain, derivedCapabilities(withDash({ widgets: [widget], panels: [panel], settings: [section] })))).toEqual([])
   })
@@ -309,7 +309,7 @@ describe('the dash parts the server knows of', () => {
     expect(moduleHasDashPart('slot-probe', 'panel', 'everyone')).toBe(false)
     expect(moduleHasDashPart('slot-probe', 'widget', 'made-up')).toBe(false)
     expect(moduleHasDashPart('made-up', 'widget', 'broken')).toBe(false)
-    // Switched off, its parts are nowhere in the admin: a report of one is made up.
+    // Switched off, its parts are nowhere in the dash: a report of one is made up.
     setInstalledModuleSwitch(['slot-probe'], [])
     expect(moduleHasDashPart('slot-probe', 'widget', 'broken')).toBe(false)
     setInstalledModuleSwitch(['slot-probe'], ['slot-probe'])
@@ -368,7 +368,7 @@ describe('the dash parts the server knows of', () => {
   })
 })
 
-describe('frames in the admin (the dashFrames slot, decision 0012)', () => {
+describe('frames in the dash (the dashFrames slot, decision 0012)', () => {
   const plugin = (name: string, dashFrames: unknown): ShadeModule => ({ name, version: '1.0.0', description: 'Test', dashFrames: dashFrames as ShadeModule['dashFrames'] })
   const ctx = { db: unusedDb, actor: null, via: 'admin' } as unknown as ServiceContext
 

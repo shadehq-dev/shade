@@ -6,10 +6,10 @@ import { DASH_HOST_COMPONENTS, DASH_HOST_IMPORTS } from '@shadestack/core/testin
 import { describe, expect, it } from 'vitest'
 
 /*
- * Server packages' admin pages are compiled against DASH_HOST_IMPORTS (shared/dash-host.ts in core, roadmap 15.3)
- * and read those names from the admin's host (app/module-host.ts). A name the host lacks would be undefined in a page.
+ * Server packages' dash pages are compiled against DASH_HOST_IMPORTS (shared/dash-host.ts in core, roadmap 15.3)
+ * and read those names from the dash's host (app/module-host.ts). A name the host lacks would be undefined in a page.
  * The components they build their forms with (DASH_HOST_COMPONENTS, decision 0012) are found by name among the
- * admin's own; a name the admin lacks would render nothing.
+ * dash's own; a name the dash lacks would render nothing.
  */
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -18,7 +18,7 @@ function vueNames(dir: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(path => path.endsWith('.vue')).map(path => basename(path, '.vue'))
 }
 
-describe('the admin’s host for plugin pages', () => {
+describe('the dash’s host for plugin pages', () => {
   it('provides exactly the names pages are compiled against', () => {
     const host = readFileSync(new URL('../../app/module-host.ts', import.meta.url), 'utf8')
     const block = host.slice(host.indexOf('imports: {'), host.indexOf('\n    }\n', host.indexOf('imports: {')))
@@ -27,7 +27,7 @@ describe('the admin’s host for plugin pages', () => {
   })
 
   it('has every component it promises plugins’ forms, among them every field kind’s editor', () => {
-    // The admin's own components (app/components, Nuxt's names drop a folder prefix the file repeats: field/FieldForm),
+    // The dash's own components (app/components, Nuxt's names drop a folder prefix the file repeats: field/FieldForm),
     // and the field kinds' editors (shade/modules/content/fields/<kind>/dash).
     const fieldsDir = join(root, 'shade/modules/content/fields')
     const known = new Set([

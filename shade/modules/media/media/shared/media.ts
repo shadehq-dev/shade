@@ -106,7 +106,7 @@ export const MediaVariant = z.object({
 })
 export type MediaVariant = z.infer<typeof MediaVariant>
 
-/** A media item as returned by the admin API. URLs are absolute (from the storage driver). */
+/** A media item as returned by the dash API. URLs are absolute (from the storage driver). */
 export const Media = z.object({
   id: Id,
   filename: z.string(),

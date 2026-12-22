@@ -1,8 +1,8 @@
 /**
  * Applies core's migrations the database lacks, then exits: for a deploy script, CI or Shade Desk that migrates before
- * it starts SHADE, instead of `MIGRATE_ON_START` on the admin container. The modules' migrations still run when SHADE
+ * it starts SHADE, instead of `MIGRATE_ON_START` on the dash container. The modules' migrations still run when SHADE
  * starts, after the modules are read (decision 0004 point 6). The row-level policies are written after core's migrations
- * for core and the installed modules, as the admin's start writes them (`applyModuleRowSecurity`).
+ * for core and the installed modules, as the dash's start writes them (`applyModuleRowSecurity`).
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/migrate.mjs`):
  *   migrate
@@ -89,7 +89,7 @@ export async function recordCoreMigrations(db: Database, applied: string[], back
 
 /**
  * Core's migrations as the database's owner, then the row-security step for core and the modules `installed` gives, the
- * one the admin's start runs (`applyModuleRowSecurity`): the modules' openings on core's tables and the narrow views
+ * one the dash's start runs (`applyModuleRowSecurity`): the modules' openings on core's tables and the narrow views
  * they read are written as the start writes them, never dropped until it runs.
  */
 export async function migrateAsOwner(owner: Database, migrationsDir: string, installed: () => Promise<readonly AnyModule[]>): Promise<void> {
@@ -97,7 +97,7 @@ export async function migrateAsOwner(owner: Database, migrationsDir: string, ins
   await applyModuleRowSecurity(owner, await installed())
 }
 
-/** The trusted modules the admin's start would load, read as it reads them, without migrating them or starting anything. */
+/** The trusted modules the dash's start would load, read as it reads them, without migrating them or starting anything. */
 async function installedModules(config: Config, db: Database): Promise<readonly AnyModule[]> {
   const { list, dirs } = await loadInstalledAndDevModules(config, db, async (report) => {
     log.warn(`left out: ${report.source}`)
@@ -110,7 +110,7 @@ async function main(argv: string[]): Promise<number> {
   const config = loadConfig()
   // The migrations, and the backup before them, run as the database's owner (decision 0007 point 9); the rest as the running role.
   if (!config.DATABASE_OWNER_URL) {
-    console.error('DATABASE_OWNER_URL is not set: the migrations run as the database\'s owner (run this in the admin container)')
+    console.error('DATABASE_OWNER_URL is not set: the migrations run as the database\'s owner (run this in the dash container)')
     return 1
   }
   const db = createDb(config.DATABASE_URL, { max: 1 })

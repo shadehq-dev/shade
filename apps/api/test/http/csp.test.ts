@@ -12,7 +12,7 @@ const page = [
   '<script type="application/ld+json">{"@type":"WebSite"}</script>'
 ].join('')
 
-describe('admin content security policy', () => {
+describe('dash content security policy', () => {
   it('allows exactly the inline scripts of the page, by hash', () => {
     expect(inlineScriptHashes(page)).toEqual([sha('{"imports":{}}'), sha('window.__NUXT__={}')])
   })
@@ -21,7 +21,7 @@ describe('admin content security policy', () => {
     expect(inlineScriptHashes('<script>a()\r\nb()\rc()</script>')).toEqual([sha('a()\nb()\nc()')])
   })
 
-  it('allows the media origin, the site preview, and no framing of the admin', () => {
+  it('allows the media origin, the site preview, and no framing of the dash', () => {
     const policy = dashPolicy({ html: page, mediaBaseUrl: 'https://media.example/bucket', frameOrigins: ['https://www.example'] })
     const directives = Object.fromEntries(policy.split('; ').map(part => [part.split(' ')[0], part.split(' ').slice(1)]))
     expect(directives['script-src']).toEqual(['\'self\'', sha('{"imports":{}}'), sha('window.__NUXT__={}')])
@@ -33,7 +33,7 @@ describe('admin content security policy', () => {
     expect(directives['object-src']).toEqual(['\'none\''])
   })
 
-  it('adds the outside hosts modules declare for their admin screens', () => {
+  it('adds the outside hosts modules declare for their dash screens', () => {
     const policy = dashPolicy({ html: '', mediaBaseUrl: '/uploads', frameOrigins: ['https://www.example.test'], sources: { img: ['https://tiles.example.com'], frame: ['https://maps.example.com'], connect: ['not a host'] } })
     expect(policy).toContain(`img-src 'self' data: blob: http://localhost https://tiles.example.com`)
     expect(policy).toContain(`frame-src 'self' https://www.example.test https://maps.example.com;`)

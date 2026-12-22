@@ -7,8 +7,8 @@ import { createApp } from '../../../src/bootstrap/app.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
- * Decision 0003: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with
- * the admin's Content-Security-Policy; and the icons the admin asks for.
+ * Decision 0003: the API serves the dash's built files (`nuxt generate`) itself, on the same origin as /api, with
+ * the dash's Content-Security-Policy; and the icons the dash asks for.
  */
 const INLINE = 'window.__NUXT__={}'
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
@@ -30,8 +30,8 @@ function app(env: Record<string, string> = {}) {
   return createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', dashFrames: async () => ['https://www.example.test'] }))
 }
 
-describe('the admin screens', () => {
-  it('serves the admin page with a policy that allows its own inline scripts and nothing else', async () => {
+describe('the dash screens', () => {
+  it('serves the dash page with a policy that allows its own inline scripts and nothing else', async () => {
     const response = await app().request('/')
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toMatch(/^text\/html/)
@@ -43,7 +43,7 @@ describe('the admin screens', () => {
     expect(response.headers.get('cache-control')).toBe('no-cache')
   })
 
-  it('answers the admin\'s own routes with the app, which routes in the browser', async () => {
+  it('answers the dash\'s own routes with the app, which routes in the browser', async () => {
     const response = await app().request('/pages/123')
     expect(response.status).toBe(200)
     expect(await response.text()).toContain(INLINE)

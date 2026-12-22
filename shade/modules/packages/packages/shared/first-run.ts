@@ -4,7 +4,7 @@ import { PRESET_IDS, type PresetInstallReport, type PresetManifest } from './pre
 import { LanguageCode } from '../../../settings/settings/shared/index.ts'
 
 /*
- * The first run on the owner link (decision 0019 point 5.5, batch RS6d): after the owner is made, the admin's first
+ * The first run on the owner link (decision 0019 point 5.5, batch RS6d): after the owner is made, the dash's first
  * run asks the site's language first (set before any package, audit A4), then a preset — website, shop or bookings
  * (marked "coming" until they ship, RS8) or bare — with the optional sample content checkbox (RS6f) and the
  * catalogue's fetch address in plain words (decision 0001 point 10). `SHADE_PRESET` makes the same choice at the
@@ -12,7 +12,7 @@ import { LanguageCode } from '../../../settings/settings/shared/index.ts'
  * the signing or the fetch.
  */
 
-/** The languages the first run offers for the site: the ones SHADE itself ships (the admin's locales). */
+/** The languages the first run offers for the site: the ones SHADE itself ships (the dash's locales). */
 export const FIRST_RUN_LANGUAGES = [{ code: 'en', name: 'English' }, { code: 'nl', name: 'Nederlands' }] as const
 
 /** The first run's choice, as the screen sends it: the language first, then the preset, and the sample content. */

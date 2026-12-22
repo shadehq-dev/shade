@@ -8,7 +8,7 @@ description: Rename something in SHADE (a part, a type, a function, an export, a
 Read AGENTS.md "Glossary" first: it names what is current and what was renamed.
 
 ## 1. Sort the names
-- **Code names**: files, folders, types, functions, exports, routes, admin texts. Renamed directly, everywhere.
+- **Code names**: files, folders, types, functions, exports, routes, dash texts. Renamed directly, everywhere.
 - **Stored names**: tables, columns, types, enum values, and names kept in rows (actions, audit actions, audit target
   types, settings keys, queue names, a package `format`). Until 0.1.0 they are renamed in place too, in the schema
   and the code (step 3); none keeps its old name because of data (decision 0004 point 6).

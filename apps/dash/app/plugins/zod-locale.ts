@@ -8,7 +8,7 @@ function isMissing(issue: z.core.$ZodRawIssue): boolean {
 }
 
 /**
- * Validation messages from Zod schemas (forms validated in the browser) follow the admin language. A field left empty
+ * Validation messages from Zod schemas (forms validated in the browser) follow the dash language. A field left empty
  * says it is required, and a value of the wrong type that it isn't valid, instead of Zod's own wording ("Invalid
  * input: expected string, received undefined"), which is written for developers. A message a schema sets itself wins.
  */

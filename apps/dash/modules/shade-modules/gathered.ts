@@ -1,7 +1,7 @@
 /**
- * The contents of a `#build/*.mjs` template that gathers one file of every core feature's admin part (`nav.ts`,
+ * The contents of a `#build/*.mjs` template that gathers one file of every core feature's dash part (`nav.ts`,
  * `inbox.ts`, `entry-editor.ts`) into one exported list: each file's default export, spread, every item marked with
- * the feature it belongs to, so the admin hides it while that feature is switched off.
+ * the feature it belongs to, so the dash hides it while that feature is switched off.
  */
 export function gatheredList(name: string, files: readonly { file: string, feature: string }[]): string {
   return [

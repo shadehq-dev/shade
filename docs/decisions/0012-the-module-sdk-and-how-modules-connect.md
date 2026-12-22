@@ -6,7 +6,7 @@
 Every plugin, official or a client's own, is built on one package, `@shadestack/module-sdk`. It began as one entry point
 so plugins stopped importing core's files by relative path, where a refactor in core could break a plugin unseen. It
 was trimmed when it turned out to hand plugins every core table and any plugin's secrets, and became a written promise:
-a contract file, deprecations, a changelog and real versions. Plugins got places in the admin beyond their own pages.
+a contract file, deprecations, a changelog and real versions. Plugins got places in the dash beyond their own pages.
 Trusted and untrusted plugins are [0011](0011-trusted-and-untrusted-modules.md)'s; what this record once gave "plugins
 with full access" is for trusted plugins. Publishing goes to npm under the owned `@shadestack` scope
 ([0005](0005-releases-docs-and-the-native-flake.md)); this record keeps what the SDK's package promises. The words
@@ -59,7 +59,7 @@ owning a part of another.
    - **Experimental names** (15 November 2026). A name may be marked experimental: it works, but its shape may change in
      a minor version, from 1.0 too; its removal still needs a deprecation, kept for a minor version rather than until the next major. It covers the SDK's
      shape only: stored data follows the release rules ([0004](0004-an-instance.md) point 6). A name leaves the list when
-     a second, different plugin uses it, never a fixture; an admin pattern when a second screen does (point 16). In 0.1
+     a second, different plugin uses it, never a fixture; a dash pattern when a second screen does (point 16). In 0.1
      that covers the manifest parts work in 0002 will reshape or no official plugin uses yet, and the newest primitives
      (events, webhooks, OAuth2, money, bulk mail, build hooks, sockets, notify's choices and more; the list with each first
      user is in the plugin manager's README). A plugin that sets an experimental part gets a notice naming it, at build and
@@ -120,8 +120,8 @@ owning a part of another.
     - Account roles (`shares.accountRoles`) whose abilities a requiring plugin may check ([0009](0009-signing-in.md)).
     - Any other key is refused. Both are capabilities on the consent, naming both plugins; an update that starts using
       a shared collection, or a provider that shares more, asks again.
-12. **Where a plugin appears in the admin.** The manifest's `dash` part, its screens compiled by `shade-plugin build`.
-    The admin has two places: work (the main sidebar: Home, then core's fixed sections in this order, Inbox, Content,
+12. **Where a plugin appears in the dash.** The manifest's `dash` part, its screens compiled by `shade-plugin build`.
+    The dash has two places: work (the main sidebar: Home, then core's fixed sections in this order, Inbox, Content,
     Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team member may open, the
     Inbox as one row with the total of what waits; under them a pinned foot with the Trash and Settings) and settings (a
     menu of its own in five groups: Your business, Team and access, Connections, Plugins, Records and safety; Settings
@@ -132,7 +132,7 @@ owning a part of another.
       core's screens; without one, after the sections, under the plugin's title or a group it names; or in settings'
       Plugins group, which has no sections. A collection names its section the same way, or stays in Content under
       its group. Neither names the Inbox, and an unknown section is refused. There is no catch-all "Extensions" group;
-    - inbox sources: what waits for the team member in the plugin (`admin.inbox`: `{ id, label, icon, requires,
+    - inbox sources: what waits for the team member in the plugin (`dash.inbox`: `{ id, label, icon, requires,
       count, items, to }`), beside its sidebar entry, which stays in its own section. `count` and `items` are the
       plugin's routes, answering `{ count }` and `{ items: [{ id, title, detail?, at, to }] }` (newest first, at most
       20, each `to` one of the plugin's pages); `to` is its screen with all of it. Core's features declare theirs the
@@ -140,7 +140,7 @@ owning a part of another.
       items by time with a filter per source and a link to each one's screen, and the top bar's bell names the
       sources with a count. Only what can wait for someone is a source: a list of what is coming (today's bookings)
       stays on its own screen;
-    - search sources: what the admin's search (Ctrl+K) finds in the plugin as the team member types (`admin.search`:
+    - search sources: what the dash's search (Ctrl+K) finds in the plugin as the team member types (`dash.search`:
       `{ id, label, icon, requires, route }`). `route` is one of the plugin's routes, asked with `?q=` (two characters
       or more) and answering `{ items: [{ id, title, detail?, to }] }` (best first, at most 5, each `to` one of the
       plugin's pages). Each source is a group of its own; one that answers after 1.5 seconds is left out and one that
@@ -152,7 +152,7 @@ owning a part of another.
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API
       with the team member's rights; only core's collections and the plugin's own (see Revisit when);
     - settings sections on the plugin's settings page, after its settings form. Labels are translation keys or plain text.
-    - **The layout rules of the admin's pages**, for core's screens and the plugins' alike. Page width: a page's content
+    - **The layout rules of the dash's pages**, for core's screens and the plugins' alike. Page width: a page's content
       fills the sheet at its full width, on every screen, with the shell's padding and no centred column; lists, tables,
       the dashboard and the website editor fill it, and modals and slide-overs keep their own widths, being no pages.
       Forms and settings: their fields and cards flow into columns that fill the width (tracks of at least 22rem, so
@@ -164,11 +164,11 @@ owning a part of another.
       Plugin pages follow the same rules through the SDK's parts (the host's `DashFormGrid` and field forms, point
       16), not through widths of their own; a plugin screen sets no maximum width on its page. Core's screens follow
       the rules; the official plugins' own pages move to them in their own repositories.
-    - **The admin's themes.** A theme is data, never CSS: named values (colour mode, accent, the ground in light,
+    - **The dash's themes.** A theme is data, never CSS: named values (colour mode, accent, the ground in light,
       corners, density, labels, sidebar, active section, cards) checked by one schema in the kernel that the server
-      and the admin share. Saving refuses a theme with a pair under 4.5:1 contrast, in light and in dark, and names
+      and the dash share. Saving refuses a theme with a pair under 4.5:1 contrast, in light and in dark, and names
       the pair (text, muted text and the button label on the sheet and on the ground, and the accent on both);
-      dark derives its accent from the one chosen, lightening the same hue as far as it needs. The admin applies the
+      dark derives its accent from the one chosen, lightening the same hue as far as it needs. The dash applies the
       theme at runtime as `--ui-*` and `--shade-*` variables and a few data attributes, with no rebuild. The
       presets (Sheet, Quiet, Console, Layered, Signal, Rail) ship with core as data. Own beats the team's default,
       which beats the preset, each level a whole theme; a team member sets their own, and the team's default needs
@@ -187,11 +187,11 @@ owning a part of another.
     parts of trusted plugins that are on, past the session routes' origin check, 16 KB at most, 30 per account in ten
     minutes, an overflow group past 50 an hour.
     Errors outside Vue are not caught by it. The error log's side is [0018](0018-errors-alerts-and-security-testing.md).
-16. **Field forms and admin patterns as host components.** The admin host lists what plugins' screens build forms with
+16. **Field forms and dash patterns as host components.** The admin host lists what plugins' screens build forms with
     (the form from field descriptors, the field renderer, every field kind's editor), part of the contract and checked
-    against the admin. The admin's layout and data patterns are host components too (18 November 2026), built from Nuxt
+    against the admin. The dash's layout and data patterns are host components too (18 November 2026), built from Nuxt
     UI and the theme only; Nuxt UI's own components stay what plugins build everything else with, unwrapped. The one
-    exception is the top bar (27 November 2026): every screen, a plugin's too, starts with the admin's, so where a
+    exception is the top bar (27 November 2026): every screen, a plugin's too, starts with the dash's, so where a
     screen is, search, what waits and the site are the same on each; none draws Nuxt UI's navbar itself, and
     `shade-plugin build` refuses a page that does or has no top bar. A full-screen page brings its own header instead.
     A screen whose address doesn't say what is above it names that screen itself. On a phone the bar keeps the back
@@ -202,17 +202,17 @@ owning a part of another.
        tokens (`shade-brand`).
     2. It is accessible as a whole: every chart has a table or text summary, every status a word beside its colour, and
        it works by keyboard and at 375 px.
-    3. It ships with the screen that first needs it, is shown in each state in the admin's gallery (development only), and is experimental
-       until a different plugin's screen uses it (the same plugin's widget, or the admin's own field renderer, doesn't
+    3. It ships with the screen that first needs it, is shown in each state in the dash's gallery (development only), and is experimental
+       until a different plugin's screen uses it (the same plugin's widget, or the dash's own field renderer, doesn't
        count); the contact panel list was stable from the start, since two plugins use it.
-17. **Where a package shows is on the consent, for information.** Admin places give no data access the admin code
+17. **Where a package shows is on the consent, for information.** Admin places give no data access the dash code
     didn't have, but a widget runs in every eligible team member's session. So the build writes the places into the package, covered by its signature or approval hash,
-    the consent lists them under "Where it shows in the admin" and marks new ones without asking, and at
+    the consent lists them under "Where it shows in the dash" and marks new ones without asking, and at
     start a package that shows in more places than its list is left out ([0011](0011-trusted-and-untrusted-modules.md)).
 18. **A package's stylesheet applies to its own markup only.** The build puts every rule under the plugin's root
     element, which wraps its pages, parts and overlays. Global names (keyframes, fonts, registered properties) must carry
     the plugin's prefix, and any other global at-rule, `@scope` and `@import` are refused, naming the plugin and the rule;
-    Tailwind's own output is exempt. A selector naming what is outside matches nothing. It keeps mistakes off the admin's screens, not a hostile
+    Tailwind's own output is exempt. A selector naming what is outside matches nothing. It keeps mistakes off the dash's screens, not a hostile
     package, whose code can add styles at runtime.
 19. **The rest of the SDK's surface** serves [website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) and others: the content API's part, paths
     and their moves, preview tokens, rebuild, save and publish checks, media users, admin frames, the plugin switch's
@@ -222,7 +222,7 @@ owning a part of another.
     SHADE already runs, checked as an SVG upload is (experimental). Page shapes and the theme are the kit's and the website plugin's, not the SDK's.
     The testing names that went with the website may go before 0.1.0 (point 6).
 20. **Untrusted plugins get none of points 10 to 18 and 22.** No `requires`, `shares`, `uses` or `dash` part; they keep
-    admin pages described with fields, for admins only, and declare their capabilities as server packages do
+    dash pages described with fields, for admins only, and declare their capabilities as server packages do
     ([0011](0011-trusted-and-untrusted-modules.md)). They may contribute (point 21), never accept.
 21. **Contributions: data one plugin hands another, never a requirement** (Dimitri, 29 October 2026: keep core out). A
     plugin declares data per receiver and key, plain JSON of at most 256 KB in all; a trusted receiver declares a schema
@@ -235,7 +235,7 @@ owning a part of another.
     - (Built 18 November 2026.) A contributed starter may ask for one item (point 26); a receiver may accept panels for
       its own screens the same way (point 27).
 22. **Dashboard cards** (Dimitri, 11 November 2026). The dashboard is a layout of cards each team member may arrange;
-    the plugins' part stays the admin's widgets (point 12).
+    the plugins' part stays the dash's widgets (point 12).
     1. **Everything on it is a card**, core's and the plugins': an id, a label and description, its sizes and default
        size, whether it is in the default layout, its `requires`, optional settings (fields; core's take none). Each shows only to a
        team member who may open what it shows. Core's are the greeting with quick actions and **Edited lately**: the ten
@@ -343,7 +343,7 @@ owning a part of another.
   unreviewed. A plugin that works with two majors of another is released once for each.
 - **The SDK carrying a copy of core's files**: about 360 files, drifting from core's own.
 - **Listing nothing on the consent for admin places**: listing shows an admin that a widget runs on every dashboard.
-- **A sub-layer for plugin CSS**: the admin's own utilities beat every rule of its sub-layers, and unscoped `<style>`
+- **A sub-layer for plugin CSS**: the dash's own utilities beat every rule of its sub-layers, and unscoped `<style>`
   blocks still applied everywhere.
 - **Panels beside another plugin's collections without `requires`**: a panel would read data its plugin was never given.
 - **A workspace range or a bare range without an owned scope** for a new plugin's SDK: dependency confusion on the public
@@ -398,18 +398,18 @@ owning a part of another.
 | A panel changing an entry with more than the team member's rights | Saving goes through the API as the team member | e2e `slots.spec.ts`: "puts its panel beside the form editor: it reads the entry, and changes it only through the API" |
 | A part's file reaching outside the plugin's folder at build | `.vue` inside the folder only | `dash-parts.test.ts`: "refuses ids that are not kebab-case or come twice, sizes it does not know, and files outside the plugin's folder" |
 | One failing plugin breaking the dashboard, the editor or a settings page | Own error boundary and `Suspense` per part | e2e `slots.spec.ts`: "shows an admin the plugin's cards, and a widget that throws leaves the dashboard working, its error in the log", "puts its panel beside the form editor: …", "gives an admin its settings section on the plugin's settings page" |
-| A team member's text quoted in admins' alert emails as a plugin's error | Reports marked `reported: 'browser'`, counted, never quoted | `alerts.test.ts`: "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors" |
+| A team member's text quoted in admins' alert emails as a plugin's error | Reports marked `reported: 'browser'`, counted, never quoted | `alerts.test.ts`: "never quotes what an editor's browser reports of a module's dash part, and still quotes the module's server errors" |
 | A report hiding a plugin's server error or reopening it | The fingerprint includes the part | `shade/test/modules/errors/errors/server/errors.test.ts`: "keeps a report apart from the plugin's server-side groups …" |
 | Reports made up for a plugin that is off | `pluginHasAdminPart` knows enabled plugins' parts only | `dash-parts.test.ts`: "knows the loaded plugins' widgets, panels and settings sections, and nothing else" |
 | Flooding the error log or the inboxes with made-up reports | Signed-in team members only, 30 per account in ten minutes, 16 KB, an overflow group past 50 an hour | `errors.test.ts`: "takes reports from signed-in editors only …", "counts made-up errors past the hourly limit in one overflow group …"; `apps/api/test/http/controllers/errors.module-parts.test.ts`: "refuses anyone not signed in …", "takes at most 16 KB, and 30 reports per account in ten minutes" |
 | Another site sending reports with a team member's cookie | The session routes' origin check | `errors.module-parts.test.ts`: "refuses a report another site's page sends, before anything is read" |
 | A report carrying personal data | Only the error, part and path without query | `errors.test.ts`: "records a failing widget as the plugin's error …" |
-| A package's stylesheet restyling the admin | Every rule under the plugin's root; markup inside `PluginScope` | `scope-css.test.ts`: "puts every style rule under the plugin's root, …"; `package.test.ts`: "compiles dashboard widgets, entry panels and settings sections like pages …"; e2e `slots.spec.ts`: "applies a package's stylesheet to the plugin's own markup only, …" |
+| A package's stylesheet restyling the dash | Every rule under the plugin's root; markup inside `PluginScope` | `scope-css.test.ts`: "puts every style rule under the plugin's root, …"; `package.test.ts`: "compiles dashboard widgets, entry panels and settings sections like pages …"; e2e `slots.spec.ts`: "applies a package's stylesheet to the plugin's own markup only, …" |
 | A stylesheet reaching past the scoping (`@scope (body)`, `@import`, `@keyframes spin`) | The build refuses them; Tailwind's own output exempt | `scope-css.test.ts`: "refuses @scope and @import, …", "refuses a global name without the plugin's prefix …", "takes Tailwind's own keyframes and registered properties …"; `package.test.ts`: "builds Tailwind's own keyframes, and refuses a global name of the plugin's own without its prefix" |
-| A link, page or badge resolving outside the plugin's paths, or texts read from outside its folder | `dashPathProblem`; `locales` inside the folder | `dash-parts.test.ts`: "keeps pages and sidebar entries under the plugin's own paths", "reads the plugin's admin texts from a folder inside its own" |
-| An untrusted plugin putting code into the admin | The admin manifest part accepts no untrusted plugins | `dash-parts.test.ts`: "leaves admin parts to plugins with full access …" |
-| An update quietly adding admin parts | Listed for information, signed, checked at start | `dash-parts.test.ts`: "asks no new consent …"; `packages.test.ts`: "lists where an update shows in the admin for information …", "lists where it shows in the admin, and finds the places its signed list leaves out"; `apps/api/test/installed/module-packages.test.ts`: "refuses a package whose manifest shows in more places of the admin than its signed list says" |
-| A host component a plugin's screens rely on missing from the admin | The admin is checked against `ADMIN_HOST_COMPONENTS` | `apps/dash/test/app/module-host.test.ts`: "has every component it promises plugins' forms, among them every field kind's editor" |
+| A link, page or badge resolving outside the plugin's paths, or texts read from outside its folder | `dashPathProblem`; `locales` inside the folder | `dash-parts.test.ts`: "keeps pages and sidebar entries under the plugin's own paths", "reads the module's dash texts from a folder inside its own" |
+| An untrusted plugin putting code into the dash | The dash manifest part accepts no untrusted plugins | `dash-parts.test.ts`: "leaves dash parts to modules with full access …" |
+| An update quietly adding dash parts | Listed for information, signed, checked at start | `dash-parts.test.ts`: "asks no new consent …"; `packages.test.ts`: "lists where an update shows in the dash for information …", "lists where it shows in the dash, and finds the places its signed list leaves out"; `apps/api/test/installed/module-packages.test.ts`: "refuses a package whose manifest shows in more places of the dash than its signed list says" |
+| A host component a plugin's screens rely on missing from the dash | The dash is checked against `ADMIN_HOST_COMPONENTS` | `apps/dash/test/app/module-host.test.ts`: "has every component it promises plugins' forms, among them every field kind's editor" |
 | A contribution carrying code, filling memory, or reaching a plugin that is off | Plain JSON only, 256 KB at most, checked at load; counted only while both plugins are on | `shade/test/kernel/modules/contributions.test.ts`: "checks a manifest's contributions on their own …"; `shade/test/modules/packages/packages/server/contributions.test.ts`: "hands the receiver what trusted and untrusted plugins that are on give it, …" |
 | A receiver changing its schema and stopping SHADE from starting, or taking what doesn't fit | Parsed by the receiver's schema when read; what doesn't fit is left out with why | `shade/test/kernel/modules/contributions.test.ts`: "leaves out what doesn't fit the receiver's schema, saying why, and keeps the rest" |
 | A team member reading or changing another's dashboard layout (point 22) | A layout is read and written by the signed-in member's own id only | `shade/test/modules/dash-shell/dashboard/server/dashboard.test.ts`: "never shows another member's layout" |
@@ -417,7 +417,7 @@ owning a part of another.
 | A team member setting everyone's dashboard (point 22) | The default needs `settings.update`, to save and to reset; audited | `dashboard.test.ts`: "needs settings.update for the default, which editors without a layout of their own then see", "resets the default, audited" |
 | A layout storing settings a card does not take, or growing without end (point 22) | Each card's settings checked against its own fields, none on a core card; at most 24 cards, ids `<plugin>:<card>` | `dashboard.test.ts`: "checks an installed plugin widget's settings against its fields, and keeps those of plugins that are not installed", "refuses settings on a core card", "refuses more than 24 cards and bad card ids" |
 | A layout showing a team member a card they may not see (point 22) | Cards are named by id; only those the admin gets for this member render (`requires`, the API's parts per role) | `dash-parts.test.ts`: "hands every signed-in editor the widgets and panels, and settings sections to admins only"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |
-| A plugin's card breaking the dashboard (point 22) | Each in `PluginPart`'s boundary, like every admin part (point 15) | e2e `slots.spec.ts`: "shows an admin the plugin's cards, and a widget that throws leaves the dashboard working, its error in the log" |
+| A plugin's card breaking the dashboard (point 22) | Each in `PluginPart`'s boundary, like every dash part (point 15) | e2e `slots.spec.ts`: "shows an admin the plugin's cards, and a widget that throws leaves the dashboard working, its error in the log" |
 | A visitor learns whether an address is known (enumeration) | `findOrAddContact` answers the same either way and public routes never return a contact | To be built |
 | Someone types another person's address and sees their orders or bookings | Data of a contact shows to a visitor only through a confirmed address or the linked account; an unconfirmed contact links to no account | To be built |
 | A plugin reads what another plugin keeps about a contact | The contact holds no plugin data; each plugin reads only its own tables; the People screen checks each plugin's read action | To be built |
@@ -428,7 +428,7 @@ owning a part of another.
 ## What this is not
 A sandbox. A trusted plugin runs in the API's process and can do anything it can ([0011](0011-trusted-and-untrusted-modules.md)).
 The SDK and its contract keep honest code from reaching too far by accident and working across versions; they do not
-stop code that sets out to do more. A plugin's admin code runs with the team member's session; the error boundary keeps
+stop code that sets out to do more. A plugin's dash code runs with the team member's session; the error boundary keeps
 a failing part from breaking a screen, not a hostile one from doing what the team member may do.
 
 ## Revisit when

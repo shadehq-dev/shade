@@ -23,7 +23,7 @@ Check, in this order:
    (renames in place, no conversion of rows, no test on data; decision 0004 point 6); a new feature or controller is placed in
    `scripts/e2e-affected.mjs`.
 5. **Names and words**: the glossary's words (actions vs abilities, trusted/untrusted, team vs users); SDK names changed
-   in `module-sdk/contract.json` with a release note; admin texts through `t()` with both `en` and `nl`; SHADE's wording
+   in `module-sdk/contract.json` with a release note; dash texts through `t()` with both `en` and `nl`; SHADE's wording
    rule in texts and docs.
 6. **Docs**: the feature's `README.md` updated in the same change; a change to what users can do needs a paired
    shade-docs pull request; records amended with a dated History line.
