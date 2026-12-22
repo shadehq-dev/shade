@@ -27,7 +27,8 @@ import { changelogBetween } from '../shared/changelog.ts'
 import { DASH_STYLE_PATH, dashModulePath, type ModulePackageDash, type ModulePackageSite } from '../shared/dash-host.ts'
 import { dashPartsView, dashPlacesBeyond, dashPlacesOf, ModuleDashPlaces, sidebarEntriesOf } from '../shared/dash-parts.ts'
 import { InstallModulePackageConsent, InstallModulePackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
-import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary } from '../shared/packages.ts'
+import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary, type ResolvedModulePackage } from '../shared/packages.ts'
+import { hashContent, resolvePackage, storeFiles } from './file-store.ts'
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshInstalledModuleSwitch } from './modules.ts'
@@ -35,7 +36,7 @@ import { turnOffModule } from './turn-off.ts'
 import { signatureOf, type TrustedModuleKey } from './signatures.ts'
 import { currentRevocations } from './revocations.ts'
 import { moduleApprovals } from './approvals.sql.ts'
-import { instanceRestarts, modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
+import { instanceRestarts, moduleFiles, modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import { customRolesChanged, removeModuleRoles, teamMemberNames } from '../../../team/team/server/index.ts'
 import { modules as modulesTable } from './modules.sql.ts'
 import { untrustedModules } from './untrusted.sql.ts'
@@ -121,7 +122,7 @@ export interface ApprovalsForTrust {
  * key, or approved for exactly this hash while approvals are on); a package installed by an approval (`approvalId`)
  * that no longer holds is left out for its approval (`approval`), saying what lapsed.
  */
-export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
+export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey[], approved: ApprovalsForTrust = { approvals: [], approvalsOn: false }, approvalId: string | null = null, options: { later?: boolean, moduleMjs?: string, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): { pkg: ModulePackageFile, trust: Extract<ModuleTrust, { level: 'trusted' }>, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
   const parsed = ModulePackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const whole = file as Record<string, unknown>
@@ -130,7 +131,7 @@ export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey
   if (revocations.packages.includes(packageHash(whole))) {
     return { reason: 'revoked', error: forbidden({ key: 'packages.errors.revokedHash' }, 'This package is revoked: its hash is on the revocation list') }
   }
-  const trust = trustOf({ format: 2, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
+  const trust = trustOf({ format: 3, file: whole, trustedKeys: trusted, releaseKeys: options.releaseKeys ?? [], revocations, approvals: approved.approvals, approvalsOn: approved.approvalsOn, devFolder: null })
   const problems = packageProblems(file, options)
   // A package claiming trust is refused for that first, whoever signed or approved it.
   if ('error' in problems && problems.reason === 'invalid') return problems
@@ -166,7 +167,7 @@ function approvalLapsed(file: Record<string, unknown>, approved: ApprovalsForTru
  * no trust itself, made for this SHADE, importing only what SHADE shares. Approving checks the same as signing (decision
  * 0011 point 6).
  */
-export function packageProblems(file: unknown, options: { later?: boolean } = {}): { pkg: ModulePackageFile, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
+export function packageProblems(file: unknown, options: { later?: boolean, moduleMjs?: string } = {}): { pkg: ModulePackageFile, later?: true } | { reason: ModulePackageLeftOutReason, error: ShadeError } {
   const parsed = ModulePackageFile.safeParse(file)
   if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const pkg = parsed.data
@@ -183,9 +184,12 @@ export function packageProblems(file: unknown, options: { later?: boolean } = {}
     if (options.later && onlyLaterThan(pkg.shade, SHADE_VERSION)) return { pkg, later: true }
     return { reason: 'shade', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
-  const foreign = importedModules(pkg.files['module.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
-  if (foreign.length) {
-    return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.module.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
+  // The import check reads module.mjs: provided by the caller (the upload has the bytes, start resolves them).
+  if (options.moduleMjs !== undefined) {
+    const foreign = importedModules(options.moduleMjs).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
+    if (foreign.length) {
+      return { reason: 'modules', error: validation(INVALID_INPUT, 'Invalid input', [{ path: 'files.module.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
+    }
   }
   return { pkg }
 }
@@ -537,9 +541,11 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
  * goes, since it was consented to against the version replaced. A package made for a later SHADE (`staged`) is stored
  * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
-export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
-  const { pkg, file, signedBy, official = false, approvalId, accepted, alongside, staged } = input
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, fileContents: ReadonlyMap<string, Buffer>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
+  const { pkg, file, fileContents, signedBy, official = false, approvalId, accepted, alongside, staged } = input
   const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged }, official)
+  // Store the file bytes in module_files, keyed by their content hash; identical files across packages share one row.
+  await storeFiles(tx, fileContents)
   // The signer the package was installed under (decision 0019 point 6.1; question 2 of the RS6 split): the release key
   // makes it "official", an approval "approved", else the operator key's name — so the label stays true after a key is
   // added or removed.
@@ -722,19 +728,30 @@ export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
  * the API can say why, in its log and on the Modules screen (listModulePackages). An approved package whose approval no
  * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
  */
-export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): Promise<{ packages: ModulePackageFile[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
+export async function modulePackagesForStart(ctx: DataContext, trusted: readonly TrustedModuleKey[], options: { approvalsOn?: boolean, releaseKeys?: readonly ReleaseKey[], revocations?: { keys: readonly string[], packages: readonly string[] } } = {}): Promise<{ packages: ResolvedModulePackage[], skipped: ({ name: string } & ModulePackageLeftOut)[], trust: Record<string, ModuleTrust> }> {
   const rows = await db(ctx).select().from(modulePackages).orderBy(modulePackages.name)
   const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db(ctx)), approvalsOn: options.approvalsOn ?? false }
-  const packages: ModulePackageFile[] = []
+  const packages: ResolvedModulePackage[] = []
   const skipped: ({ name: string } & ModulePackageLeftOut)[] = []
   const trust: Record<string, ModuleTrust> = {}
   for (const row of rows) {
-    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { releaseKeys: options.releaseKeys ?? [], revocations: options.revocations })
+    // Resolve the files first, so the import check in checkedPackage can read module.mjs.
+    let resolved: ResolvedModulePackage | null = null
+    try {
+      const manifest = ModulePackageFile.parse(row.package)
+      resolved = await resolvePackage(db(ctx), manifest)
+    } catch {
+      // Unparseable manifest or missing files: checkedPackage below says why.
+    }
+    const moduleMjs = resolved?.files['module.mjs']?.toString('utf8')
+    const checked = checkedPackage(row.package, trusted, approved, row.approvalId, { moduleMjs, releaseKeys: options.releaseKeys ?? [], revocations: options.revocations })
     if ('error' in checked) {
       skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
-    } else {
-      packages.push(checked.pkg)
+    } else if (resolved) {
+      packages.push(resolved)
       trust[checked.pkg.name] = checked.trust
+    } else {
+      skipped.push({ name: row.name, version: row.version, reason: 'invalid', detail: 'The package files could not be resolved from storage' })
     }
   }
   return { packages, skipped, trust }
