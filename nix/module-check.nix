@@ -34,7 +34,7 @@ let
     "a host with an instance evaluates" = (builtins.tryEval (evaluate { example = instance { proxy = "caddy"; }; }).system.build.toplevel.drvPath).success;
     "two plain instances on their own ports pass" = refusals {
       example = instance { };
-      other = instance { ports = { admin = 4100; public = 4101; worker = 4102; }; redis.port = 6380; };
+      other = instance { ports = { dash = 4100; public = 4101; worker = 4102; }; redis.port = 6380; };
     } == [ ];
     "a public key list is not a secret" = refusals { example = instance { settings.SHADE_TRUSTED_MODULE_KEYS = "ops=abc"; }; } == [ ];
     "refuses APP_SECRET in settings" = refusedFor "a secret" { example = instance { settings.APP_SECRET = "x"; }; };
@@ -48,8 +48,8 @@ let
     "refuses the owner's address in settings" = refusedFor "set by the module" { example = instance { settings.DATABASE_OWNER_URL = "postgres://x"; }; };
     "refuses a Redis password file in the Nix store" = typeRefuses { example = instance { redis.passwordFile = "${builtins.storeDir}/x-redis"; }; } "example" "redis";
     "refuses a relative secret file" = typeRefuses { example = instance { environmentFile = "secret.env"; }; } "example" "environmentFile";
-    "refuses all beside another role" = refusedFor "stands alone" { example = instance { roles = [ "all" "admin" ]; }; };
-    "refuses an instance without a worker" = refusedFor "has a worker" { example = instance { roles = [ "admin" "public" ]; }; };
+    "refuses all beside another role" = refusedFor "stands alone" { example = instance { roles = [ "all" "dash" ]; }; };
+    "refuses an instance without a worker" = refusedFor "has a worker" { example = instance { roles = [ "dash" "public" ]; }; };
     "refuses two instances on one port" = refusedFor "share a port" { example = instance { }; other = instance { }; };
   };
 

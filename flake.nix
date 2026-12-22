@@ -1,6 +1,6 @@
 # SHADE natively on NixOS (decision 0005 points 3 to 10), experimental in 0.1; the image stays the reference way to run
 # it. One release of this repository gives:
-#   packages.<system>.shade   the built API, admin screens and console commands (nix/package.nix)
+#   packages.<system>.shade   the built API, dash screens and console commands (nix/package.nix)
 #   nixosModules.shade        services.shade.instances.<name> (nix/module.nix)
 #   checks.<system>.nixos     the VM test: one instance with its three roles (nix/test.nix)
 #   checks.<system>.module    the module's own refusals, evaluated without a VM (nix/module-check.nix)

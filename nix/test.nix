@@ -46,22 +46,22 @@ in
     origin = "-H 'Origin: http://localhost:4000' -H 'content-type: application/json'"
 
     machine.start()
-    for role in ["admin", "public", "worker"]:
+    for role in ["dash", "public", "worker"]:
         machine.wait_for_unit(f"shade-example-{role}.service")
-    # Ready once Postgres and Redis answer and the admin's migrations are applied (decision 0004 point 13).
+    # Ready once Postgres and Redis answer and the dash's migrations are applied (decision 0004 point 13).
     for port in [4000, 4001, 4002]:
         machine.wait_until_succeeds(f"curl -fs http://localhost:{port}/health", timeout=600)
 
     with subtest("each service runs as the instance's user, hardened, and no secret is in its unit"):
-        for role in ["admin", "public", "worker"]:
+        for role in ["dash", "public", "worker"]:
             unit = f"shade-example-{role}.service"
             shown = machine.succeed(f"systemctl show {unit} -p User -p ProtectSystem -p PrivateTmp -p NoNewPrivileges -p CapabilityBoundingSet -p MemoryDenyWriteExecute -p MemoryMax")
             for line in ["User=shade-example", "ProtectSystem=strict", "PrivateTmp=yes", "NoNewPrivileges=yes", "CapabilityBoundingSet=\n", "MemoryDenyWriteExecute=no", "MemoryMax=536870912"]:
                 assert line in shown, f"{unit}: expected {line!r} in {shown}"
             machine.fail(f"systemctl cat {unit} | grep -F '${appSecret}'")
         machine.succeed("test \"$(stat -c %U /var/lib/shade/example)\" = shade-example")
-        # The owner's password reaches the admin alone, the backup role's the worker alone (decision 0007 point 9).
-        for role, held in [("admin", "db-owner-password"), ("worker", "db-backup-password")]:
+        # The owner's password reaches the dash alone, the backup role's the worker alone (decision 0007 point 9).
+        for role, held in [("dash", "db-owner-password"), ("worker", "db-backup-password")]:
             machine.succeed(f"systemctl show shade-example-{role}.service -p LoadCredential | grep -F {held}")
         machine.fail("systemctl show shade-example-public.service -p LoadCredential | grep -F db-")
 
