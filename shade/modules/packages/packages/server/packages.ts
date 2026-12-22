@@ -80,8 +80,8 @@ export function importedModules(code: string): string[] {
  * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   an untrusted module of the same name must be removed first (VALIDATION).
  */
-function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[], revocations: { keys: readonly string[], packages: readonly string[] } = { keys: [], packages: [] }): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
-  const checked = checkedPackage(file, trusted, undefined, null, { later: true, releaseKeys, revocations })
+function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], releaseKeys: readonly ReleaseKey[], revocations: { keys: readonly string[], packages: readonly string[] } = { keys: [], packages: [] }, moduleMjs?: string): { pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean } {
+  const checked = checkedPackage(file, trusted, undefined, null, { later: true, moduleMjs, releaseKeys, revocations })
   if ('error' in checked) {
     // The way left for a package nobody signed (decision 0011 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
