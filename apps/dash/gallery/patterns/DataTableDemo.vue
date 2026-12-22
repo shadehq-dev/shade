@@ -34,13 +34,13 @@ const state = ref<'filled' | 'loading' | 'error' | 'empty'>('filled')
       />
     </div>
     <DataTable
+      v-model:page="page"
       :data="state === 'filled' ? rows : []"
       :columns="columns"
       :loading="state === 'loading'"
       :error="state === 'error' ? new Error('Failed to load') : undefined"
       :total="state === 'filled' ? 42 : undefined"
       :per-page="state === 'filled' ? 25 : undefined"
-      v-model:page="page"
       empty-icon="i-lucide-inbox"
       :empty-title="t('gallery.patterns.dataTable.emptyTitle')"
       :empty-description="t('gallery.patterns.dataTable.emptyDescription')"

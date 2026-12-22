@@ -51,7 +51,12 @@ const page = defineModel<number>('page', { default: 1 })
           <slot :name="name" v-bind="slotProps" />
         </template>
       </UTable>
-      <ListPager v-if="total !== undefined && perPage !== undefined" v-model:page="page" :total="total" :per-page="perPage" />
+      <ListPager
+        v-if="total !== undefined && perPage !== undefined"
+        v-model:page="page"
+        :total="total"
+        :per-page="perPage"
+      />
     </template>
   </div>
 </template>
