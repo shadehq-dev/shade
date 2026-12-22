@@ -108,7 +108,7 @@ export async function loadInstalledAndDevModules(
   const atStart: ModulesAtStart = {
     // The Modules screen says why (listModulePackages).
     leftOutPackages: Object.fromEntries([...skipped, ...refused, ...unmet].map(({ name, ...why }) => [name, why])),
-    installedPackages: running.map(({ plugin, pkg, files }) => ({ plugin, pkg, files })),
+    installedPackages: running.map(({ plugin, pkg, files, dir }) => ({ plugin, pkg, files, dir })),
     loadedPackages: Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version])),
     // Their trust, as worked out at this start (decision 0011): signed or approved packages, and a folder replaces a
     // package of the same name.

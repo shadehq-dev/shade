@@ -12,14 +12,15 @@
  * One line per problem, or with `--json` one object on stdout: `{ ok, modules: [{ folder, name, problems }] }`;
  * `name` is null when the folder's module could not be imported, and `problems` then says why.
  *
- * `install` (batch RS6e, offline) installs one signed package from a file — from the mirror's folder or any package
- * file — through the same path a manual upload takes, the consent recorded as the console's; it needs the database.
+ * `install` (batch RS6e, offline) installs one signed package from a `.shade-module` directory — the format
+ * `shade-module build` writes (manifest.json + files/<sha256hex>) — through the same path a manual upload takes,
+ * the consent recorded as the console's; it needs the database.
  * Prints the installed package, or with `--json` `{ installed: true, name, version }`.
  *
  * Exit code: 0 no module has a problem / the package installed, 1 one has / it was refused, or the usage was wrong.
  */
-import { readFile as readFileText } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { readFile as readFileText, readFile } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { configureLog, installModulePackageFromFile } from '@shadestack/core/services'
@@ -29,7 +30,7 @@ import { loadConfig } from '../config.ts'
 import { consoleContext, CONSOLE_ACTOR } from './context.ts'
 import { loadEnvFiles } from '../env-file.ts'
 
-const USAGE = 'usage: module check [<folder>…] [--json]\n       module install <package-file> [--json]'
+const USAGE = 'usage: module check [<folder>…] [--json]\n       module install <package-dir> [--json]'
 
 export interface CheckedModule {
   folder: string
@@ -97,28 +98,28 @@ export async function runModule(argv: string[], deps: ModuleDeps & Partial<Modul
   return ok ? 0 : 1
 }
 
-/** What `module install <file>` needs beyond the shared out/err: the file's text and the install through the upload's path. */
+/** What `module install <file>` needs beyond the shared out/err: the package directory and the install through the upload's path. */
 export interface ModuleInstallDeps {
-  /** Reads and parses the package file. */
-  readFile: (path: string) => Promise<unknown>
+  /** Reads a .shade-module directory: the manifest and each file's bytes by path. */
+  readFile: (path: string) => Promise<{ file: unknown, fileContents: Map<string, Buffer> }>
   /** Installs one package through the same path a manual upload takes; the consent is the console's. */
-  install: (file: unknown) => Promise<{ name: string, version: string }>
+  install: (file: unknown, fileContents: ReadonlyMap<string, Buffer>) => Promise<{ name: string, version: string }>
   out: (line: string) => void
   err: (line: string) => void
 }
 
 /**
- * `module install <file>` (batch RS6e, offline): one signed package from a file — from the mirror's folder or any
- * package file — installed through the same path a manual upload takes, the consent recorded as the console's.
- * Exit code: 0 installed, 1 the file was wrong or the package refused.
+ * `module install <dir>` (batch RS6e, offline): one signed package from a `.shade-module` directory — the format
+ * `shade-module build` writes — installed through the same path a manual upload takes, the consent recorded as
+ * the console's. Exit code: 0 installed, 1 the directory was wrong or the package refused.
  */
 export async function runModuleInstall(given: string[], values: { json?: boolean }, deps: ModuleInstallDeps & Partial<ModuleDeps>): Promise<number> {
   const [file] = given
   if (!file || given.length > 1) {
-    deps.err(`usage: module install <package-file> [--json]\n${USAGE}`)
+    deps.err(`usage: module install <package-dir> [--json]\n${USAGE}`)
     return 1
   }
-  let parsed: unknown
+  let parsed: { file: unknown, fileContents: Map<string, Buffer> }
   try {
     parsed = await deps.readFile(resolve(file))
   } catch (error) {
@@ -126,7 +127,7 @@ export async function runModuleInstall(given: string[], values: { json?: boolean
     return 1
   }
   try {
-    const summary = await deps.install(parsed)
+    const summary = await deps.install(parsed.file, parsed.fileContents)
     if (values.json) deps.out(JSON.stringify({ installed: true, name: summary.name, version: summary.version }))
     else deps.out(`Installed ${summary.name}@${summary.version}. It runs after the next restart.`)
     return 0
@@ -143,18 +144,29 @@ async function main(argv: string[]): Promise<number> {
   return runModule(argv, {
     linked: () => config.devModules,
     check: folder => checkModuleFolder(folder),
-    install: async (file) => {
+    install: async (file, fileContents) => {
       // The console acts as an admin with the image's release keys and the operator's keys, as the API does.
       const url = config.DATABASE_URL
       const db = createDb(url, { max: 1 })
       try {
         const ctx = consoleContext(db, 'module', CONSOLE_ACTOR, { releaseKeys: config.releaseKeys, trustedModuleKeys: config.trustedModuleKeys })
-        return await installModulePackageFromFile(ctx, file)
+        return await installModulePackageFromFile(ctx, file, fileContents)
       } finally {
         await db.$client.end()
       }
     },
-    readFile: async path => JSON.parse(await readFileText(path, 'utf8')) as unknown,
+    readFile: async path => {
+      // A .shade-module directory: manifest.json + files/<sha256hex>, the format `shade-module build` writes.
+      const manifestPath = join(path, 'manifest.json')
+      const manifest = JSON.parse(await readFileText(manifestPath, 'utf8')) as { format: number, files: { path: string, hash: string }[] }
+      if (manifest.format !== 3) throw new Error(`${manifestPath} is not a format 3 server package`)
+      const fileContents = new Map<string, Buffer>()
+      for (const ref of manifest.files) {
+        const content = await readFile(join(path, 'files', ref.hash))
+        fileContents.set(ref.path, content)
+      }
+      return { file: manifest, fileContents }
+    },
     out: line => console.log(line),
     err: line => console.error(line)
   })

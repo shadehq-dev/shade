@@ -16,14 +16,14 @@ import { inspectModulePackage, installModulePackage, type ModulePackageSummary }
  * summary. Errors as the upload's path does (VALIDATION for a package it refuses, CONFLICT for one that fails its
  * check).
  */
-export async function installModulePackageFromFile(ctx: ServiceContext, file: unknown): Promise<ModulePackageSummary> {
+export async function installModulePackageFromFile(ctx: ServiceContext, file: unknown, fileContents: ReadonlyMap<string, Buffer>): Promise<ModulePackageSummary> {
   assertCan(ctx.actor, 'packages.manage')
-  const summary = await inspectModulePackage(ctx, file)
+  const summary = await inspectModulePackage(ctx, file, fileContents)
   return installModulePackage(ctx, file, {
     acceptTrusted: true,
     accepted: {
       capabilities: Object.fromEntries(summary.consent.capabilities.map(item => [item.name, { on: true }])),
       uses: summary.uses
     }
-  })
+  }, fileContents)
 }

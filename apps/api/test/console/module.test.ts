@@ -73,8 +73,8 @@ describe('module install <file> (batch RS6e, offline)', () => {
     const code = await runModule(argv, {
       linked: () => [],
       check: async () => ({ folder: '', name: null, problems: [] }),
-      readFile: async () => ({ kind: 'package' }),
-      install: async () => {
+      readFile: async () => ({ file: { kind: 'package' }, fileContents: new Map() }),
+      install: async (_file: unknown, _fileContents: ReadonlyMap<string, Buffer>) => {
         if (installed instanceof Error) throw installed
         return installed
       },
@@ -104,7 +104,7 @@ describe('module install <file> (batch RS6e, offline)', () => {
       linked: () => [],
       check: async () => ({ folder: '', name: null, problems: [] }),
       readFile: async () => { throw new Error('not JSON') },
-      install: async () => ({ name: 'x', version: '1.0.0' }),
+      install: async (_file: unknown, _fileContents: ReadonlyMap<string, Buffer>) => ({ name: 'x', version: '1.0.0' }),
       out: line => out.push(line),
       err: line => err.push(line)
     })

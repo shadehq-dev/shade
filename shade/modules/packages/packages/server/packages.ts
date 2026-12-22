@@ -36,7 +36,7 @@ import { turnOffModule } from './turn-off.ts'
 import { signatureOf, type TrustedModuleKey } from './signatures.ts'
 import { currentRevocations } from './revocations.ts'
 import { moduleApprovals } from './approvals.sql.ts'
-import { instanceRestarts, moduleFiles, modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
+import { instanceRestarts, modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import { customRolesChanged, removeModuleRoles, teamMemberNames } from '../../../team/team/server/index.ts'
 import { modules as modulesTable } from './modules.sql.ts'
 import { untrustedModules } from './untrusted.sql.ts'
@@ -544,11 +544,11 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
  * goes, since it was consented to against the version replaced. A package made for a later SHADE (`staged`) is stored
  * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
-export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, /** Path → bytes; converted to hash-keyed for module_files. */ fileContents: ReadonlyMap<string, Buffer> | Record<string, Buffer>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, /** Path → bytes; converted to hash-keyed for module_package_files. */ fileContents: ReadonlyMap<string, Buffer> | Record<string, Buffer>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
   const { pkg, file, fileContents, signedBy, official = false, approvalId, accepted, alongside, staged } = input
   const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged }, official)
-  // Store the file bytes in module_files, keyed by their content hash; identical files across packages share one row.
-  // fileContents is keyed by path; contentsByHash converts to the hash keying module_files uses.
+  // Store the file bytes in module_package_files, keyed by their content hash; identical files across packages share one row.
+  // fileContents is keyed by path; contentsByHash converts to the hash keying module_package_files uses.
   await storeFiles(tx, contentsByHash(pkg, fileContents))
   // The signer the package was installed under (decision 0019 point 6.1; question 2 of the RS6 split): the release key
   // makes it "official", an approval "approved", else the operator key's name — so the label stays true after a key is
@@ -826,8 +826,10 @@ export function unlistedDashPlaces(plugin: ShadeModule, pkg: ModulePackageFile):
 export interface LoadedModulePackage {
   plugin: ShadeModule
   pkg: ModulePackageFile
-  /** Path inside the module's folder → the file's bytes, resolved from `module_files` at start. */
+  /** Path inside the module's folder → the file's bytes, resolved from `module_package_files` at start. */
   files: Record<string, Buffer>
+  /** The folder the package was unpacked into at start, for importing module.mjs and serving dash-dist. */
+  dir: string
 }
 
 /** Where the admin fetches a loaded package's files (`modulePackageFile`). */

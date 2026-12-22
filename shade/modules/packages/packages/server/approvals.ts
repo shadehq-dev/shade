@@ -101,6 +101,11 @@ function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts
 /** One change to the server packages at a time. */
 const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'module-packages')
 
+/** A resolved package's files as path → UTF-8 text, for the approval checks that read source. */
+function textFilesOf(files: Record<string, Buffer>): Record<string, string> {
+  return Object.fromEntries(Object.entries(files).map(([path, content]) => [path, content.toString('utf8')]))
+}
+
 /** A pending row's package, checked again as at upload (a stored row is never trusted to still be one). */
 function pendingPackage(row: typeof modulePackagePending.$inferSelect, moduleMjs?: string): ModulePackageFile {
   const checked = packageProblems(row.package, { moduleMjs })
@@ -143,7 +148,7 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     const tx = db(inTx)
     await lockPackages(tx)
     await assertNoUntrustedNamed(tx, pkg.name)
-    // Store the file bytes in module_files, keyed by content hash; the pending row holds the manifest.
+    // Store the file bytes in module_package_files, keyed by content hash; the pending row holds the manifest.
     await storeFiles(tx, contentsByHash(pkg, fileContents))
     const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(modulePackagePending).values({ name: pkg.name, ...values })
@@ -158,7 +163,7 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     return stored!
   })
   const resolved = await resolvePackage(db(ctx), pkg)
-  return pendingView(db(ctx), row, approvalChecks(row.package, SHIPPED_ADVISORIES, resolved.files['module.mjs']?.toString('utf8') ?? ''))
+  return pendingView(db(ctx), row, approvalChecks(row.package, SHIPPED_ADVISORIES, textFilesOf(resolved.files)))
 }
 
 async function pendingView(db: DbOrTx, row: typeof modulePackagePending.$inferSelect, checks: ApprovalChecks): Promise<PendingApproval> {
@@ -181,7 +186,7 @@ export async function listPendingApprovals(ctx: ServiceContext, setting: Approva
   return Promise.all(rows.map(async (row) => {
     const pkg = ModulePackageFile.parse(row.package)
     const resolved = await resolvePackage(db(ctx), pkg)
-    const checks = approvalChecks(row.package, SHIPPED_ADVISORIES, resolved.files['module.mjs']?.toString('utf8') ?? '')
+    const checks = approvalChecks(row.package, SHIPPED_ADVISORIES, textFilesOf(resolved.files))
     return { ...await pendingView(db(ctx), row, checks), checks }
   }))
 }
@@ -210,7 +215,7 @@ export async function approvalReview(ctx: ServiceContext, setting: ApprovalSetti
   if (!row) throw notFound({ key: 'packages.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
   const pendingPkg = ModulePackageFile.parse(row.package)
   const resolved = await resolvePackage(db(ctx), pendingPkg)
-  const checks = approvalChecks(row.package, advisories, resolved.files['module.mjs']?.toString('utf8') ?? '')
+  const checks = approvalChecks(row.package, advisories, textFilesOf(resolved.files))
   let summary: ModulePackageSummary | null = null
   const problems: string[] = []
   try {
@@ -319,7 +324,7 @@ export async function approveModulePackage(ctx: ServiceContext, setting: Approva
   const waitingPkg = ModulePackageFile.parse(waiting.package)
   const waitingResolved = await resolvePackage(db(ctx), waitingPkg)
   const waitingModuleMjs = waitingResolved.files['module.mjs']?.toString('utf8') ?? ''
-  const checks = approvalChecks(waiting.package, SHIPPED_ADVISORIES, waitingModuleMjs)
+  const checks = approvalChecks(waiting.package, SHIPPED_ADVISORIES, textFilesOf(waitingResolved.files))
   const unread = checks.findings.filter(finding => !acknowledged.includes(finding.id))
   if (unread.length) throw validation({ key: 'packages.errors.acknowledgeFindings' }, 'Acknowledge every finding of the checks', unread.map(finding => ({ path: 'acknowledged', message: `Not acknowledged: ${finding.id}` })))
   // The consent and what it builds on, before the ticket is taken (read only; checked again under the lock): a consent

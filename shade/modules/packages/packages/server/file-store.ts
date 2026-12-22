@@ -3,53 +3,53 @@ import { inArray } from 'drizzle-orm'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { validation } from '../../../../kernel/errors.ts'
 import type { ModulePackageFile, ResolvedModulePackage } from '../shared/packages.ts'
-import { moduleFiles } from './packages.sql.ts'
+import { modulePackageFiles } from './packages.sql.ts'
 
 /*
  * Content-addressable file storage for server packages (format 3): every file's bytes are stored once in
- * `module_files`, keyed by their SHA-256. The manifest in `module_packages` names the hashes; this module stores,
+ * `module_package_files`, keyed by their SHA-256. The manifest in `module_packages` names the hashes; this module stores,
  * fetches and verifies the bytes. Identical files across packages and versions share one row, and an update writes
  * only what changed.
  */
 
-/** The SHA-256 of `content`, as 64 lowercase hex characters: the key `module_files` and the manifest use. */
+/** The SHA-256 of `content`, as 64 lowercase hex characters: the key `module_package_files` and the manifest use. */
 export function hashContent(content: Buffer): string {
   return createHash('sha256').update(content).digest('hex')
 }
 
 /**
- * Stores each file's bytes in `module_files`, keyed by hash; a hash already there is left as it is (same bytes, same
+ * Stores each file's bytes in `module_package_files`, keyed by hash; a hash already there is left as it is (same bytes, same
  * hash). Inside the caller's transaction. Returns the hashes written (the ones that were not there yet).
  */
 export async function storeFiles(tx: DbOrTx, files: ReadonlyMap<string, Buffer>): Promise<string[]> {
   const written: string[] = []
   for (const [hash, content] of files) {
-    const inserted = await tx.insert(moduleFiles).values({ hash, content, size: content.length })
-      .onConflictDoNothing().returning({ hash: moduleFiles.hash })
+    const inserted = await tx.insert(modulePackageFiles).values({ hash, content, size: content.length })
+      .onConflictDoNothing().returning({ hash: modulePackageFiles.hash })
     if (inserted.length) written.push(hash)
   }
   return written
 }
 
-/** The hashes of `hashes` that are not in `module_files` yet: what an upload still has to send. */
+/** The hashes of `hashes` that are not in `module_package_files` yet: what an upload still has to send. */
 export async function missingHashes(db: DbOrTx, hashes: readonly string[]): Promise<string[]> {
   if (!hashes.length) return []
-  const rows = await db.select({ hash: moduleFiles.hash }).from(moduleFiles).where(inArray(moduleFiles.hash, [...hashes]))
+  const rows = await db.select({ hash: modulePackageFiles.hash }).from(modulePackageFiles).where(inArray(modulePackageFiles.hash, [...hashes]))
   const present = new Set(rows.map(row => row.hash))
   return hashes.filter(hash => !present.has(hash))
 }
 
-/** The bytes of every hash in `hashes`, by hash; a hash not in `module_files` is absent from the map. */
+/** The bytes of every hash in `hashes`, by hash; a hash not in `module_package_files` is absent from the map. */
 export async function fetchFiles(db: DbOrTx, hashes: readonly string[]): Promise<Map<string, Buffer>> {
   const result = new Map<string, Buffer>()
   if (!hashes.length) return result
-  const rows = await db.select({ hash: moduleFiles.hash, content: moduleFiles.content }).from(moduleFiles).where(inArray(moduleFiles.hash, [...hashes]))
+  const rows = await db.select({ hash: modulePackageFiles.hash, content: modulePackageFiles.content }).from(modulePackageFiles).where(inArray(modulePackageFiles.hash, [...hashes]))
   for (const row of rows) result.set(row.hash, row.content)
   return result
 }
 
 /**
- * Resolves a manifest to its files: fetches every file's bytes from `module_files` and verifies each against the
+ * Resolves a manifest to its files: fetches every file's bytes from `module_package_files` and verifies each against the
  * hash the manifest names. VALIDATION when a hash is missing or the bytes do not match: the manifest was stored
  * without its files, or the bytes were changed after storing.
  */
@@ -87,11 +87,12 @@ export function fileEntries(files: ReadonlyMap<string, Buffer>): { path: string,
 }
 
 /**
- * Converts path-keyed file contents to hash-keyed, as `storeFiles` and `module_files` use. Each file ref in the
+ * Converts path-keyed file contents to hash-keyed, as `storeFiles` and `module_package_files` use. Each file ref in the
  * manifest names its path and hash; the bytes are looked up by path and stored under the hash.
  */
 export function contentsByHash(pkg: ModulePackageFile, files: Record<string, Buffer> | ReadonlyMap<string, Buffer>): Map<string, Buffer> {
-  const get = files instanceof Map ? (path: string) => files.get(path) : (path: string) => files[path]
+  const get = (path: string): Buffer | undefined =>
+    files instanceof Map ? files.get(path) : (files as Record<string, Buffer>)[path]
   const result = new Map<string, Buffer>()
   for (const ref of pkg.files) {
     const content = get(ref.path)

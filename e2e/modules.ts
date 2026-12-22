@@ -23,6 +23,8 @@ export interface E2eModule {
   dir: string
   module: ShadeModule
   pkg: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes (format 3: stored in module_package_files). */
+  files: Map<string, Buffer>
 }
 
 /** The module folders to install, from SHADE_E2E_MODULES (comma-separated). */
@@ -40,7 +42,8 @@ export async function packE2eModules(extra: readonly string[] = []): Promise<{ m
   const keys = generateModuleKeys()
   const modules: E2eModule[] = []
   for (const { plugin, dir } of await loadDevModules(folders)) {
-    modules.push({ dir, module: plugin, pkg: signModulePackage(await buildModulePackage(dir), keys.privateKeyPem, 'shade-e2e-modules') })
+    const { manifest, files } = await buildModulePackage(dir)
+    modules.push({ dir, module: plugin, pkg: signModulePackage(manifest, keys.privateKeyPem, 'shade-e2e-modules'), files })
     console.info(`[e2e] installing the ${plugin.name} ${plugin.version} package from ${dir}`)
   }
   return { modules, trustedKey: `shade-e2e-modules=${keys.publicKey}` }
@@ -65,7 +68,13 @@ export async function registerE2eModules(modules: readonly E2eModule[]): Promise
  * them, or those it says yes to).
  */
 export async function installE2eModules(db: Database, modules: readonly E2eModule[], options: { enabled?: boolean | ((name: string) => boolean) } = {}): Promise<void> {
-  for (const { pkg } of modules) {
+  for (const { pkg, files } of modules) {
+    // Store each file's bytes in module_package_files, keyed by content hash (format 3).
+    for (const ref of pkg.files) {
+      const content = files.get(ref.path)
+      if (!content) throw new Error(`E2E module ${pkg.name}: file ${ref.path} is missing from the build`)
+      await db.insert(tables.modulePackageFiles).values({ hash: ref.hash, content, size: content.length }).onConflictDoNothing()
+    }
     await db.insert(tables.modulePackages).values({ name: pkg.name, version: pkg.version, package: pkg as unknown as Record<string, unknown>, signedBy: 'shade-e2e-modules' })
     const enabled = typeof options.enabled === 'function' ? options.enabled(pkg.name) : options.enabled
     if (enabled) await db.insert(tables.modules).values({ name: pkg.name, enabled: true, settings: {} })

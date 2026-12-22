@@ -2,8 +2,20 @@ import { parseInput, validation } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import * as z from 'zod'
 
-/** A JSON body wrapping an uploaded file (a package) that the service checks itself. */
-export const FileBody = z.object({ file: z.unknown() })
+/**
+ * A JSON body wrapping an uploaded server package (format 3): the manifest as `file`, and each file's bytes as
+ * base64 under `files`, keyed by the path the manifest names. The service verifies every hash against the bytes.
+ */
+export const FileBody = z.object({ file: z.unknown(), files: z.record(z.string(), z.string()).optional() })
+
+/** The uploaded package's files as path → bytes, decoded from the base64 the body carries. */
+export function fileContentsOf(upload: { files?: Record<string, string> }): Map<string, Buffer> {
+  const contents = new Map<string, Buffer>()
+  for (const [path, base64] of Object.entries(upload.files ?? {})) {
+    contents.set(path, Buffer.from(base64, 'base64'))
+  }
+  return contents
+}
 
 /** Required route parameter, or VALIDATION when missing. */
 export function param(c: Context, name: string): string {

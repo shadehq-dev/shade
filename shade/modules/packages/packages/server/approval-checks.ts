@@ -130,9 +130,9 @@ export function unscopedRules(css: string, plugin: string): string[] {
  * 7. stylesheet scoped: every rule of `dash-dist/style.css` under the module's own markup.
  * Every finding the admin must acknowledge is in `findings`, with an id that stays the same for the same package.
  */
-export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisories: AdvisoryList, moduleMjs: string): ApprovalChecks {
+export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisories: AdvisoryList, files: Record<string, string>): ApprovalChecks {
   const name = typeof pkg.name === 'string' ? pkg.name : ''
-  const code = moduleMjs
+  const code = files['module.mjs'] ?? ''
   const findings: ApprovalFinding[] = []
 
   const imports = importedModules(code).map(module => ({ module, risky: builtinOf(module) !== null }))

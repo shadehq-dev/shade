@@ -22,7 +22,8 @@ const probe = fileURLToPath(new URL('../../../../testing/fixtures/modules/dev-pr
 
 describe('plugin updates (batch UP2)', () => {
   let test: TestDatabase
-  let pkg: ModulePackage
+  let manifest: ModulePackage
+  let files: Map<string, Buffer>
   const keys = generateModuleKeys()
   const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
   const settings: PackageTrustSettings = { trustedKeys: trusted, approvalsOn: false }
@@ -32,14 +33,16 @@ describe('plugin updates (batch UP2)', () => {
     actor: { id: memberId, role, name: 'Ada' },
     trustedModuleKeys: trusted
   })
-  const signed = (changes: Partial<ModulePackage> = {}) => signModulePackage({ ...pkg, ...changes }, keys.privateKeyPem, 'rg-digital')
+  const signed = (changes: Partial<ModulePackage> = {}) => signModulePackage({ ...manifest, ...changes }, keys.privateKeyPem, 'rg-digital')
   const http: PackageConsentInput = { capabilities: { http: { on: true } } }
   const trusting = (accepted?: PackageConsentInput) => ({ acceptTrusted: true as const, ...(accepted ? { accepted } : {}) })
   const installed = async () => (await test.owner.select({ name: tables.modulePackages.name, version: tables.modulePackages.version }).from(tables.modulePackages).orderBy(tables.modulePackages.name))
   const states = async () => (await test.owner.select({ capability: tables.moduleCapabilities.capability, state: tables.moduleCapabilities.state, agreedBy: tables.moduleCapabilities.agreedBy }).from(tables.moduleCapabilities))
 
   beforeAll(async () => {
-    pkg = await buildModulePackage(probe)
+    const built = await buildModulePackage(probe)
+    manifest = built.manifest
+    files = built.files
   }, 60_000)
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -51,8 +54,8 @@ describe('plugin updates (batch UP2)', () => {
 
   describe('a package made for a later SHADE', () => {
     it('is staged as an update: the installed version stays, and the Modules screen shows what waits for which SHADE', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
-      const summary = await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
+      await installModulePackage(ctx(), signed(), trusting(http), files)
+      const summary = await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting(), files)
       expect(summary).toMatchObject({ staged: true, previousVersion: '0.0.1', version: '0.0.2' })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
       expect((await listModulePackages(ctx(), { 'dev-probe': '0.0.1' }, {}, settings)).packages[0]).toMatchObject({ version: '0.0.1', active: true, staged: { version: '0.0.2', shade: '^99.0.0' } })
@@ -64,13 +67,13 @@ describe('plugin updates (batch UP2)', () => {
     })
 
     it('is refused for a module that is not installed: it is installed once SHADE runs a version it fits', async () => {
-      await expect(installModulePackage(ctx(), signed({ shade: '^99.0.0' }), trusting(http))).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(installModulePackage(ctx(), signed({ shade: '^99.0.0' }), trusting(http), files)).rejects.toMatchObject({ code: 'VALIDATION' })
       expect(await test.owner.$count(tables.moduleStagedPackages)).toBe(0)
     })
 
     it('switches in at the start of a SHADE it fits: the installed version is kept, and what was agreed to is recorded', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
-      await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
+      await installModulePackage(ctx(), signed(), trusting(http), files)
+      await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting(), files)
       // SHADE moved on to a version the staged package fits (its range as the running SHADE reads it).
       await test.owner.execute(sql`update module_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
       expect(await stagedToSwitchIn(test)).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
@@ -82,8 +85,8 @@ describe('plugin updates (batch UP2)', () => {
     })
 
     it('is dropped at the start, saying why, when what was agreed to no longer covers it', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
-      await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
+      await installModulePackage(ctx(), signed(), trusting(http), files)
+      await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting(), files)
       await test.owner.execute(sql`update module_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
       // The installed version's states lost meanwhile: the staged one's http asks again, and nothing agreed to it.
       await test.owner.delete(tables.moduleCapabilities)
@@ -96,11 +99,11 @@ describe('plugin updates (batch UP2)', () => {
     })
 
     it('goes when the module is updated or removed meanwhile: it was agreed to against the version replaced', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
-      await installModulePackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting())
-      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())
+      await installModulePackage(ctx(), signed(), trusting(http), files)
+      await installModulePackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting(), files)
+      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting(), files)
       expect(await test.owner.$count(tables.moduleStagedPackages)).toBe(0)
-      await installModulePackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting())
+      await installModulePackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting(), files)
       await removeModulePackage(ctx(), 'dev-probe')
       expect(await test.owner.$count(tables.moduleStagedPackages)).toBe(0)
       expect(await test.owner.$count(tables.modulePreviousPackages)).toBe(0)
@@ -111,31 +114,31 @@ describe('plugin updates (batch UP2)', () => {
     const helper = () => signed({ name: 'dev-probe-helper', version: '1.0.0', requires: { 'dev-probe': '^0.0.2' } })
 
     it('checks each with the others in place: one may require another\'s new version, installed together', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
+      await installModulePackage(ctx(), signed(), trusting(http), files)
       // Alone, the helper requires a version that is not installed.
-      await expect(inspectModulePackages(ctx(), [helper()])).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('requires dev-probe ^0.0.2') })
-      const summaries = await inspectModulePackages(ctx(), [signed({ version: '0.0.2' }), helper()])
+      await expect(inspectModulePackages(ctx(), [helper()], [files])).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('requires dev-probe ^0.0.2') })
+      const summaries = await inspectModulePackages(ctx(), [signed({ version: '0.0.2' }), helper()], [files, files])
       expect(summaries.map(summary => [summary.name, summary.previousVersion])).toEqual([['dev-probe', '0.0.1'], ['dev-probe-helper', null]])
-      await installModulePackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper(), accepted: http }] })
+      await installModulePackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper(), accepted: http }] }, [files, files])
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }, { name: 'dev-probe-helper', version: '1.0.0' }])
       const audit = await test.owner.select({ summary: tables.auditLog.summary, meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.install'))
       expect(audit.at(-1)).toMatchObject({ summary: 'Installed the dev-probe-helper package 1.0.0 (trusted, signed by rg-digital)', meta: { with: ['dev-probe'] } })
     })
 
     it('stores all or none: one without consent stores nothing, and two of one module are refused', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
-      await expect(installModulePackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper() }] })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await installModulePackage(ctx(), signed(), trusting(http), files)
+      await expect(installModulePackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper() }] }, [files, files])).rejects.toMatchObject({ code: 'VALIDATION' })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
-      await expect(inspectModulePackages(ctx(), [signed({ version: '0.0.2' }), signed({ version: '0.0.3' })])).rejects.toMatchObject({ code: 'VALIDATION', message: 'Two packages of dev-probe in one upload: choose one' })
-      await expect(inspectModulePackages(ctx('editor'), [signed()])).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(inspectModulePackages(ctx(), [signed({ version: '0.0.2' }), signed({ version: '0.0.3' })], [files, files])).rejects.toMatchObject({ code: 'VALIDATION', message: 'Two packages of dev-probe in one upload: choose one' })
+      await expect(inspectModulePackages(ctx('editor'), [signed()], [files])).rejects.toMatchObject({ code: 'FORBIDDEN' })
     })
   })
 
   describe('the kept version', () => {
     /** Installs 0.0.1 and updates it to 0.0.2, which keeps 0.0.1. */
     const updated = async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
-      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())
+      await installModulePackage(ctx(), signed(), trusting(http), files)
+      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting(), files)
     }
 
     it('reads the module again in the request that switches it, which kept what it read before (decision 0019 point 8.3)', async () => {
@@ -174,8 +177,8 @@ describe('plugin updates (batch UP2)', () => {
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: problem })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
       // A kept package that carries that migration fits.
-      const journal = { 'migrations/meta/_journal.json': JSON.stringify({ entries: [{ tag: '0000_x', when: 1700000000000 }] }) }
-      expect(packageJournal(signed({ files: { ...pkg.files, ...journal } }))).toEqual([{ tag: '0000_x', when: 1700000000000 }])
+      const journal = { 'migrations/meta/_journal.json': Buffer.from(JSON.stringify({ entries: [{ tag: '0000_x', when: 1700000000000 }] }), 'utf8') }
+      expect(packageJournal({ ...Object.fromEntries(files), ...journal })).toEqual([{ tag: '0000_x', when: 1700000000000 }])
     })
 
     it('refuses once a data migration of the module ran since the installed version was', async () => {
@@ -204,12 +207,12 @@ describe('plugin updates (batch UP2)', () => {
     })
 
     it('is for admins, and NOT_FOUND without a kept version', async () => {
-      await installModulePackage(ctx(), signed(), trusting(http))
+      await installModulePackage(ctx(), signed(), trusting(http), files)
       await expect(keptPackageSwitch(ctx(), 'dev-probe', settings)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())
+      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting(), files)
       await expect(switchToKeptPackage(ctx('editor'), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'FORBIDDEN' })
       // The same version again keeps what was kept.
-      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting())
+      await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting(), files)
       expect(await test.owner.select({ version: tables.modulePreviousPackages.version }).from(tables.modulePreviousPackages)).toEqual([{ version: '0.0.1' }])
     })
   })

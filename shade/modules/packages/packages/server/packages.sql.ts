@@ -12,8 +12,9 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
  * The bytes of every file of every server package, keyed by their SHA-256 (hex). A file identical across packages
  * and versions is stored once: the manifest in `module_packages` names the hash, this table holds the bytes.
  * Content-addressable, so an update stores only what changed and two modules sharing a file share its row.
+ * (Named `module_package_files`, not `module_files`: the files module keeps its own `module_files` for module data.)
  */
-export const moduleFiles = pgTable('module_files', {
+export const modulePackageFiles = pgTable('module_package_files', {
   /** The SHA-256 of the content, as 64 lowercase hex characters. */
   hash: text('hash').primaryKey(),
   content: bytea('content').notNull(),
@@ -26,13 +27,13 @@ export const moduleFiles = pgTable('module_files', {
  * Server packages of trusted modules (decision 0011): signed by a trusted key or approved by an admin (point 6), loaded
  * by the API at start.
  * `package` is the manifest as it was signed, signature included (format 3: files by content hash, their bytes in
- * `module_files`), so every start checks it again (a key taken out of SHADE_TRUSTED_MODULE_KEYS stops its packages
+ * `module_package_files`), so every start checks it again (a key taken out of SHADE_TRUSTED_MODULE_KEYS stops its packages
  * from loading). Their switch and settings are rows of `modules`.
  */
 export const modulePackages = pgTable('module_packages', {
   name: text('name').primaryKey(),
   version: text('version').notNull(),
-  /** The package manifest (ModulePackageFile, format 3), as signed. File bytes are in `module_files`. */
+  /** The package manifest (ModulePackageFile, format 3), as signed. File bytes are in `module_package_files`. */
   package: jsonb('package').$type<Record<string, unknown>>().notNull(),
   /** The trusted key it was signed with; null for an approved package. */
   signedBy: text('signed_by'),

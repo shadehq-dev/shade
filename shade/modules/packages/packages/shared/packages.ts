@@ -9,7 +9,7 @@ import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabiliti
  * A server package (decision 0011): a manifest, `<name>-<version>.shade-module/manifest.json`, made by
  * `shade-module build` and installed as a trusted module when it is signed by a trusted key or an admin approved it
  * (point 6). Format 3; formats 1 (sandbox, untrusted.ts) and 2 (files inline) are no longer read. Its `files` list
- * mirrors the module's folder by content hash: each file's bytes are stored once in `module_files`, keyed by their
+ * mirrors the module's folder by content hash: each file's bytes are stored once in `module_package_files`, keyed by their
  * SHA-256, so identical files across packages and versions are stored once, and an update sends only what changed.
  * The signature covers the manifest (the hashes, not the bytes); installing verifies each file's hash against it.
  */
@@ -60,7 +60,7 @@ const FileHash = z.string().regex(/^[0-9a-f]{64}$/, 'Use a SHA-256 hash as 64 lo
 /**
  * One file of the package, by content hash: where it goes in the module's folder, the SHA-256 of its bytes (hex), its
  * size in bytes, and whether it is binary (not UTF-8 text: an image, font or other asset). The bytes themselves are
- * stored in `module_files`, keyed by the hash, never inside the manifest: the signature covers the hashes, and
+ * stored in `module_package_files`, keyed by the hash, never inside the manifest: the signature covers the hashes, and
  * installing checks each file's bytes against its hash.
  */
 export const ModulePackageFileRef = z.object({
@@ -71,7 +71,7 @@ export const ModulePackageFileRef = z.object({
 })
 export type ModulePackageFileRef = z.infer<typeof ModulePackageFileRef>
 
-/** A file's bytes as stored in `module_files` and sent over the API. */
+/** A file's bytes as stored in `module_package_files` and sent over the API. */
 export interface ModuleFileContent {
   hash: string
   content: Buffer
@@ -128,7 +128,7 @@ export type ModulePackageFile = z.infer<typeof ModulePackageFile>
 
 /**
  * A package resolved for loading: its manifest and each file's bytes, keyed by path. The API builds this at start
- * from the manifest in `module_packages` and the bytes in `module_files`, verifies every hash, and unpacks it.
+ * from the manifest in `module_packages` and the bytes in `module_package_files`, verifies every hash, and unpacks it.
  */
 export interface ResolvedModulePackage {
   pkg: ModulePackageFile

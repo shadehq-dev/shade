@@ -2,7 +2,7 @@ import { inspectModulePackage, inspectModulePackages, installModulePackage, inst
 import { MAX_PACKAGES_AT_ONCE, MAX_PLUGIN_PACKAGE_BYTES, type InstallModulePackageConsent, type InstallModulePackagesInput, type SwitchKeptPackageInput } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
-import { body, FileBody, param } from '../input.ts'
+import { body, FileBody, fileContentsOf, param } from '../input.ts'
 import { limitBody } from '../middleware/body-limit.ts'
 
 /*
@@ -26,17 +26,33 @@ export const filesLimit = limitBody(MAX_PLUGIN_PACKAGE_BYTES * 2 * MAX_PACKAGES_
 const trustSettings = (c: Ctx): PackageTrustSettings => ({ trustedKeys: c.var.runtime.config.trustedModuleKeys, releaseKeys: c.var.runtime.config.releaseKeys, approvalsOn: c.var.runtime.config.moduleApprovals, revocations: c.var.runtime.revocations() })
 
 /** What installing would do, for the consent screen; nothing is stored. */
-export const check = async (c: Ctx) => c.json(await inspectModulePackage(c.var.ctx, (await body(c, FileBody)).file))
+export const check = async (c: Ctx) => {
+  const upload = await body(c, FileBody)
+  return c.json(await inspectModulePackage(c.var.ctx, upload.file, fileContentsOf(upload)))
+}
 export async function install(c: Ctx) {
-  const { file, ...consent } = await body(c, InstallBody)
-  return c.json(await installModulePackage(c.var.ctx, file, consent as InstallModulePackageConsent), 201)
+  const { file, files, ...consent } = await body(c, InstallBody)
+  return c.json(await installModulePackage(c.var.ctx, file, consent as InstallModulePackageConsent, fileContentsOf({ files })), 201)
 }
 export const index = async (c: Ctx) => c.json(await listModulePackages(c.var.ctx, c.var.runtime.loadedPackages(), c.var.runtime.leftOutPackages(), trustSettings(c)))
 
 /** Several packages under one consent (batch UP2): what installing them would do, then installing them. */
-const FilesBody = z.object({ files: z.array(z.unknown()).min(1).max(MAX_PACKAGES_AT_ONCE) })
-export const checkMany = async (c: Ctx) => c.json(await inspectModulePackages(c.var.ctx, (await body(c, FilesBody)).files))
-export const installMany = async (c: Ctx) => c.json(await installModulePackages(c.var.ctx, await body(c, z.looseObject({})) as InstallModulePackagesInput), 201)
+const FilesBody = z.object({
+  files: z.array(z.object({ file: z.unknown(), files: z.record(z.string(), z.string()).optional() })).min(1).max(MAX_PACKAGES_AT_ONCE)
+})
+export const checkMany = async (c: Ctx) => {
+  const { files } = await body(c, FilesBody)
+  return c.json(await inspectModulePackages(c.var.ctx, files.map(each => each.file), files.map(each => fileContentsOf(each))))
+}
+const InstallManyBody = z.looseObject({
+  packages: z.array(z.looseObject({ file: z.unknown(), files: z.record(z.string(), z.string()).optional(), accepted: z.unknown() })).min(1).max(MAX_PACKAGES_AT_ONCE)
+})
+export const installMany = async (c: Ctx) => {
+  const parsed = await body(c, InstallManyBody)
+  const fileContentsList = parsed.packages.map(each => fileContentsOf(each))
+  const input = { ...parsed, packages: parsed.packages.map(({ files: _files, ...rest }) => rest) } as InstallModulePackagesInput
+  return c.json(await installModulePackages(c.var.ctx, input, fileContentsList), 201)
+}
 
 /** A module's kept version (batch UP2): what switching to it means, then switching. */
 export const kept = async (c: Ctx) => c.json(await keptPackageSwitch(c.var.ctx, param(c, 'name'), trustSettings(c)))

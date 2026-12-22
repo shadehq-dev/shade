@@ -82,3 +82,5 @@ export const presetPath = (id: string): string => `presets/${id}.json`
 export const samplePath = (id: string): string => `sample/${id}.json`
 /** A package's path, relative to the catalogue's address or folder: `<name>-<version>.json` under `packages/`. */
 export const packagePath = (name: string, version: string): string => `packages/${name}-${version}.json`
+/** A package file's bytes, by content hash: `<name>-<version>.files/<sha256hex>` under `packages/` (format 3). */
+export const packageFilePath = (name: string, version: string, hash: string): string => `packages/${name}-${version}.files/${hash}`

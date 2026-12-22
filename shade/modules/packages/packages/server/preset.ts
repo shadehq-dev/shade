@@ -79,15 +79,16 @@ export async function installPreset(ctx: ServiceContext, input: unknown, config:
   const installed: PresetInstallReport['installed'] = []
   // Each package in the list's order, fetched, checked and installed through the upload's path in its own transaction.
   for (const { module, entry } of checked.plan.packages) {
-    const file = await fetchCataloguePackage(source, module.name, module.version!, options.seams) as Record<string, unknown>
+    const { file: rawFile, fileContents } = await fetchCataloguePackage(source, module.name, module.version!, options.seams)
+    const file = rawFile as Record<string, unknown>
     const fail = (problem: string): never => {
       throw conflict({ key: 'packages.errors.presetPackage', params: { plugin: module.name, version: module.version!, problem } }, `The preset's ${module.name}@${module.version} failed its check: ${problem}. Installed before it: ${installed.length ? installed.map(item => `${item.name}@${item.version}`).join(', ') : 'none'}`)
     }
     if (revocations.packages.includes(packageHash(file))) fail('its hash is on the revocation list')
     const result = checkIndexedPackage(file, entry, SHADE_VERSION, releaseKeys)
     if ('problem' in result) fail(result.problem)
-    const summary = await inspectModulePackage(ctx, file)
-    await installModulePackage(ctx, file, { acceptTrusted: true, accepted: acceptedByChoosing(summary) })
+    const summary = await inspectModulePackage(ctx, file, fileContents)
+    await installModulePackage(ctx, file, { acceptTrusted: true, accepted: acceptedByChoosing(summary) }, fileContents)
     installed.push({ name: module.name, version: module.version!, signer: 'ok' in result ? result.signer : entry.signer })
   }
   // The list's modules on, in the list's order (dependencies first, M2's cascade).
