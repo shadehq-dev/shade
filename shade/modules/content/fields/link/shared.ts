@@ -13,7 +13,7 @@ export const linkField: SharedFieldType<LinkField> = {
   kind: 'link',
   component: 'FieldLink',
   translatable: false,
-  schema: (field) => ({
+  schema: field => ({
     value: field.allow
       ? LinkValue.refine(link => field.allow!.includes(link.kind), {
           message: `This field only allows ${field.allow.join(' or ')} links`
