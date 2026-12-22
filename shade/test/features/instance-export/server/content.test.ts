@@ -78,7 +78,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
   it('holds the content and settings, and no person or secret', async () => {
     // People and secrets of every kind.
     const ann = await createTeamMember(cli(), { email: 'ann.voorbeeld@example.org', name: 'Ann Voorbeeld', role: 'admin', password: 'a long enough password' })
-    const token = await createApiToken({ ...context('admin'), actor: { id: ann.id, role: 'admin', name: ann.name } }, { name: 'site build', kind: 'read' })
+    const token = await createApiToken({ ...context('dash'), actor: { id: ann.id, role: 'admin', name: ann.name } }, { name: 'site build', kind: 'read' })
     await insertAccounts(test.db, [{ email: 'bezoeker@example.org', name: 'Bezoeker Voorbeeld' }])
     await test.db.transaction(tx => writeProviderSettings(tx, cli(), 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: SMTP_SECRET }))
     await test.owner.insert(tables.modules).values({ name: 'shop', enabled: true, settings: { currency: 'EUR', apiKey: PLUGIN_SECRET }, secrets: { apiKey: SEALED_PLUGIN_SECRET } })
@@ -92,7 +92,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
 
     const started = await startContentExport(cli())
     expect(started.parts).toEqual({ files: 7 + COLLECTION_FILES.length, collections: probeCollections.length, entries: 1, media: 1, missingMedia: 0, plugins: ['entry-probe', 'shop'] })
-    const [audited] = (await listAudit(context('admin'), { action: 'instance.export' })).items
+    const [audited] = (await listAudit(context('dash'), { action: 'instance.export' })).items
     expect(audited).toMatchObject({ meta: { scope: 'content', bytes: started.bytes, parts: started.parts } })
 
     const tar = await read(started.body)
@@ -126,7 +126,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
   })
 
   it('is the console\'s only', async () => {
-    for (const via of ['admin', 'mcp'] as const) await expect(startContentExport(context(via))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    for (const via of ['dash', 'mcp'] as const) await expect(startContentExport(context(via))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(startContentExport({ ...cli(), actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'CLI' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })

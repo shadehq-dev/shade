@@ -69,7 +69,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   function ctx(actor: Actor | null = null): ServiceContext {
-    return asTestContext({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } })
+    return asTestContext({ db: test.db, actor, via: actor ? 'dash' : 'api', vault, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } })
   }
   const salonCtx = () => asModule(ctx(), 'salon')
   const reminder = (to = 'ann@example.org') => ({ to: { email: to }, subject: 'Je afspraak morgen', text: 'Tot morgen om 10:00.' })

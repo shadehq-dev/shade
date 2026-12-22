@@ -114,7 +114,7 @@ describe('the worker\'s processes', () => {
     return runtime
   }
 
-  const admin = (runtime: Runtime): ServiceContext => ({ ...baseContext(runtime, 'admin'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } })
+  const admin = (runtime: Runtime): ServiceContext => ({ ...baseContext(runtime, 'dash'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } })
   /** The live threads, as `<holder> <module>:<process>`. */
   const live = () => threads.filter(thread => !thread.stopped).map(thread => `${thread.holder} ${thread.spec.plugin}:${thread.spec.process}`).sort()
   const eventually = async (check: () => unknown | Promise<unknown>) => {

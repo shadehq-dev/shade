@@ -24,7 +24,7 @@ describe('the step of a request', () => {
       })
       .use(closeRequestSteps)
       .get('/', async (c) => {
-        const ctx = requestContext(c, 'admin')
+        const ctx = requestContext(c, 'dash')
         kept.push(ctx)
         return c.json({ first: await cache.read(ctx, 'shop', load), again: await cache.read(ctx, 'shop', load) })
       })
@@ -62,7 +62,7 @@ describe('the step of a request', () => {
       })
       .use(closeRequestSteps)
       .get('/', async (c) => {
-        const ctx = requestContext(c, 'admin')
+        const ctx = requestContext(c, 'dash')
         kept.push(ctx)
         await cache.read(ctx, 'shop', load)
         throw new Error('the handler failed')

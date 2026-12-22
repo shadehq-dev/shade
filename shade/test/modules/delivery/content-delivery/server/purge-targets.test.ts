@@ -83,7 +83,7 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     vault
   } as ServiceContext, {
     files: { url: (key: string) => `https://media.example.org/${key}` } as unknown as FilesDriver,

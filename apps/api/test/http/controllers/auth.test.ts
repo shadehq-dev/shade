@@ -119,7 +119,7 @@ describe('password and code sign-in', () => {
     const api = new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
-        c.set('ctx', { db: test.db, actor: null, via: 'admin' } as never)
+        c.set('ctx', { db: test.db, actor: null, via: 'dash' } as never)
         await next()
       })
       .onError(onError)

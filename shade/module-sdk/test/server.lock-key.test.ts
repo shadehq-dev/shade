@@ -26,7 +26,7 @@ describe('lockKey', () => {
   const base = (): ServiceContext => asTestContext({
     db: test.db,
     actor: { id: 'plugin', role: 'package', name: 'package:shop', plugin: 'shop' },
-    via: 'admin',
+    via: 'dash',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
     log,

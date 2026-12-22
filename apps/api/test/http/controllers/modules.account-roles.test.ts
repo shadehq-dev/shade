@@ -102,7 +102,7 @@ describe('account roles on modules’ account routes (decision 0009)', () => {
     return Object.assign(createApp(runtime), { runtime })
   }
   /** An admin on the account's screen, through core's services. */
-  const admin = (api: ReturnType<typeof app>): ServiceContext => ({ ...baseContext(api.runtime, 'admin'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
+  const admin = (api: ReturnType<typeof app>): ServiceContext => ({ ...baseContext(api.runtime, 'dash'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
 
   /** Signs an account up, confirms the address and signs them in: their id and session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<{ id: string, cookie: string }> {

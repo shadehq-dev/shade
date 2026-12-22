@@ -43,7 +43,7 @@ describe('an event’s audit line (RS4c)', () => {
     forgetModuleEvents()
   })
 
-  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: testActor('admin', 'CLI'), via: 'admin', log } as unknown as ServiceContext, 'probe')
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: testActor('admin', 'CLI'), via: 'dash', log } as unknown as ServiceContext, 'probe')
   const parcel = { type: 'parcel', id: 'P-1' }
   const auditRows = () => test.owner.select().from(tables.auditLog)
 
@@ -102,7 +102,7 @@ describe('an event’s audit line (RS4c)', () => {
   })
 
   it('still refuses an audit entry outside a transaction, and a malformed line action', async () => {
-    await expect(recordAudit(testContext(test.db), { actor: null, via: 'admin' }, { action: 'probe.parcel.kept', targetType: 'parcel', summary: 'Kept' })).rejects.toThrow('outside a transaction')
+    await expect(recordAudit(testContext(test.db), { actor: null, via: 'dash' }, { action: 'probe.parcel.kept', targetType: 'parcel', summary: 'Kept' })).rejects.toThrow('outside a transaction')
     defineEvent({
       name: 'probe.parcel.bad',
       source: 'probe',

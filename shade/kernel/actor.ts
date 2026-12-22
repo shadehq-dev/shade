@@ -40,7 +40,7 @@ export function teamMemberIdOf(ctx: { actor?: { id: string } | null }): string |
 }
 
 /** Which surface a call came through. Stored on audit entries. */
-export const Via = z.enum(['admin', 'api', 'mcp', 'cli'])
+export const Via = z.enum(['dash', 'api', 'mcp', 'cli'])
 export type Via = z.infer<typeof Via>
 
 /** A custom role's key (decision 0010): `blog-editor`. */

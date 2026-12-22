@@ -97,7 +97,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
-  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault } as ServiceContext)
+  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'dash' : 'api', vault } as ServiceContext)
   const shopCtx = () => asModule(ctx(null), 'shop')
   /**
    * Sends `event` as the shop would, in a change's transaction (a context on the module's, with the transaction), and

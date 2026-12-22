@@ -47,7 +47,7 @@ describe('retention', () => {
   })
 
   const email = (createdAt: Date) => test.owner.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })
-  const audit = (createdAt: Date) => test.owner.insert(tables.auditLog).values({ action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin', createdAt })
+  const audit = (createdAt: Date) => test.owner.insert(tables.auditLog).values({ action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'dash', createdAt })
 
   it('lists every kind with its period, default and minimum', async () => {
     const { kinds } = await getRetention(ctx())

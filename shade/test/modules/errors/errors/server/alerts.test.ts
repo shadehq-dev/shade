@@ -84,7 +84,7 @@ describe('security alerts (decision 0018)', () => {
   }
   /** An audit entry at a given time, as the service that did it would have written it. */
   const audit = (action: string, summary: string, when: Date, meta?: Record<string, unknown>, who: { actorId?: string, actorName?: string, targetType?: string, targetId?: string } = {}) =>
-    test.owner.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'admin', createdAt: when })
+    test.owner.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'dash', createdAt: when })
   const user = async (email: string) => (await test.owner.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, email)))[0]!
 
   it('emails the wording an admin edited in each admin\'s language, else the default (decision 0013 point 23)', async () => {

@@ -417,7 +417,7 @@ describe('accounts', () => {
 
     const audit = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
     expect(audit.map(entry => entry.action).sort()).toEqual(['accounts.confirmation', 'accounts.password-link', 'accounts.sign-out', 'accounts.update'])
-    expect(audit.find(entry => entry.action === 'accounts.password-link')).toMatchObject({ summary: 'Sent an account a link to choose a password', via: 'admin' })
+    expect(audit.find(entry => entry.action === 'accounts.password-link')).toMatchObject({ summary: 'Sent an account a link to choose a password', via: 'dash' })
     expect(JSON.stringify(audit)).not.toContain('ann@example.org')
   })
 

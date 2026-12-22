@@ -39,7 +39,7 @@ const signInLimit = (c: Ctx, name: string) => applyRateLimit(c, { ...LIMITS.team
 
 /** Per account, however many addresses ask (`LIMITS.teamSignInAccount`, `LIMITS.teamResetAccount`). */
 const accountLimit = (c: Ctx, name: string, email: string, budget: { limit: number, windowMs: number }) =>
-  applyRateLimit(c, { ...budget, name, key: { account: email }, audit: 'admin' })
+  applyRateLimit(c, { ...budget, name, key: { account: email }, audit: 'dash' })
 
 /**
  * Better Auth's passkey endpoints that work without a session, i.e. signing in. Each gets the same budget as password

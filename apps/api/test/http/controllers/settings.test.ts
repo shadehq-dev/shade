@@ -18,7 +18,7 @@ describe('PATCH /api/settings', () => {
 
   /** The settings route as an admin, without rebuilds. */
   function app() {
-    const ctx = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }, via: 'admin', rebuild: { request: () => {}, flush: async () => {} } }
+    const ctx = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }, via: 'dash', rebuild: { request: () => {}, flush: async () => {} } }
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('ctx', ctx as never)

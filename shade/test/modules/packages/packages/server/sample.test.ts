@@ -100,7 +100,7 @@ describe('the sample content per preset (batch RS6f)', () => {
     log,
     trace,
     actor: { id: ADMIN_ID, role: 'admin', name: 'Admin' },
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     vault,

@@ -110,7 +110,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     return app
   }
 
-  const admin = (): ServiceContext => ({ ...baseContext(runtime, 'admin'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
+  const admin = (): ServiceContext => ({ ...baseContext(runtime, 'dash'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
 
   /** Signs an account up, confirms the address, gives them the `member` role and signs them in. */
   async function member(app: Awaited<ReturnType<typeof start>>, email: string, role = true) {

@@ -229,7 +229,7 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
   it('loads into an empty instance only, from the console only, as an admin', async () => {
     await seed()
     const exported = await exportOf(fromSource())
-    await expect(importContent(context(target, targetRoot, 'admin'), sourceOf(exported))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(importContent(context(target, targetRoot, 'dash'), sourceOf(exported))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(importContent(context(target, targetRoot, 'cli', 'editor'), sourceOf(exported))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await importContent(intoTarget(), sourceOf(exported))
     await expect(importContent(intoTarget(), sourceOf(exported))).rejects.toMatchObject({ code: 'CONFLICT' })

@@ -41,7 +41,7 @@ describe('member runs (decision 0010 point 11)', () => {
     const run = await startMemberRun(session())
     const as = await actAsTeamMember(job(), run)
     expect(as.actor).toEqual({ id: member.id, role: 'editor', name: 'Eva' })
-    expect(as.via).toBe('admin')
+    expect(as.via).toBe('dash')
     await endMemberRun(job(), run)
     await expect(actAsTeamMember(job(), run)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunNotFound' })
   })

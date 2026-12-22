@@ -81,7 +81,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     cache: ports.cache,

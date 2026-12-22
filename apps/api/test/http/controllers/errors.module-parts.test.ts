@@ -43,7 +43,7 @@ describe('reports of modules’ admin parts', () => {
 
   /** The route with its own middleware, as `actor` (a signed-in editor by default). */
   function app(actor: unknown = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }) {
-    const ctx = { db: test.db, actor, via: 'admin', rebuild: { request: () => {}, flush: async () => {} } }
+    const ctx = { db: test.db, actor, via: 'dash', rebuild: { request: () => {}, flush: async () => {} } }
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('ctx', ctx as never)

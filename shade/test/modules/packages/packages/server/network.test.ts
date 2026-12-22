@@ -267,7 +267,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     const admin = as()
     await expect(setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: 121 })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(setOutboundLimit(admin, { plugin: 'nobody', callsPerMinute: 5 })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await expect(setOutboundLimit({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eve' }, via: 'admin' } as ServiceContext, { plugin: 'fetcher', callsPerMinute: 5 })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(setOutboundLimit({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eve' }, via: 'dash' } as ServiceContext, { plugin: 'fetcher', callsPerMinute: 5 })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: 1 })
     // A module that declared 2 and an admin who said 1: the lowest holds; an admin's 50 would not raise a declared 2.
     await setOutboundLimit(admin, { plugin: 'limited', callsPerMinute: 50 })

@@ -143,8 +143,8 @@ describe('personal data per person', () => {
   it('finds an editor’s account and what they did, and keeps both (architecture review, bug 8)', async () => {
     const [editor] = await test.owner.insert(tables.teamMembers).values({ email: 'Eva@Example.org', name: 'Eva', role: 'editor' }).returning()
     await test.owner.insert(tables.auditLog).values([
-      { actorId: editor!.id, actorName: 'Eva', action: 'pages.publish', targetType: 'page', summary: 'Published Home', via: 'admin' },
-      { action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin' }
+      { actorId: editor!.id, actorName: 'Eva', action: 'pages.publish', targetType: 'page', summary: 'Published Home', via: 'dash' },
+      { action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'dash' }
     ])
     const found = await findPersonalData(ctx(), { email: 'eva@example.org' })
     expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'editor-account': 1, 'audit-log': 1 })

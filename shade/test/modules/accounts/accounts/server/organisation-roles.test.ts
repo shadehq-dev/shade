@@ -40,7 +40,7 @@ describe('roles per organisation (decision 0009)', () => {
     for (const table of [tables.organisations, tables.accounts, tables.auditLog]) await test.owner.delete(table)
   })
 
-  const ctx = (): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
+  const ctx = (): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'dash')
   /** What an account route hands the services: no actor, the signed-in account named apart. */
   const site = (): ServiceContext => base(null, 'api')
   /** The same, as the probe module's own code runs it: its statements under its row-level owner. */

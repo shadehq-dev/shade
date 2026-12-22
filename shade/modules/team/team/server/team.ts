@@ -231,7 +231,7 @@ export async function oidcSignInFailed(ctx: ServiceContext, attempt: { provider:
 async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, provider?: string, ip?: string | null }): Promise<void> {
   await recordRefusal(ctx, {
     kind: 'sign-in',
-    via: 'admin',
+    via: 'dash',
     subject: attempt.method,
     windowMs: null,
     action: 'team.login-failed',

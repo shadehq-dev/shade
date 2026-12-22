@@ -72,7 +72,7 @@ describe('media service', () => {
     log,
     trace,
     actor,
-    via: 'admin'
+    via: 'dash'
   } as ServiceContext, {
     files: createLocalFiles({ root, publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }

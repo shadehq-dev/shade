@@ -295,7 +295,7 @@ export async function testInstance(plugins: readonly ShadeModule[], options: Tes
       const made = bindPrincipal(Object.defineProperties({
         db: test.db,
         actor: null,
-        via: role ? 'admin' : 'api',
+        via: role ? 'dash' : 'api',
         vault,
         apiUrl: 'https://admin.example.org'
       }, restDescriptors) as ServiceContext as unknown as ModuleServiceContext, actor)

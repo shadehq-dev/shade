@@ -61,7 +61,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://dash.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
     ...memoryCoordination(manualClock(Date.now())),

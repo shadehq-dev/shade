@@ -57,7 +57,7 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     log,
     trace,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Admin' } : null,
-    via: 'admin',
+    via: 'dash',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
     cache: coordination.cache,

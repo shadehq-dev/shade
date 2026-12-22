@@ -120,7 +120,7 @@ describe('the module route dispatcher', () => {
   })
 
   it('checks a GET webhook\'s signature over its empty body', async () => {
-    await updateModuleSettings({ ...baseContext(runtime, 'admin'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, 'dispatch-echo', { values: { hookSecret: SECRET } })
+    await updateModuleSettings({ ...baseContext(runtime, 'dash'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, 'dispatch-echo', { values: { hookSecret: SECRET } })
     const t = String(Math.floor(Date.now() / 1000))
     const signature = createHmac('sha256', Buffer.from(SECRET.slice('whsec_'.length), 'base64')).update(`msg_get.${t}.`).digest('base64')
     const signed = await call('/dispatch-echo/hook', { 'webhook-id': 'msg_get', 'webhook-timestamp': t, 'webhook-signature': `v1,${signature}` })

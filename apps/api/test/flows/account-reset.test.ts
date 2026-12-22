@@ -144,7 +144,7 @@ describe('an account’s link to choose a password', () => {
       expect((await accountPost(api, '/password-reset/confirm', { token, password: 'een-nieuw-wachtwoord' })).status).toBe(200)
       expect((await accountPost(api, '/sign-in', { email: 'vera@example.test', password: 'een-nieuw-wachtwoord' })).status).toBe(200)
       const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.password-link'))
-      expect(entry).toMatchObject({ targetId: vera.id, via: 'admin' })
+      expect(entry).toMatchObject({ targetId: vera.id, via: 'dash' })
     })
 
     it('refuses an editor without the permission (403), an unknown account (404), and no session (401)', async () => {

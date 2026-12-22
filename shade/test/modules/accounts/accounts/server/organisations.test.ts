@@ -58,7 +58,7 @@ describe('organisations (decision 0009)', () => {
     await updateAccountSettings(ctx(), { enabled: true })
   })
 
-  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role, name: 'CLI' }, 'admin')
+  const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role, name: 'CLI' }, 'dash')
   /** What an account route hands the services: no actor, the signed-in account named apart. */
   const site = (): ServiceContext => base(null, 'api')
   const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => testContext(test.db, {

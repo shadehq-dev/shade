@@ -50,7 +50,7 @@ describe('the update preview and history (decision 0004 point 6)', () => {
   const admin: Actor = { id: '00000000-0000-4000-8000-0000000000a1', role: 'admin', name: 'Ada' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }
   const context = (actor: Actor): ServiceContext => asTestContext({
-    db: test.db, log, trace, actor, via: 'admin'
+    db: test.db, log, trace, actor, via: 'dash'
   })
   beforeEach(async () => {
     test = await createTestDatabase()

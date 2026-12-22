@@ -35,7 +35,7 @@ describe('the error log over HTTP (decision 0018)', () => {
       throw new Error('Saving failed')
     })
     app.post('/test/refuse', (c) => {
-      const ctx: ServiceContext = { ...baseContext(runtime, 'admin'), actor: { id: '22222222-2222-4222-8222-222222222222', role: 'editor', name: 'Ed' } }
+      const ctx: ServiceContext = { ...baseContext(runtime, 'dash'), actor: { id: '22222222-2222-4222-8222-222222222222', role: 'editor', name: 'Ed' } }
       c.set('ctx', ctx)
       assertCan(ctx.actor, 'settings.update')
       return c.text('never')

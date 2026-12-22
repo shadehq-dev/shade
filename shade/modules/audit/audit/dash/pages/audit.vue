@@ -41,7 +41,7 @@ const { data: people } = await useFetch<Paginated<TeamMemberSummary>>('/api/team
 const { data: actions } = await useFetch<string[]>('/api/audit/actions', { default: () => [] })
 const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(teamMember => ({ label: teamMember.name, value: teamMember.id }))])
 const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: nameOf(value).label, value })).sort((a, b) => a.label.localeCompare(b.label))])
-const viaItems = computed(() => (['all', 'admin', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
+const viaItems = computed(() => (['all', 'dash', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
 /** The filters that are on, each a chip that takes it off (ListFilters). */
 const activeFilters = computed<{ label: string, clear: () => void }[]>(() => [
   ...(actorId.value !== 'all' ? [{ label: `${t('audit.filters.person')}: ${personItems.value.find(item => item.value === actorId.value)?.label ?? actorId.value}`, clear: () => (actorId.value = 'all') }] : []),

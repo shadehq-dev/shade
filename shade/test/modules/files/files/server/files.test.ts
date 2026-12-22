@@ -59,7 +59,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
-  const ctx = (actor: Actor | null = null): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api' } as ServiceContext)
+  const ctx = (actor: Actor | null = null): ServiceContext => ({ db: test.db, actor, via: actor ? 'dash' : 'api' } as ServiceContext)
   const files = (plugin: string) => moduleFiles(asModule(ctx(), plugin))
 
   it('keeps a module\'s files, replaces one by its key, lists them by prefix, and gives each plugin only its own', async () => {

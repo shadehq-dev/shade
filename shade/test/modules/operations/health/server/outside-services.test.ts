@@ -25,7 +25,7 @@ describe('outside services (decision 0018 point 13)', () => {
     useBreakers(null)
     await test.drop()
   })
-  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: 'admin' } as ServiceContext)
+  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: 'dash' } as ServiceContext)
 
   it('lists the services SHADE stopped calling, with who calls them and the last failure only', async () => {
     expect(await listOutsideServices(ctx())).toEqual([])

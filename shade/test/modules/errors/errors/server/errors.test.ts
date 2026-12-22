@@ -44,7 +44,7 @@ describe('the error log (decision 0018)', () => {
     log,
     trace,
     actor,
-    via: 'admin',
+    via: 'dash',
     counters,
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} }
@@ -286,11 +286,11 @@ describe('the error log (decision 0018)', () => {
     const [row] = await test.owner.insert(tables.teamMembers).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
     const ed: Actor = { id: row!.id, role: 'editor', name: 'Ed' }
     const now = new Date('2026-10-18T10:05:00Z')
-    for (let i = 0; i < 1000; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'settings.update', reason: 'not-granted', via: 'admin' }, now)
+    for (let i = 0; i < 1000; i++) await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'settings.update', reason: 'not-granted', via: 'dash' }, now)
     const [counted] = await test.owner.select().from(tables.permissionRefusals)
     expect(counted).toMatchObject({ actorId: ed.id, count: 1000 })
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.permission'))
-    expect(entries).toMatchObject([{ actorId: ed.id, actorName: 'Ed', targetType: 'action', targetId: 'settings.update', summary: 'Refused "settings.update": not-granted', meta: { action: 'settings.update', reason: 'not-granted' }, via: 'admin' }])
+    expect(entries).toMatchObject([{ actorId: ed.id, actorName: 'Ed', targetType: 'action', targetId: 'settings.update', summary: 'Refused "settings.update": not-granted', meta: { action: 'settings.update', reason: 'not-granted' }, via: 'dash' }])
     // The next hour is a new window: one more entry.
     await recordPermissionRefusal({ db: test.db, counters }, { kind: 'permission', actor: ed, action: 'team.manage' }, new Date(now.getTime() + HOUR))
     expect(await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.permission'))).toHaveLength(2)
@@ -312,7 +312,7 @@ describe('the error log (decision 0018)', () => {
     const refused = permissionRefused('collections.posts.publish', 'Module "shop" may not', { plugin: 'shop', reason: 'not-granted' })
     await recordError(context(), { source: 'api', error: refused })
     const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.package'))
-    expect(entry).toMatchObject({ targetId: 'shop', meta: { action: 'collections.posts.publish', reason: 'not-granted' }, via: 'admin' })
+    expect(entry).toMatchObject({ targetId: 'shop', meta: { action: 'collections.posts.publish', reason: 'not-granted' }, via: 'dash' })
     expect(await test.owner.select().from(tables.moduleRefusals)).toMatchObject([{ module: 'shop', count: 1 }])
   })
 

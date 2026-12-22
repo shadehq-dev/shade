@@ -11,7 +11,7 @@ const HOUR = 60 * MINUTE
 export const LIMITS = {
   // ── The team's sign-in (routes/api.ts, controllers/auth.ts; decision 0010) ──
   /** Sign-in and its steps, per IP: 10 a quarter hour. */
-  teamSignIn: { limit: 10, windowMs: QUARTER_HOUR, key: 'ip', audit: 'admin' },
+  teamSignIn: { limit: 10, windowMs: QUARTER_HOUR, key: 'ip', audit: 'dash' },
   /**
    * Per account, however many addresses ask: 20 sign-ins a quarter hour (guessing one editor's password from many
    * addresses), higher than the per-IP budget, so one person's typos never lock their colleague out.

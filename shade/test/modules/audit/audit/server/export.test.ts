@@ -21,7 +21,7 @@ const entry: AuditEntry = {
   targetId: null,
   summary: 'Failed sign-in, "twice", for a, b',
   meta: { email: '+31@example.com', ipHash: 'abc' },
-  via: 'admin',
+  via: 'dash',
   createdAt: '2026-11-11T10:00:00.000Z'
 }
 
@@ -36,7 +36,7 @@ describe('the export file (decision 0018 point 12)', () => {
 
   it('writes the fields in the record\'s order, meta as one JSON column, NDJSON as stored', () => {
     expect(exportLine('csv', entry)).toBe(`${[
-      entry.id, entry.createdAt, '', '"\'=HYPERLINK(""x"")"', '', 'admin', 'team.login-failed', 'user', '', '"Failed sign-in, ""twice"", for a, b"', '"{""email"":""+31@example.com"",""ipHash"":""abc""}"'
+      entry.id, entry.createdAt, '', '"\'=HYPERLINK(""x"")"', '', 'dash', 'team.login-failed', 'user', '', '"Failed sign-in, ""twice"", for a, b"', '"{""email"":""+31@example.com"",""ipHash"":""abc""}"'
     ].join(',')}\r\n`)
     const line = exportLine('ndjson', entry)
     expect(line.endsWith('\n')).toBe(true)
@@ -78,11 +78,11 @@ describe('reading the log for an export (decision 0018 point 12)', () => {
       action: index % 7 === 0 ? 'team.login' : 'settings.update',
       targetType: 'user',
       summary: `Entry ${index}`,
-      via: 'admin' as const,
+      via: 'dash' as const,
       createdAt: sql`'2026-11-10T00:00:00Z'::timestamptz + ${Math.floor(index / 3)} * interval '1 microsecond'`
     }))
     for (let at = 0; at < rows.length; at += 400) await test.owner.insert(auditLog).values(rows.slice(at, at + 400))
-    await test.owner.insert(auditLog).values({ action: 'settings.update', targetType: 'user', summary: 'The day after', via: 'admin', createdAt: new Date('2026-11-11T00:00:00Z') })
+    await test.owner.insert(auditLog).values({ action: 'settings.update', targetType: 'user', summary: 'The day after', via: 'dash', createdAt: new Date('2026-11-11T00:00:00Z') })
 
     const pages: number[] = []
     const ndjson = await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-10' }, 'ndjson', entries => pages.push(entries)))
