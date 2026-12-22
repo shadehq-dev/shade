@@ -97,11 +97,11 @@ export async function switchInStagedPackages(ctx: ServiceContext): Promise<{ swi
 // The kept version
 
 /** The migrations a package carries: its drizzle journal (`<migrationsFolder>/meta/_journal.json`), or none. */
-export function packageJournal(pkg: ModulePackageFile): JournalEntry[] {
-  const path = Object.keys(pkg.files).find(name => name === 'meta/_journal.json' || name.endsWith('/meta/_journal.json'))
+export function packageJournal(files: Record<string, Buffer>): JournalEntry[] {
+  const path = Object.keys(files).find(name => name === 'meta/_journal.json' || name.endsWith('/meta/_journal.json'))
   if (!path) return []
   try {
-    const journal = JSON.parse(pkg.files[path]!) as { entries?: { tag?: unknown, when?: unknown }[] }
+    const journal = JSON.parse(files[path]!.toString('utf8')) as { entries?: { tag?: unknown, when?: unknown }[] }
     return (journal.entries ?? []).flatMap(entry => typeof entry.tag === 'string' && typeof entry.when === 'number' ? [{ tag: entry.tag, when: entry.when }] : [])
   } catch {
     return []
