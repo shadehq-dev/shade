@@ -11,7 +11,7 @@ let
   # Set by the module for every instance, never through `settings`.
   managed = [
     "SHADE_API_ROLE" "PORT" "HOST" "DATABASE_URL" "DATABASE_OWNER_URL" "DATABASE_BACKUP_URL" "REDIS_URL"
-    "MIGRATE_ON_START" "SHADE_API_URL" "SHADE_ADMIN_URL" "STORAGE_LOCAL_ROOT" "MODULE_PACKAGES_DIR"
+    "MIGRATE_ON_START" "SHADE_API_URL" "SHADE_DASH_URL" "STORAGE_LOCAL_ROOT" "MODULE_PACKAGES_DIR"
   ];
   # A setting whose name says it holds a secret belongs in `environmentFile`: `settings` end up in the Nix store,
   # which every user of the host can read.
@@ -34,11 +34,11 @@ let
         description = "The SHADE release this instance runs.";
       };
       roles = mkOption {
-        type = types.nonEmptyListOf (types.enum [ "admin" "public" "worker" "all" ]);
-        default = [ "admin" "public" "worker" ];
+        type = types.nonEmptyListOf (types.enum [ "dash" "public" "worker" "all" ]);
+        default = [ "dash" "public" "worker" ];
         description = ''
           The container roles, one systemd service each (`shade-<name>-<role>`), or `[ "all" ]` for the small profile.
-          The admin (or `all`) applies the migrations at start; the others wait for them.
+          The dash (or `all`) applies the migrations at start; the others wait for them.
         '';
       };
       host = mkOption {
@@ -47,7 +47,7 @@ let
         description = "The address the services listen on. Behind a proxy on the same host, the loopback address.";
       };
       ports = {
-        admin = mkOption { type = types.port; default = 4000; description = "The admin's port (and the `all` service's)."; };
+        dash = mkOption { type = types.port; default = 4000; description = "The dash's port (and the `all` service's)."; };
         public = mkOption { type = types.port; default = 4001; description = "The public role's port."; };
         worker = mkOption { type = types.port; default = 4002; description = "The worker's port (it answers /health only)."; };
       };
@@ -56,10 +56,10 @@ let
         example = "https://api.example.org";
         description = "SHADE_API_URL: the instance's address.";
       };
-      adminUrl = mkOption {
+      dashUrl = mkOption {
         type = types.nullOr (types.strMatching "https?://[^/]+/?");
         default = null;
-        description = "SHADE_ADMIN_URL: an address of its own for the admin, if it has one.";
+        description = "SHADE_DASH_URL: an address of its own for the dash, if it has one.";
       };
       flavour = mkOption {
         type = types.enum [ "" "website" "shop" "bookings" "bare" ];
@@ -92,7 +92,7 @@ let
           example = "/run/secrets/shade-example-db-owner";
           description = ''
             A file holding the password of the database's owner (`shade-<name>-owner`, decision 0007 point 9), letters
-            and digits only (`openssl rand -hex 32`): only the admin (or `all`) service and the console get it, for the
+            and digits only (`openssl rand -hex 32`): only the dash (or `all`) service and the console get it, for the
             migrations and the restore. SHADE itself runs as `shade-<name>`, over the socket, with no password.
           '';
         };
@@ -126,7 +126,7 @@ let
         default = null;
         description = ''
           A Caddy server in front, routed as the deployment template is: `/api/v1/account` to the public role, the rest
-          to the admin. Without it, route the ports yourself.
+          to the dash. Without it, route the ports yourself.
         '';
       };
     };
@@ -138,13 +138,13 @@ let
       user = "shade-${name}";
       stateDir = "/var/lib/shade/${name}";
       redisName = "shade-${name}";
-      portOf = role: if role == "all" then cfg.ports.admin else cfg.ports.${role};
+      portOf = role: if role == "all" then cfg.ports.dash else cfg.ports.${role};
       environment = lib.mapAttrs (_: toString) cfg.settings // {
         NODE_ENV = "production";
         NODE_OPTIONS = "--max-old-space-size=192";
         HOST = cfg.host;
         SHADE_API_URL = cfg.apiUrl;
-        SHADE_ADMIN_URL = if cfg.adminUrl == null then "" else cfg.adminUrl;
+        SHADE_DASH_URL = if cfg.dashUrl == null then "" else cfg.dashUrl;
         SHADE_FLAVOUR = cfg.flavour;
         # Its own database over the local socket, as its own system user (peer authentication): no password. This role
         # owns nothing (decision 0007 point 9); the owner and the backup role connect over the loopback address with
@@ -161,7 +161,7 @@ let
       owner = "${user}-owner";
       backup = "${user}-backup";
       # DATABASE_OWNER_URL and DATABASE_BACKUP_URL carry passwords: built at start from the files systemd hands the
-      # service, each only where it is loaded (the owner's in the admin and the console, the backup role's in the worker).
+      # service, each only where it is loaded (the owner's in the dash and the console, the backup role's in the worker).
       withDatabaseRoles = pkgs.writeShellScript "shade-${name}-with-database-roles" ''
         if [ -r "$CREDENTIALS_DIRECTORY/db-owner-password" ]; then
           password=$(< "$CREDENTIALS_DIRECTORY/db-owner-password")
@@ -174,7 +174,7 @@ let
         exec "$@"
       '';
       credentialsOf = role: [ "redis-password:${cfg.redis.passwordFile}" ]
-        ++ lib.optional (role == "admin" || role == "all" || role == "console") "db-owner-password:${cfg.database.ownerPasswordFile}"
+        ++ lib.optional (role == "dash" || role == "all" || role == "console") "db-owner-password:${cfg.database.ownerPasswordFile}"
         ++ lib.optional (role == "worker" || role == "all") "db-backup-password:${cfg.database.backupPasswordFile}";
       # The three roles and the database, made once as Postgres's superuser (decision 0007 point 9), as the deployment
       # template's init script does (databaseRolesSql in shade/kernel/db/roles.ts), the running role without a password
@@ -248,13 +248,13 @@ let
           description = "SHADE ${name}: the ${role} role";
           wantedBy = [ "multi-user.target" ];
           after = [ "network.target" "postgresql.service" "postgresql-setup.service" "shade-${name}-database.service" "redis-${redisName}.service" ]
-            ++ lib.optional (role != "admin" && role != "all" && lib.elem "admin" cfg.roles) "shade-${name}-admin.service";
+            ++ lib.optional (role != "dash" && role != "all" && lib.elem "dash" cfg.roles) "shade-${name}-dash.service";
           requires = [ "postgresql.service" "shade-${name}-database.service" "redis-${redisName}.service" ];
           environment = environment // {
             SHADE_API_ROLE = role;
             PORT = toString (portOf role);
-            # The admin alone migrates (decision 0004 point 6); the others wait for its migrations.
-            MIGRATE_ON_START = if role == "admin" || role == "all" then "true" else "false";
+            # The dash alone migrates (decision 0004 point 6); the others wait for its migrations.
+            MIGRATE_ON_START = if role == "dash" || role == "all" then "true" else "false";
             # Emptied at every start: each role its own (deploy/compose.yml).
             MODULE_PACKAGES_DIR = "${stateDir}/packages/${role}";
           };
@@ -267,7 +267,7 @@ let
             # within SHADE_STOP_GRACE_MS (30 seconds, 120 on the roles that take uploads; decision 0004 point 13): a
             # little over both, as the template's stop grace.
             KillSignal = "SIGTERM";
-            TimeoutStopSec = if role == "admin" || role == "all" then 130 else 40;
+            TimeoutStopSec = if role == "dash" || role == "all" then 130 else 40;
           };
         };
       };
@@ -328,17 +328,17 @@ let
         enable = true;
         virtualHosts = {
           ${originOf cfg.apiUrl}.extraConfig =
-            if lib.elem "all" cfg.roles then "reverse_proxy ${cfg.host}:${toString cfg.ports.admin}"
+            if lib.elem "all" cfg.roles then "reverse_proxy ${cfg.host}:${toString cfg.ports.dash}"
             else ''
               handle /api/v1/account* {
                 reverse_proxy ${cfg.host}:${toString cfg.ports.public}
               }
               handle {
-                reverse_proxy ${cfg.host}:${toString cfg.ports.admin}
+                reverse_proxy ${cfg.host}:${toString cfg.ports.dash}
               }
             '';
-        } // lib.optionalAttrs (cfg.adminUrl != null && originOf cfg.adminUrl != originOf cfg.apiUrl) {
-          ${originOf cfg.adminUrl}.extraConfig = "reverse_proxy ${cfg.host}:${toString cfg.ports.admin}";
+        } // lib.optionalAttrs (cfg.dashUrl != null && originOf cfg.dashUrl != originOf cfg.apiUrl) {
+          ${originOf cfg.dashUrl}.extraConfig = "reverse_proxy ${cfg.host}:${toString cfg.ports.dash}";
         };
       };
 
@@ -348,8 +348,8 @@ let
           message = "services.shade.instances.${name}.roles: \"all\" runs every role in one service; it stands alone.";
         }
         {
-          assertion = lib.elem "admin" cfg.roles || lib.elem "all" cfg.roles;
-          message = "services.shade.instances.${name}.roles: an instance needs the admin role (or \"all\"): it applies the migrations.";
+          assertion = lib.elem "dash" cfg.roles || lib.elem "all" cfg.roles;
+          message = "services.shade.instances.${name}.roles: an instance needs the dash role (or \"all\"): it applies the migrations.";
         }
         {
           assertion = lib.elem "worker" cfg.roles || lib.elem "all" cfg.roles;
@@ -365,7 +365,7 @@ let
     };
 
   ports = lib.concatLists (lib.mapAttrsToList (name: cfg:
-    map (role: { inherit name; port = if role == "all" then cfg.ports.admin else cfg.ports.${role}; }) cfg.roles
+    map (role: { inherit name; port = if role == "all" then cfg.ports.dash else cfg.ports.${role}; }) cfg.roles
     ++ [ { inherit name; port = cfg.redis.port; } ]) instances);
 in
 {

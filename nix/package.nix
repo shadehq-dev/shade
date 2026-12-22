@@ -1,8 +1,10 @@
-# SHADE built natively (decision 0005 point 5): the same API bundle, admin files, migrations and console commands as
-# the image (apps/api/Dockerfile), from the same lockfile. Experimental in 0.1 (decision 0005 point 8).
+# SHADE built natively (decision 0005 point 5): the same API bundle, the dash's built files, migrations and console
+# commands as the image (apps/api/Dockerfile), from the same lockfile. Experimental in 0.1 (decision 0005 point 8).
 #
 # The pnpm dependencies are one fixed-output download pinned by `pnpmDeps.hash`; the build itself has no network. A
-# change to pnpm-lock.yaml changes that hash: build once with `hash = ""` and copy the hash Nix prints.
+# change to pnpm-lock.yaml changes that hash: build once with `hash = ""` and copy the hash Nix prints. The admin to
+# dash rename changed the fileset below and the lockfile's importers, so this hash needs that one-time refresh on a
+# machine with Nix.
 {
   lib,
   stdenv,
@@ -33,7 +35,7 @@ let
         ../NOTICE
         ../scripts/install-guard.mjs
         ../apps/api
-        ../apps/admin
+        ../apps/dash
         ../shade
         ../packages/svg
         ../docs/releases/operator-steps.json
@@ -41,14 +43,14 @@ let
       (lib.fileset.unions (map lib.fileset.maybeMissing [
         ../apps/api/node_modules
         ../apps/api/dist
-        ../apps/admin/node_modules
-        ../apps/admin/.nuxt
-        ../apps/admin/.output
+        ../apps/dash/node_modules
+        ../apps/dash/.nuxt
+        ../apps/dash/.output
         ../shade/node_modules
         ../packages/svg/node_modules
       ]));
   };
-  # The two filters of the image's install: the API and the admin with what they use.
+  # The two filters of the image's install: the API and the dash with what they use.
   pnpmWorkspaces = [ "@shadestack/api..." "@shadestack/dash..." ];
 in
 stdenv.mkDerivation (finalAttrs: {
@@ -59,7 +61,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src pnpmWorkspaces;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-Xw3VDT7WjTiCz3UN1D2FOxeDyprOnKTcdDkIDU7R0Fs=";
+    hash = "";
   };
 
   nativeBuildInputs = [ nodejs pnpm pnpmConfigHook autoPatchelfHook makeWrapper ];
@@ -78,12 +80,12 @@ stdenv.mkDerivation (finalAttrs: {
     CI = "1";
   };
 
-  # The admin's typefaces, Geist and Geist Mono: the image's build downloads them (@nuxt/fonts), which a build without
-  # network cannot. nixpkgs' copies go into the admin's public folder, where @nuxt/fonts' local provider finds them first.
+  # The dash's typefaces, Geist and Geist Mono: the image's build downloads them (@nuxt/fonts), which a build without
+  # network cannot. nixpkgs' copies go into the dash's public folder, where @nuxt/fonts' local provider finds them first.
   preBuild = ''
-    mkdir -p apps/admin/public/fonts
+    mkdir -p apps/dash/public/fonts
     for font in ${geist-font}/share/fonts/truetype/{Geist,GeistMono}-*.ttf; do
-      case $font in *"["*) ;; *) cp "$font" apps/admin/public/fonts/ ;; esac
+      case $font in *"["*) ;; *) cp "$font" apps/dash/public/fonts/ ;; esac
     done
   '';
 
@@ -94,14 +96,14 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postBuild
   '';
 
-  # The image's /app, under lib/shade: server.mjs, console/, admin/, the migrations, the release file, the locales and
+  # The image's /app, under lib/shade: server.mjs, console/, dash/, the migrations, the release file, the locales and
   # the two native packages, sharp and workerd, at the versions the lockfile pins.
   installPhase = ''
     runHook preInstall
     app=$out/lib/shade
     mkdir -p $app/releases $app/node_modules
     cp -r apps/api/dist/. $app/
-    cp -r apps/admin/.output/public $app/admin
+    cp -r apps/dash/.output/public $app/dash
     cp -r shade/kernel/db/migrations $app/migrations
     cp docs/releases/operator-steps.json $app/releases/
     cp -r shade/locales $app/locales
@@ -118,7 +120,7 @@ stdenv.mkDerivation (finalAttrs: {
 
     common=(
       --set-default NODE_ENV production
-      --set-default ADMIN_DIST $app/admin
+      --set-default DASH_DIST $app/dash
       --set-default MIGRATIONS_DIR $app/migrations
       --set-default OPERATOR_STEPS_FILE $app/releases/operator-steps.json
       --set-default LOCALES_DIR $app/locales
@@ -163,7 +165,7 @@ stdenv.mkDerivation (finalAttrs: {
   passthru = { inherit nodejs; };
 
   meta = {
-    description = "SHADE's API, admin screens and console commands, built for NixOS";
+    description = "SHADE's API, dash screens and console commands, built for NixOS";
     homepage = "https://docs.shadehq.dev";
     license = lib.licenses.asl20;
     platforms = [ "x86_64-linux" "aarch64-linux" ];

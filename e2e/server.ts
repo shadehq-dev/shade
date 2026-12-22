@@ -142,7 +142,7 @@ async function main(): Promise<void> {
       HOST: '127.0.0.1',
       PORT: port,
       MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
-      ADMIN_DIST: `${root}apps/dash/.output/public`,
+      DASH_DIST: `${root}apps/dash/.output/public`,
       SHADE_API_URL: `http://localhost:${port}`,
       // The server whose admin has an address of its own (servers.ts, admin-address.spec.ts).
       SHADE_DASH_URL: process.env.E2E_ADMIN_ADDRESS ? `http://admin.localhost:${port}` : '',

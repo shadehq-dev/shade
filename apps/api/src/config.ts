@@ -105,18 +105,18 @@ export function groupProblems(problems: readonly string[]): ProblemGroup[] {
 const Env = z.object({
   SHADE_ENV_FILE: z.string().default('').describe('A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts), or several separated by commas, the first winning; read before this is parsed.'),
   SHADE_API_ROLE: z.enum(['dash', 'public', 'worker', 'all']).default('all').describe('The container role (decision 0004 point 3). `dash`: the team, the content and data API, MCP, uploads. `public`: visitor-facing routes, and the content API to read tokens only. `worker`: background work (core\'s and modules\' schedules, queued jobs and modules\' processes) and `/health` only; every split deployment has one, and `dash` never falls back to running it. `all`: everything in one process, for development and for the small profile (`deploy/compose.small.yml`).'),
-  SHADE_MAINTENANCE: bool.default(false).describe('Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.'),
+  SHADE_MAINTENANCE: bool.default(false).describe('Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and refuses everything else with 503 until it is started again without it. Wins over the switch in the dash.'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000).describe('Where the API\'s own server listens (src/server.ts).'),
   SHADE_HEALTH_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_HEALTH_PORT is a port number')]).default('').describe('A port that answers `/health` and `/health/live` only, from the start. When set, the API\'s own port (`PORT`) opens only once start-up is done and the container is ready, so a proxy that finds containers by name (the own-server template\'s Caddy) gets a refused connection from a container still starting or migrating, which it retries on another, instead of a 503 (src/server.ts; decision 0004 point 13.4). The image\'s health check reads this port when it is set. Empty (the default): one port that listens at once and answers 503 `starting` until ready, which suits Coolify, development and a proxy that waits for the health check itself. Never routed or published; it must differ from `PORT` and `SHADE_METRICS_PORT`.'),
   HOST: z.string().min(1).default('0.0.0.0').describe('The address the API\'s server listens on: 0.0.0.0 for every interface, 127.0.0.1 for this machine only.'),
   KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000).describe('How long an idle keep-alive connection stays open, in milliseconds (bootstrap/listen.ts). Longer than the idle timeout of any proxy in front of the API (Traefik 90 s, Caddy 2 min, nginx and AWS\'s load balancer about 60 s), so the proxy always closes first. Node\'s own 5 s made a proxy reuse a connection the API was closing (ECONNRESET). Headers get one second more. At most 280 s: the headers timeout must stay below Node\'s 300 s request timeout.'),
-  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).optional().describe('How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background work, counted from when it stops listening, before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Default 120000 (2 minutes, for uploads) on the `admin` and `all` roles when NODE_ENV is production, 30000 otherwise (development, `public`, `worker`). Keep the container\'s stop grace (`stop_grace_period` in deploy/compose.yml: 130 s on admin, 40 s on public and worker) above this plus `SHADE_DRAIN_DELAY_MS`.'),
+  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).optional().describe('How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background work, counted from when it stops listening, before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Default 120000 (2 minutes, for uploads) on the `dash` and `all` roles when NODE_ENV is production, 30000 otherwise (development, `public`, `worker`). Keep the container\'s stop grace (`stop_grace_period` in deploy/compose.yml: 130 s on dash, 40 s on public and worker) above this plus `SHADE_DRAIN_DELAY_MS`.'),
   SHADE_DRAIN_DELAY_MS: z.coerce.number().int().min(0).max(60_000).optional().describe('How long a stopping container keeps serving after `/health` turned 503, before it stops listening, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13.4): a proxy that has not seen readiness change yet does not find a kept connection cut. Default 3000 when NODE_ENV is production, 0 otherwise.'),
-  SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000).describe('How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the database to hold every migration its image carries before it stops with an error, in milliseconds (bootstrap/start.ts; decision 0004 point 13). While it waits, `/health` says not ready. 0 does not wait.'),
+  SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000).describe('How long a container that never migrates (`public`, `worker`, and `dash` without `MIGRATE_ON_START`) waits for the database to hold every migration its image carries before it stops with an error, in milliseconds (bootstrap/start.ts; decision 0004 point 13). While it waits, `/health` says not ready. 0 does not wait.'),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').describe('The Postgres database, as the role SHADE runs as (decision 0007 point 9: `shade_app` in the deployment templates, a role that owns nothing, is no superuser and has no BYPASSRLS; the start refuses any other): postgres://<user>:<password>@<host>:5432/<database>, the password percent-encoded where it has characters a URL cannot hold.'),
-  DATABASE_OWNER_URL: z.string().default('').describe('The same database as its owner (`shade` in the deployment templates), which owns every table and alone changes them: core\'s and the modules\' migrations where they run (MIGRATE_ON_START on the admin and all roles, where it is required) and the console\'s migrate and restore. The public and worker roles drop it, whatever their host gives them.'),
-  DATABASE_BACKUP_URL: z.string().default('').describe('The same database as the backup role (`shade_backup` in the deployment templates: it reads every row, bypassing row-level security, and writes nothing), for `pg_dump` and the backup\'s snapshot. Required with SHADE_BACKUP_URL on the worker and all roles; the public and admin roles drop it.'),
+  DATABASE_OWNER_URL: z.string().default('').describe('The same database as its owner (`shade` in the deployment templates), which owns every table and alone changes them: core\'s and the modules\' migrations where they run (MIGRATE_ON_START on the dash and all roles, where it is required) and the console\'s migrate and restore. The public and worker roles drop it, whatever their host gives them.'),
+  DATABASE_BACKUP_URL: z.string().default('').describe('The same database as the backup role (`shade_backup` in the deployment templates: it reads every row, bypassing row-level security, and writes nothing), for `pg_dump` and the backup\'s snapshot. Required with SHADE_BACKUP_URL on the worker and all roles; the public and dash roles drop it.'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10).describe('How many connections to Postgres this process keeps open at most.'),
   APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters').describe('Signs sessions and preview tokens. Long, random, stable. Generated on the first start with SHADE_SECRETS_DIR when not set.'),
   SHADE_SECRETS_DIR: z.string().default('').describe('A folder only the instance\'s containers can read (deploy/compose.yml: the `secrets` volumes) where SHADE keeps the secrets it generates on the first start: APP_SECRET, SHADE_BACKUP_KEY, and the passwords of its own Postgres and Redis (SHADE_DB_PASSWORD, SHADE_DB_OWNER_PASSWORD, SHADE_DB_BACKUP_PASSWORD, REDIS_PASSWORD, REHEARSAL_POSTGRES_PASSWORD, POSTGRES_PASSWORD), one file each, named as the variable, in a subfolder by who reads it (app, owner, backup, backup-role, database); each container role loads only its own. A value set in the environment always wins; a connection address without a password takes its generated one. Empty: nothing is generated, and APP_SECRET is required.'),
@@ -129,7 +129,7 @@ const Env = z.object({
   PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2).describe('How many passwords this process hashes at once (sign-ins, password changes); the rest wait their turn. Each takes about 128 MiB: without a limit a burst of sign-ins runs out of memory and they fail.'),
 
   SHADE_API_URL: z.url().default('http://localhost:3000').describe('Where the API answers (decision 0003 point 12): providers\' webhooks, the content API, files, `security.txt`. Without a path; a trailing slash is ignored.'),
-  SHADE_DASH_URL: z.union([z.url(), z.literal('')]).default('').describe('Where the team opens the admin (decision 0003 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an address of its own (`https://dash.example.com` beside `https://api.example.com`) it must reach these same containers: the admin is served there, and its sign-in, passkeys and the links in the team\'s emails use it; opening the admin at the API\'s address leads there.'),
+  SHADE_DASH_URL: z.union([z.url(), z.literal('')]).default('').describe('Where the team opens the dash (decision 0003 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an address of its own (`https://dash.example.com` beside `https://api.example.com`) it must reach these same containers: the dash is served there, and its sign-in, passkeys and the links in the team\'s emails use it; opening the dash at the API\'s address leads there.'),
   SHADE_ACCOUNT_URL: z.union([z.url(), z.literal('')]).default('').describe('Where visitors\' browsers reach `/api/v1/account` (forms, accounts), the same value the site is built with. In the documented deployment that is the site\'s own domain (its Caddy passes `/api/v1/account` on), so visitor email links, and the sign-in cookie they set, land on the site. Empty = SHADE_API_URL.'),
   SHADE_ACCOUNT_COOKIE_DOMAIN: z.string().trim().toLowerCase().default('').describe('The domain the user sign-in cookie is set for instead of the user address\'s host alone: the user address\'s own host (`api.example.org`), so its subdomains get it too, such as the site\'s island route on the instance (`islands.api.example.org`) for a site on a static host; never the site\'s domain, so the host never gets it. Empty: the user address\'s host only.'),
 
@@ -144,9 +144,9 @@ const Env = z.object({
   STORAGE_S3_FORCE_PATH_STYLE: bool.default(false).describe('Addresses the bucket as <endpoint>/<bucket> instead of <bucket>.<endpoint>, for a service that needs it (RustFS, MinIO).'),
   STORAGE_S3_PREFIX: z.string().default('').describe('A folder inside the media bucket that every file is stored under. Empty: the bucket\'s root.'),
 
-  DASH_DIST: z.string().default('../dash/.output/public').describe('The admin\'s built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/dash.'),
+  DASH_DIST: z.string().default('../dash/.output/public').describe('The dash\'s built files (`nuxt generate`), served by the dash role (decision 0004). The image puts them in /app/dash.'),
 
-  MIGRATE_ON_START: bool.default(false).describe('Whether this container applies core\'s and the modules\' migrations when it starts: true on the admin container only.'),
+  MIGRATE_ON_START: bool.default(false).describe('Whether this container applies core\'s and the modules\' migrations when it starts: true on the dash container only.'),
   MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations').describe('Core\'s migrations: the image puts them in /app/migrations. Only needed when running the built API outside the image.'),
   OPERATOR_STEPS_FILE: z.string().default('../../docs/releases/operator-steps.json').describe('The operator steps of every release, for this image\'s release file (`update-preview`, decision 0004 point 6): the image puts it in /app/releases.'),
   LOCALES_DIR: z.string().default('../../shade/locales').describe('Core\'s texts for visitors, one `<language>.json` per language: the image puts them in /app/locales.'),
@@ -186,7 +186,7 @@ const Env = z.object({
    * client's own and known to the client (decision 0017 point 3). A forwarding module, when on, is tried first.
    */
   SHADE_ERROR_REPORTING_DSN: z.string().default('').describe('The endpoint\'s DSN, `https://<key>@<host>/<project>`. Empty: nothing is sent by core.'),
-  SHADE_ERROR_REPORTING_SITE: bool.default(false).describe('Also send errors browsers wrote (sites, modules\' admin parts). Default: server errors only.'),
+  SHADE_ERROR_REPORTING_SITE: bool.default(false).describe('Also send errors browsers wrote (sites, modules\' dash parts). Default: server errors only.'),
   SHADE_ERROR_REPORTING_ENVIRONMENT: z.string().max(64).regex(/^[A-Za-z0-9._-]*$/, 'SHADE_ERROR_REPORTING_ENVIRONMENT is letters, digits, ".", "_" and "-"').default('').describe('The `environment` the reports carry (`production`, `staging`); empty: none.'),
   SHADE_PROVIDER_URLS: z.string().default('').describe('Where a module\'s outside provider answers instead of its own address (decision 0013 point 3): comma-separated `<plugin>.<provider>=<url>` pairs, such as `shop.mollie=http://localhost:4343/v2` for a local stand-in in tests or a proxy. Read only from the environment, so no admin can set it: the module\'s `fetch` may then call that origin, over http and inside the network too, and only that module may (`providerUrl`). Empty by default.'),
   QUEUE_RETRY_WAIT_MS: z.coerce.number().int().min(1).optional().describe('The first retry\'s wait of every one of core\'s queues, instead of each queue\'s own (a form delivery\'s is a minute). Only changed for tests, so a delivery runs out of its tries in seconds.'),
@@ -203,10 +203,10 @@ const Env = z.object({
    * The module platform (decisions 0011, 0013).
    */
   SHADE_PACKAGE_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
-  SHADE_TEST_ENTITIES: bool.default(false).describe('Test only: register the record entity of core\'s tests (`test-entities.widgets`, with its table made by the test server\'s seed) and its generated routes, so the browser tests can drive the generated admin views. Off in every real instance; never set it there.'),
+  SHADE_TEST_ENTITIES: bool.default(false).describe('Test only: register the record entity of core\'s tests (`test-entities.widgets`, with its table made by the test server\'s seed) and its generated routes, so the browser tests can drive the generated dash views. Off in every real instance; never set it there.'),
   SHADE_MODULE_CATALOGUE: z.string().default('').describe('The module catalogue (decision 0011 point 10, amended by RS6c): an https:// address (https://catalogue.shadehq.dev when a preset is chosen and this names none) or a folder in the image (the mirror), holding the signed `index.json`, the presets\' signed lists and the packages, read through the outbound guard at fixed paths. Empty: no first-run step; a preset install still uses the default address.'),
   SHADE_PRESET: z.enum([...PRESET_IDS, '']).default('').describe('The first run\'s preset, chosen without the screen at the owner\'s first sign-in (batch RS6d): website, shop, bookings or bare, never with sample content. Empty: ask on the first run. An unknown value stops the start with a message. On an instance already set up: nothing.'),
-  SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default('').describe('The update notice\'s feed (decision 0001 point 10): an https address the operator chooses, read on the admin\'s Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.'),
+  SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default('').describe('The update notice\'s feed (decision 0001 point 10): an https address the operator chooses, read on the dash\'s Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.'),
   /**
    * Usage limits per instance (decision 0004 point 15): the operator's, read only from the environment so no admin raises their
    * own. Empty means no limit. Storage and the database in megabytes; the others counts; API requests are counted per
@@ -249,7 +249,7 @@ const Env = z.object({
   SHADE_BACKUP_PG_DUMP: z.string().min(1).default('pg_dump').describe('The `pg_dump` program (the image has the client matching the database\'s version).'),
   SHADE_BACKUP_PG_RESTORE: z.string().min(1).default('pg_restore').describe('The `pg_restore` program, for the restore command and the rehearsal.'),
   SHADE_BACKUP_REHEARSAL_DATABASE_URL: z.string().default('').describe('An empty database of its own, on the same Postgres server or another, where the worker restores the latest backup every week to check it (decision 0007 point 9.7), and empties it again. Never the instance\'s own database. The deployment template has a small Postgres for it and always sets this; without SHADE_BACKUP_URL it is ignored.'),
-  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true).describe('Whether the admin container takes a backup before it applies a new image\'s migrations (decision 0007 point 9.5).'),
+  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true).describe('Whether the dash container takes a backup before it applies a new image\'s migrations (decision 0007 point 9.5).'),
 
   /*
    * Team sign-in through the client's identity providers (decision 0009 point 10): the operator's only, never the
@@ -442,13 +442,13 @@ export interface BackupConfig {
 export interface Config extends Env {
   /** The operator's usage limits (decision 0004 point 15), by name; a missing one has no limit. */
   limits: Partial<Record<LimitName, number>>
-  /** Whether this process serves the admin routes. */
+  /** Whether this process serves the dash routes. */
   serveDash: boolean
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   /**
    * Whether this process runs background work: schedules, queued jobs and modules' processes, and writes the worker's
-   * heartbeat. The `worker` and `all` container roles (decision 0004 point 3); never `admin` or
+   * heartbeat. The `worker` and `all` container roles (decision 0004 point 3); never `dash` or
    * `public`, with no fallback.
    */
   runsBackground: boolean
@@ -492,7 +492,7 @@ export interface Config extends Env {
    * container's host to start it again: in production, where it is restarted. In development `pnpm dev` would not.
    */
   restartOnRequest: boolean
-  /** `SHADE_STOP_GRACE_MS`, or its default: 120 s on `admin` and `all` in production, where uploads are served, else 30 s. */
+  /** `SHADE_STOP_GRACE_MS`, or its default: 120 s on `dash` and `all` in production, where uploads are served, else 30 s. */
   stopGraceMs: number
   /** `SHADE_HEALTH_PORT` as a number, or null while it is not set (the API's port then listens at once). */
   healthPort: number | null
@@ -820,7 +820,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 export function readConfig(env: NodeJS.ProcessEnv = process.env, options: { releaseBuild?: boolean } = {}): { config: Config } | { problems: string[] } {
   // The public role takes no backups and reads none of their settings, whatever its host gives it (Coolify gives every
   // container every variable): it neither needs SHADE_BACKUP_KEY nor holds the bucket's keys. Each role reads only the
-  // database addresses it uses: the owner's the admin, the backup role's the worker, neither the public role.
+  // database addresses it uses: the owner's the dash, the backup role's the worker, neither the public role.
   // Without an address SHADE would start on localhost and hand out links, webhooks and sign-in cookies for it: in production
   // that is a setup mistake (a host that leaves the variable empty), not a default.
   if (env.NODE_ENV === 'production' && !unsetEmpty(env).SHADE_API_URL) {
