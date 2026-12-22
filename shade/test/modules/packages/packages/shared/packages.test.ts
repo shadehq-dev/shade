@@ -1,7 +1,22 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { ModulePackageFile } from '../../../../../modules/packages/packages/shared/packages.ts'
+import { ModulePackageFile, type ModulePackageFileRef } from '../../../../../modules/packages/packages/shared/packages.ts'
 
-const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', capabilities: {}, uses: [], dashPlaces: {}, files })
+/** A format 3 package: files as hash refs, computed from the given path → content map. */
+const pkg = (files: Record<string, string>) => ({
+  format: 3 as const,
+  name: 'notes',
+  version: '1.0.0',
+  shade: '^0.1.0',
+  description: 'Notes',
+  capabilities: {},
+  uses: [],
+  dashPlaces: {},
+  files: Object.entries(files).map(([path, content]): ModulePackageFileRef => {
+    const bytes = Buffer.from(content, 'utf8')
+    return { path, hash: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
+  })
+})
 
 describe('a module package (decision 0011)', () => {
   it('accepts files inside the module folder', () => {
