@@ -354,7 +354,7 @@ describe('the doctor command', () => {
     ])
   })
 
-  it('fails when the proxy sends the account API to the admin', async () => {
+  it('fails when the proxy sends the account API to the dash', async () => {
     const run = deps({ env: { ...ENV, SHADE_API_URL: 'https://www.example.org' }, askOutside: async () => ({ status: 404, allowsMethods: false }) })
     expect(await runDoctor([], run.real)).toBe(1)
     expect(run.out.find(line => line.includes(' account-route: '))).toMatch(/^failed {3}account-route: https:\/\/www\.example\.org\/api\/v1\/account\/session answers 404/)

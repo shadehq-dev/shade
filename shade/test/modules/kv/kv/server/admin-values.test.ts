@@ -27,8 +27,8 @@ describe('an admin\'s values in a module\'s kv', () => {
     expect(await readDashKvValue(test, 'other', 'dash:settings')).toBeNull()
   })
 
-  it('keeps only keys under admin:, so a module\'s own data is never overwritten', async () => {
-    await expect(writeDashKvValue(test, 'shop', 'carts', { x: 1 })).rejects.toThrow('An admin\'s value is kept under admin:…, not carts')
+  it('keeps only keys under dash:, so a module\'s own data is never overwritten', async () => {
+    await expect(writeDashKvValue(test, 'shop', 'carts', { x: 1 })).rejects.toThrow('An admin\'s value is kept under dash:…, not carts')
   })
 
   it('saves over the value the page loaded, and refuses when it changed since', async () => {
