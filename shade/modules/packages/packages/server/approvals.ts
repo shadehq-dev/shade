@@ -15,7 +15,7 @@ import { ModulePackageFile } from '../shared/packages.ts'
 import { ApproveModuleInput, ReauthenticateForApprovalInput, type AdvisoryList, type ApprovalChecks, type PendingApproval, type SecondFactors } from '../shared/trust.ts'
 import { SHIPPED_ADVISORIES } from './advisories.ts'
 import { approvalChecks } from './approval-checks.ts'
-import { resolvePackage, storeFiles } from './file-store.ts'
+import { contentsByHash, resolvePackage, storeFiles } from './file-store.ts'
 import { moduleApprovals, modulePackagePending } from './approvals.sql.ts'
 import { assertNoUntrustedNamed, checkConsent, packageProblems, storePackage, summaryOf, type ModulePackageSummary } from './packages.ts'
 import { modulePackages } from './packages.sql.ts'
@@ -144,7 +144,7 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     await lockPackages(tx)
     await assertNoUntrustedNamed(tx, pkg.name)
     // Store the file bytes in module_files, keyed by content hash; the pending row holds the manifest.
-    await storeFiles(tx, fileContents)
+    await storeFiles(tx, contentsByHash(pkg, fileContents))
     const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(modulePackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: modulePackagePending.name, set: values }).returning()

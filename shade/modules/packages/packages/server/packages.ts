@@ -28,7 +28,7 @@ import { DASH_STYLE_PATH, dashModulePath, type ModulePackageDash, type ModulePac
 import { dashPartsView, dashPlacesBeyond, dashPlacesOf, ModuleDashPlaces, sidebarEntriesOf } from '../shared/dash-parts.ts'
 import { InstallModulePackageConsent, InstallModulePackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
 import { packageCapabilities, packageUses, ModulePackageFile, SHARED_MODULES, type InstalledModulePackage, type ModulePackageLeftOut, type ModulePackageLeftOutReason, type ModulePackageSummary, type ResolvedModulePackage } from '../shared/packages.ts'
-import { hashContent, resolvePackage, storeFiles } from './file-store.ts'
+import { contentsByHash, hashContent, resolvePackage, storeFiles } from './file-store.ts'
 import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { moduleCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshInstalledModuleSwitch } from './modules.ts'
@@ -404,8 +404,8 @@ export async function requirementsOf(db: DbOrTx, pkg: ModulePackageFile, options
 }
 
 /** What installing `file` would do, for the consent screen. Permission: `packages.manage`. Errors as `checkPackage`. */
-export async function inspectModulePackage(ctx: ServiceContext, file: unknown): Promise<ModulePackageSummary> {
-  const [summary] = await inspectModulePackages(ctx, [file])
+export async function inspectModulePackage(ctx: ServiceContext, file: unknown, fileContents: ReadonlyMap<string, Buffer>): Promise<ModulePackageSummary> {
+  const [summary] = await inspectModulePackages(ctx, [file], [fileContents])
   return summary!
 }
 
@@ -413,19 +413,22 @@ export async function inspectModulePackage(ctx: ServiceContext, file: unknown): 
  * What installing `files` together would do (batch UP2), one summary each, in their order: each checked with the others
  * in place. VALIDATION when two are of one module. Permission: `packages.manage`. Errors as `checkPackage`.
  */
-export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[]): Promise<ModulePackageSummary[]> {
+export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[], fileContentsList: readonly ReadonlyMap<string, Buffer>[]): Promise<ModulePackageSummary[]> {
   assertCan(ctx.actor, 'packages.manage')
-  const checked = await checkedUpload(ctx, files)
+  const checked = await checkedUpload(ctx, files, fileContentsList)
   const summaries: ModulePackageSummary[] = []
   for (const { pkg, signedBy, official, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }, official))
   return summaries
 }
 
 /** Each file of one upload checked (`checkPackage`), refusing two of one module. */
-async function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): Promise<{ pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[]> {
+async function checkedUpload(ctx: ServiceContext, files: readonly unknown[], fileContentsList: readonly ReadonlyMap<string, Buffer>[]): Promise<{ pkg: ModulePackageFile, signedBy: string, official: boolean, staged: boolean }[]> {
   // A revoked package is not installed, whatever signs it (decision 0019 point 6.4, batch RS6b).
   const revocations = await currentRevocations(ctx)
-  const checked = files.map(file => checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? [], revocations))
+  const checked = files.map((file, at) => {
+    const moduleMjs = fileContentsList[at]?.get('module.mjs')?.toString('utf8')
+    return checkPackage(file, ctx.trustedModuleKeys ?? [], ctx.releaseKeys ?? [], revocations, moduleMjs)
+  })
   const twice = checked.map(({ pkg }) => pkg.name).filter((name, at, names) => names.indexOf(name) !== at)
   if (twice.length) throw validation({ key: 'packages.errors.packageTwice', params: { plugin: twice[0]! } }, `Two packages of ${twice[0]} in one upload: choose one`)
   return checked
@@ -445,10 +448,10 @@ async function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): Pr
  * - Audit `packages.install` (or `packages.stage`), with the capabilities and uses, the modules it requires and the shared
  *   collections it uses (0012).
  */
-export async function installModulePackage(ctx: ServiceContext, file: unknown, consent: InstallModulePackageConsent): Promise<ModulePackageSummary> {
+export async function installModulePackage(ctx: ServiceContext, file: unknown, consent: InstallModulePackageConsent, fileContents: ReadonlyMap<string, Buffer>): Promise<ModulePackageSummary> {
   assertCan(ctx.actor, 'packages.manage')
   const { accepted, ...rest } = parseInput(InstallModulePackageConsent, consent)
-  const [summary] = await installModulePackages(ctx, { ...rest, packages: [{ file, ...(accepted ? { accepted } : {}) }] })
+  const [summary] = await installModulePackages(ctx, { ...rest, packages: [{ file, ...(accepted ? { accepted } : {}) }] }, [fileContents])
   return summary!
 }
 
@@ -457,11 +460,11 @@ export async function installModulePackage(ctx: ServiceContext, file: unknown, c
  * `installModulePackage` installs one, checked with the others in place (one may require another's new version), in one
  * transaction, so all are stored or none. An audit entry each.
  */
-export async function installModulePackages(ctx: ServiceContext, input: InstallModulePackagesInput): Promise<ModulePackageSummary[]> {
+export async function installModulePackages(ctx: ServiceContext, input: InstallModulePackagesInput, fileContentsList: readonly ReadonlyMap<string, Buffer>[]): Promise<ModulePackageSummary[]> {
   assertCan(ctx.actor, 'packages.manage')
   const { packages } = parseInput(InstallModulePackagesInput, input)
   const accepted = packages.map(item => parseInput(PackageConsentInput, item.accepted ?? {}))
-  const checked = await checkedUpload(ctx, packages.map(item => item.file))
+  const checked = await checkedUpload(ctx, packages.map(item => item.file), fileContentsList)
   const alongside = checked.map(({ pkg }) => pkg)
   return inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
@@ -469,7 +472,7 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
     await advisoryLock(tx, 'module-packages')
     const summaries: ModulePackageSummary[] = []
     for (const [at, { pkg, signedBy, official, staged }] of checked.entries()) {
-      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, official, approvalId: null, accepted: accepted[at]!, alongside, staged })
+      const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, fileContents: fileContentsList[at]!, signedBy, official, approvalId: null, accepted: accepted[at]!, alongside, staged })
       const words = official ? `${pkg.version} (trusted, official)` : `${pkg.version} (trusted, signed by ${signedBy})`
       await recordAudit(withDb(ctx, tx), ctx, {
         action: staged ? 'packages.stage' : 'packages.install',
@@ -541,11 +544,12 @@ export async function assertContractMet(db: DbOrTx, pkg: Pick<ModulePackageFile,
  * goes, since it was consented to against the version replaced. A package made for a later SHADE (`staged`) is stored
  * apart with what was agreed to, and switches in at that SHADE's start (`switchInStagedPackages`).
  */
-export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, fileContents: ReadonlyMap<string, Buffer>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
+export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: ModulePackageFile, file: Record<string, unknown>, /** Path → bytes; converted to hash-keyed for module_files. */ fileContents: ReadonlyMap<string, Buffer> | Record<string, Buffer>, signedBy: string | null, official?: boolean, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> } & InstallAlongside): Promise<{ summary: ModulePackageSummary, on: Set<CapabilityName> }> {
   const { pkg, file, fileContents, signedBy, official = false, approvalId, accepted, alongside, staged } = input
   const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted, { alongside, staged }, official)
   // Store the file bytes in module_files, keyed by their content hash; identical files across packages share one row.
-  await storeFiles(tx, fileContents)
+  // fileContents is keyed by path; contentsByHash converts to the hash keying module_files uses.
+  await storeFiles(tx, contentsByHash(pkg, fileContents))
   // The signer the package was installed under (decision 0019 point 6.1; question 2 of the RS6 split): the release key
   // makes it "official", an approval "approved", else the operator key's name — so the label stays true after a key is
   // added or removed.

@@ -86,6 +86,20 @@ export function fileEntries(files: ReadonlyMap<string, Buffer>): { path: string,
   })).sort((a, b) => a.path.localeCompare(b.path))
 }
 
+/**
+ * Converts path-keyed file contents to hash-keyed, as `storeFiles` and `module_files` use. Each file ref in the
+ * manifest names its path and hash; the bytes are looked up by path and stored under the hash.
+ */
+export function contentsByHash(pkg: ModulePackageFile, files: Record<string, Buffer> | ReadonlyMap<string, Buffer>): Map<string, Buffer> {
+  const get = files instanceof Map ? (path: string) => files.get(path) : (path: string) => files[path]
+  const result = new Map<string, Buffer>()
+  for (const ref of pkg.files) {
+    const content = get(ref.path)
+    if (content) result.set(ref.hash, content)
+  }
+  return result
+}
+
 /** Whether the bytes are not valid UTF-8 text: an image, font or other binary asset. */
 function isBinary(content: Buffer): boolean {
   // A UTF-8 text file never contains a NUL byte or an invalid UTF-8 sequence; checking the first 8 KB is enough.
