@@ -67,6 +67,7 @@ describe('consent for a site head part (decision 0002 point 9.3)', () => {
   it('finds a head part: site/index.ts exporting head', () => {
     expect(hasSiteHead(folder('import Head from \'./Head.astro\'\nexport const head = Head\n'))).toBe(true)
     expect(hasSiteHead(folder('import Head from \'./Head.astro\'\nexport { Head as head }\n'))).toBe(true)
+    expect(hasSiteHead(folder('export async function head() {}\n'))).toBe(true)
     expect(hasSiteHead(folder('export const blocks = []\n'))).toBe(false)
     expect(hasSiteHead(folder(null))).toBe(false)
   })

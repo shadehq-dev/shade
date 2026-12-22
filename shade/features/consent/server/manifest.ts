@@ -85,7 +85,7 @@ function siteSourceHosts(plugin: Pick<ShadeModule, 'allowedSources'>): string[] 
 export function hasSiteHead(dir: string): boolean {
   const index = join(dir, 'site', 'index.ts')
   if (!existsSync(index)) return false
-  return /export\s+(const|let|var|function)\s+head\b|export\s*\{[^}]*\bhead\b[^}]*\}/.test(readFileSync(index, 'utf8'))
+  return /export\s+(async\s+)?(const|let|var|function)\s+head\b|export\s*\{[^}]*\bhead\b[^}]*\}/.test(readFileSync(index, 'utf8'))
 }
 
 /** The parsed categories, or none when the part is malformed (validate says why). */
