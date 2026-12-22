@@ -818,10 +818,12 @@ export function unlistedDashPlaces(plugin: ShadeModule, pkg: ModulePackageFile):
   return dashPlacesBeyond(dashPlacesOf(plugin.dash), dashPlacesOfPackage(pkg))
 }
 
-/** A package this process loaded at start, with its manifest. */
+/** A package this process loaded at start, with its manifest and resolved file bytes. */
 export interface LoadedModulePackage {
   plugin: ShadeModule
   pkg: ModulePackageFile
+  /** Path inside the module's folder → the file's bytes, resolved from `module_files` at start. */
+  files: Record<string, Buffer>
 }
 
 /** Where the admin fetches a loaded package's files (`modulePackageFile`). */
@@ -832,16 +834,16 @@ const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/server/
  * `kind`, the translations of its definitions' texts (`labels.<language>.json`) or error messages
  * (`errors.<language>.json`).
  */
-function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 'errors'): Record<string, Record<string, string>> {
+function textsOf(plugin: ShadeModule, files: Record<string, Buffer>, kind?: 'labels' | 'errors'): Record<string, Record<string, string>> {
   const folder = plugin.dash?.locales?.replace(/^\.\//, '').replace(/\/$/, '')
   if (!folder) return {}
   const name = new RegExp(`^${kind ? `${kind}\\.` : ''}([a-z]{2}(?:-[A-Za-z]+)?)\\.json$`)
   const texts: Record<string, Record<string, string>> = {}
-  for (const [path, text] of Object.entries(pkg.files)) {
+  for (const [path, content] of Object.entries(files)) {
     const match = path.startsWith(`${folder}/`) ? name.exec(path.slice(folder.length + 1)) : null
     if (!match) continue
     try {
-      texts[match[1]!] = JSON.parse(text) as Record<string, string>
+      texts[match[1]!] = JSON.parse(content.toString('utf8')) as Record<string, string>
     } catch {
       // A file that isn't JSON leaves that language without the module's texts; its keys show instead.
     }
@@ -860,7 +862,7 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
 export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageDash[] {
   assertSignedIn(ctx.actor)
   const admin = can(ctx.actor, 'packages.manage')
-  return loaded.filter(({ plugin }) => plugin.dash || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
+  return loaded.filter(({ plugin }) => plugin.dash || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg, files }) => ({
     ...dashPartsView(plugin.dash, file => fileUrl(pkg, dashModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
@@ -879,10 +881,10 @@ export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedM
       ? { actions: Object.fromEntries(Object.entries(plugin.permissions.actions).map(([action, classes]) => [action, [...classes as readonly ActionClass[]]])), grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
       : null,
     collections: JSON.parse(JSON.stringify(plugin.collections ?? [])) as unknown[],
-    messages: textsOf(plugin, pkg),
-    labels: textsOf(plugin, pkg, 'labels'),
-    errors: textsOf(plugin, pkg, 'errors'),
-    style: DASH_STYLE_PATH in pkg.files ? fileUrl(pkg, DASH_STYLE_PATH) : null
+    messages: textsOf(plugin, files),
+    labels: textsOf(plugin, files, 'labels'),
+    errors: textsOf(plugin, files, 'errors'),
+    style: DASH_STYLE_PATH in files ? fileUrl(pkg, DASH_STYLE_PATH) : null
   }))
 }
 
@@ -893,10 +895,10 @@ export function modulePackagesDash(ctx: ServiceContext, loaded: readonly LoadedM
  */
 export function modulePackageFile(ctx: ServiceContext, loaded: readonly LoadedModulePackage[], name: string, version: string, path: string): { contents: string, type: string } {
   assertSignedIn(ctx.actor)
-  const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
-  const contents = path.startsWith('dash-dist/') ? pkg?.files[path] : undefined
-  if (contents === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
-  return { contents, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
+  const entry = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)
+  const content = path.startsWith('dash-dist/') ? entry?.files[path] : undefined
+  if (content === undefined) throw notFound({ key: 'packages.errors.fileNotFound' }, 'File not found')
+  return { contents: content.toString('utf8'), type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
 }
 
 /**
@@ -907,6 +909,10 @@ export function modulePackageFile(ctx: ServiceContext, loaded: readonly LoadedMo
 export function modulePackagesSite(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageSite[] {
   assertCan(ctx.actor, 'content.read')
   return loaded
-    .map(({ pkg }) => ({ name: pkg.name, version: pkg.version, files: Object.fromEntries(Object.entries(pkg.files).filter(([path]) => path.startsWith('site/') || path.startsWith('shared/'))) }))
+    .map(({ pkg, files }) => ({
+      name: pkg.name,
+      version: pkg.version,
+      files: Object.fromEntries(Object.entries(files).filter(([path]) => path.startsWith('site/') || path.startsWith('shared/')).map(([path, content]) => [path, content.toString('utf8')]))
+    }))
     .filter(part => Object.keys(part.files).some(path => path.startsWith('site/')))
 }
