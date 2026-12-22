@@ -36,7 +36,7 @@
     "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@iconify-json/lucide": "^1.2.166",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "3.1.2",
@@ -48,10 +48,10 @@
     "@shadestack/core": "workspace:*",
     "@shadestack/module-sdk": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.2",
-    "ioredis": "6.1.1",
+    "hono": "^5.0.3",
+    "ioredis": "6.2.0",
     "sharp": "^0.35.6",
-    "workerd": "^1.20261210.1",
+    "workerd": "^1.20261214.1",
     "ws": "8.23.2",
     "zod": "^4.6.7"
   },
