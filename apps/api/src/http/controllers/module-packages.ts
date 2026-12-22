@@ -45,7 +45,7 @@ export const checkMany = async (c: Ctx) => {
   return c.json(await inspectModulePackages(c.var.ctx, files.map(each => each.file), files.map(each => fileContentsOf(each))))
 }
 const InstallManyBody = z.looseObject({
-  packages: z.array(z.looseObject({ file: z.unknown(), files: z.record(z.string(), z.string()).optional(), accepted: z.unknown() })).min(1).max(MAX_PACKAGES_AT_ONCE)
+  packages: z.array(z.looseObject({ file: z.unknown(), files: z.record(z.string(), z.string()).optional(), accepted: z.unknown().optional() })).min(1).max(MAX_PACKAGES_AT_ONCE)
 })
 export const installMany = async (c: Ctx) => {
   const parsed = await body(c, InstallManyBody)
