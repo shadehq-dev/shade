@@ -1,11 +1,11 @@
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 
 /*
- * What email asks of accounts without importing them (decision 0003; accounts registers at load): the admin language an
+ * What email asks of accounts without importing them (decision 0003; accounts registers at load): the dash language an
  * editor chose, so emails to the business are written in it. Until accounts registers, nobody has chosen one.
  */
 
-/** A language tag (`nl`, `en`; an editor's admin language is one of those two, decision 0017). */
+/** A language tag (`nl`, `en`; an editor's dash language is one of those two, decision 0017). */
 export type EmailLanguage = string
 
 interface EditorLanguages {

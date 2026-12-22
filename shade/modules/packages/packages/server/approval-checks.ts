@@ -121,10 +121,10 @@ export function unscopedRules(css: string, plugin: string): string[] {
  * The checks of one server package (its files, `bundled` list and declaration) against the shipped advisory list
  * (decision 0011 point 6; module platform design §2.3 step 2, its seven checks):
  * 1. imports: the modules `module.mjs` imports (`importedModules`), risky `node:` built-ins flagged;
- * 2. what it declares it does (capabilities, uses, admin places), which every start holds the code to;
+ * 2. what it declares it does (capabilities, uses, dash places), which every start holds the code to;
  * 3. known-vulnerable dependencies: `bundled` against the advisory list, "unknown" without `bundled`;
  * 4. outbound hosts: those `network` declares, and those in `https?://` literals of `module.mjs` that it doesn't;
- * 5. no testing entries: imports of the SDK's testing entries in `module.mjs` and its admin files;
+ * 5. no testing entries: imports of the SDK's testing entries in `module.mjs` and its dash files;
  * 6. environment reads: `process.env` anywhere in `module.mjs`, dependencies included; and calls of the global
  *    `fetch`, which `moduleFetch`'s rules don't bound (decision 0011 point 13);
  * 7. stylesheet scoped: every rule of `dash-dist/style.css` under the module's own markup.

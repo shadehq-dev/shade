@@ -104,7 +104,7 @@ like a plugin's health and alert (point 20).
 15. **The API is versioned**: the content API at `/api/v1/content` (with full-text search, [0008](0008-content.md) point
     12.5) and the account API at `/api/v1/account` (SHADE's own sign-in routes there are in the document,
     [0009](0009-signing-in.md) point 3). These paths are a promise: a breaking change comes as `/api/v2`, beside v1. The
-    old unversioned paths answer 404, without aliases. The admin API is no contract; it changes with the admin. The SDK,
+    old unversioned paths answer 404, without aliases. The dash API is no contract; it changes with the dash. The SDK,
     the site, the frontend packages, the plugins' site parts and the payment webhook all use v1. The content API was
     renamed from "public" because that word also named the container role that serves visitors. The promise is checked,
     not left to review: a snapshot of what v1's clients rely on, taken from the OpenAPI document, fails the normal suite
@@ -112,7 +112,7 @@ like a plugin's health and alert (point 20).
     every change shows in review; a change no rule names is recorded as additive, never passed unseen. Before the first
     release, as with the SDK's names ([0012](0012-the-module-sdk-and-how-modules-connect.md) point 6), a breaking change
     may go into the snapshot deliberately with a release note; from the first release it may not, and the release stops
-    on any breaking change. Plugins' routes and the admin API are not in the snapshot.
+    on any breaking change. Plugins' routes and the dash API are not in the snapshot.
 16. **The OpenAPI 3.1 document** is served by every container role, without a token, built from the routes themselves:
     each described route carries the Zod schemas its controller parses with, so a route cannot drift from its
     description, with no dependency. The public and account routes of enabled trusted plugins are in it; untrusted plugins'

@@ -189,7 +189,7 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
     default; still plain text.
     - **23.1 The emails** are core's team, account and alert mails, each with its placeholders and a default in
       English and Dutch; the test email is not one, and a plugin's mail is its own text (point 25).
-    - **23.2 Languages**: English and Dutch can be edited, chosen as before (a team member's admin language, else the
+    - **23.2 Languages**: English and Dutch can be edited, chosen as before (a team member's dash language, else the
       site's; an account's by the page they came from); another site language gets the English text. Editing more
       languages, with a default to fall back on, is a later step.
     - **23.3 Stored**: only an edited version per email and language, saved against the version the form loaded so no
@@ -279,7 +279,7 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
 - **Processes for untrusted plugins**: long-running code needs the trust of the process.
 - **Thread tasks as named module files**: a server package is one bundled file, so no other file is there to start.
   **A fixed check per use in core**: it kept the website editor's checker inside core.
-- **Schedules or processes on the admin container role when no worker runs**: nothing is live; the template always has
+- **Schedules or processes on the dash container role when no worker runs**: nothing is live; the template always has
   a worker, and the admin says clearly when none answers.
 - **Building capabilities only with their first user**: authors would find a primitive missing, each shaped by one
   plugin (0002 point 2).

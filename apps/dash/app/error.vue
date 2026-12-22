@@ -12,7 +12,7 @@ defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-// Nuxt UI's own texts (the error page's button) in the admin's language, as in app.vue.
+// Nuxt UI's own texts (the error page's button) in the dash's language, as in app.vue.
 const uiLocale = computed(() => locale.value === 'nl' ? uiLocales.nl : uiLocales.en_gb)
 const session = useSession()
 

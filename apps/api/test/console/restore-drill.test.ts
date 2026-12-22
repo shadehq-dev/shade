@@ -161,7 +161,7 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
   })
 
   it('backs up a seeded instance, restores it into a new database and folder, and the API serves what came back', async () => {
-    // The instance: migrated by its owner, as the admin container does on its first start; run as the running role.
+    // The instance: migrated by its owner, as the dash container does on its first start; run as the running role.
     await runMigrations(source, MIGRATIONS_DIR)
     await assertRunningRole(sourceApp)
     registerCollections(builtinCollections)
@@ -200,7 +200,7 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'media'])
     expect(manifest.tables).toMatchObject({ team_members: 1, module_files: 1, media: 1 })
 
-    // The restore, as an operator runs the command in the admin container: as the owner, into the new, empty database and
+    // The restore, as an operator runs the command in the dash container: as the owner, into the new, empty database and
     // an empty media folder.
     const toConfig = configFor(to, folders.to)
     const out: string[] = []

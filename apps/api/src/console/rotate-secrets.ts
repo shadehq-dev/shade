@@ -12,7 +12,7 @@
  * sealed with the current key is left alone.
  *
  * Exit code: 0 everything is sealed with APP_SECRET (APP_SECRET_PREVIOUS can go; the run is recorded as finished with
- * it, which the admin's status shows); 2 something is left (a value no key
+ * it, which the dash's status shows); 2 something is left (a value no key
  * opens, or a module that failed: keep APP_SECRET_PREVIOUS and see the lines above); 1 refused or failed.
  */
 import { pathToFileURL } from 'node:url'

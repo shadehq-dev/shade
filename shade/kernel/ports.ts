@@ -456,13 +456,13 @@ export interface Breakers {
   admit(key: string, probeMs: number): Promise<{ allowed: true, probe: boolean } | { allowed: false, retryAt: number }>
   /** After a call: counted in the 60-second window, opening, closing or reopening the breaker. */
   record(key: string, outcome: BreakerOutcome): Promise<BreakerView>
-  /** The breakers that are not closed, oldest stretch first (the admin's list, the alert rule). */
+  /** The breakers that are not closed, oldest stretch first (the dash's list, the alert rule). */
   list(): Promise<BreakerStatus[]>
   /** "Try now" (decision 0018 point 13.10): an open breaker goes half-open with its probe free, so the next call tries. False when it is closed. */
   reset(key: string): Promise<boolean>
 }
 
-/** A breaker that is not closed, as the admin lists it: the last failure as a status or a reason only. */
+/** A breaker that is not closed, as the dash lists it: the last failure as a status or a reason only. */
 export interface BreakerStatus {
   key: string
   state: Exclude<BreakerState, 'closed'>

@@ -232,7 +232,7 @@ registerEntryErasure(eraseEntryPersonalData)
 /** Default data of a new entry (every field's default). */
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
 
-// ─── admin API ────────────────────────────────────────────────────────────────────────────────────
+// ─── dash API ────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Lists working copies (admin).

@@ -69,7 +69,7 @@ export interface Runtime {
   db: Database
   /**
    * As the database's owner (DATABASE_OWNER_URL), for the migrations alone: core's at start, the modules' and the
-   * backup before them. Opened on first use, where the container role holds the address (admin, all); elsewhere it throws.
+   * backup before them. Opened on first use, where the container role holds the address (dash, all); elsewhere it throws.
    */
   readonly ownerDb: Database
   /**
@@ -106,7 +106,7 @@ export interface Runtime {
   readonly upgradeBackup: UpgradeBackup
   /** The server packages this process loaded at start: name → version (decision 0011). */
   loadedPackages(): Readonly<Record<string, string>>
-  /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
+  /** The same packages with their manifests and files: their dash screens and site parts (roadmap 15.3). */
   installedPackages(): readonly LoadedModulePackage[]
   /** The server packages this process left out at start: name → the version and why (decisions 0011, 0009). */
   leftOutPackages(): Readonly<Record<string, ModulePackageLeftOut>>
@@ -138,7 +138,7 @@ export interface Runtime {
   /**
    * Follows the changes other containers make to what this one keeps in memory (decision 0007 point 3; module
    * platform design §4.7), instead of polling: the `plugins` and `sandbox` messages reload the switch and the sandbox,
-   * `roles` the custom roles, `site` (and `plugins`) the Site URL, the frontends' origins and the admin's frames. Each
+   * `roles` the custom roles, `site` (and `plugins`) the Site URL, the frontends' origins and the dash's frames. Each
    * is also re-read every 60 seconds, in case a message was lost, and at once after Redis comes back; the untrusted
    * modules' switch and versions are compared every 5 seconds (`UNTRUSTED_SWITCH_REREAD_MS`, decision 0011), so a
    * sandbox stop or switch never waits a minute for a lost message. Start-up calls it
@@ -147,7 +147,7 @@ export interface Runtime {
   follow(): Promise<void>
   /**
    * The site's origin, from the Site URL setting: the one place for the site's address (decision 0016). Visitor
-   * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Kept in memory and read again
+   * routes allow it (CORS), visitor sign-in trusts it, the dash frames its /preview. Kept in memory and read again
    * when a container announces a change (the `site` message) and every 60 seconds (`follow`).
    */
   siteOrigin(): Promise<string>
@@ -159,7 +159,7 @@ export interface Runtime {
   /** The other frontends' origins (decision 0016), which the account API allows too (CORS); kept like `siteOrigin`. */
   frontendOrigins(): Promise<string[]>
   /**
-   * The origins modules' admin screens frame (decision 0012: the website module's Preview address), for the admin's
+   * The origins modules' dash screens frame (decision 0012: the website module's Preview address), for the dash's
    * Content-Security-Policy; kept like `siteOrigin`, and read again when a module is switched (`plugins`).
    */
   dashFrames(): Promise<string[]>
@@ -241,7 +241,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const forgetAddresses = () => {
     for (const read of [site, timeZone, frontends, frames]) read.forget()
   }
-  /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
+  /** The system's context for core's own work outside a request (rebuild targets, the dash's framed origins). */
   const system = (name: string): ServiceContext => systemContext(baseContext(runtime, 'cli'), name)
   const previews = createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS)
   // Each run reads where the trusted modules' entries are: known once they have loaded.
@@ -318,7 +318,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       // replace one of the same name.
       plugins ??= loadInstalledAndDevModules(config, db, error => runtime.reportError(error)).then(async ({ list, dirs, atStart: found }) => {
         atStart = found
-        // Only the admin role migrates, like core, after the backup; the others wait for its modules' migrations too
+        // Only the dash role migrates, like core, after the backup; the others wait for its modules' migrations too
         // (decision 0004 point 13.2), not ready meanwhile.
         const migrate = config.MIGRATE_ON_START && config.serveDash
         if (!migrate) await waitForMigrations(runtime, { modules: moduleMigrationSources(list, { moduleDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
@@ -328,7 +328,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         await runtime.reportError({ source: 'api', scope: 'loading the modules', error })
         throw error
       }).then(async (loaded) => {
-        // The modules' roles, kept as their custom roles, by the admin container role (decision 0010).
+        // The modules' roles, kept as their custom roles, by the dash container role (decision 0010).
         if (config.serveDash) await syncModuleRoles({ db }, loaded.plugins)
         // Custom roles (decision 0010), once the modules registered their actions.
         await loadCustomRoles({ db })

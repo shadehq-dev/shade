@@ -94,7 +94,7 @@ function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[], relea
 }
 
 /**
- * Why a server package that `trustOf` doesn't trust is refused, in the words the admin and the log have always had:
+ * Why a server package that `trustOf` doesn't trust is refused, in the words the dash and the log have always had:
  * changed after signing (VALIDATION), signed with a key this instance doesn't trust, or not signed (FORBIDDEN).
  */
 function signatureRefusal(file: Record<string, unknown>, trusted: readonly TrustedModuleKey[]): ShadeError {
@@ -197,7 +197,7 @@ export function packageProblems(file: unknown, options: { later?: boolean, modul
 /** An error in words, for the log and the Modules screen: its issues when it has them ("Invalid input" says nothing). */
 export const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
-/** Where a stored package lists it shows in the admin (decision 0012); none when the list doesn't parse. */
+/** Where a stored package lists it shows in the dash (decision 0012); none when the list doesn't parse. */
 const dashPlacesOfPackage = (pkg: { dashPlaces?: unknown }): ModuleDashPlaces => {
   const parsed = ModuleDashPlaces.safeParse(pkg.dashPlaces)
   return parsed.success ? dashPlacesBeyond(parsed.data, {}) : {}
@@ -814,7 +814,7 @@ export function describeUnlisted(unlisted: UnlistedCapabilities): string {
 }
 
 /**
- * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0012; nothing when
+ * Where a loaded package's manifest shows in the dash that its signed list leaves out (decision 0012; nothing when
  * the list covers it). The API refuses to load a package for which this is not empty, as for its capabilities: what the
  * consent screen showed is what runs.
  */
@@ -832,11 +832,11 @@ export interface LoadedModulePackage {
   dir: string
 }
 
-/** Where the admin fetches a loaded package's files (`modulePackageFile`). */
+/** Where the dash fetches a loaded package's files (`modulePackageFile`). */
 const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/server/${pkg.name}/${pkg.version}/${path}`
 
 /**
- * A package's texts per language, from its `dash.locales` folder: its admin texts (`<language>.json`), or with a
+ * A package's texts per language, from its `dash.locales` folder: its dash texts (`<language>.json`), or with a
  * `kind`, the translations of its definitions' texts (`labels.<language>.json`) or error messages
  * (`errors.<language>.json`).
  */
@@ -858,7 +858,7 @@ function textsOf(plugin: ShadeModule, files: Record<string, Buffer>, kind?: 'lab
 }
 
 /**
- * What the admin needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
+ * What the dash needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
  * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0012), permissions, texts
  * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
  * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's

@@ -6,8 +6,8 @@ import { dashPolicy } from '../csp.ts'
 import type { Ctx } from '../env.ts'
 
 /*
- * The admin screens (routes/web.ts, admin role; decision 0004): the files `nuxt generate` built, served on the same
- * origin as /api, so the session cookie and passkeys work without CORS. The admin is a single-page app: a path that
+ * The dash screens (routes/web.ts, dash role; decision 0004): the files `nuxt generate` built, served on the same
+ * origin as /api, so the session cookie and passkeys work without CORS. The dash is a single-page app: a path that
  * is not a file gets the app's page (`200.html`), and the browser routes it.
  */
 
@@ -27,7 +27,7 @@ const TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json'
 }
 
-/** Paths the API owns: never answered with the admin's page. */
+/** Paths the API owns: never answered with the dash's page. */
 const API_PREFIXES = ['/api/', '/uploads/', '/_nuxt_icon/']
 
 interface Page {
@@ -51,11 +51,11 @@ async function fileAt(root: string, path: string): Promise<string | null> {
   return info?.isFile() ? file : null
 }
 
-/** The admin screens' files, and their page for every other path. */
+/** The dash screens' files, and their page for every other path. */
 export function screens(config: Config) {
   const root = normalize(config.DASH_DIST)
 
-  // Kept per file and framed origins: the policy lets the admin frame what modules' screens frame (a preview server),
+  // Kept per file and framed origins: the policy lets the dash frame what modules' screens frame (a preview server),
   // whose address is a setting.
   async function page(file: string, frameOrigins: readonly string[]): Promise<Page> {
     const key = `${file} ${frameOrigins.join(' ')}`
@@ -69,7 +69,7 @@ export function screens(config: Config) {
     return result
   }
 
-  // With an address of its own (SHADE_DASH_URL), the admin is opened only there: its sign-in cookie and passkeys
+  // With an address of its own (SHADE_DASH_URL), the dash is opened only there: its sign-in cookie and passkeys
   // belong to that host. Elsewhere (the API's address) a screen leads there, path and query kept.
   const admin = new URL(config.dashUrl)
   const ownAddress = admin.host !== new URL(config.apiUrl).host

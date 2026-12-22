@@ -173,11 +173,11 @@ describe('the error log (decision 0018)', () => {
     expect((await listErrors(context(admin), { source: 'api' })).items[0]).toMatchObject({ release: null })
   })
 
-  describe('plugins’ admin parts (decision 0012)', () => {
+  describe('plugins’ dash parts (decision 0012)', () => {
     const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
     const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/packages/server/slot-probe/0.1.0/dash-dist/dash/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
 
-    it('records a failing widget as the module’s error, with the part as its scope and the admin’s path only', async () => {
+    it('records a failing widget as the module’s error, with the part as its scope and the dash’s path only', async () => {
       await reportModulePartError(context(editor), report, known)
       await reportModulePartError(context(admin), report, known)
       const [group] = await test.owner.select().from(tables.errorLog)

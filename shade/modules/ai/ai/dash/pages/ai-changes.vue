@@ -18,7 +18,7 @@ const { t } = useI18n()
 const toast = useToast()
 const can = useCan()
 const { bySlug } = useCollections()
-/** The change's title; a singleton's is its collection's label, in the admin's language. */
+/** The change's title; a singleton's is its collection's label, in the dash's language. */
 const titleOf = (change: AiChange) => aiChangeTitle(change, bySlug.get(change.collection)?.labels.singular)
 useSeoMeta({ title: () => t('ai.changes.title') })
 

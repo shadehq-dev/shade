@@ -19,7 +19,7 @@ other team members who have the same entry open, and tells it at once when one o
   every call. Its immediate subscriber of `entries.entry.saved` (decision 0014) announces every save, in any language and from any surface, on the entry's
   team topic (`presenceChannel`: `team:entries:<slug>:<id>`, a `ShadeChannel` of the kernel's ports), while the
   realtime feature is on. `shared/presence.ts`: `PRESENCE_HEARTBEAT_MS` (10 seconds) and `PresentMember`.
-- **Admin API** (`apps/api/src/http/controllers/presence.ts`, `/api/collections/:slug/:id/presence`, the session
+- **Dash API** (`apps/api/src/http/controllers/presence.ts`, `/api/collections/:slug/:id/presence`, the session
   only, never a token, read without extending it, 404 while the realtime feature is off): `POST` (the heartbeat, 30 a
   minute per account), `DELETE`, and `GET`: the others as JSON, or with `text/event-stream` a stream of `presence`
   (`{ others }`, whenever it changes) and `saved` (`{ by }`, another member's save) events. The stream checks the

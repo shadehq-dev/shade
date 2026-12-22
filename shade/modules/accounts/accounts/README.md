@@ -186,7 +186,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   point 25).
 - `apps/api/src/http/controllers/modules.ts`: records the account and the route's module on the request's context
   (`bindRequestAccount`); the ability check before the handler, 403 ("Your account roles do not allow this"), also
-  for an ability it cannot read; `controllers/accounts.ts` and `routes/api.ts`: the admin's routes.
+  for an ability it cannot read; `controllers/accounts.ts` and `routes/api.ts`: the dash's routes.
 - `shade/module-sdk/server.ts`: `inScope(column, account, ability)` and `assignAccountRole(ctx, by, { account, role, scope, take })`.
 - `modules/errors/errors/server/alerts.ts`: the rule `account-roles`.
 - The fixture `shade/test/testing/fixtures/modules/account-probe` (was `visitor-probe`): roles `member`, `helper` and

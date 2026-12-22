@@ -109,7 +109,7 @@ describe('api app', () => {
   })
 
   describe('roles', () => {
-    it('public role does not serve admin routes', async () => {
+    it('public role does not serve dash routes', async () => {
       const res = await app({ SHADE_API_ROLE: 'public' }).request('/api/pages')
       expect(res.status).toBe(404)
     })
@@ -125,7 +125,7 @@ describe('api app', () => {
       expect(served.filter(route => /\/api\/(v1\/data|mcp)/.test(route))).toEqual([])
     })
 
-    it('admin role does not serve visitor routes', async () => {
+    it('dash role does not serve visitor routes', async () => {
       const res = await app({ SHADE_API_ROLE: 'dash' }).request('/api/v1/account/bookings/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })

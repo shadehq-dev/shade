@@ -127,7 +127,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     const bucket = await backedUp()
     const running = deps(bucket, other, ['admin.example.org'], true)
     expect(await runRestore(['restore', bucket.manifest.id, '--replace'], running.real)).toBe(1)
-    expect(running.out.slice(-2)).toEqual(['A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.', 'Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.'])
+    expect(running.out.slice(-2)).toEqual(['A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.', 'Set SHADE_MAINTENANCE=true on the dash and public containers, stop the worker, then restore.'])
     expect(running.asked).toEqual([])
     expect(await isDatabaseEmpty(other)).toBe(false)
     // Redis that cannot be asked: refused too, unless the operator says the worker is stopped.
@@ -254,7 +254,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
       const readme = await readFile(join(folder, 'README.md'), 'utf8')
       expect(readme).toContain(`node console/restore.mjs restore ${id}`)
       for (const text of [...run.out, readme]) expect(text).not.toMatch(/BACKUPKEYVALUE|APPSECRETVALUE/)
-      expect(run.out.join('\n')).toContain('SHADE_BACKUP_KEY of this instance\'s admin and worker containers')
+      expect(run.out.join('\n')).toContain('SHADE_BACKUP_KEY of this instance\'s dash and worker containers')
     })
 
     it('prints the key and APP_SECRET only with --show-secrets', async () => {

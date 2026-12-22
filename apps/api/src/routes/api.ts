@@ -436,7 +436,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.put('/email/templates/:id/:language', email.updateTemplate)
     .delete('/email/templates/:id/:language', email.resetTemplate)
 
-  // Accounts' own admin routes: 404 while the accounts module is switched off (RS9h).
+  // Accounts' own dash routes: 404 while the accounts module is switched off (RS9h).
   personal.group({ prefix: '/accounts', middleware: [moduleOn('accounts')] }, group => group
     .get('/settings', accounts.settings)
     .put('/settings', accounts.updateSettings)

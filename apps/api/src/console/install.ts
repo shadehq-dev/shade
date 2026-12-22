@@ -12,7 +12,7 @@
  * - `.env`: the server's settings for Docker Compose (the image, the domains, the profile). No secret is in it.
  * - `shade.env`: SHADE's env file (env-file.ts's `envFileText`), with a new APP_SECRET and the passwords of the database
  *   role SHADE runs as and of Redis, for SHADE's user (uid 1000), mode 600.
- * - `shade-owner.env` and `shade-backup.env`: the database owner's address, mounted in the admin only, and the backup
+ * - `shade-owner.env` and `shade-backup.env`: the database owner's address, mounted in the dash only, and the backup
  *   role's, in the worker only (decision 0007 point 9), for SHADE's user, mode 600.
  * - `postgres-password`, `shade-db-password`, `shade-db-owner-password`, `shade-db-backup-password` (and
  *   `rehearsal-password`): for Postgres's user (uid 70), mode 600.
@@ -136,7 +136,7 @@ export function generatedFiles(settings: ServerSettings, deployDir: string): Ser
   ]
 }
 
-/** The admin's stickiness policy with the secret the cookie is keyed with, read by Caddy alone (the Caddyfile imports the file). */
+/** The dash's stickiness policy with the secret the cookie is keyed with, read by Caddy alone (the Caddyfile imports the file). */
 const lbCookieFile = (): ServerFile => ({ path: 'caddy/lb-cookie', text: `lb_policy cookie ${DASH_COOKIE} ${password()}\n`, mode: 0o600, owner: 'caddy', secret: true })
 
 /** An env file of one database role's address (SHADE_ENV_FILE lists it after shade.env), for SHADE's user. */
@@ -172,7 +172,7 @@ export function secretFiles(settings: ServerSettings & { preset?: string }): Ser
       secret: true
     },
     { path: 'postgres-password', text: password(), mode: 0o600, owner: 'postgres', secret: true },
-    roleEnvFile('shade-owner.env', 'The database\'s owner, for the migrations: the admin\'s only.', `DATABASE_OWNER_URL=postgres://shade:${owner}@postgres:5432/shade`),
+    roleEnvFile('shade-owner.env', 'The database\'s owner, for the migrations: the dash\'s only.', `DATABASE_OWNER_URL=postgres://shade:${owner}@postgres:5432/shade`),
     roleEnvFile('shade-backup.env', 'The backup role, for the backups: the worker\'s only.', `DATABASE_BACKUP_URL=postgres://shade_backup:${backup}@postgres:5432/shade`),
     { path: 'shade-db-password', text: db, mode: 0o600, owner: 'postgres', secret: true },
     { path: 'shade-db-owner-password', text: owner, mode: 0o600, owner: 'postgres', secret: true },
@@ -306,7 +306,7 @@ export function main(argv: string[], deps: InstallDeps): number {
     if (!api) throw new Error(`--api-domain is required\n${USAGE}`)
     const dash = parseDomain('--dash-domain', values['dash-domain'])
     const site = parseDomain('--site-domain', values['site-domain'])
-    if (site && (site === api || site === dash)) throw new Error('--site-domain must differ from the API\'s and the admin\'s domains')
+    if (site && (site === api || site === dash)) throw new Error('--site-domain must differ from the API\'s and the dash\'s domains')
     const email = values.email?.trim() ?? ''
     if (!EMAIL.test(email)) throw new Error(`--email is required: where Let's Encrypt writes about the certificates\n${USAGE}`)
     if (values.staging && values['acme-server']) throw new Error('Give --staging or --acme-server, not both')

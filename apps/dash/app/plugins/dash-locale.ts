@@ -1,5 +1,5 @@
 /**
- * Picks the admin language: the editor's saved choice (cookie), else the first browser language the admin has,
+ * Picks the dash language: the editor's saved choice (cookie), else the first browser language the dash has,
  * else English. Saves the choice whenever the editor switches.
  */
 export default defineNuxtPlugin(async (nuxtApp) => {

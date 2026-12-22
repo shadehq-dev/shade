@@ -37,7 +37,7 @@ describe('shade install\'s files', () => {
     const database = new URL(env.DATABASE_URL!)
     expect(`${database.username}@${database.host}${database.pathname}`).toBe('shade_app@postgres:5432/shade')
     expect(database.password).toBe(read('shade-db-password'))
-    // The owner's and the backup role's addresses are in files of their own, for the admin and the worker only.
+    // The owner's and the backup role's addresses are in files of their own, for the dash and the worker only.
     expect(env.DATABASE_OWNER_URL).toBeUndefined()
     expect(env.DATABASE_BACKUP_URL).toBeUndefined()
     const owner = new URL(parseEnv(read('shade-owner.env')).DATABASE_OWNER_URL!)

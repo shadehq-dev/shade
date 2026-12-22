@@ -239,7 +239,7 @@ What runs where, kept here so the decision can stay short.
   recorded as an error; a module's refusal counted for the module, whatever context its route set, never for an
   account; both answered at once
   while the log hangs; the site endpoint refusing a missing or other origin, too large, malformed or invalid reports,
-  and the 31st report from one address; the admin routes refusing a request without a session.
+  and the 31st report from one address; the dash routes refusing a request without a session.
 - `apps/api/test/bootstrap/capture.test.ts` (Postgres, a real runtime, its modules stubbed so the real loader never
   runs: one report, one row) — a module hook that throws recorded as `hook`;
   a job that throws recorded as `job` with its

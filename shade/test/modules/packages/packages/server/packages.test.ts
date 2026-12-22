@@ -79,7 +79,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedCapabilities(dev!.plugin, { ...pkg, uses: ['collections.entry-probe-posts.read'] })).toEqual({ capabilities: {}, uses: ['collections.entry-probe-posts.create'] })
   }, 60_000)
 
-  it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0012)', async () => {
+  it('lists where it shows in the dash, and finds the places its signed list leaves out (decision 0012)', async () => {
     const dir = fileURLToPath(new URL('../../../../testing/fixtures/modules/slot-probe', import.meta.url))
     const [dev] = await loadDevModules([dir])
     const { manifest: pkg } = await buildModulePackage(dir)
@@ -90,7 +90,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
   }, 60_000)
 })
 
-describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
+describe('a loaded package’s dash screens and site part (roadmap 15.3)', () => {
   let loaded: LoadedModulePackage[]
   const as = (role: 'admin' | 'editor' | 'package' | null): ServiceContext => testContext(undefined as never, {
     actor: role === 'package' ? moduleActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null
@@ -103,7 +103,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     loaded = [{ plugin: dev!.plugin, pkg: manifest, files: Object.fromEntries(files), dir }]
   }, 60_000)
 
-  it('tells the admin its pages, sidebar, actions, texts and stylesheet, with the URLs of its compiled files', () => {
+  it('tells the dash its pages, sidebar, actions, texts and stylesheet, with the URLs of its compiled files', () => {
     expect(() => modulePackagesDash(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
     expect(() => modulePackagesDash(as('package'), loaded)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(modulePackagesDash(as('editor'), loaded)).toEqual([{
@@ -133,7 +133,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     }])
   })
 
-  it('serves only the compiled admin files of the version this process runs', () => {
+  it('serves only the compiled dash files of the version this process runs', () => {
     expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'dash-dist/dash/ProbePage.mjs')).toMatchObject({ type: 'text/javascript; charset=utf-8', contents: expect.stringContaining('__shadeDash') })
     expect(modulePackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'dash-dist/style.css').type).toBe('text/css; charset=utf-8')
     for (const [version, path] of [['0.0.2', 'dash-dist/style.css'], ['0.0.1', 'module.mjs'], ['0.0.1', 'dash-dist/missing.mjs']] as const) {
@@ -334,7 +334,7 @@ describe('module packages with full access (decision 0011)', () => {
     expect(await installModulePackage(ctx(), signed({ version: '0.0.2' }), trusting(), files)).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0012)', async () => {
+  it('lists where an update shows in the dash for information, and asks nothing again for it (decision 0012)', async () => {
     const places = signed({ version: '0.0.7', dashPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] } })
     expect(await inspectModulePackage(ctx(), places, files)).toMatchObject({
       previousVersion: '0.0.2',

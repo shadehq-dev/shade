@@ -23,7 +23,7 @@ import { testRuntime } from '../../testing/runtime.ts'
  */
 const report = { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'The slot probe widget is broken on purpose', path: '/' }
 
-describe('reports of modules’ admin parts', () => {
+describe('reports of modules’ dash parts', () => {
   let test: TestDatabase
   let redis: RedisPorts
   beforeAll(async () => {

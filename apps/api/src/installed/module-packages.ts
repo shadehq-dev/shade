@@ -32,7 +32,7 @@ export function unpackModulePackages(packages: readonly ResolvedModulePackage[],
  * SDK no longer exports) or whose manifest isn't the package it came in (another name or version) is left out with the
  * reason `load`: one broken package never keeps the others, or the API, from starting.
  * A package whose manifest needs more than its signed capabilities and uses say (decision 0011: what the
- * admin consented to; `unlistedCapabilities`), or shows in more places of the admin than its signed list says (decision
+ * admin consented to; `unlistedCapabilities`), or shows in more places of the dash than its signed list says (decision
  * 0012: what the consent screen showed), is refused: left out with the reason `capabilities`, like a package whose
  * signature no longer checks out.
  * So is one whose manifest requires other modules than its signed `requires` says (decision 0012): the consent named
@@ -62,7 +62,7 @@ export async function importModulePackages(unpacked: readonly { pkg: ModulePacka
     const places = unlistedDashPlaces(plugin, pkg)
     if (hasDashPlaces(places)) {
       const listed = (Object.entries(places) as [string, string[]][]).map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ')
-      refused.push({ name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its module.mjs shows in places of the admin its signed list does not name (${listed}); build and sign it again with shade-module build` })
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'capabilities', detail: `its module.mjs shows in places of the dash its signed list does not name (${listed}); build and sign it again with shade-module build` })
       continue
     }
     const requires = requirementsText(requiredModules(plugin))

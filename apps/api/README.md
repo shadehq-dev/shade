@@ -19,7 +19,7 @@ apps/api/src/
   routes/data.ts       data tokens' API
   routes/account.ts    the account API: accounts, payment webhooks, plugins' public and account routes
   routes/mcp.ts        MCP (mcp token)
-  routes/web.ts        the admin's files, uploads, icons, security.txt, the OpenAPI document
+  routes/web.ts        the dash's files, uploads, icons, security.txt, the OpenAPI document
   http/controllers/    thin handlers: parse input, call a service, return
   http/middleware/     session, tokens, same-origin, rate limits, idempotency, webhook signatures, module switches
   bootstrap/           runtime, plugins, content model; assembles the routes per container role
@@ -68,8 +68,8 @@ webhook signature checks as middleware (`http/middleware/`).
   and holds none of their settings, whatever its host gives it. The doctor's `backup-target` check and the Backups card
   say where the target comes from, never a key.
 - `SHADE_API_URL`: where the API answers (payment webhooks, the content API, files, `security.txt`).
-- `SHADE_DASH_URL`: where the team opens the admin, and where the links in the team's emails go (resetting a
-  password, confirming an address: they open admin screens); defaults to `SHADE_API_URL`. Both without a path. On the
+- `SHADE_DASH_URL`: where the team opens the dash, and where the links in the team's emails go (resetting a
+  password, confirming an address: they open dash screens); defaults to `SHADE_API_URL`. Both without a path. On the
   service context: `ctx.apiUrl` and `ctx.dashUrl`.
 - A frontend's own `SHADE_API_URL` names the same thing as that frontend reaches it (often an address inside the host's
   network); `SHADE_ACCOUNT_URL` (where visitors' browsers reach the account API) and `ACCOUNT_API_URL` (where the site's
@@ -81,7 +81,7 @@ webhook signature checks as middleware (`http/middleware/`).
 
 The admin (`apps/dash`, `nuxt generate`) is served by the API with the admin's security headers. With an admin address
 of its own, the same containers serve the admin and the team's API there, and an admin screen opened at the API's
-address is led there (308, path and query kept; `http/controllers/admin.ts`). In development the admin's dev server
+address is led there (308, path and query kept; `http/controllers/dash.ts`). In development the admin's dev server
 forwards `/api` and `/uploads` to the API, and `pnpm dev` starts both. Route tests live in `apps/api/test`; the browser
 tests run against the API serving the admin, as in production.
 
@@ -89,11 +89,11 @@ tests run against the API serving the admin, as in production.
 
 - **Paths**: the content API at `/api/v1/content/…` (with full-text search at `GET /api/v1/content/search`) and the
   account API at `/api/v1/account/…` (SHADE's own sign-in routes there, `session`, `sign-in` …, are in the document).
-  The old unversioned paths answer 404, without aliases. The admin API (`/api/…`) is no contract.
+  The old unversioned paths answer 404, without aliases. The dash API (`/api/…`) is no contract.
 - **The snapshot**: `api-contract.json`, at the root of the repository, is what clients of v1 rely on, taken from the
   OpenAPI document of core's routes (`/api/v1/content`, `/api/v1/account` and `/api/v1/data`): per operation its auth,
   parameters, request body and described answer, as JSON Schema without summaries, descriptions or tags, keys sorted so
-  a diff reads well (`http/api-contract.ts`). Modules' routes and the admin API are not in it.
+  a diff reads well (`http/api-contract.ts`). Modules' routes and the dash API are not in it.
 - **What breaks**: a route or method removed; a required request field or parameter added, or an optional one made
   required; a request field removed or its type narrowed (another type, a tighter limit, a pattern or format added,
   fewer values); a response field removed, made optional or its type changed; an enum value removed; auth tightened,
@@ -129,7 +129,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 
 - **Chosen by `SHADE_API_ROLE`** (`dash`, `public`, `worker`, `all`), read in `src/config.ts`; each role mounts only its
   own route groups (`src/bootstrap/app.ts`, `src/routes/`).
-- **`dash`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
+- **`dash`**: the team (session cookie), the dash's built files, the content API (`/api/v1/content`) for frontends'
   builds and previews, the data API (`/api/v1/data`), MCP and uploads.
 - **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment webhooks, modules'
   user and public routes), the health checks, `/.well-known/security.txt`, `/api/v1/openapi.json`, and the content API
@@ -161,7 +161,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 
 ## The image (decision 0004 point 5)
 
-- `apps/api/Dockerfile`: the API's bundle, the admin's built static files, core's and the official modules'
+- `apps/api/Dockerfile`: the API's bundle, the dash's built static files, core's and the official modules'
   migrations; a Debian slim base pinned to a digest; `USER node`; a `HEALTHCHECK` on `/health` every 30 seconds after a
   15-second start period. The site's Dockerfile pins its bases to digests the same way.
 - Pushed to GitHub Container Registry with a version tag (`1.4.0`) and a channel tag (`stable`) (decision 0005). An
@@ -217,7 +217,7 @@ Ctrl-C in development is quick), together under the container's stop grace:
 4. open live streams (Server-Sent Events, up to 5 minutes each, `REALTIME_STREAM_MS` in `src/http/realtime.ts`) end
    with a `reconnect` event (`retry` drawn between 500 and 2500 ms, `endRealtimeStreams`). Streams asked for during
    the drain are still taken; one asked for once the listener has closed (a reconnect on a kept connection) is refused
-   with a 503 marked `stopping`, the visitors' and the admin's presence stream alike (`lifecycle.closed`), and one that
+   with a 503 marked `stopping`, the visitors' and the dash's presence stream alike (`lifecycle.closed`), and one that
    was still opening when the listener closed ends at once (`streamLifetime`'s `closed`). The clients open a stream the
    browser gave up on again, after about 500 ms and then twice as long up to 10 s with jitter (the visitors' client
    gives up after 20 failures in a row);
@@ -242,7 +242,7 @@ Ctrl-C in development is quick), together under the container's stop grace:
   `openapi.collections.test.ts`: the collection reads' answers given to a token.
 - `apps/api/test/http/errors.test.ts`: an error's key and values beside its message.
 - `apps/api/test/bootstrap/app.test.ts` (each role's routes), `apps/api/test/sweep/access.test.ts` and
-  `access-sweep.ts` (what each role serves), `apps/api/test/bootstrap/worker.test.ts` (the heartbeat and the admin's
+  `access-sweep.ts` (what each role serves), `apps/api/test/bootstrap/worker.test.ts` (the heartbeat and the dash's
   error), `apps/api/test/bootstrap/processes.test.ts` (processes on the worker only).
 - `apps/api/test/bootstrap/listen.test.ts` (keep-alive), `readiness.test.ts`, `apps/api/test/routes/web.test.ts`,
   `migrations.test.ts`, `start.test.ts`, `shutdown.test.ts` and `restart.test.ts`.

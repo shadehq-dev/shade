@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { withContentSources, type ContentSources } from '@shadestack/core/schema'
 
 /*
- * Content-Security-Policy for the admin screens (known issue 2.5). The admin is a single-page app: its scripts are
+ * Content-Security-Policy for the dash screens (known issue 2.5). The dash is a single-page app: its scripts are
  * files under /_nuxt plus three inline scripts Nuxt writes into the page (the import map, the color-mode script and
  * the runtime config). Those are allowed by hash, computed from the page as it is sent, so no inline script that
  * Nuxt did not write can run. The API's own answers get a policy that loads nothing (app.ts).
@@ -29,24 +29,24 @@ export interface AdminPolicyOptions {
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
   /**
-   * The origins modules' admin screens frame (`dashFrames`, decision 0012: the website module's Preview address, whose
+   * The origins modules' dash screens frame (`dashFrames`, decision 0012: the website module's Preview address, whose
    * /preview its editors frame); none without one.
    */
   frameOrigins: readonly string[]
-  /** Outside hosts modules' admin screens load from (`allowedSources.dash` in their manifests). */
+  /** Outside hosts modules' dash screens load from (`allowedSources.dash` in their manifests). */
   sources?: ContentSources
 }
 
 /**
- * The policy for an admin page.
+ * The policy for a dash page.
  * - Scripts: same origin and the page's own inline scripts (by hash).
  * - Styles: same origin and inline. Nuxt UI writes its theme colors into a `<style>` at runtime; CSS cannot run
  *   code, so allowing inline styles is the usual trade-off.
  * - Frames: the origins modules' screens frame (a setting such as the website module's Preview address, read per
- *   request, so a change needs no restart), and the hosts modules declare. Never every `https:` page: the admin
+ *   request, so a change needs no restart), and the hosts modules declare. Never every `https:` page: the dash
  *   frames nothing else.
- * - Nothing may frame the admin, forms only post here, and `<base>` and modules (`<object>`) are off.
- * - Plus the outside hosts the catalog's modules declare for their admin screens.
+ * - Nothing may frame the dash, forms only post here, and `<base>` and modules (`<object>`) are off.
+ * - Plus the outside hosts the catalog's modules declare for their dash screens.
  */
 export function dashPolicy(options: AdminPolicyOptions): string {
   const media = new URL(options.mediaBaseUrl, 'http://localhost').origin

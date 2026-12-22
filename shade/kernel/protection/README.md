@@ -153,7 +153,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 - The forms module's and `shade-plugin-appointments`' `test/server/service.test.ts`: a submission
   or booking without `elapsedMs` is dropped quietly; `shade/test/kernel/spam.test.ts`: the check itself and its limit.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
-  not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
+  not serve dash routes, the data API or MCP, but serves the content API (without the build's route), and the `dash`
   role does not serve the account API; CORS preflight allowed only for the site
   origin.
 - shade-plugin-payments `test/server/mollie.test.ts`: the webhook is verified by fetching back, asking Mollie only
@@ -197,7 +197,7 @@ Facts the guide used to give, kept here for developers.
   Redis restart starts counts again.
 - Editor sign-in is counted after the input is parsed: malformed requests are refused (422) without counting. The MCP
   limit is applied after the token check, so requests with an invalid token get 401 and are not counted. Every other
-  route (the admin API, the content API for the site build, uploads) has no rate limit. Rate limits on module routes
+  route (the dash API, the content API for the site build, uploads) has no rate limit. Rate limits on module routes
   run before authentication, so floods are refused cheaply. A module with a public route counted per token, or a limit
   below one request or a window under a second, is refused by the loader (decision 0009).
 - Accounts use SHADE's limiter: Better Auth's own is off, because it keeps its counts in each process's memory and
@@ -269,7 +269,7 @@ Facts the guide used to give, kept here for developers.
   methods GET and POST; preflight cached 10 minutes; no cookies except to the accounts' sign-in routes
   (`/api/v1/account/session`, `sign-in`, `sign-up`, `sign-out`, `password-reset`) and `/api/v1/account/*`, which
   allow credentials for that origin and refuse a request from another site.
-  Admin routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
+  Dash routes have no CORS headers. The team's session cookie is httpOnly and `SameSite=Lax` (blocks cross-site POSTs,
   CSRF). Editor auth (passkeys) is bound to the admin's address (`SHADE_DASH_URL`, else `SHADE_API_URL`): host and
   origin. `sameOrigin` (`apps/api/src/http/middleware/origin.ts`): every POST, PUT, PATCH or DELETE to the admin's
   session routes (sign-in and module routes included) is refused 403 FORBIDDEN "Requests from other sites are refused"

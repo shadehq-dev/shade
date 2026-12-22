@@ -98,7 +98,7 @@ describe('waitForStagedPackages (batch UP2)', () => {
     await test.drop()
   })
 
-  it('waits while a staged package fits this SHADE, until the admin container switched it in', async () => {
+  it('waits while a staged package fits this SHADE, until the dash container switched it in', async () => {
     const stored = (shade: string) => ({ name: 'shop', version: '2.0.0', shade })
     await test.owner.insert(moduleStagedPackages).values({ name: 'shop', version: '2.0.0', package: stored('*'), signedBy: 'rg-digital', accepted: {} })
     const lifecycle = createLifecycle()

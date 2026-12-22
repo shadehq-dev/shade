@@ -1,12 +1,12 @@
 /**
- * Switches maintenance mode on or off from the command line (decision 0004 point 14.4): the way back when the admin cannot
+ * Switches maintenance mode on or off from the command line (decision 0004 point 14.4): the way back when the dash cannot
  * be reached.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/maintenance.mjs`):
  *   node console/maintenance.mjs on [--message <text>]   closes the instance to everyone but admins
  *   node console/maintenance.mjs off                     opens it again
  *
- * It writes the same row as the admin's switch, as the system (`system: maintenance` in the audit log), and announces it
+ * It writes the same row as the dash's switch, as the system (`system: maintenance` in the audit log), and announces it
  * on the `maintenance` channel when REDIS_URL is set; every container also reads it again within 5 seconds. It needs
  * only DATABASE_URL (and REDIS_URL to announce). A container started with `SHADE_MAINTENANCE=true` stays in maintenance
  * whatever this says, until it is started again without it.
@@ -47,7 +47,7 @@ export async function runMaintenance(argv: string[], deps: MaintenanceDeps): Pro
   try {
     const changed = await deps.switch(on, parsed.values.message ?? null)
     if (!changed) deps.out(`Maintenance mode was already ${on ? 'on with that message' : 'off'}. Nothing was changed.`)
-    else if (on) deps.out('Maintenance mode is on: visitors get 503 and only admins work in the admin. Switch it off with: node console/maintenance.mjs off')
+    else if (on) deps.out('Maintenance mode is on: visitors get 503 and only admins work in the dash. Switch it off with: node console/maintenance.mjs off')
     else deps.out('Maintenance mode is off: the instance serves everyone again.')
     return 0
   } catch (error) {

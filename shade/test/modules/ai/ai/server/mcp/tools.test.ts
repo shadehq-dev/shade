@@ -322,7 +322,7 @@ describe('MCP tools (runtime)', () => {
     beforeEach(async () => {
       contextFactory = mcp
       options = {}
-      // What the admin route does: parse the body, then hand the Node request and response to the MCP handler.
+      // What the dash route does: parse the body, then hand the Node request and response to the MCP handler.
       server = createServer((req, res) => {
         let raw = ''
         req.on('data', (chunk: Buffer) => (raw += chunk.toString()))

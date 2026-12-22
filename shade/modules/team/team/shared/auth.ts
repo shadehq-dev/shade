@@ -167,7 +167,7 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
  * `program`: one of the client's programs (decision 0006 point 2): made only when an admin approves the service, on the content
  * and data APIs, acting as the service with exactly the actions its declaration uses.
  * `automation`: a trusted script of an admin's (decision 0010 point 14), such as the workspace's `pnpm site:content`,
- * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
+ * on the dash API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
  * it, never one that stays with people (the `in-person` class), and always expires.
  */
 export { ApiTokenKind }

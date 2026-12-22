@@ -261,11 +261,11 @@
         "automation": "Automation"
       },
       "actions": "Actions",
-      "actionsHelp": "What the script may do, chosen from what you may do yourself. It acts as you, through the admin API, and loses an action when you do. Managing the team, tokens and programs, and your own account, are never offered.",
+      "actionsHelp": "What the script may do, chosen from what you may do yourself. It acts as you, through the dash API, and loses an action when you do. Managing the team, tokens and programs, and your own account, are never offered.",
       "automationActsAs": "Always you: an automation token acts as the team member who makes it.",
       "automationExpiry": "An automation token always expires.",
       "actionCount": "{count} action | {count} actions",
-      "automationInfo": "Automation tokens let your own trusted scripts, such as a content import, use the admin API as you, with only the actions you choose.",
+      "automationInfo": "Automation tokens let your own trusted scripts, such as a content import, use the dash API as you, with only the actions you choose.",
       "calls": {
         "open": "Recent calls",
         "title": "Recent calls: {name}",

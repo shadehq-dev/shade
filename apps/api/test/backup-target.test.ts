@@ -9,7 +9,7 @@ import { readEnvFiles } from '../src/env-file.ts'
 import { refusal } from './testing/config.ts'
 
 /*
- * Where backups go and the bucket's keys, kept in a file of the `secrets-backup` volume (the admin and the worker mount
+ * Where backups go and the bucket's keys, kept in a file of the `secrets-backup` volume (the dash and the worker mount
  * it; the public container never does), set once with `node console/backup-target.mjs set`. A variable set in the
  * environment wins over its line in the file, as with the generated secrets.
  */
@@ -41,7 +41,7 @@ const start = (dir: string, more: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => 
 })
 
 describe('the backup target in the secrets-backup volume', () => {
-  it('is written whole, readable by its owner only, and read back on the next start of the admin and the worker', () => {
+  it('is written whole, readable by its owner only, and read back on the next start of the dash and the worker', () => {
     const dir = instanceDir()
     writeBackupTargetFile(dir, TARGET)
     expect(readdirSync(join(dir, 'backup'))).toEqual([BACKUP_TARGET_FILE])

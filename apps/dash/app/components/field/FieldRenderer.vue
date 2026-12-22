@@ -31,7 +31,7 @@ const fieldPath = computed(() => props.path ?? props.field.name)
 const issue = useFieldIssue(fieldPath)
 const { t } = useI18n()
 
-// The definition's texts in the admin's language (known issue 3.3); the editor component gets them too.
+// The definition's texts in the dash's language (known issue 3.3); the editor component gets them too.
 const labelled = useLabelledField()
 const shown = computed(() => labelled(props.field))
 

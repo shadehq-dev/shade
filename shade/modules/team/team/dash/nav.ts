@@ -1,4 +1,4 @@
-// Its entries in the admin's sidebar (DashNavEntry, apps/dash/app/utils/admin-nav.ts).
+// Its entries in the dash's sidebar (DashNavEntry, apps/dash/app/utils/dash-nav.ts).
 export default defineDashNav([
   { settings: 'team', order: 10, label: 'app.nav.team', icon: 'i-lucide-users', to: '/team', requires: 'team.read', orManagesTeam: true, shortcut: 'g-u', keywords: ['app.search.keywords.team'] },
   { settings: 'team', order: 20, label: 'app.nav.roles', icon: 'i-lucide-user-cog', to: '/roles', requires: 'team.manage', keywords: ['app.search.keywords.roles'] },

@@ -113,7 +113,7 @@ one could not be replaced.
       `APP_SECRET`.
    4. **Retention**: after a good backup, the newest of each of the last 7 days, 4 weeks and 6 months stay; unfinished
       folders a day old go. A failed run deletes nothing. The bucket's object lock is advised.
-   5. **One before every migration**, on the admin container when the image carries migrations the database lacks (core's
+   5. **One before every migration**, on the dash container when the image carries migrations the database lacks (core's
       or a plugin's with some applied), one per start, with no row or audit entry of its own (those tables may be about to
       migrate). If it fails, start-up throws and the migrations don't run, unless the operator turns this off.
    6. **A restore command**, on the server with the API stopped. It checks every part and frame before anything changes;
@@ -138,7 +138,7 @@ one could not be replaced.
    the database, once:
    - **the owner** (`shade` in the templates) owns the database and every table and alone changes the schema: core's
      and the plugins' migrations, the backup before them and the restore. Its address is held only where those run:
-     the admin container role (and `all`) and the console;
+     the dash container role (and `all`) and the console;
    - **the running role** (`shade_app`) runs every request, job and process. It owns nothing and does not bypass
      row-level security, so row-level security applies to it; it reads and writes the rows of every table, a new
      migration's or a plugin's too, through the owner's default privileges, and changes no table. SHADE refuses to start
@@ -148,7 +148,7 @@ one could not be replaced.
      the backup's snapshot read every row as it.
 
    The public container role holds neither the owner's nor the backup role's address, whatever its host gives it.
-   The backup role's password is kept apart from the backup key, so Postgres never sees the key. The admin container
+   The backup role's password is kept apart from the backup key, so Postgres never sees the key. The dash container
    role holds the backup key but not the backup role's password; where one container holds every role's address (the
    small profile's `all`), it holds the backup role's too. That is acceptable while the owner's address is there as
    well: the owner already reaches every row, as the table's owner skips row-level security. It is to be looked at again

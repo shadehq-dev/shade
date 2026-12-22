@@ -210,7 +210,7 @@ export function backupSchedulesFor(config: Config, db: Database, reader: () => D
 
 /**
  * The backup before migrations, the kernel's `UpgradeBackup` port (decision 0004 point 6, decision 0007 point 9.5;
- * `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where backups are set up): taken by the admin container before it
+ * `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where backups are set up): taken by the dash container before it
  * applies core's migrations the database lacks, named after the last one the database holds
  * (`backup-<time>-from-0038`), or, when only modules' migrations are pending, before those (`backup-<time>-modules`).
  * One per start at most: a backup before core's already holds what the modules' would change. When it fails it throws,

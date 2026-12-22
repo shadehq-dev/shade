@@ -24,7 +24,7 @@ export function useLabel() {
 /** `Array.isArray` that keeps a typed list's item type (it makes a readonly one `any[]`). */
 const isList: (value: unknown) => value is readonly unknown[] = Array.isArray
 
-/** A field descriptor with its shown texts (label, help, choices, add button, placeholder) in the admin's language. */
+/** A field descriptor with its shown texts (label, help, choices, add button, placeholder) in the dash's language. */
 export function useLabelledField() {
   const label = useLabel()
   return <F extends { label: string }>(field: F): F => {

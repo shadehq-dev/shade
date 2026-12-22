@@ -9,13 +9,13 @@ definePageMeta({ can: 'settings.update' })
  * languages an admin edited. Opening one edits it.
  */
 const { t, locale } = useI18n()
-// A language's name in the admin's language (`Intl.DisplayNames`).
+// A language's name in the dash's language (`Intl.DisplayNames`).
 const { nameOf } = useLanguages()
 useSeoMeta({ title: () => t('email.messages.title') })
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const groups = computed(() => EMAIL_TEMPLATE_GROUPS.map(group => ({ group, items: data.value.items.filter(item => item.group === group) })).filter(entry => entry.items.length))
-// A module's email is named by the module (decision 0013 point 25), in the admin's language or else English; core's by this screen's texts.
+// A module's email is named by the module (decision 0013 point 25), in the dash's language or else English; core's by this screen's texts.
 const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value] ?? item.plugin[field].en ?? item.id : t(`email.messages.templates.${item.id}.${field}`))
 const editedIn = (item: EmailTemplateView) => item.order.filter(language => item.languages[language]?.edited)
 </script>

@@ -7,7 +7,7 @@ import type { BackupTargetChange } from '@shadestack/core/services'
 import { backupTargetPath, readBackupTargetFile, resolveBackupTarget, writeBackupTargetFile, type BackupTargetSource } from '../../src/backup-target.ts'
 import { parseBackupTargetArgs, runBackupTarget, type BackupTargetDeps } from '../../src/console/backup-target.ts'
 
-/* `node console/backup-target.mjs` in the admin container: where backups go, kept in the backup secrets folder. */
+/* `node console/backup-target.mjs` in the dash container: where backups go, kept in the backup secrets folder. */
 const scratch = mkdtempSync(join(tmpdir(), 'shade-backup-target-command-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -20,7 +20,7 @@ const err: string[] = []
 const audits: BackupTargetChange[] = []
 const listed: string[] = []
 
-/** An admin container of the template: its secrets read, and what readEnvFiles found of the target. */
+/** A dash container of the template: its secrets read, and what readEnvFiles found of the target. */
 const admin = (more: NodeJS.ProcessEnv = {}): { env: NodeJS.ProcessEnv, sources: BackupTargetSource[] } => {
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: 'production',
@@ -92,7 +92,7 @@ describe('the backup-target command', () => {
     expect(out).toEqual([
       'The bucket answered: 2 backups in it.',
       `Saved where backups go (s3://voorbeeld-backups/shade) in ${backupTargetPath(dir)}.`,
-      'Restart the admin and the worker so they read it.'
+      'Restart the dash and the worker so they read it.'
     ])
     expect([...out, ...err].join('\n')).not.toContain(SECRET)
   })
@@ -165,7 +165,7 @@ describe('the backup-target command', () => {
     expect(await runBackupTarget(['clear'], deps())).toBe(0)
     expect(existsSync(backupTargetPath(dir))).toBe(false)
     expect(audits).toEqual([{ target: null, endpoint: null }])
-    expect(out.at(-1)).toBe('Restart the admin and the worker: backups stop then.')
+    expect(out.at(-1)).toBe('Restart the dash and the worker: backups stop then.')
   })
 
   it('records the change before it saves anything, and saves nothing when the audit log cannot be written', async () => {
@@ -209,7 +209,7 @@ describe('the backup-target command', () => {
 
   it('refuses in the public container and without a secrets folder', async () => {
     expect(await runBackupTarget(SET, deps(admin({ SHADE_API_ROLE: 'public' })))).toBe(1)
-    expect(err.at(-1)).toContain('run this in the admin container')
+    expect(err.at(-1)).toContain('run this in the dash container')
     expect(await runBackupTarget(SET, deps(admin({ SHADE_SECRETS_DIR: '' })))).toBe(1)
     expect(err.at(-1)).toContain('SHADE_SECRETS_DIR is not set')
     expect(await runBackupTarget(SET, deps(admin(), { secret: async () => '  ' }))).toBe(1)

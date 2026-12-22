@@ -16,7 +16,7 @@ const underPrefix = (path: string) => path === ACCOUNT_API_PREFIX || path.starts
  * Safe on the public role alone, because it serves nothing but the account API (and the paths in `OWN_PATHS` and `OWN_PREFIXES`, which
  * are never changed): whatever a caller sends, whether a forged header or a bare path, the most it can produce is a
  * path under `/api/v1/account`, which this role would serve to that caller anyway. It is never applied where the
- * admin role runs, so it can never reach an admin route.
+ * dash role runs, so it can never reach a dash route.
  */
 export function restoredPath(path: string, forwardedPrefix: string | null): string {
   if (underPrefix(path) || path === '/' || OWN_PATHS.has(path) || OWN_PREFIXES.some(prefix => path.startsWith(prefix))) return path

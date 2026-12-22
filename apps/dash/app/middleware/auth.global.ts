@@ -2,7 +2,7 @@ declare module '#app' {
   interface PageMeta {
     /** Page is reachable without a session (e.g. `/login`). */
     public?: boolean
-    /** A module's admin page (set by modules/shade-installed-modules.ts): not found while that module is off. */
+    /** A module's dash page (set by modules/shade-installed-modules.ts): not found while that module is off. */
     plugin?: string
     /** A core feature's admin page (set by modules/shade-modules.ts): not found while an admin has that module switched off. */
     feature?: string
@@ -18,7 +18,7 @@ declare module '#app' {
  * - redirects signed-out team members to `/login?redirect=<path>` on non-public pages;
  * - sends signed-in team members away from `/login`;
  * - mounts the server packages' pages once signed in, and tries a path again that only they know;
- * - answers "not found" for a module's admin page while the module is off (its sidebar entry is gone too), and for a
+ * - answers "not found" for a module's dash page while the module is off (its sidebar entry is gone too), and for a
  *   core feature's page while the feature is switched off (decision 0003 point 20.5);
  * - answers "not allowed" for a page whose `meta.can` action the team member does not have (the API refuses it anyway);
  * - after a session ended mid-use (`useSession().ended`), asks the API once more and sends the person to `/login`;

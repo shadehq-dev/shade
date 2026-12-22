@@ -23,7 +23,7 @@ const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
  * The read API for frontends: their builds, the /preview server and server-rendered pages. Every route needs a read-
  * or build-scope API token; no cookies are read, and no file is opened (media are answered as addresses). The `admin`
  * container role serves all of it; the `public` role (`role: 'public'`, decision 0004 point 3) serves it to read tokens
- * only, without the build's `/module-sites`, so a server-rendered site never loads the admin's container. Served at
+ * only, without the build's `/module-sites`, so a server-rendered site never loads the dash's container. Served at
  * `/api/v1/content` (described in the OpenAPI document, decision 0003; `/api/v1/public` until cleanup step 7c). Core's routes first; then the read models
  * modules add through the read API's manifest part (decision 0012), each under its module's prefix (`/api/v1/content/<module>/…`),
  * with the same token, limits and caching.

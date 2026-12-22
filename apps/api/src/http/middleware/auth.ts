@@ -45,7 +45,7 @@ export function requestMeta(c: Context<AppEnv>): { ip: string | null } {
   }
 }
 
-/** Which credentials an admin route takes: the session cookie only, or an automation token too. */
+/** Which credentials a dash route takes: the session cookie only, or an automation token too. */
 export interface SessionOptions {
   /**
    * Also take an automation token (`Authorization: Bearer`, decision 0010 point 14) instead of the session: the admin

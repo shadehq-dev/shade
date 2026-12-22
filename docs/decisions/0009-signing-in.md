@@ -28,8 +28,8 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - **One account per instance, kept by core.** Sign-in, its security, and privacy's export and erase are core's;
      plugins never keep accounts of their own. A plugin declares account roles and may keep a profile table keyed to
      the account.
-   - **Actions and abilities never cross.** What team members may do are actions, checked by `can()` in the admin, the
-     admin API, tokens and services; what accounts may do are abilities, checked on account routes and by `inScope`. An
+   - **Actions and abilities never cross.** What team members may do are actions, checked by `can()` in the dash, the
+     dash API, tokens and services; what accounts may do are abilities, checked on account routes and by `inScope`. An
      ability never passes `can()`, and an action never opens an account route.
 2. **The team** signs in on Better Auth's own tables; who a member is and may be (role, active, last sign-in) stays in
    SHADE's, and so do SHADE's one-time values (invitation, password and email-change links, the leave to add a
@@ -52,7 +52,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
        keeps only its hash, for an hour, and it is taken when used. The code is printed as a block of its own and again every five
        minutes until an owner exists, the same code while it works and a new one (with its own expiry time) when under ten
        minutes remain. A restart prints a new one and leaves the earlier
-       ones to their hour, since with several admin containers each prints its own and cancelling on start would
+       ones to their hour, since with several dash containers each prints its own and cancelling on start would
        cancel a sibling's. Someone who can read the server's logs already holds the instance, so the code adds no new
        way in.
      - Attempts are limited per IP as signing in is, and a wrong, used or expired code is audited as a failed sign-in
@@ -406,7 +406,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Someone else reaching a fresh instance first and making themselves its owner | The owner's page needs the one-time code from the admin container's log; open only while no team member exists, on the admin's address (point 2) | `shade/test/modules/team/team/server/owner-setup.test.ts`: "refuses a wrong code and an expired one, each audited as a failed sign-in without the code"; `apps/api/test/http/controllers/auth.owner-setup.test.ts`: "answers 404 at the API's address, on the public container role, and refuses another site's form" |
+| Someone else reaching a fresh instance first and making themselves its owner | The owner's page needs the one-time code from the dash container's log; open only while no team member exists, on the dash's address (point 2) | `shade/test/modules/team/team/server/owner-setup.test.ts`: "refuses a wrong code and an expired one, each audited as a failed sign-in without the code"; `apps/api/test/http/controllers/auth.owner-setup.test.ts`: "answers 404 at the API's address, on the public container role, and refuses another site's form" |
 | The owner's page used again once the instance has a team (point 2) | 404 once any team member exists, before the input is read | `owner-setup.test.ts`: "is refused once a team member exists, with a code that is still good, and prints no code then"; `auth.owner-setup.test.ts`: "is open on the admin's address until the owner is made, who is then signed in; afterwards the route is gone" |
 | Two submits at once making two owners, or `create-admin` making a second first admin meanwhile (point 2) | A lock, then the check that no team member exists, under it, in one transaction; every way of making a team member takes the same lock | `owner-setup.test.ts`: "makes one owner when two submit at once, each with a good code", "makes create-admin wait while the owner is being made, so it never adds a second first admin unseen" |
 | The address check taken for the guard (point 2) | It reads the client's `Host`, so it only keeps the page off other addresses; a spoofed `Host` still needs the code | `auth.owner-setup.test.ts`: "takes a spoofed Host past the address filter, where the code is still the guard" |

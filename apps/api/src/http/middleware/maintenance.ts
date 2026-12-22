@@ -8,7 +8,7 @@ import type { AppEnv } from '../env.ts'
  * Maintenance mode's gate (decision 0004 points 14.2, 14.3 and 14.7). While it is on, only these are served:
  * - always: `/health`, `/health/live`, `/.well-known/security.txt` and `/api/v1/openapi.json`;
  * - the content API's reads (`GET /api/v1/content/*`), so frontends that render per request stay up;
- * - the admin's own files and the uploads (reads), so the admin can show the "back soon" screen;
+ * - the dash's own files and the uploads (reads), so the dash can show the "back soon" screen;
  * - the team's API for team members whose role has `maintenance.manage` (the admin role), and the sign-in routes for
  *   everyone (`allowTeamMember`, after the session is read), so an admin can sign in and a team member can sign out.
  * Everything else is refused: the account API with the modules' public and user routes (a payment webhook among them)

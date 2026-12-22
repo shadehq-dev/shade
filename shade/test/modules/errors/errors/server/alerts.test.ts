@@ -397,7 +397,7 @@ describe('security alerts (decision 0018)', () => {
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the dash')
   })
 
-  it('never quotes what an editor’s browser reports of a module’s admin part, and still quotes the module’s server errors (decision 0018)', async () => {
+  it('never quotes what an editor’s browser reports of a module’s dash part, and still quotes the module’s server errors (decision 0018)', async () => {
     const ed = await user('ed@example.org')
     const editor: Actor = { id: ed.id, role: 'editor', name: 'Ed' }
     // Any signed-in editor may post this, with any text: it looks like a trusted module's error.

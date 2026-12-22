@@ -4,7 +4,7 @@ import { registerActions } from '@shadestack/core/permissions'
 import type { Action, ModulePackageDash } from '@shadestack/core/schema'
 
 /**
- * The server packages' admin screens (decision 0011, roadmap 15.3), read from the API once signed in:
+ * The server packages' dash screens (decision 0011, roadmap 15.3), read from the API once signed in:
  * their pages join the router (compiled modules, imported when opened), their actions `useCan()`, their texts the
  * admin's, their stylesheets the page. What else they bring (sidebar entries, collections, widgets…) is read through
  * useModuleContributions, with the development modules built into the admin (modules/shade-installed-modules.ts).

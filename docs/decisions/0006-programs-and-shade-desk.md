@@ -18,7 +18,7 @@ where Shade Desk belongs.
 2. **A host for client code: `shade-programs`.** Programs ("client programs"; called client services until
    15 November 2026, [0002](0002-what-belongs-in-core.md)) are for code in other languages, long-running work and
    anything that needs its own ports. TypeScript plugins, trusted or untrusted, stay the way to extend SHADE itself in
-   small steps: routes, hooks, admin pages, starter components. A client's project may use both. The repository and
+   small steps: routes, hooks, dash pages, starter components. A client's project may use both. The repository and
    its image are `shade-programs` (Dimitri, 16 November 2026, after the programs rename; `shade-services` from
    8 November, `shade-host` from 4 November): `shade-host` read as where SHADE is hosted, and `shade-sidecar` would be
    confused with point 1's side containers (since dropped). In running text, "the host". SHADE's side and the host are

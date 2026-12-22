@@ -2,7 +2,7 @@ import { backgroundWorkStatus, getBackupStatus, secretsRotationStatus } from '@s
 import type { Ctx } from '../env.ts'
 
 /**
- * Whether background work runs (routes/api.ts: GET /api/health/worker; decision 0004 point 3): the admin's error on
+ * Whether background work runs (routes/api.ts: GET /api/health/worker; decision 0004 point 3): the dash's error on
  * every screen when no worker heartbeat came in for two minutes. Any signed-in team member; the details for admins.
  * Never an error on `all`.
  */

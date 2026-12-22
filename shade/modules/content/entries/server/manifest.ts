@@ -16,7 +16,7 @@ declare module '../../../../kernel/modules/define' {
   interface ShadeModule<N extends string = string> {
     /**
      * Content types the module adds (e.g. products for commerce). Slugs must start with `<name>-`. They get
-     * generated tables, versions, permissions and admin screens like any collection; transactional records
+     * generated tables, versions, permissions and dash screens like any collection; transactional records
      * (orders, submissions) belong in `db.tables` instead. Their tables are `db.collectionTables`.
      */
     collections?: CollectionConfig[]

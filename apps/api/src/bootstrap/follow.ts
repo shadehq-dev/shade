@@ -35,7 +35,7 @@ function guarded(key: string, message: string, reread: (cause: RereadCause) => P
 
 /**
  * The followers of `runtime.follow()`: what a container keeps in memory follows the changes the others announce
- * (decision 0007 point 3). `forgetAddresses` makes the Site URL, the time zone, the frontends and the admin's frames be
+ * (decision 0007 point 3). `forgetAddresses` makes the Site URL, the time zone, the frontends and the dash's frames be
  * read again at their next use. Resolves once they are made; each one's `ready` settles once it is subscribed.
  */
 export async function followChanges(runtime: Runtime, options: { clock?: CoordinationClock, forgetAddresses: () => void }): Promise<Follower[]> {
@@ -106,7 +106,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       ...guarded('cache-clears', 'could not clear the modules\' cache after Redis was down', () => settleContentClears(runtime.redis.ports.cache))
     }),
-    // The Site URL and time zone, the frontends and the admin's frames (decisions 0012, 0016): forgotten, so the next use reads
+    // The Site URL and time zone, the frontends and the dash's frames (decisions 0012, 0016): forgotten, so the next use reads
     // them again. A module switched on or off frames its addresses or stops.
     follow({
       messages,

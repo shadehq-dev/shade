@@ -120,7 +120,7 @@ describe('the row-security step of the migrate command', () => {
     return rows.map(row => row.place)
   }
 
-  it('writes the installed modules\' openings and view readers as the admin\'s start does', async () => {
+  it('writes the installed modules\' openings and view readers as the dash\'s start does', async () => {
     await applyModuleRowSecurity(test.owner, [referring])
     const atStart = await openings()
     expect(atStart).toEqual(['accounts_for_packages', 'contacts', 'organisation_members_for_packages'])

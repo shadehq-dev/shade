@@ -165,7 +165,7 @@ describe('the missing worker in the error log (decision 0018)', () => {
     await test.drop()
   })
 
-  it('records that background work is not running once an hour across the admin containers, never before two minutes', async () => {
+  it('records that background work is not running once an hour across the dash containers, never before two minutes', async () => {
     const clock = manualClock(Date.UTC(2026, 9, 22, 9, 30))
     const redis = instance(clock)
     const admins = [container('dash', redis, clock), container('dash', redis, clock)].map(runtime => Object.assign(runtime, { db: test.db }))

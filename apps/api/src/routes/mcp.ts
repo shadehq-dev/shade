@@ -8,7 +8,7 @@ import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { rateLimit } from '../http/middleware/protection.ts'
 import { routes } from '../http/router.ts'
 
-/** MCP for AI assistants (admin role): an `mcp` token of an active ai-role user, 120 calls a minute per token. */
+/** MCP for AI assistants (dash role): an `mcp` token of an active ai-role user, 120 calls a minute per token. */
 export function mcpRoutes(app: Hono<AppEnv>, config: Config): void {
   routes(app, { prefix: '/api/mcp', middleware: [defaultBodyLimit(config), withToken('mcp'), rateLimit(LIMITS.mcp)] })
     .on(['GET', 'POST', 'DELETE'], '', ai.mcp)

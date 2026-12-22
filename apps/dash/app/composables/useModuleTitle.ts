@@ -15,7 +15,7 @@ export function moduleTitle(name: string, texts: ModuleTitleTexts): string {
   return texts.has(key) ? texts.text(key) : actionWords(name)
 }
 
-/** `moduleTitle` in the admin's language. */
+/** `moduleTitle` in the dash's language. */
 export function useModuleTitle(): (name: string) => string {
   const { t, te } = useI18n()
   return name => moduleTitle(name, { has: te, text: t })

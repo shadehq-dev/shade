@@ -27,7 +27,7 @@ export async function remove(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** Admin pages described with fields (decision 0011): the sidebar's list, one page, saving it. */
+/** Dash pages described with fields (decision 0011): the sidebar's list, one page, saving it. */
 export const pages = async (c: Ctx) => c.json(await listUntrustedModulePages(c.var.ctx))
 export const page = async (c: Ctx) => c.json(await getUntrustedModulePage(c.var.ctx, param(c, 'name'), param(c, 'slug')))
 export const savePage = async (c: Ctx) => c.json(await saveUntrustedModulePage(c.var.ctx, param(c, 'name'), param(c, 'slug'), await body(c, SaveUntrustedModulePageInput)))

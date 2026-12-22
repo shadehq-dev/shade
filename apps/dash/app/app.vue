@@ -3,7 +3,7 @@ import * as uiLocales from '@nuxt/ui/locale'
 
 const colorMode = useColorMode()
 const { locale } = useI18n()
-// Nuxt UI's own texts (close buttons, pagination, empty states) follow the admin language.
+// Nuxt UI's own texts (close buttons, pagination, empty states) follow the dash language.
 const uiLocale = computed(() => locale.value === 'nl' ? uiLocales.nl : uiLocales.en_gb)
 
 // The browser's own bar takes the page's background (shade-theme.css: --ui-bg).

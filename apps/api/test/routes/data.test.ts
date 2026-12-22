@@ -51,7 +51,7 @@ describe('the data API', () => {
     expect((await call('/collections/entry-probe-pages', writer)).status).toBe(403)
     expect((await call('/collections/entry-probe-posts', reader, { method: 'POST', body: JSON.stringify({ data: { title: 'No', slug: 'no', date: '2026-12-01' } }) })).status).toBe(403)
     expect((await call('/collections/entry-probe-posts', null)).status).toBe(401)
-    // The admin API does not take data tokens.
+    // The dash API does not take data tokens.
     expect((await api.request('/api/media', { headers: { authorization: `Bearer ${writer}` } })).status).toBe(401)
   })
 

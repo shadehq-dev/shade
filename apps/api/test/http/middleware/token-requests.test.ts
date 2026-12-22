@@ -77,7 +77,7 @@ describe('recording tokens\' calls', () => {
     expect(JSON.stringify(calls)).not.toMatch(/203\.0\.113|6f1c2d3e|eva@example|shd_/)
   })
 
-  it('records a failed call\'s status, and an automation token\'s call on the admin API', async () => {
+  it('records a failed call\'s status, and an automation token\'s call on the dash API', async () => {
     const calls: TokenCall[] = []
     const server = app(call => void calls.push(call))
     expect((await server.request('/api/v1/content/missing/1', { headers: { authorization: `Bearer ${read.raw}` } })).status).toBe(500)

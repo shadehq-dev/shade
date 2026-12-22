@@ -27,7 +27,7 @@ export const DataQuery = Locale.extend({
 
 /*
  * The read API used by the site build and the /preview server (routes/content.ts: /api/v1/content, read-scope token).
- * Served by the admin role: it is build traffic, not visitor traffic.
+ * Served by the dash role: it is build traffic, not visitor traffic.
  */
 export const site = async (c: Ctx) => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale))
 
@@ -47,7 +47,7 @@ export async function data(c: Ctx) {
 /** `?q=&lang=&collections=&limit=&cursor=`: full-text search over published entries, best match first (decision 0008 point 12). */
 export const search = async (c: Ctx) => c.json(await searchPublished(c.var.ctx, query(c, SearchQuery)))
 
-/** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */
+/** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the dash API. */
 export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublishedEntryListQuery)))
 /** One published entry by id or by the collection's slug field (`?locale=en`: translated slugs and text). */
 export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale)))

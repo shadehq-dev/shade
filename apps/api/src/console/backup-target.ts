@@ -1,9 +1,9 @@
 /**
  * Sets where the built-in backups go and the bucket's keys (decision 0007 point 9.1), in the instance's backup secrets
- * folder (decision 0004 point 17: the `secrets-backup` volume, which only the admin and the worker mount), so the public
+ * folder (decision 0004 point 17: the `secrets-backup` volume, which only the dash and the worker mount), so the public
  * container never holds them, even on a host that gives every container every variable (Coolify).
  *
- * Usage (in the admin container: `node console/backup-target.mjs`):
+ * Usage (in the dash container: `node console/backup-target.mjs`):
  *   backup-target show                  where the target comes from, by variable; never a key
  *   backup-target set --url s3://<bucket>[/<prefix>] --access-key-id <id> [--endpoint <https address>] [--region <region>]
  *     [--path-style] [--secret-stdin] [--skip-check] [--no-audit]
@@ -16,7 +16,7 @@
  * (`CLI`) before it is saved: the bucket's address and the service's, never a key. Without the audit log nothing is
  * saved; `--no-audit` saves without it, for recovery only (a restore before the database is up), and says so. A save
  * that fails after the change was recorded is recorded as failed in a second row. A variable set in the environment wins over its line in
- * the file, as with the generated secrets: the command says which do. The admin and the worker read the file when they
+ * the file, as with the generated secrets: the command says which do. The dash and the worker read the file when they
  * start, so restart both afterwards.
  *
  * Exit code: 0 done, 1 refused or failed.
@@ -118,7 +118,7 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
   }
   const dir = deps.env.SHADE_SECRETS_DIR
   if (roleOf(deps.env) === 'public') {
-    deps.err('The public container reads no backup settings: run this in the admin container.')
+    deps.err('The public container reads no backup settings: run this in the dash container.')
     return 1
   }
   if (args.command === 'show') {
@@ -156,7 +156,7 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
     }
     // Gone meanwhile (another clear): the file is removed all the same, as the audit log says.
     deps.out(removed ? `Removed ${backupTargetPath(dir)}.` : `${backupTargetPath(dir)} was removed meanwhile.`)
-    deps.out(host.SHADE_BACKUP_URL ? 'SHADE_BACKUP_URL is still set in the environment, so backups go on there after a restart.' : 'Restart the admin and the worker: backups stop then.')
+    deps.out(host.SHADE_BACKUP_URL ? 'SHADE_BACKUP_URL is still set in the environment, so backups go on there after a restart.' : 'Restart the dash and the worker: backups stop then.')
     return 0
   }
   let secret: string
@@ -171,7 +171,7 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
     return 1
   }
   const values: BackupTargetValues = { ...args.values, SHADE_BACKUP_S3_SECRET_ACCESS_KEY: secret }
-  // What the admin and the worker will start with: the host's variables, then the new file.
+  // What the dash and the worker will start with: the host's variables, then the new file.
   const next = { ...host }
   const sources = resolveBackupTarget(next, values)
   const hidden = [...secretsOf(next), secret]
@@ -208,7 +208,7 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
   deps.out(`Saved where backups go (${config.SHADE_BACKUP_URL}) in ${backupTargetPath(dir)}.`)
   const overridden = sources.filter(each => each.origin === 'environment').map(each => each.name)
   if (overridden.length) deps.out(`Set in the environment, which wins over the file: ${overridden.join(', ')}.`)
-  deps.out('Restart the admin and the worker so they read it.')
+  deps.out('Restart the dash and the worker so they read it.')
   return 0
 }
 

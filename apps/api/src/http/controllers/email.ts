@@ -26,7 +26,7 @@ export const renewWebhook = async (c: Ctx) => c.json(await renewEmailWebhook(c.v
 
 /**
  * The wording of core's emails (decision 0013 point 23): the list, saving and resetting one language of an email, and a test
- * of the text being edited to the admin's own address; `settings.update`, audited.
+ * of the text being edited to the dash's own address; `settings.update`, audited.
  */
 export const templates = async (c: Ctx) => c.json({ items: await listEmailTemplates(c.var.ctx) })
 export const updateTemplate = async (c: Ctx) => c.json(await updateEmailTemplate(c.var.ctx, param(c, 'id'), param(c, 'language'), await body(c, UpdateEmailTemplateInput)))

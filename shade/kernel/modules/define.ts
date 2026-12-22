@@ -136,7 +136,7 @@ export interface ModuleRoute {
    */
   path: string
   /**
-   * - `session`: team members (cookie), like core admin routes. The default.
+   * - `session`: team members (cookie), like core dash routes. The default.
    * - `token`: read-scope API token (the site build).
    * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate and protect
    *   against spam itself. `ctx.actor` is the module's own actor, which may do what `uses` lists (decision 0011).

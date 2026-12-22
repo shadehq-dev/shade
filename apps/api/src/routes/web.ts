@@ -39,8 +39,8 @@ export function healthRoute(app: Hono<AppEnv>, config: Config): void {
 }
 
 /**
- * Outside /api: the health check (every role); the uploaded files (local storage only) and the admin's icons
- * (admin role). And the versioned API's OpenAPI document (decision 0003), on the admin and public container roles.
+ * Outside /api: the health check (every role); the uploaded files (local storage only) and the dash's icons
+ * (dash role). And the versioned API's OpenAPI document (decision 0003), on the dash and public container roles.
  */
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   healthRoute(app, config)
@@ -73,8 +73,8 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
 }
 
 /**
- * The admin screens (admin role; decision 0004), registered after every other route: any GET that no route answered
- * gets the admin's files or its page.
+ * The dash screens (dash role; decision 0004), registered after every other route: any GET that no route answered
+ * gets the dash's files or its page.
  */
 export function dashRoutes(app: Hono<AppEnv>, config: Config): void {
   if (!config.serveDash) return

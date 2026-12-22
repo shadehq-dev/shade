@@ -32,7 +32,7 @@ export const ROUTES_CACHE_TAG = 'shade-routes'
 export const TEST_CACHE_TAG = 'shade-purge-test'
 
 /**
- * Why a purge failed, kept on the target (`lastPurge.error`) and said in the admin's language:
+ * Why a purge failed, kept on the target (`lastPurge.error`) and said in the dash's language:
  * - `token`: the CDN refused the token (401, 403);
  * - `rejected`: the CDN refused the request (another 4xx: a wrong zone);
  * - `limited`: the CDN's own rate limit (429);
