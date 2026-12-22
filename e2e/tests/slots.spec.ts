@@ -200,7 +200,7 @@ test('shows an editor only the parts their role may see, and module settings to 
   await expect(editor.getByLabel('Title', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
   await expect(editor.getByTestId('panel-slot-probe-facts')).toHaveCount(0)
   // The API sends editors no settings sections at all.
-  const parts = await (await editor.request.get('/api/packages/server/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
+  const parts = await (await editor.request.get('/api/packages/server/dash')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
   expect(parts.find(pkg => pkg.name === 'slot-probe')).toMatchObject({ settings: [], widgets: [expect.anything(), expect.anything(), expect.anything()] })
   expect((await editor.request.post('/api/packages/slot-probe/check')).status()).toBe(403)
   await editor.context().close()
