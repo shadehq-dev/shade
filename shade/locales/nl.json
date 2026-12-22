@@ -84,7 +84,7 @@
     },
     "alerts.backup-downloaded": {
       "subject": "{siteName}: er is een back-up gedownload",
-      "body": "{who} heeft back-up {backup} (gemaakt {takenAt}) gedownload uit de admin.\n\nHet bestand is versleuteld: het opent alleen met de back-upsleutel, die niet in de admin staat. Verwachtte niemand deze download, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "body": "{who} heeft back-up {backup} (gemaakt {takenAt}) gedownload uit de dash.\n\nHet bestand is versleuteld: het opent alleen met de back-upsleutel, die niet in de dash staat. Verwachtte niemand deze download, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",
@@ -94,7 +94,7 @@
     },
     "alerts.instance-exported": {
       "subject": "{siteName}: de omgeving is geëxporteerd",
-      "body": "{who} heeft deze omgeving geëxporteerd uit de admin: {size}, met {entries} items, {media} media, {teamMembers} teamleden en {accounts} accounts.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "body": "{who} heeft deze omgeving geëxporteerd uit de dash: {size}, met {entries} items, {media} media, {teamMembers} teamleden en {accounts} accounts.\n\nHet bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",
@@ -107,7 +107,7 @@
     },
     "alerts.audit-exported": {
       "subject": "{siteName}: de auditlog is geëxporteerd",
-      "body": "{who} heeft de auditlog geëxporteerd uit de admin als {format}: {entries} regels van {from} tot en met {to}.\nDe SHA-256 van het bestand: {sha256}\n\nHet bestand bevat persoonsgegevens: namen en de adressen die bij mislukte aanmeldingen zijn geprobeerd. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
+      "body": "{who} heeft de auditlog geëxporteerd uit de dash als {format}: {entries} regels van {from} tot en met {to}.\nDe SHA-256 van het bestand: {sha256}\n\nHet bestand bevat persoonsgegevens: namen en de adressen die bij mislukte aanmeldingen zijn geprobeerd. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.",
       "samples": {
         "siteName": "Voorbeeld",
         "who": "Ann de Vries",

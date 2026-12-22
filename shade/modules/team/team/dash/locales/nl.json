@@ -261,11 +261,11 @@
         "automation": "Automatisering"
       },
       "actions": "Acties",
-      "actionsHelp": "Wat het script mag, gekozen uit wat je zelf mag. Het werkt namens jou, via de admin-API, en verliest een actie zodra jij die verliest. Het team, tokens en programma's beheren en je eigen account worden nooit aangeboden.",
+      "actionsHelp": "Wat het script mag, gekozen uit wat je zelf mag. Het werkt namens jou, via de dash-API, en verliest een actie zodra jij die verliest. Het team, tokens en programma's beheren en je eigen account worden nooit aangeboden.",
       "automationActsAs": "Altijd jij: een automatiseringstoken werkt namens het teamlid dat het maakt.",
       "automationExpiry": "Een automatiseringstoken verloopt altijd.",
       "actionCount": "{count} actie | {count} acties",
-      "automationInfo": "Met automatiseringstokens gebruiken je eigen vertrouwde scripts, zoals een contentimport, de admin-API namens jou, met alleen de acties die je kiest.",
+      "automationInfo": "Met automatiseringstokens gebruiken je eigen vertrouwde scripts, zoals een contentimport, de dash-API namens jou, met alleen de acties die je kiest.",
       "calls": {
         "open": "Recente aanroepen",
         "title": "Recente aanroepen: {name}",

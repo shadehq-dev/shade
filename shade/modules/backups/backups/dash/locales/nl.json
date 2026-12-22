@@ -4,7 +4,7 @@
     "description": "SHADE maakt een versleutelde back-up van de database en de media naar een bucket van jou, en zet elke week de laatste terug in een proefdatabase om te controleren dat hij werkt. De bucket, de sleutels en de versleutelingssleutel stel je op de server in, nooit hier.",
     "off": {
       "title": "Ingebouwde back-ups staan uit",
-      "description": "Stel de bucket en de sleutels op de server in met node console/backup-target.mjs set in de admin-container, of SHADE_BACKUP_URL en de sleutels van de bucket in de omgeving van de admin en de worker. Je eigen back-ups van de database blijven zoals ze zijn."
+      "description": "Stel de bucket en de sleutels op de server in met node console/backup-target.mjs set in de dash-container, of SHADE_BACKUP_URL en de sleutels van de bucket in de omgeving van de dash en de worker. Je eigen back-ups van de database blijven zoals ze zijn."
     },
     "lastGoodBackup": "Laatste goede back-up",
     "lastGoodRehearsal": "Laatste goede herstelproef",
@@ -14,7 +14,7 @@
       "at": "{url} via {endpoint}",
       "sources": {
         "file": "Op de server ingesteld met het backup-target-commando, in het volume met de back-upgeheimen. De publieke container heeft het nooit.",
-        "environment": "Ingesteld in de omgeving van de admin en de worker.",
+        "environment": "Ingesteld in de omgeving van de dash en de worker.",
         "both": "Ingesteld met het backup-target-commando, en deels in de omgeving, die voorgaat."
       }
     },
@@ -56,7 +56,7 @@
     "saveFailed": "De back-upinstellingen konden niet worden opgeslagen",
     "errors": {
       "keptCopyInPerson": "Bevestig de kopie terwijl je zelf bent ingelogd, niet met een token.",
-      "keptCopyUnknown": "Deze container heeft geen back-upsleutel: bevestig de kopie in de admin.",
+      "keptCopyUnknown": "Deze container heeft geen back-upsleutel: bevestig de kopie in de dash.",
       "cron": "Geen cron-uitdrukking: vijf velden, zoals 0 3 * * *",
       "busy": "Er loopt al een back-up of er is er een aangevraagd. Wacht tot die klaar is.",
       "notSetUp": "Ingebouwde back-ups staan uit: er is geen SHADE_BACKUP_URL.",
@@ -82,7 +82,7 @@
       },
       "modalTitle": "Een back-up downloaden",
       "what": "Back-up {id}, gemaakt {date}: één .tar-bestand van {size}, met een README over het terugzetten.",
-      "keyNote": "Het bestand is versleuteld. Om het te openen heb je de back-upsleutel nodig, die nooit in de admin staat. Vraag die aan wie je server beheert.",
+      "keyNote": "Het bestand is versleuteld. Om het te openen heb je de back-upsleutel nodig, die nooit in de dash staat. Vraag die aan wie je server beheert.",
       "confirm": "Downloaden",
       "started": "De download is begonnen",
       "startedHelp": "Je browser slaat het bestand op. Een grote back-up duurt even.",
