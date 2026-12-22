@@ -14,7 +14,7 @@ const scratch = fileURLToPath(new URL('../../../.data/package-test', import.meta
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('packaging a module (decision 0011)', () => {
-  it('puts the bundled server code, migrations, compiled admin pages, texts and site sources in one file', async () => {
+  it('puts the bundled server code, migrations, compiled dash pages, texts and site sources in the package directory', async () => {
     const { manifest: pkg, files } = await buildModulePackage(probe)
     expect(pkg).toMatchObject({ format: 3, name: 'dev-probe', version: '0.0.1', shade: '*' })
     const paths = pkg.files.map(ref => ref.path)

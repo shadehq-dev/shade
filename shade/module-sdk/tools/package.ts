@@ -19,7 +19,8 @@ import { compileDashPages, topBarProblems } from './dash.ts'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
 
 /*
- * Packaging a module (decision 0011, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-module.json`.
+ * Packaging a module (decision 0011, roadmap 15.1): a directory an instance installs, `<name>-<version>.shade-module/`
+ * (manifest.json + files/), wrapped as one transport file for the dashboard upload (packageTransportName).
  * Its `files` mirror the module's folder, so installing is unpacking them: `module.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
  * (`dash-dist/`, tools/dash.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0012)

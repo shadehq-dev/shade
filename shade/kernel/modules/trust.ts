@@ -4,7 +4,7 @@ import { keyFingerprintFull, packageHash, verifiedSigner } from './signing.ts'
 /*
  * Whether a module is trusted or untrusted (decision 0011): SHADE decides it from the package and the instance's
  * state (the keys in the environment, the release keys in the image, the approvals table), never from anything a
- * module writes. A sandbox package (format 1) is always untrusted; a server package (format 2) is trusted,
+ * module writes. A sandbox package (format 1) is always untrusted; a server package (format 3) is trusted,
  * official, signed or approved, or doesn't run.
  *
  * The module manager decides with `trustOf` at install and at every start (`checkedPackage`, `modulePackagesForStart`,

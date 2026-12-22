@@ -6,7 +6,7 @@ import { SHADE_VERSION } from '../../kernel/version.ts'
 /*
  * A new module repository (decision 0011; roadmap 15.1): `shade-module init <name>` writes a module that
  * loads in development mode, passes validation and packages as it is. It shows the parts a module has: a permission,
- * a public route and a signed-in one, a service starting with its permission check, an admin page with texts in
+ * a public route and a signed-in one, a service starting with its permission check, a dash page with texts in
  * English and Dutch, and a test. Placeholders in the files below: __NAME__ (kebab-case), __CAMEL__, __PASCAL__,
  * __TITLE__ and __SHADE__ (the SHADE range). The SDK is the published one from npm, in the SHADE range (decision 0005);
  * a module developed inside the SHADE workspace switches it to the workspace's own (`workspace:^`).
@@ -77,8 +77,8 @@ SHADE_DEV_MODULES=../modules/__NAME__
 pnpm dev
 \`\`\`
 
-SHADE loads it as if it were installed: its routes, permissions, admin page and texts. Switch it on under
-*Modules* in the admin. Its admin page is at \`/modules/__NAME__/__NAME__\`.
+SHADE loads it as if it were installed: its routes, permissions, dash page and texts. Switch it on under
+*Modules* in the dash. Its dash page is at \`/modules/__NAME__/__NAME__\`.
 
 \`\`\`
 pnpm test        # its tests
@@ -87,8 +87,9 @@ pnpm typecheck
 
 ## Releasing it
 \`\`\`
-pnpm package                                           # dist/__NAME__-<version>.shade-module.json
-pnpm exec shade-module sign dist/__NAME__-<version>.shade-module.json --name <key name> --key <private key file>
+pnpm package                                           # dist/__NAME__-<version>.shade-module/
+pnpm exec shade-module sign dist/__NAME__-<version>.shade-module --name <key name> --key <private key file>
+pnpm exec shade-module transport dist/__NAME__-<version>.shade-module # the .json file the dash uploads
 \`\`\`
 
 An instance installs the signed package when it trusts the key (\`SHADE_TRUSTED_MODULE_KEYS\`). Keep the private key
@@ -195,14 +196,14 @@ export async function greeting(ctx: ServiceContext): Promise<{ greeting: string 
   return { greeting: greetingOf(await getModuleSettings(ctx, '__NAME__')) }
 }
 
-/** What the admin page shows. Permission \`__NAME__.read\`, the first line of every service that isn't public. */
+/** What the dash page shows. Permission \`__NAME__.read\`, the first line of every service that isn't public. */
 export async function status(ctx: ServiceContext): Promise<{ greeting: string, checkedAt: string }> {
   assertCan(ctx.actor, '__NAME__.read')
   return { greeting: greetingOf(await getModuleSettings(ctx, '__NAME__')), checkedAt: new Date().toISOString() }
 }
 `,
   'dash/__PASCAL__Page.vue': `<script setup lang="ts">
-// Nuxt UI components and the admin's composables are auto-imported, as in SHADE's own admin screens.
+// Nuxt UI components and the dash's composables are auto-imported, as in SHADE's own dash screens.
 const { t } = useI18n()
 useSeoMeta({ title: () => t('__CAMEL__.title') })
 
