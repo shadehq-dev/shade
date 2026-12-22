@@ -25,5 +25,7 @@ export const galleryPatterns: GalleryPattern[] = [
   { id: 'list-detail', title: 'gallery.patterns.listDetail.title', demo: () => import('./ListDetailDemo.vue') },
   { id: 'setting-row', title: 'gallery.patterns.settingRow.title', demo: () => import('./SettingRowDemo.vue') },
   { id: 'connection-card', title: 'gallery.patterns.connectionCard.title', demo: () => import('./ConnectionCardDemo.vue') },
-  { id: 'section-label', title: 'gallery.patterns.sectionLabel.title', demo: () => import('./SectionLabelDemo.vue') }
+  { id: 'section-label', title: 'gallery.patterns.sectionLabel.title', demo: () => import('./SectionLabelDemo.vue') },
+  { id: 'alert-banner', title: 'gallery.patterns.alertBanner.title', demo: () => import('./AlertBannerDemo.vue') },
+  { id: 'data-table', title: 'gallery.patterns.dataTable.title', demo: () => import('./DataTableDemo.vue') }
 ]
