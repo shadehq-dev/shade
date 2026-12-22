@@ -29,10 +29,10 @@ for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
   const dir = join(scratch, version)
   rmSync(dir, { recursive: true, force: true })
   cpSync(source, dir, { recursive: true })
-  let manifest = readFileSync(join(dir, 'module.ts'), 'utf8').replace(`version: '0.0.1'`, `version: '${version}'`)
+  let moduleTs = readFileSync(join(dir, 'module.ts'), 'utf8').replace(`version: '0.0.1'`, `version: '${version}'`)
   // 0.0.3's user route needs the accounts capability to build.
-  if (version === '0.0.3') manifest = manifest.replace('routes: [', accountRoute).replace('shade: \'*\',', uses).replace('capabilities: { http: {},', 'capabilities: { http: {}, accounts: {},')
-  writeFileSync(join(dir, 'module.ts'), manifest)
+  if (version === '0.0.3') moduleTs = moduleTs.replace('routes: [', accountRoute).replace('shade: \'*\',', uses).replace('capabilities: { http: {},', 'capabilities: { http: {}, accounts: {},')
+  writeFileSync(join(dir, 'module.ts'), moduleTs)
   const { manifest, files } = await buildModulePackage(dir)
   const signed = signModulePackage(manifest, keys.privateKeyPem, 'shade-tests-packages')
   const transport = transportOf({ manifest: signed, files })

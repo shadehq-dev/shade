@@ -2,7 +2,7 @@
  * Starts the API for the browser tests, serving the admin's built files as in production (decision 0003): a fresh
  * database with migrations and one admin, empty uploads, the built admin (`pnpm --filter @shadestack/dash build`) and
  * the built API (`pnpm --filter @shadestack/api build`). Started by Playwright's `webServer` (playwright.config.ts),
- * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
+ * which passes the test admin's credentials in E2E_DASH_EMAIL / E2E_ADMIN_PASSWORD.
  *
  * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, replaced on every run by a copy of the slot's
  * migrated template (kernel/db/testing.ts, shared with the unit tests): only the first server after a change of the
@@ -105,7 +105,7 @@ async function seed(databaseUrl: string, modules: readonly E2eModule[]): Promise
     // so no other screen has them.
     await installE2eModules(db, modules, { enabled: name => !e2eModuleFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' && name !== 'test-consent' && name !== 'webhook-probe' && name !== 'newsletter-probe' })
     await createTeamMember(ctx, {
-      email: required('E2E_ADMIN_EMAIL'),
+      email: required('E2E_DASH_EMAIL'),
       name: 'Test Admin',
       role: 'admin',
       password: required('E2E_ADMIN_PASSWORD')

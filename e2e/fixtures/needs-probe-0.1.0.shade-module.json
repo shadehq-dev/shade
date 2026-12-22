@@ -1,20 +1,29 @@
 {
-  "format": 2,
-  "name": "needs-probe",
-  "version": "0.1.0",
-  "shade": "*",
-  "description": "For the e2e tests of decision 0012",
-  "requires": {
-    "absent-probe": "^1.0.0"
+  "manifest": {
+    "format": 3,
+    "name": "needs-probe",
+    "version": "0.1.0",
+    "shade": "*",
+    "description": "For the e2e tests of decision 0012",
+    "requires": {
+      "absent-probe": "^1.0.0"
+    },
+    "capabilities": {},
+    "uses": [],
+    "dashPlaces": {},
+    "files": [
+      {
+        "path": "module.mjs",
+        "hash": "248838aa337e27ee3072eaa32d04248bf1a362db1c1f8c5f257e2a0aeabb2f70",
+        "size": 156
+      }
+    ],
+    "signature": {
+      "key": "shade-tests-requires",
+      "value": "UO1LORnEoLMUU37cbxX20r1olmg8AanaHI865VbB3+YtM1Ew/HXUod30eoqx8phG2PL07PQMUBKvIt/JXeACAQ=="
+    }
   },
-  "capabilities": {},
-  "uses": [],
-  "dashPlaces": {},
   "files": {
-    "module.mjs": "export default {\"description\":\"For the e2e tests of decision 0012\",\"shade\":\"*\",\"name\":\"needs-probe\",\"version\":\"0.1.0\",\"requires\":{\"absent-probe\":\"^1.0.0\"}}\n"
-  },
-  "signature": {
-    "key": "shade-tests-requires",
-    "value": "J+7XfFQr6+sgLrL09XeWIPsgwTh/1ZLHORjPLfBgp0rOCXdlX3k+zxywcIOcGynw7iLAuyIDw2t8npNaCbMOCQ=="
+    "module.mjs": "ZXhwb3J0IGRlZmF1bHQgeyJkZXNjcmlwdGlvbiI6IkZvciB0aGUgZTJlIHRlc3RzIG9mIGRlY2lzaW9uIDAwMTIiLCJzaGFkZSI6IioiLCJuYW1lIjoibmVlZHMtcHJvYmUiLCJ2ZXJzaW9uIjoiMC4xLjAiLCJyZXF1aXJlcyI6eyJhYnNlbnQtcHJvYmUiOiJeMS4wLjAifX0K"
   }
 }
