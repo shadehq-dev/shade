@@ -137,7 +137,7 @@ describe('the owner\'s account on the first visit', () => {
 
   it('keeps the code nowhere but its hash in the cache: not in any table, not as a cache key', async () => {
     const code = await issue()
-    await createOwner(context(), owner('AAAA-BBBB-CCCC')).catch(() => null)
+    await expect(createOwner(context(), owner('AAAA-BBBB-CCCC'))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await createOwner(context(), owner(code))
     const plain = code.replaceAll('-', '')
     const tables = await test.owner.execute<{ name: string }>(sql`select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`)

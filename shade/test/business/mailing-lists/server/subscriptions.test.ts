@@ -292,8 +292,8 @@ describe('bulk mail rules', () => {
   })
 
   it('cannot be reached through sendEmail: a module cannot add headers or call a mail bulk itself', async () => {
-    await sendEmail(news(), { to: ['ann@example.org'], subject: 'Hi', text: 'x', headers: { 'List-Unsubscribe': '<https://evil.example>' } } as never).catch(() => null)
-    expect(sent.every(message => message.headers === undefined)).toBe(true)
+    await expect(sendEmail(news(), { to: ['ann@example.org'], subject: 'Hi', text: 'x', headers: { 'List-Unsubscribe': '<https://evil.example>' } } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(sent).toHaveLength(0)
   })
 
   it('finds and erases a person\'s subscriptions with the person,', async () => {
